@@ -4,6 +4,7 @@
 #include "d3d12_frontend.h"
 #include "program_journal.h"
 #include "doe_vk_cache.h"
+#include "../../backends/d3d12/include/doe_d3d12_cache.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -190,7 +191,11 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
     DoeNativePipelineBlobStore blobs = {0};
     uint8_t build[32] = {0}, blob_key[32];
     native_lock(device);
-    if (device->backend.kind == WGPUBackendType_Vulkan) {
+    if (device->backend.kind == WGPUBackendType_Vulkan
+#if defined(_WIN32)
+        || device->backend.kind == WGPUBackendType_D3D12
+#endif
+    ) {
         blobs = device->pipeline_blobs;
         memcpy(build, device->build_identity, sizeof(build));
     }
@@ -199,14 +204,22 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
         required_subgroup(&device->backend, entry) : 0;
     native_blob loaded = {0};
     doe_vk_pipeline_blob blob = {0};
-    const bool use_blobs = blobs.load && doe_vk_pipeline_blob_key(device->backend.value.vulkan.context,
-        stage.source_key, build, view->words, view->counts.words, stage.name, subgroup, blob_key);
+    const bool use_blobs = device->backend.kind == WGPUBackendType_Vulkan && blobs.load &&
+        doe_vk_pipeline_blob_key(device->backend.value.vulkan.context,
+            stage.source_key, build, view->words, view->counts.words, stage.name, subgroup, blob_key);
     if (use_blobs) {
         blobs.load(blobs.userdata, blob_key, sizeof(blob_key), native_receive_blob, &loaded);
         blob.loaded = loaded.bytes;
         blob.loaded_size = loaded.size;
         /* A miss hands its driver cache to the publisher (pipeline_blob_publisher.h). */
         blob.defer = true;
+    }
+    doe_dx_pipeline_blob dx_blob = {0};
+    if (d3d12 && blobs.load) {
+        dx_blob.userdata = blobs.userdata;
+        dx_blob.load = blobs.load;
+        dx_blob.build_identity = build;
+        dx_blob.source_keys[0] = stage.source_key;
     }
     native_pipeline *payload = calloc(1, sizeof(*payload));
     if (!payload) {
@@ -248,7 +261,8 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
             }
         } else if (device->backend.kind == WGPUBackendType_Metal)
             backend_failure = native_metal_pipeline_create(payload,&stage);
-        else if (d3d12) backend_failure = native_d3d12_pipeline_create(payload, &stage, compiled);
+        else if (d3d12) backend_failure = native_d3d12_pipeline_create(payload, &stage, compiled,
+            blobs.load ? &dx_blob : NULL);
         else backend_failure = native_failure_status(NATIVE_UNSUPPORTED);
         if (backend_failure.status == NATIVE_OK)
             resource_status = doe_resource_pipeline_create(&device->resources, layout,
@@ -269,8 +283,10 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
     free(loaded.bytes);
     if (blob.produced) blobs.store(blobs.userdata, blob_key, sizeof(blob_key), blob.produced, blob.produced_size);
     free(blob.produced);
-    if (blob.deferred && !native_blob_publisher_defer(device, blob.deferred, blob_key))
-        native_blob_publish_now(device, blob.deferred, blob_key);
+    if (blob.deferred) native_blob_publisher_submit(device, blob.deferred, blob_key);
+#if defined(_WIN32)
+    if (dx_blob.deferred) native_blob_publisher_submit(device, dx_blob.deferred, dx_blob.deferred_key);
+#endif
     native_d3d12_compiler_release(compiled);
     if (pipeline && resource_status != DOE_RESOURCE_OK) {
         /* Its release, outside the device lock, also releases the payload. */

@@ -7,7 +7,7 @@ if not exist "%OUT%" mkdir "%OUT%"
 if not "%errorlevel%"=="0" exit /b 1
 cl /nologo /std:c11 /W4 /WX /Iinclude /DDOE_DX_REQUIRE_WINDOWS /c ^
     src\windows_shared_waits.c src\windows_shared.c src\progress.c src\windows_progress.c src\surfaces.c src\windows_surface.c src\windows_storage_sizes.c ^
-    src\pipeline_cache.c src\texture_initialize.c src\texture_subresources.c src\texture_views.c src\windows_cache.c src\windows_cache_key.c src\windows_texture_initialize.c src\windows_texture_subresources.c src\windows_texture_views.c ^
+    src\pipeline_cache.c src\texture_initialize.c src\texture_subresources.c src\texture_views.c src\windows_cache.c src\windows_blob_cache.c src\windows_cache_key.c src\windows_texture_initialize.c src\windows_texture_subresources.c src\windows_texture_views.c ^
     src\upload_slices.c src\command_storage.c src\context.c src\resources.c src\commands.c ^
     src\compute.c src\pipeline.c src\textures.c ^
     src\texture_transfer.c src\texture_regions.c src\render_pipeline.c src\render_commands.c src\render_vertices.c src\samplers.c src\bindings.c src\graphics.c ^
@@ -19,7 +19,7 @@ cl /nologo /std:c11 /W4 /WX /Iinclude /DDOE_DX_REQUIRE_WINDOWS /c ^
 if not "%errorlevel%"=="0" exit /b 1
 lib /nologo /OUT:"%OUT%\doe_d3d12.lib" ^
     "%OUT%\windows_shared_waits.obj" "%OUT%\windows_shared.obj" "%OUT%\progress.obj" "%OUT%\windows_progress.obj" "%OUT%\surfaces.obj" "%OUT%\windows_surface.obj" "%OUT%\windows_storage_sizes.obj" ^
-    "%OUT%\pipeline_cache.obj" "%OUT%\texture_initialize.obj" "%OUT%\texture_subresources.obj" "%OUT%\texture_views.obj" "%OUT%\windows_cache.obj" "%OUT%\windows_cache_key.obj" "%OUT%\windows_texture_initialize.obj" "%OUT%\windows_texture_subresources.obj" "%OUT%\windows_texture_views.obj" ^
+    "%OUT%\pipeline_cache.obj" "%OUT%\texture_initialize.obj" "%OUT%\texture_subresources.obj" "%OUT%\texture_views.obj" "%OUT%\windows_cache.obj" "%OUT%\windows_blob_cache.obj" "%OUT%\windows_cache_key.obj" "%OUT%\windows_texture_initialize.obj" "%OUT%\windows_texture_subresources.obj" "%OUT%\windows_texture_views.obj" ^
     "%OUT%\upload_slices.obj" "%OUT%\command_storage.obj" "%OUT%\context.obj" "%OUT%\resources.obj" "%OUT%\commands.obj" ^
     "%OUT%\compute.obj" "%OUT%\pipeline.obj" "%OUT%\textures.obj" ^
     "%OUT%\texture_transfer.obj" "%OUT%\texture_regions.obj" "%OUT%\render_pipeline.obj" "%OUT%\render_commands.obj" "%OUT%\render_vertices.obj" "%OUT%\samplers.obj" "%OUT%\bindings.obj" "%OUT%\graphics.obj" ^

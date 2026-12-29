@@ -599,6 +599,7 @@ void wgpuDeviceDestroy(WGPUDevice handle)
     if (first) native_loss_complete(device->loss, WGPUDeviceLostReason_Destroyed, "device destroyed");
     /* Every deferred pipeline blob is stored before destruction returns. */
     if (first) native_blob_publisher_finish(device);
+    else native_blob_publisher_drain(device);
     native_device_release(device);
 }
 

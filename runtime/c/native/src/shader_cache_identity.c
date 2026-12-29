@@ -323,6 +323,121 @@ done:
     (void)FreeLibrary(module);
     return valid;
 }
+
+static bool win_pe_readable(HMODULE module, uintptr_t address, size_t size)
+{
+    if (!address || !size || size > UINTPTR_MAX - address) return false;
+    const uintptr_t end = address + size;
+    for (uintptr_t cursor = address; cursor < end;) {
+        MEMORY_BASIC_INFORMATION region;
+        if (VirtualQuery((const void *)cursor, &region, sizeof(region)) != sizeof(region) ||
+            region.AllocationBase != module || region.State != MEM_COMMIT ||
+            (region.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !region.RegionSize ||
+            region.RegionSize > UINTPTR_MAX - (uintptr_t)region.BaseAddress) return false;
+        DWORD access = region.Protect & 0xffu;
+        bool readable = access == PAGE_READONLY || access == PAGE_READWRITE ||
+            access == PAGE_WRITECOPY || access == PAGE_EXECUTE_READ ||
+            access == PAGE_EXECUTE_READWRITE || access == PAGE_EXECUTE_WRITECOPY;
+        if (!readable) return false;
+        uintptr_t next = (uintptr_t)region.BaseAddress + region.RegionSize;
+        if (next <= cursor) return false;
+        cursor = next;
+    }
+    return true;
+}
+
+/* Prefer the PE linker CodeView RSDS GUID+Age and NT header stamp from the
+ * mapped image, with strict RVA and VirtualQuery bounds validation on every
+ * read. Never reads from disk and never hashes PDB path bytes. */
+static bool win_pe_build_id(HMODULE module, image_hash *hash)
+{
+    const uintptr_t base = (uintptr_t)module;
+    if (!win_pe_readable(module, base, sizeof(IMAGE_DOS_HEADER))) return false;
+    IMAGE_DOS_HEADER dos;
+    memcpy(&dos, (const void *)base, sizeof(dos));
+    if (dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew < (LONG)sizeof(IMAGE_DOS_HEADER) ||
+        dos.e_lfanew > 1024 * 1024) return false;
+    const uintptr_t nt_addr = base + (uintptr_t)dos.e_lfanew;
+    if (nt_addr < base || !win_pe_readable(module, nt_addr, sizeof(IMAGE_NT_HEADERS))) return false;
+    IMAGE_NT_HEADERS nt;
+    memcpy(&nt, (const void *)nt_addr, sizeof(nt));
+    if (nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.OptionalHeader.SizeOfImage <= (DWORD)dos.e_lfanew ||
+        nt.OptionalHeader.SizeOfImage > IMAGE_LIMIT ||
+        nt.OptionalHeader.SizeOfImage > UINTPTR_MAX - base ||
+        nt.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG) return false;
+    const size_t image_size = nt.OptionalHeader.SizeOfImage;
+    const IMAGE_DATA_DIRECTORY dir = nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+    if (!dir.VirtualAddress || dir.Size < sizeof(IMAGE_DEBUG_DIRECTORY) ||
+        dir.VirtualAddress > image_size || dir.Size > image_size - dir.VirtualAddress) return false;
+    const uintptr_t dir_addr = base + dir.VirtualAddress;
+    if (!win_pe_readable(module, dir_addr, dir.Size)) return false;
+    size_t entries = dir.Size / sizeof(IMAGE_DEBUG_DIRECTORY);
+    if (entries > 256) entries = 256;
+    const uint8_t empty[16] = {0};
+    for (size_t i = 0; i < entries; ++i) {
+        IMAGE_DEBUG_DIRECTORY entry;
+        memcpy(&entry, (const void *)(dir_addr + i * sizeof(entry)), sizeof(entry));
+        if (entry.Type != IMAGE_DEBUG_TYPE_CODEVIEW || !entry.AddressOfRawData ||
+            entry.SizeOfData < 24 || entry.AddressOfRawData > image_size ||
+            entry.SizeOfData > image_size - entry.AddressOfRawData) continue;
+        const uintptr_t cv_addr = base + entry.AddressOfRawData;
+        if (!win_pe_readable(module, cv_addr, 24)) continue;
+        uint8_t cv[24];
+        memcpy(cv, (const void *)cv_addr, sizeof(cv));
+        if (memcmp(cv, "RSDS", 4) != 0 || memcmp(cv + 4, empty, sizeof(empty)) == 0) continue;
+        const uint32_t stamp[4] = {
+            nt.FileHeader.TimeDateStamp, nt.OptionalHeader.CheckSum,
+            nt.OptionalHeader.SizeOfImage, nt.OptionalHeader.SizeOfCode
+        };
+        return span_bytes(hash, base, nt_addr, stamp, sizeof(stamp)) &&
+            span_bytes(hash, base, cv_addr, cv, sizeof(cv));
+    }
+    return false;
+}
+
+static bool loaded_build_id(uintptr_t anchor, const image_hash *prior, size_t count, image_hash *hash)
+{
+    HMODULE module = NULL;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            (LPCWSTR)anchor, &module)) return false;
+    if (reuse_image((uintptr_t)module, prior, count, hash)) {
+        (void)FreeLibrary(module);
+        return true;
+    }
+    hash->owner = (uintptr_t)module;
+    bool valid = win_pe_build_id(module, hash);
+    (void)FreeLibrary(module);
+    if (valid) return true;
+    *hash = (image_hash){0};
+    return loaded_image(anchor, prior, count, hash);
+}
+
+bool native_build_identity(uint8_t digest[32])
+{
+    if (!digest) return false;
+#if defined(_WIN64)
+    bool (*native_function)(uint8_t *) = native_build_identity;
+    compiler_entry compiler_function = __imp_doe_compiler_compile;
+    uintptr_t native_address = 0, compiler_address = 0;
+    _Static_assert(sizeof(native_function) == sizeof(native_address), "native function address size");
+    _Static_assert(sizeof(compiler_function) == sizeof(compiler_address), "compiler function address size");
+    if (!compiler_function) return false;
+    memcpy(&native_address, &native_function, sizeof(native_address));
+    memcpy(&compiler_address, &compiler_function, sizeof(compiler_address));
+    image_hash owners[2] = {0};
+    if (!loaded_build_id(native_address, NULL, 0, &owners[0]) ||
+        !loaded_build_id(compiler_address, owners, 1, &owners[1])) return false;
+    uint8_t combined[88] = {0};
+    memcpy(combined, "DOE-LOADED-BUILD-IDS-v1", 23);
+    memcpy(combined + 24, owners[0].digest, 32);
+    memcpy(combined + 56, owners[1].digest, 32);
+    doe_common_sha256(combined, sizeof(combined), digest);
+    return true;
+#else
+    return false; /* No unverified x86 thunk guess. */
+#endif
+}
 #elif defined(__APPLE__)
 static bool loaded_image(uintptr_t anchor, const image_hash *prior, size_t count, image_hash *hash)
 {
@@ -394,6 +509,66 @@ static bool loaded_image(uintptr_t anchor, const image_hash *prior, size_t count
     }
     return uuid_found && hash->spans != 0;
 }
+
+static bool loaded_build_id(uintptr_t anchor, const image_hash *prior, size_t count, image_hash *hash)
+{
+    Dl_info owner;
+    if (!dladdr((const void *)anchor, &owner) || !owner.dli_fbase) return false;
+    const struct mach_header_64 *header = owner.dli_fbase;
+    if (header->magic != MH_MAGIC_64 || header->sizeofcmds > 16u * 1024u * 1024u)
+        return false;
+    bool found = false;
+    for (uint32_t i = 0; i < _dyld_image_count(); ++i) {
+        if (_dyld_get_image_header(i) == (const struct mach_header *)header) {
+            found = true;
+            break;
+        }
+    }
+    if (!found) return false;
+    if (reuse_image((uintptr_t)header, prior, count, hash)) return true;
+    hash->owner = (uintptr_t)header;
+    const uint8_t *commands = (const uint8_t *)(header + 1);
+    size_t offset = 0;
+    bool uuid_found = false;
+    for (uint32_t i = 0; i < header->ncmds; ++i) {
+        if (offset > header->sizeofcmds || header->sizeofcmds - offset < sizeof(struct load_command))
+            return false;
+        const struct load_command *command = (const struct load_command *)(commands + offset);
+        if (command->cmdsize < sizeof(*command) || command->cmdsize > header->sizeofcmds - offset)
+            return false;
+        if (command->cmd == LC_UUID) {
+            if (uuid_found || command->cmdsize < sizeof(struct uuid_command)) return false;
+            const struct uuid_command *uuid = (const struct uuid_command *)command;
+            const uint8_t empty[16] = {0};
+            if (!memcmp(uuid->uuid, empty, sizeof(empty)) ||
+                !span(hash, (uintptr_t)header, (uintptr_t)uuid, sizeof(*uuid))) return false;
+            uuid_found = true;
+        }
+        offset += command->cmdsize;
+    }
+    return uuid_found && hash->spans != 0;
+}
+
+bool native_build_identity(uint8_t digest[32])
+{
+    if (!digest) return false;
+    bool (*native_function)(uint8_t *) = native_build_identity;
+    compiler_entry compiler_function = doe_compiler_compile;
+    uintptr_t native_address = 0, compiler_address = 0;
+    _Static_assert(sizeof(native_function) == sizeof(native_address), "native function address size");
+    _Static_assert(sizeof(compiler_function) == sizeof(compiler_address), "compiler function address size");
+    memcpy(&native_address, &native_function, sizeof(native_address));
+    memcpy(&compiler_address, &compiler_function, sizeof(compiler_address));
+    image_hash owners[2] = {0};
+    if (!loaded_build_id(native_address, NULL, 0, &owners[0]) ||
+        !loaded_build_id(compiler_address, owners, 1, &owners[1])) return false;
+    uint8_t combined[88] = {0};
+    memcpy(combined, "DOE-LOADED-BUILD-IDS-v1", 23);
+    memcpy(combined + 24, owners[0].digest, 32);
+    memcpy(combined + 56, owners[1].digest, 32);
+    doe_common_sha256(combined, sizeof(combined), digest);
+    return true;
+}
 #else
 static bool loaded_image(uintptr_t anchor, const image_hash *prior, size_t count, image_hash *hash)
 {
@@ -403,13 +578,11 @@ static bool loaded_image(uintptr_t anchor, const image_hash *prior, size_t count
     (void)hash;
     return false;
 }
-#endif
 
-#if !defined(__linux__)
 bool native_build_identity(uint8_t digest[32])
 {
     (void)digest;
-    return false; /* Only ELF linker build IDs are admitted for embedder blob keys. */
+    return false;
 }
 #endif
 

@@ -153,8 +153,7 @@ static WGPURenderPipeline create_vulkan_render_pipeline(native_device *device,
     free(loaded.bytes);
     if (blob.produced) blobs.store(blobs.userdata, blob_key, sizeof(blob_key), blob.produced, blob.produced_size);
     free(blob.produced);
-    if (blob.deferred && !native_blob_publisher_defer(device, blob.deferred, blob_key))
-        native_blob_publish_now(device, blob.deferred, blob_key);
+    if (blob.deferred) native_blob_publisher_submit(device, blob.deferred, blob_key);
     if (!pipeline) {
         native_pipeline_release(NULL, payload);
         error->type = backend != DOE_VK_OK ? native_result_error(failure.status) : native_resource_error(status);

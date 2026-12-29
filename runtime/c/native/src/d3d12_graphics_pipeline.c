@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_draw_guard.h"
 #include "d3d12_texture_desc.h"
+#include "../../backends/d3d12/include/doe_d3d12_cache.h"
 #include <stdlib.h>
+#include <string.h>
 
 #if defined(_WIN32)
 static bool descriptor(const native_device *device,const WGPURenderPipelineDescriptor *source,
@@ -129,6 +131,8 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
     doe_resource_render_pipeline *pipeline=NULL;
     doe_resource_pipeline_layout *layout=(doe_resource_pipeline_layout *)source->layout;
     bool automatic=!layout;
+    doe_dx_pipeline_blob dx_blob={0};
+    uint8_t build[32]={0};
     if (failure.status==NATIVE_OK) {
         payload->device=device;
         payload->vertex_count=resource.vertex_count;
@@ -163,6 +167,15 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
             desc.draw_offsets=(payload->d3d12_graphics->stages[0].entry_flags & DOE_COMPILER_HLSL_ENTRY_DRAW_OFFSETS)!=0;
             const doe_outside outside=native_outside(device);
             desc.outside=&outside;
+            if (device->pipeline_blobs.load) {
+                memcpy(build,device->build_identity,sizeof(build));
+                dx_blob.userdata=device->pipeline_blobs.userdata;
+                dx_blob.load=device->pipeline_blobs.load;
+                dx_blob.build_identity=build;
+                dx_blob.source_keys[0]=stages[0].source_key;
+                dx_blob.source_keys[1]=count==2 ? stages[1].source_key : NULL;
+                desc.blob=&dx_blob;
+            }
             doe_dx_error detail={0};
             doe_dx_status created=failure.status==NATIVE_OK ?
                 doe_dx_pipeline_create_render(device->backend.value.d3d12.context,&desc,&payload->handle.d3d12,&detail) : DOE_DX_UNSUPPORTED;
@@ -177,6 +190,7 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
         if (automatic) doe_resource_pipeline_layout_release(layout);
         native_unlock(device);
     }
+    if (dx_blob.deferred) native_blob_publisher_submit(device,dx_blob.deferred,dx_blob.deferred_key);
     for (size_t i=0;i<2;++i) native_d3d12_compiler_release(compiled[i]);
     if (!pipeline) {
         if (payload) {

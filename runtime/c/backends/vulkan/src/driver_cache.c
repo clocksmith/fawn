@@ -217,6 +217,9 @@ doe_vk_status doe_vk_pipeline_blob_serialize(doe_vk_context *context, uint64_t d
     context->vk.vkDestroyPipelineCache(context->device,(VkPipelineCache)deferred,NULL);
     return status;
 }
+void doe_vk_pipeline_blob_discard(doe_vk_context *context, uint64_t deferred) {
+    if (context && deferred) context->vk.vkDestroyPipelineCache(context->device,(VkPipelineCache)deferred,NULL);
+}
 void doe_vk_pipeline_blob_counted(doe_vk_context *context, bool serialized) {
     if (!context) return;
     if (serialized) ++context->driver_cache_stats.serializations;

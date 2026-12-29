@@ -225,6 +225,14 @@ def main() -> int:
     invoke(strict + [str(loader_test), '/Fo' + str(out / 'loader_win32.obj'),
                      '/Fe' + str(executable), '/link', *map(str, loader_objects), 'kernel32.lib'], out)
     invoke([str(executable)], out)
+    # Pure host CPU lifetime control for deferred/inline pipeline blob publication.
+    blob_lifetime_source = ROOT / 'tests/pipeline_blob_lifetime.c'
+    blob_publisher_object = objects[sources.index(ROOT / 'src/pipeline_blob_publisher.c')]
+    blob_lifetime_exe = out / 'pipeline_blob_lifetime.exe'
+    invoke(strict + ['/I' + str(ROOT / 'src'), str(blob_lifetime_source),
+                     '/Fo' + str(out / 'pipeline_blob_lifetime.obj'),
+                     '/Fe' + str(blob_lifetime_exe), '/link', str(blob_publisher_object), 'kernel32.lib'], out)
+    invoke([str(blob_lifetime_exe)], out)
     # Build only: real HWND/device execution is an explicit developer action.
     window_source = ROOT / 'tests/windows_surface.c'
     window_host = C_ROOT / 'runtime-cli/src/surface_windows.c'
@@ -270,7 +278,7 @@ def main() -> int:
         headers.extend(sorted(owner.joinpath('include').glob('*.inc')))
         headers.extend(sorted(owner.joinpath('src').glob('*.h')))
     inputs = [*sources, *headers, ROOT / 'sources.mk', ROOT / 'EXPORTED_SYMBOLS.txt',
-              ROOT / 'EXTENSION_SYMBOLS.txt', ROOT / 'LEGACY_SYMBOLS.txt', ROOT / 'SHARED_MEMORY_SYMBOLS.txt', Path(__file__).resolve(), schema, loader_test,
+              ROOT / 'EXTENSION_SYMBOLS.txt', ROOT / 'LEGACY_SYMBOLS.txt', ROOT / 'SHARED_MEMORY_SYMBOLS.txt', Path(__file__).resolve(), schema, loader_test, blob_lifetime_source,
               shader_adapter, fxc_source, window_source, window_host, shared_source, upload_source, async_source, ROOT / 'tests/d3d12_async.c', ROOT / 'tests/surface_consumer.h',
               ROOT / 'tests/consumer.h', ROOT / 'tests/adapter_class.h',
               C_ROOT / 'runtime-cli/src/surface_platform.h', fxc_helper,

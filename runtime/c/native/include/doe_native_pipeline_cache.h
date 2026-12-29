@@ -56,13 +56,14 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeDevicePipelineCacheInfo(void *device,
  * device, driver, version and digest are checked, and the driver validates its
  * own contents, so a wrong or corrupt value is a miss, never another pipeline.
  * Keys bind the WGSL source, entry point and constants, the loaded compiler and
- * runtime build IDs, the exact SPIR-V and the adapter/driver identity.
- * Configure once per Vulkan device; it is exclusive with the directory cache
- * and independent of doeNativeDeviceDisablePersistentCache, which governs only
- * Doe-owned files. Info counters: load_attempts = lookups, load_successes =
+ * runtime build IDs, the exact backend shader/pipeline state and the
+ * adapter/driver identity.
+ * Configure once per Vulkan or D3D12 device; it is exclusive with the directory
+ * cache and independent of doeNativeDeviceDisablePersistentCache, which governs
+ * only Doe-owned files. Info counters: load_attempts = lookups, load_successes =
  * driver-accepted loads, serializations = values handed to store (counted
- * when the worker finishes, so they may trail creation). Other
- * backends, or a runtime without ELF build IDs, return UNSUPPORTED. */
+ * when the worker finishes, so they may trail creation). Other backends, or a
+ * runtime without loaded binary build identity, return UNSUPPORTED. */
 typedef void (*DoeNativePipelineBlobReceive)(void *receiver, const void *value, size_t size);
 typedef struct DoeNativePipelineBlobStore {
     void *userdata;

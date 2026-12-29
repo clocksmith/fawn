@@ -86,7 +86,8 @@ void native_d3d12_compiler_release(doe_dx_shader *shader);
 /* Device open retains the FXC module compute HLSL profile 501 selects, as Dawn loads
  * its compiler with the device; each compile still selects its own module. */
 native_failure native_d3d12_retain_compute_compiler(native_backend *backend);
+struct doe_dx_pipeline_blob;
 native_failure native_d3d12_pipeline_create(native_pipeline *pipeline, const native_stage *stage,
-    const doe_dx_shader *shader);
+    const doe_dx_shader *shader, struct doe_dx_pipeline_blob *blob);
 void native_d3d12_pipeline_close(native_pipeline *pipeline);
 #endif

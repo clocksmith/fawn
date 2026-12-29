@@ -38,6 +38,7 @@ typedef struct doe_dx_sampler_desc {
     uint32_t max_anisotropy; /* Exactly 1..16; >1 requires all filters linear. */
     doe_dx_sampler_compare compare;
 } doe_dx_sampler_desc;
+struct doe_dx_pipeline_blob;
 typedef struct doe_dx_dynamic_pipeline_desc {
     doe_dx_resource_pipeline_desc resources;
     /* NULL preserves legacy exact-format rows. Otherwise texture_count rows. */
@@ -50,6 +51,7 @@ typedef struct doe_dx_dynamic_pipeline_desc {
     const uint32_t *logical_size_indices; /* One canonical index per buffer; storage rows consume it. */
     bool workgroup_counts; /* The shader reads the three counts of its dispatch at b0 space7. */
     const doe_outside *outside; /* For CreateComputePipelineState. */
+    struct doe_dx_pipeline_blob *blob; /* Optional embedder CachedPSO blob store. */
 } doe_dx_dynamic_pipeline_desc;
 typedef struct doe_dx_dynamic_resources {
     const doe_dx_texture_view_desc *texture_views; /* NULL: legacy whole2D rows. */

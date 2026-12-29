@@ -10,6 +10,7 @@
 #include <d3dcommon.h>
 #include <d3d11on12.h>
 #include "native.h"
+#include "../include/doe_d3d12_cache.h"
 #include "../include/doe_d3d12_shared.h"
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,9 @@ struct doe_dx_descriptor_ring;
 #define DOE_DX_IDLE_COMMAND_PAIRS 4u
 struct doe_dx_native_context {
     struct doe_dx_pipeline_cache *cache;
+    bool pipeline_blobs;
+    uint8_t blob_identity[32];
+    doe_dx_pipeline_cache_stats blob_stats;
     uint64_t cache_driver_version;
     bool cache_driver_known;
     ID3D12Device *device;

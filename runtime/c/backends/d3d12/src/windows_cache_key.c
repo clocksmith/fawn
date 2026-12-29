@@ -37,11 +37,16 @@ static void key_shader(cache_key *key,D3D12_SHADER_BYTECODE shader)
     uint8_t digest[32]; doe_common_sha256(shader.pShaderBytecode,shader.BytecodeLength,digest);
     key_bytes(key,digest,sizeof(digest));
 }
-static bool key_finish(cache_key *key,WCHAR name[65])
+static bool key_finish_digest(cache_key *key,uint8_t digest[32])
 {
     if (!key->valid) return false;
-    uint8_t digest[32]; char hex[65];
-    doe_common_sha256(key->bytes,key->count,digest); doe_common_sha256_hex(digest,hex);
+    doe_common_sha256(key->bytes,key->count,digest);
+    return true;
+}
+static bool digest_to_wide(const uint8_t digest[32],WCHAR name[65])
+{
+    char hex[65];
+    doe_common_sha256_hex(digest,hex);
     for (unsigned i=0;i<65;++i) name[i]=(WCHAR)(unsigned char)hex[i];
     return true;
 }
@@ -49,22 +54,28 @@ void doe_dx_cache_root_key(const void *bytes,size_t size,uint8_t digest[32])
 {
     doe_common_sha256(bytes,size,digest);
 }
-bool doe_dx_cache_compute_key(const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
-    const uint8_t root[32],WCHAR name[65])
+bool doe_dx_cache_compute_digest(const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
+    const uint8_t root[32],uint8_t digest[32])
 {
     cache_key key={.valid=true}; key_u64(&key,1); key_u64(&key,1);
     key_bytes(&key,root,32); key_shader(&key,desc->CS);
     key_u64(&key,desc->NodeMask); key_u64(&key,desc->Flags);
     if (desc->CachedPSO.CachedBlobSizeInBytes) return false;
-    return key_finish(&key,name);
+    return key_finish_digest(&key,digest);
+}
+bool doe_dx_cache_compute_key(const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
+    const uint8_t root[32],WCHAR name[65])
+{
+    uint8_t digest[32];
+    return doe_dx_cache_compute_digest(desc,root,digest) && digest_to_wide(digest,name);
 }
 static void key_stencil(cache_key *key,D3D12_DEPTH_STENCILOP_DESC stencil)
 {
     key_u64(key,stencil.StencilFailOp); key_u64(key,stencil.StencilDepthFailOp);
     key_u64(key,stencil.StencilPassOp); key_u64(key,stencil.StencilFunc);
 }
-bool doe_dx_cache_graphics_key(const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d,
-    const uint8_t root[32],WCHAR name[65])
+bool doe_dx_cache_graphics_digest(const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d,
+    const uint8_t root[32],uint8_t digest[32])
 {
     cache_key key={.valid=true}; key_u64(&key,1); key_u64(&key,2); key_bytes(&key,root,32);
     key_shader(&key,d->VS); key_shader(&key,d->PS); key_shader(&key,d->DS);
@@ -111,6 +122,12 @@ bool doe_dx_cache_graphics_key(const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d,
     key_u64(&key,d->DSVFormat); key_u64(&key,d->SampleDesc.Count); key_u64(&key,d->SampleDesc.Quality);
     key_u64(&key,d->NodeMask); key_u64(&key,d->Flags);
     if (d->CachedPSO.CachedBlobSizeInBytes) return false;
-    return key_finish(&key,name);
+    return key_finish_digest(&key,digest);
+}
+bool doe_dx_cache_graphics_key(const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d,
+    const uint8_t root[32],WCHAR name[65])
+{
+    uint8_t digest[32];
+    return doe_dx_cache_graphics_digest(d,root,digest) && digest_to_wide(digest,name);
 }
 #endif

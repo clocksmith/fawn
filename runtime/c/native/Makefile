@@ -110,6 +110,13 @@ $(BUILD)/runtime-receipt: tests/runtime_receipt.c src/runtime_receipt.c src/runt
 check-runtime-receipt: $(BUILD)/runtime-receipt
 	@directory=$$(mktemp -d); trap 'rm -f "$$directory"/*.jsonl; rmdir "$$directory"' 0; $(BUILD)/runtime-receipt "$$directory"
 check check-portable: check-runtime-receipt
+# Deferred blob publisher lifetime controls: no adapter or GPU, runs on every host.
+$(BUILD)/pipeline-blob-lifetime: tests/pipeline_blob_lifetime.c src/pipeline_blob_publisher.c src/pipeline_blob_publisher.h src/internal.h include/doe_native_pipeline_cache.h ../backends/vulkan/include/doe_vk_cache.h ../backends/d3d12/include/doe_d3d12_cache.h ../platform/include/doe_platform.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc tests/pipeline_blob_lifetime.c src/pipeline_blob_publisher.c -o $@
+.PHONY: check-pipeline-blob-lifetime
+check-pipeline-blob-lifetime: $(BUILD)/pipeline-blob-lifetime
+	$(BUILD)/pipeline-blob-lifetime
+check check-portable: check-pipeline-blob-lifetime
 .PHONY: native-library-name
 native-library-name:
 	@printf '%s\n' '$(notdir $(NATIVE_LIBRARY))'

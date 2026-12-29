@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_graphics_internal.h"
+#include "../../backends/d3d12/include/doe_d3d12_cache.h"
 #include <stdlib.h>
 #include <string.h>
 
 native_failure native_d3d12_pipeline_create(native_pipeline *pipeline, const native_stage *stage,
-    const doe_dx_shader *shader)
+    const doe_dx_shader *shader, doe_dx_pipeline_blob *blob)
 {
 #if defined(_WIN32)
     native_d3d12_compute *map = calloc(1, sizeof(*map));
@@ -27,7 +28,7 @@ native_failure native_d3d12_pipeline_create(native_pipeline *pipeline, const nat
         .texture_contracts=layout.contracts,.samplers=layout.samplers,.sampler_count=map->sampler_count,
         .immediate_bytes=pipeline->immediate_bytes,.immediate_required_bytes=pipeline->immediate_required_bytes,
         .logical_size_count=map->logical_size_count,.logical_size_indices=map->logical_size_indices,
-        .workgroup_counts=map->workgroup_counts,.outside=&outside};
+        .workgroup_counts=map->workgroup_counts,.outside=&outside,.blob=blob};
     doe_dx_error error = {0};
     doe_dx_status status = doe_dx_pipeline_create_dynamic(pipeline->device->backend.value.d3d12.context,
         &descriptor, &pipeline->handle.d3d12, &error);
@@ -39,6 +40,7 @@ native_failure native_d3d12_pipeline_create(native_pipeline *pipeline, const nat
     (void)pipeline;
     (void)stage;
     (void)shader;
+    (void)blob;
     return native_failure_status(NATIVE_UNAVAILABLE);
 #endif
 }

@@ -124,6 +124,10 @@ static doe_dx_status cache_read(struct doe_dx_pipeline_cache *cache,void **bytes
 doe_dx_status doe_dx_native_cache_configure(doe_dx_native_context *context,const doe_dx_caps *caps,
     const char *directory,size_t length,doe_dx_error *error)
 {
+    if (context->pipeline_blobs) {
+        if (directory) return doe_dx_fail(DOE_DX_INVALID_STATE,0,"cache.directory_with_caller_blobs",error);
+        return doe_dx_fail(DOE_DX_OK,0,"cache.disabled",error);
+    }
     if (!directory) { doe_dx_cache_close(context); return doe_dx_fail(DOE_DX_OK,0,"cache.disabled",error); }
     if (!context->cache_driver_known) return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"cache.driver_identity",error);
     D3D12_FEATURE_DATA_SHADER_CACHE support={0};
@@ -209,7 +213,8 @@ doe_dx_status doe_dx_native_cache_flush(doe_dx_native_context *context,doe_dx_er
 }
 void doe_dx_native_cache_stats(const doe_dx_native_context *context,doe_dx_pipeline_cache_stats *out)
 {
-    *out=context->cache ? context->cache->stats : (doe_dx_pipeline_cache_stats){0};
+    if (context->pipeline_blobs) *out=context->blob_stats;
+    else *out=context->cache ? context->cache->stats : (doe_dx_pipeline_cache_stats){0};
 }
 static doe_dx_status cache_store(struct doe_dx_pipeline_cache *cache,const WCHAR *name,
     ID3D12PipelineState *pipeline,doe_dx_error *error)
@@ -227,9 +232,12 @@ static doe_dx_status cache_store(struct doe_dx_pipeline_cache *cache,const WCHAR
     }
     tick(&cache->stats.additions); cache->stats.dirty=true; return DOE_DX_OK;
 }
-doe_dx_status doe_dx_cached_compute(doe_dx_native_context *context,const doe_outside *outside,const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
+doe_dx_status doe_dx_cached_compute(doe_dx_native_context *context,const doe_outside *outside,
+    doe_dx_pipeline_blob *blob,const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
     const uint8_t root[32],ID3D12PipelineState **out,doe_dx_error *error)
 {
+    if (context->pipeline_blobs && blob && blob->load && outside)
+        return doe_dx_blob_compute(context,outside,blob,desc,root,out,error);
     ID3D12PipelineState *pipeline=NULL; struct doe_dx_pipeline_cache *cache=context->cache;
     WCHAR name[65]; HRESULT hr=E_INVALIDARG;
     if (cache) {
@@ -251,9 +259,12 @@ doe_dx_status doe_dx_cached_compute(doe_dx_native_context *context,const doe_out
     if (status!=DOE_DX_OK) { ID3D12PipelineState_Release(pipeline); return status; }
     *out=pipeline; return DOE_DX_OK;
 }
-doe_dx_status doe_dx_cached_graphics(doe_dx_native_context *context,const doe_outside *outside,const D3D12_GRAPHICS_PIPELINE_STATE_DESC *desc,
+doe_dx_status doe_dx_cached_graphics(doe_dx_native_context *context,const doe_outside *outside,
+    doe_dx_pipeline_blob *blob,const D3D12_GRAPHICS_PIPELINE_STATE_DESC *desc,
     const uint8_t root[32],ID3D12PipelineState **out,doe_dx_error *error)
 {
+    if (context->pipeline_blobs && blob && blob->load && outside)
+        return doe_dx_blob_graphics(context,outside,blob,desc,root,out,error);
     ID3D12PipelineState *pipeline=NULL; struct doe_dx_pipeline_cache *cache=context->cache;
     WCHAR name[65]; HRESULT hr=E_INVALIDARG;
     if (cache) {

@@ -48,6 +48,7 @@ typedef struct doe_vk_pipeline_blob {
  * context counters (record the outcome with _counted under the caller's lock).
  * The device must outlive the call. */
 doe_vk_status doe_vk_pipeline_blob_serialize(doe_vk_context *, uint64_t deferred, uint8_t **out, size_t *out_size);
+void doe_vk_pipeline_blob_discard(doe_vk_context *, uint64_t deferred);
 void doe_vk_pipeline_blob_counted(doe_vk_context *, bool serialized);
 #ifdef __cplusplus
 }

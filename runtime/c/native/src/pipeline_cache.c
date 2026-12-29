@@ -123,16 +123,20 @@ uint32_t doeNativeDeviceConfigurePipelineBlobStore(void *handle, uint32_t versio
         return blob_reject(out, DOE_NATIVE_PIPELINE_CACHE_INVALID_ARGUMENT, "invalid pipeline blob store arguments");
     uint8_t build[32];
     if (!native_build_identity(build)) /* Image enumeration runs outside device locks. */
-        return blob_reject(out, DOE_NATIVE_PIPELINE_CACHE_UNSUPPORTED, "pipeline blob store requires loaded ELF build IDs");
+        return blob_reject(out, DOE_NATIVE_PIPELINE_CACHE_UNSUPPORTED, "pipeline blob store requires loaded binary build identity");
     DoeNativePipelineCacheInfo result = {0};
     native_failure failure = native_failure_status(NATIVE_OK);
     const char *rejection = NULL;
     native_device_retain(device);
     native_lock(device);
     if (!native_device_alive(device)) failure = native_failure_status(NATIVE_INVALID_STATE);
-    else if (device->backend.kind != WGPUBackendType_Vulkan) failure = native_failure_status(NATIVE_UNSUPPORTED);
+    else if (device->backend.kind != WGPUBackendType_Vulkan
+#if defined(_WIN32)
+        && device->backend.kind != WGPUBackendType_D3D12
+#endif
+    ) failure = native_failure_status(NATIVE_UNSUPPORTED);
     else if (device->pipeline_blobs.load) rejection = "pipeline blob store is already configured";
-    else {
+    else if (device->backend.kind == WGPUBackendType_Vulkan) {
         doe_vk_context *context = device->backend.value.vulkan.context;
         doe_vk_error error = {0};
         doe_vk_pipeline_cache_stats stats = {0};
@@ -144,6 +148,20 @@ uint32_t doeNativeDeviceConfigurePipelineBlobStore(void *handle, uint32_t versio
         (void)doe_vk_context_pipeline_cache_stats(context, &stats);
         COPY_CACHE_STATS(result, stats);
     }
+#if defined(_WIN32)
+    else if (device->backend.kind == WGPUBackendType_D3D12) {
+        doe_dx_context *context = device->backend.value.d3d12.context;
+        doe_dx_error error = {0};
+        doe_dx_pipeline_cache_stats stats = {0};
+        failure = native_failure_d3d12(doe_dx_context_pipeline_blobs(context, &error), &error);
+        if (failure.status == NATIVE_OK) {
+            device->pipeline_blobs = *store;
+            memcpy(device->build_identity, build, sizeof(build));
+        }
+        (void)doe_dx_context_pipeline_cache_stats(context, &stats);
+        COPY_CACHE_STATS(result, stats);
+    }
+#endif
     native_unlock(device);
     native_device_release(device);
     if (rejection) return blob_reject(out, DOE_NATIVE_PIPELINE_CACHE_ERROR, rejection);
