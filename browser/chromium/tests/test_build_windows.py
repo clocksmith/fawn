@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -116,6 +117,66 @@ class WindowsBuilderTests(unittest.TestCase):
         fake.write_bytes(b'PNG')
         with self.assertRaisesRegex(ValueError, 'not a Windows icon'):
             build.install_fawn_icon(self.src, fake)
+
+    def _install_upstream_webgpu_header(self) -> Path:
+        policy = build.REPO / 'config/webgpu-abi-source.json'
+        source = json.loads(policy.read_text(encoding='utf-8'))['source']
+        target = self.src / build.DAWN_UPSTREAM_WEBGPU_HEADER
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((build.REPO / source['path']).read_bytes())
+        return target
+
+    def test_stage_doe_headers_check_and_stage_idempotent(self) -> None:
+        self._install_upstream_webgpu_header()
+        staging = self.src / build.DAWN_DOE_STAGING_DIR
+        checked = build.stage_doe_headers(self.src, check_only=True)
+        self.assertEqual(len(checked), len(build.DOE_HEADER_FILES) + 1)
+        self.assertFalse(staging.exists())
+        staged = build.stage_doe_headers(self.src, check_only=False)
+        self.assertEqual(staged, checked)
+        for name in (*build.DOE_HEADER_FILES, build.DOE_MANIFEST_HEADER):
+            self.assertTrue((staging / name).is_file())
+        manifest_text = (staging / build.DOE_MANIFEST_HEADER).read_text(encoding='utf-8')
+        self.assertIn('DOE_WEBGPU_ABI_MANIFEST', manifest_text)
+        mtime_before = (staging / build.DOE_MANIFEST_HEADER).stat().st_mtime_ns
+        restaged = build.stage_doe_headers(self.src, check_only=False)
+        self.assertEqual(restaged, staged)
+        self.assertEqual((staging / build.DOE_MANIFEST_HEADER).stat().st_mtime_ns, mtime_before)
+
+    def test_stage_doe_headers_refuses_divergent_existing_header(self) -> None:
+        self._install_upstream_webgpu_header()
+        build.stage_doe_headers(self.src, check_only=False)
+        target = self.src / build.DAWN_DOE_STAGING_DIR / build.DOE_HEADER_FILES[0]
+        target.write_text('/* stale */\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'staged Doe header differs from this checkout'):
+            build.stage_doe_headers(self.src, check_only=True)
+        with self.assertRaisesRegex(ValueError, 'staged Doe header differs from this checkout'):
+            build.stage_doe_headers(self.src, check_only=False)
+        self.assertEqual(target.read_text(encoding='utf-8'), '/* stale */\n')
+
+    def test_stage_doe_headers_refuses_missing_or_newer_upstream_header(self) -> None:
+        with self.assertRaisesRegex(ValueError, 'missing Dawn upstream webgpu.h'):
+            build.stage_doe_headers(self.src, check_only=True)
+        header = self._install_upstream_webgpu_header()
+        header.write_text(
+            header.read_text(encoding='utf-8')
+            + '\ntypedef struct WGPUFutureUpstreamOnlyStruct {\n    uint32_t value;\n}'
+            + ' WGPUFutureUpstreamOnlyStruct WGPU_STRUCTURE_ATTRIBUTE;\n',
+            encoding='utf-8',
+        )
+        with self.assertRaises(subprocess.CalledProcessError):
+            build.stage_doe_headers(self.src, check_only=True)
+        self.assertFalse((self.src / build.DAWN_DOE_STAGING_DIR).exists())
+
+    def test_stage_doe_headers_refuses_non_directory_staging_path(self) -> None:
+        self._install_upstream_webgpu_header()
+        staging = self.src / build.DAWN_DOE_STAGING_DIR
+        staging.parent.mkdir(parents=True, exist_ok=True)
+        staging.write_text('not a dir\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'staged Doe header directory is invalid'):
+            build.stage_doe_headers(self.src, check_only=True)
+        with self.assertRaisesRegex(ValueError, 'staged Doe header directory is invalid'):
+            build.stage_doe_headers(self.src, check_only=False)
 
     def test_cmd_metacharacters_rejected(self) -> None:
         for bad in ('a&b', '%PATH%', '!bad!', 'a|b', 'a^b', 'a\nb', 'a"b'):

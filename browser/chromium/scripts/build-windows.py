@@ -17,11 +17,21 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 LANE = Path(__file__).resolve().parents[1]
 REPO = LANE.parents[1]
 # The provider loads DXC and FXC only from its own directory (runtime/c/native/src/d3d12_shader.c).
 RUNTIME_FILES = ('webgpu_doe_c.dll', 'doe_compiler.dll', 'dxcompiler.dll', 'dxil.dll', 'd3dcompiler_47.dll')
+DOE_HEADER_FILES = (
+    'doe_native_extension.h',
+    'doe_native_pipeline_cache.h',
+    'doe_native_webgpu_abi.h',
+    'doe_native_webgpu_abi_measure.h',
+)
+DOE_MANIFEST_HEADER = 'doe_native_webgpu_abi_manifest.h'
+DAWN_UPSTREAM_WEBGPU_HEADER = Path('third_party/dawn/third_party/webgpu-headers/src/webgpu.h')
+DAWN_DOE_STAGING_DIR = Path('third_party/dawn/src/dawn/native/webgpu/doe')
 FAWN_ICON = LANE / 'assets/logo/compiled/windows/fawn-icon-main.ico'
 # chrome/app/chrome_exe.rc selects this IDR_MAINFRAME icon for unbranded builds.
 CHROMIUM_ICON = Path('chrome/app/theme/chromium/win/chromium.ico')
@@ -65,6 +75,47 @@ def patch_plan(src: Path, lane: Path = LANE, pins: tuple[str, str] | None = None
         subprocess.run(command + ['--check', str(patch)], check=True)
         pending.append((root, patch))
     return pending
+
+
+def stage_doe_headers(src: Path, repo: Path = REPO, check_only: bool = False) -> list[dict[str, str]]:
+    """Validate and stage Doe's ABI manifest and extension headers into Dawn, matching apply-runtime-patches.sh."""
+    dawn_header = src / DAWN_UPSTREAM_WEBGPU_HEADER
+    if not dawn_header.is_file():
+        raise ValueError(f'missing Dawn upstream webgpu.h: {dawn_header}')
+    native = repo / 'runtime/c/native'
+    generator = native / 'tools/gen_webgpu_abi_manifest.py'
+    if not generator.is_file():
+        raise ValueError(f'missing WebGPU ABI manifest generator: {generator}')
+    sources = [native / 'include' / name for name in DOE_HEADER_FILES]
+    for file in sources:
+        if not file.is_file():
+            raise ValueError(f'missing Doe native header: {file}')
+    subprocess.run([sys.executable, str(generator), '--require-not-behind', str(dawn_header)], check=True)
+    staging = src / DAWN_DOE_STAGING_DIR
+    if staging.is_symlink() or (staging.exists() and not staging.is_dir()):
+        raise ValueError(f'staged Doe header directory is invalid: {staging}')
+    names = (*DOE_HEADER_FILES, DOE_MANIFEST_HEADER)
+    with tempfile.TemporaryDirectory(prefix='fawn-doe-headers-') as tmp:
+        staged = Path(tmp)
+        subprocess.run([sys.executable, str(generator), '--host-header', str(dawn_header),
+                        '--output', str(staged / DOE_MANIFEST_HEADER)], check=True)
+        for file in sources:
+            shutil.copy2(file, staged / file.name)
+        for name in names:
+            target = staging / name
+            if target.is_symlink() or (target.exists() and (not target.is_file()
+                                                            or target.read_bytes() != (staged / name).read_bytes())):
+                raise ValueError(f'staged Doe header differs from this checkout; remove it to restage: {target}')
+        if check_only:
+            return [{'path': str(staging / name), 'sha256': digest(staged / name)} for name in names]
+        staging.mkdir(parents=True, exist_ok=True)
+        records = []
+        for name in names:
+            target = staging / name
+            if not target.exists():
+                shutil.copy2(staged / name, target)
+            records.append({'path': str(target), 'sha256': digest(target)})
+        return records
 
 
 def install_fawn_icon(src: Path, icon: Path = FAWN_ICON) -> dict[str, str]:
@@ -195,8 +246,10 @@ def main() -> int:
     if '..' in Path(args.out).parts or src / 'out' not in out.parents or args.jobs < 1:
         parser.error('out must be beneath Chromium src/out and jobs must be positive')
     pending = patch_plan(src)
+    doe_headers_checked = stage_doe_headers(src, check_only=True)
     if args.check:
-        print(json.dumps({'pins': source_pins(), 'patchesPending': len(pending)}))
+        print(json.dumps({'pins': source_pins(), 'patchesPending': len(pending),
+                          'doeHeadersChecked': len(doe_headers_checked)}))
         return 0
     long_paths = require_long_paths()
     native = args.native_out.resolve()
@@ -230,6 +283,7 @@ def main() -> int:
     try:
         for root, patch in pending:
             run(['git', '-c', 'core.autocrlf=false', '-C', str(root), 'apply', str(patch)])
+        receipt['doeHeaders'] = stage_doe_headers(src, check_only=False)
         receipt['fawnIcon'] = install_fawn_icon(src)
         receipt['sourcePatched'] = source_diffs(src, out, 'patched')
         if not (args.depot_tools / 'python3_bin_reldir.txt').is_file():
@@ -266,6 +320,12 @@ def main() -> int:
         receipt['sourceAfter'] = source_diffs(src, out, 'after')
         if [x['sha256'] for x in receipt['sourceAfter']] != [x['sha256'] for x in receipt['sourcePatched']]:
             raise ValueError('tracked Chromium or Dawn source changed during build')
+        if stage_doe_headers(src, check_only=True) != receipt['doeHeaders']:
+            raise ValueError('staged Doe header changed during build')
+        for record in receipt['doeHeaders']:
+            target = Path(record['path'])
+            if target.is_symlink() or not target.is_file() or digest(target) != record['sha256']:
+                raise ValueError(f'staged Doe header missing or modified during build: {target}')
         receipt['completed'] = True
         return 0
     except Exception as error:
