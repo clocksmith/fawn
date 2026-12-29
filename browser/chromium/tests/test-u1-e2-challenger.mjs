@@ -555,10 +555,12 @@ test('evaluateE2Campaign falsifies any single omitted measured field across prov
     ['missing_alpha_vizGpuFramesFused', (f) => { delete f.doe_alpha_fusion.fusionProof.vizGpuFramesFused; }],
     ['inflated_alpha_framesFused', (f) => { f.doe_alpha_fusion.fusionProof.vizGpuFramesFused = 10; }],
     ['alpha_unexpected_d3dInteropCacheHits', (f) => { f.doe_alpha_fusion.fusionProof.d3dInteropCacheHits = 1; }],
+    ['alpha_unexpected_vizOverlayFramesFused', (f) => { f.doe_alpha_fusion.fusionProof.vizOverlayFramesFused = 1; }],
     ['missing_full_rendererFramesFused', (f) => { delete f.doe_full_fusion.fusionProof.rendererFramesFused; }],
     ['missing_full_vizGpuFramesFused', (f) => { delete f.doe_full_fusion.fusionProof.vizGpuFramesFused; }],
     ['inflated_full_framesFused', (f) => { f.doe_full_fusion.fusionProof.vizGpuFramesFused = 10; }],
     ['full_nonpositive_d3dInteropCacheHits', (f) => { f.doe_full_fusion.fusionProof.d3dInteropCacheHits = 0; }],
+    ['full_nonpositive_vizOverlayFramesFused', (f) => { f.doe_full_fusion.fusionProof.vizOverlayFramesFused = 0; }],
     ['unsafe_integer_framesFused', (f) => { f.doe_full_fusion.fusionProof.framesFused = 9007199254740992; }],
     ['fused_nonzero_malformedProofLines', (f) => { f.doe_full_fusion.fusionProof.malformedProofLines = 1; }],
     ['fused_nonzero_duplicateProofFields', (f) => { f.doe_full_fusion.fusionProof.duplicateProofFields = 1; }],
@@ -710,4 +712,128 @@ test('parseFusionProofFromLogs and evaluateE2Campaign enforce d3d_interop proof 
   const dirtyEv = evaluateE2Campaign(unfusedDirty, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
   assert.equal(dirtyEv.promotionStatus, 'falsified');
   assert(dirtyEv.blockers.includes('contradictory_fusion_proof_on_unfused_arm:doe_unfused'));
+});
+
+test('parseFusionProofFromLogs and evaluateE2Campaign enforce viz_overlay / dcomp-v1 proof semantics', () => {
+  // 1. 100% DComp overlay promoted run (viz_gpu=0, d3d_interop=0, viz_overlay>0) -> PASS & PROMOTE.
+  const overlayOnlyLog = [
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-dcomp-v1 frames_fused=1',
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-dcomp-v1 frames_fused=16',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=1 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+  ].join('\n');
+  const overlayOnly = parseFusionProofFromLogs(overlayOnlyLog, { expectedArm: 'doe_full_fusion' });
+  assert.equal(overlayOnly.verified, true);
+  assert.equal(overlayOnly.designId, 'e2-full-fusion-dcomp-v1');
+  assert.equal(overlayOnly.framesFused, 17);
+  assert.equal(overlayOnly.rendererFramesFused, 17);
+  assert.equal(overlayOnly.vizOverlayFramesFused, 17);
+  assert.equal(overlayOnly.vizGpuFramesFused, undefined);
+  assert.equal(overlayOnly.d3dInteropCacheHits, undefined);
+
+  const promoOverlayReceipts = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  promoOverlayReceipts.doe_full_fusion.fusionProof = { ...overlayOnly };
+  promoOverlayReceipts.dawn_full_fusion.fusionProof = { ...overlayOnly };
+  const promoOverlayEv = evaluateE2Campaign(promoOverlayReceipts, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+  assert.equal(promoOverlayEv.promotionStatus, 'promoted');
+
+  // 2. Mixed overlay + Graphite fallback run (viz_overlay + viz_gpu + d3d_interop) -> sums display GPU stages.
+  const mixedLog = [
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-dcomp-v1 frames_fused=30',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=20 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=8 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=8 skia_staging_fallback=0',
+  ].join('\n');
+  const mixed = parseFusionProofFromLogs(mixedLog, { expectedArm: 'doe_full_fusion' });
+  assert.equal(mixed.verified, true);
+  assert.equal(mixed.framesFused, 28);
+  assert.equal(mixed.rendererFramesFused, 30);
+  assert.equal(mixed.vizOverlayFramesFused, 20);
+  assert.equal(mixed.vizGpuFramesFused, 8);
+  assert.equal(mixed.d3dInteropCacheHits, 8);
+
+  // 3. Fallback-only (Session-0 or occluded) dcomp-v1 run with viz_gpu + d3d_interop (no viz_overlay) -> PASS.
+  const fallbackOnlyLog = [
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-dcomp-v1 frames_fused=20',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=20 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=18 skia_staging_fallback=0',
+  ].join('\n');
+  const fallbackOnly = parseFusionProofFromLogs(fallbackOnlyLog, { expectedArm: 'doe_full_fusion' });
+  assert.equal(fallbackOnly.verified, true);
+  assert.equal(fallbackOnly.framesFused, 20);
+  assert.equal(fallbackOnly.vizGpuFramesFused, 20);
+  assert.equal(fallbackOnly.d3dInteropCacheHits, 18);
+
+  // 4. dcomp-v1 with ONLY renderer_skip + viz_gpu (NEITHER viz_overlay NOR d3d_interop) -> FAIL CLOSED.
+  const noFullFusionWork = parseFusionProofFromLogs([
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-dcomp-v1 frames_fused=20',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=20 skia_staging_fallback=0',
+  ].join('\n'), { expectedArm: 'doe_full_fusion' });
+  assert.equal(noFullFusionWork.verified, false);
+  assert.equal(noFullFusionWork.reason, 'missing_full_fusion_dcomp_or_interop_proof');
+
+  // 5. Failed overlay promotion (skia_staging_fallback=1 on stage=viz_overlay) -> FAIL CLOSED.
+  const failedOverlay = parseFusionProofFromLogs([
+    overlayOnlyLog,
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=skia_staging frames_fused=0 skia_staging_fallback=1',
+  ].join('\n'), { expectedArm: 'doe_full_fusion' });
+  assert.equal(failedOverlay.verified, false);
+  assert(failedOverlay.reason.startsWith('skia_staging_fallback_detected'));
+
+  // 6. viz_overlay forbidden on alpha_only AND forbidden on legacy e2-full-fusion-d3d-cache-v1.
+  const alphaWithOverlay = parseFusionProofFromLogs([
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=16',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+  ].join('\n'), { expectedArm: 'doe_alpha_fusion' });
+  assert.equal(alphaWithOverlay.verified, false);
+  assert.equal(alphaWithOverlay.reason, 'unexpected_viz_overlay_stage_for_alpha_only');
+
+  const legacyWithOverlay = parseFusionProofFromLogs([
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 frames_fused=16',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+  ].join('\n'), { expectedArm: 'doe_full_fusion' });
+  assert.equal(legacyWithOverlay.verified, false);
+  assert.equal(legacyWithOverlay.reason, 'unexpected_viz_overlay_stage_for_d3d_cache_v1');
+
+  // 7. Overflowing vizGpuFramesFused + vizOverlayFramesFused must fail closed in both parser and evaluator.
+  const overflowDisplay = parseFusionProofFromLogs([
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-dcomp-v1 frames_fused=10',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=9007199254740990 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_overlay mode=full_fusion design_id=e2-full-fusion-dcomp-v1 runtime_route=zero_copy frames_fused=10 skia_staging_fallback=0',
+  ].join('\n'), { expectedArm: 'doe_full_fusion' });
+  assert.equal(overflowDisplay.verified, false);
+  assert.equal(overflowDisplay.reason, 'unsafe_or_overflowing_fusion_count:display_gpu');
+
+  // 8. Saved receipt adversarial checks: dcomp-v1 missing both vizOverlay & d3dInterop, legacy d3d-cache-v1 carrying vizOverlay, unfused carrying vizOverlay.
+  const savedMissingBoth = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  savedMissingBoth.doe_full_fusion.fusionProof = {
+    verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'e2-full-fusion-dcomp-v1',
+    runtimeRoute: 'zero_copy', framesFused: 20, rendererFramesFused: 20, vizGpuFramesFused: 20, skiaStagingFallback: 0,
+  };
+  savedMissingBoth.dawn_full_fusion.fusionProof = { ...overlayOnly };
+  assert.equal(evaluateE2Campaign(savedMissingBoth, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) }).promotionStatus, 'falsified');
+
+  const savedLegacyWithOverlay = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  savedLegacyWithOverlay.doe_full_fusion.fusionProof = {
+    verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'e2-full-fusion-d3d-cache-v1',
+    runtimeRoute: 'zero_copy', framesFused: 20, rendererFramesFused: 20, vizGpuFramesFused: 10,
+    vizOverlayFramesFused: 10, d3dInteropCacheHits: 10, skiaStagingFallback: 0,
+  };
+  savedLegacyWithOverlay.dawn_full_fusion.fusionProof = {
+    verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'e2-full-fusion-d3d-cache-v1',
+    runtimeRoute: 'zero_copy', framesFused: 20, rendererFramesFused: 20, vizGpuFramesFused: 20,
+    d3dInteropCacheHits: 20, skiaStagingFallback: 0,
+  };
+  assert.equal(evaluateE2Campaign(savedLegacyWithOverlay, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) }).promotionStatus, 'falsified');
+
+  const savedUnfusedOverlay = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  savedUnfusedOverlay.doe_unfused.fusionProof = {
+    verified: false, framesFused: 0, matchedLines: 0, malformedProofLines: 0,
+    duplicateProofFields: 0, vizOverlayFramesFused: 1, reason: 'no_runtime_fusion_proof_emitted',
+  };
+  const evUnf = evaluateE2Campaign(savedUnfusedOverlay, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+  assert.equal(evUnf.promotionStatus, 'falsified');
+  assert(evUnf.blockers.includes('contradictory_fusion_proof_on_unfused_arm:doe_unfused'));
 });

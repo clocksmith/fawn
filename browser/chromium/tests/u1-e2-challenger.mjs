@@ -213,8 +213,9 @@ export function inspectGpuProcessProviderProof(gpuPid, { expectedLibraryPath = n
   }
 }
 
-const VALID_FUSION_STAGES = new Set(['renderer_skip', 'viz_gpu', 'gpu_mailbox', 'd3d_interop']);
+const VALID_FUSION_STAGES = new Set(['renderer_skip', 'viz_gpu', 'viz_overlay', 'gpu_mailbox', 'd3d_interop']);
 const E2_FULL_FUSION_D3D_CACHE_DESIGN_ID = 'e2-full-fusion-d3d-cache-v1';
+const E2_FULL_FUSION_DCOMP_DESIGN_ID = 'e2-full-fusion-dcomp-v1';
 const VALID_ZERO_COPY_ROUTES = new Set(['zero_copy']);
 const FUSION_PROOF_FIELD_ALIASES = Object.freeze({
   stage: 'stage',
@@ -489,6 +490,7 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
     : (rawStagingFallbackDetected ? 1 : null);
   let rendererFramesFused = null;
   let vizGpuFramesFused = null;
+  let vizOverlayFramesFused = null;
   let d3dInteropCacheHits = null;
 
   if (rawStagingFallbackDetected || anyRecordStagingRoute || hasPositiveFallback) {
@@ -529,21 +531,32 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
     if (requireSplitStages) {
       const rendererRecords = records.filter(r => r.stage === 'renderer_skip');
       const vizGpuRecords = records.filter(r => r.stage === 'viz_gpu');
+      const vizOverlayRecords = records.filter(r => r.stage === 'viz_overlay');
       const d3dInteropRecords = records.filter(r => r.stage === 'd3d_interop');
       const unstagedRecords = records.filter(r => r.stage === null);
       const rendererHasGpuFields = rendererRecords.some(
         r => r.runtimeRoute !== null || r.skiaStagingFallback !== null,
       );
-      const requireD3dInterop =
+      const isD3dCacheDesign =
         modes[0] === 'full_fusion' && designIds[0] === E2_FULL_FUSION_D3D_CACHE_DESIGN_ID;
+      const isDcompDesign =
+        modes[0] === 'full_fusion' && designIds[0] === E2_FULL_FUSION_DCOMP_DESIGN_ID;
       if (modes[0] === 'alpha_only' && d3dInteropRecords.length > 0) {
         reason = 'unexpected_d3d_interop_stage_for_alpha_only';
+      } else if (modes[0] === 'alpha_only' && vizOverlayRecords.length > 0) {
+        reason = 'unexpected_viz_overlay_stage_for_alpha_only';
+      } else if (isD3dCacheDesign && vizOverlayRecords.length > 0) {
+        reason = 'unexpected_viz_overlay_stage_for_d3d_cache_v1';
       } else if (rendererRecords.length === 0) {
         reason = 'missing_renderer_skip_proof';
-      } else if (vizGpuRecords.length === 0) {
+      } else if (modes[0] === 'alpha_only' && vizGpuRecords.length === 0) {
         reason = 'missing_gpu_routing_proof';
-      } else if (requireD3dInterop && d3dInteropRecords.length === 0) {
+      } else if (modes[0] === 'full_fusion' && vizGpuRecords.length === 0 && vizOverlayRecords.length === 0) {
+        reason = 'missing_gpu_routing_proof';
+      } else if (isD3dCacheDesign && d3dInteropRecords.length === 0) {
         reason = 'missing_d3d_interop_cache_proof';
+      } else if (isDcompDesign && d3dInteropRecords.length === 0 && vizOverlayRecords.length === 0) {
+        reason = 'missing_full_fusion_dcomp_or_interop_proof';
       } else if (unstagedRecords.length > 0) {
         reason = 'invalid_fusion_stage:unstaged';
       } else if (rendererHasGpuFields) {
@@ -554,6 +567,10 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
         const vizInvalidFallback = vizGpuRecords.some(r => r.skiaStagingFallback !== 0);
         const vizRoutes = [...new Set(vizGpuRecords.map(r => r.runtimeRoute).filter(Boolean))];
         const vizInvalidRoute = vizGpuRecords.some(r => !VALID_ZERO_COPY_ROUTES.has(r.runtimeRoute));
+        const overlayInvalidFrames = vizOverlayRecords.some(r => !Number.isSafeInteger(r.framesFused) || r.framesFused < 0);
+        const overlayInvalidFallback = vizOverlayRecords.some(r => r.skiaStagingFallback !== 0);
+        const overlayRoutes = [...new Set(vizOverlayRecords.map(r => r.runtimeRoute).filter(Boolean))];
+        const overlayInvalidRoute = vizOverlayRecords.some(r => !VALID_ZERO_COPY_ROUTES.has(r.runtimeRoute));
         const d3dInvalidMeta = d3dInteropRecords.some(
           r => !VALID_ZERO_COPY_ROUTES.has(r.runtimeRoute) || r.skiaStagingFallback !== 0,
         );
@@ -561,18 +578,36 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
           r => !Number.isSafeInteger(r.framesFused) || r.framesFused < 0,
         );
         const rendererSum = rendererInvalid ? null : safeSumNonNegative(rendererRecords.map(r => r.framesFused));
-        const vizSum = vizInvalidFrames ? null : safeSumNonNegative(vizGpuRecords.map(r => r.framesFused));
+        const vizSum = vizGpuRecords.length === 0
+          ? null
+          : (vizInvalidFrames ? null : safeSumNonNegative(vizGpuRecords.map(r => r.framesFused)));
+        const overlaySum = vizOverlayRecords.length === 0
+          ? null
+          : (overlayInvalidFrames ? null : safeSumNonNegative(vizOverlayRecords.map(r => r.framesFused)));
         const d3dSum = d3dInteropRecords.length === 0
           ? null
           : (d3dInvalidFrames ? null : safeSumNonNegative(d3dInteropRecords.map(r => r.framesFused)));
         rendererFramesFused = rendererSum;
-        vizGpuFramesFused = vizSum;
+        if (vizGpuRecords.length > 0) {
+          vizGpuFramesFused = vizSum;
+        }
+        if (vizOverlayRecords.length > 0) {
+          vizOverlayFramesFused = overlaySum;
+        }
         if (d3dInteropRecords.length > 0) {
           d3dInteropCacheHits = d3dSum;
         }
-        if (vizInvalidRoute || vizRoutes.length !== 1) {
-          reason = `invalid_or_fallback_runtime_route:${vizRoutes.join(',') || 'missing'}`;
-        } else if (vizInvalidFallback) {
+        const combinedDisplayRoutes = [...new Set([...vizRoutes, ...overlayRoutes])];
+        const displayGpuSum =
+          (vizGpuRecords.length > 0 && vizSum === null) ||
+          (vizOverlayRecords.length > 0 && overlaySum === null)
+            ? null
+            : safeSumNonNegative([vizSum ?? 0, overlaySum ?? 0]);
+        if ((vizGpuRecords.length > 0 && (vizInvalidRoute || vizRoutes.length !== 1)) ||
+            (vizOverlayRecords.length > 0 && (overlayInvalidRoute || overlayRoutes.length !== 1)) ||
+            combinedDisplayRoutes.length !== 1) {
+          reason = `invalid_or_fallback_runtime_route:${combinedDisplayRoutes.join(',') || 'missing'}`;
+        } else if (vizInvalidFallback || overlayInvalidFallback) {
           reason = 'skia_staging_fallback_detected:missing';
         } else if (d3dInvalidMeta) {
           reason = 'invalid_or_fallback_d3d_interop_proof';
@@ -588,15 +623,23 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
           reason = 'unsafe_or_overflowing_fusion_count:renderer_skip';
         } else if (rendererSum <= 0) {
           reason = `nonpositive_frames_fused:renderer_skip:${rendererSum}`;
-        } else if (vizInvalidFrames) {
+        } else if (vizGpuRecords.length > 0 && vizInvalidFrames) {
           reason = 'nonpositive_frames_fused:viz_gpu:missing';
-        } else if (vizSum === null) {
+        } else if (vizGpuRecords.length > 0 && vizSum === null) {
           reason = 'unsafe_or_overflowing_fusion_count:viz_gpu';
-        } else if (vizSum <= 0) {
+        } else if (vizGpuRecords.length > 0 && vizSum <= 0) {
           reason = `nonpositive_frames_fused:viz_gpu:${vizSum}`;
+        } else if (vizOverlayRecords.length > 0 && overlayInvalidFrames) {
+          reason = 'nonpositive_frames_fused:viz_overlay:missing';
+        } else if (vizOverlayRecords.length > 0 && overlaySum === null) {
+          reason = 'unsafe_or_overflowing_fusion_count:viz_overlay';
+        } else if (vizOverlayRecords.length > 0 && overlaySum <= 0) {
+          reason = `nonpositive_frames_fused:viz_overlay:${overlaySum}`;
+        } else if (displayGpuSum === null) {
+          reason = 'unsafe_or_overflowing_fusion_count:display_gpu';
         } else {
-          reportedRoute = vizRoutes[0];
-          reportedFrames = Math.min(rendererSum, vizSum);
+          reportedRoute = combinedDisplayRoutes[0];
+          reportedFrames = Math.min(rendererSum, displayGpuSum);
           reportedFallback = 0;
         }
       }
@@ -635,6 +678,7 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
     skiaStagingFallback: reportedFallback,
     ...(rendererFramesFused !== null ? { rendererFramesFused } : {}),
     ...(vizGpuFramesFused !== null ? { vizGpuFramesFused } : {}),
+    ...(vizOverlayFramesFused !== null ? { vizOverlayFramesFused } : {}),
     ...(d3dInteropCacheHits !== null ? { d3dInteropCacheHits } : {}),
     matchedLines: proofLinesSeen,
     malformedProofLines,
@@ -701,7 +745,8 @@ function isCleanUnfusedProof(proof) {
   if (proof.malformedProofLines !== undefined && proof.malformedProofLines !== 0) return false;
   if (proof.duplicateProofFields !== undefined && proof.duplicateProofFields !== 0) return false;
   if (proof.rendererFramesFused != null || proof.vizGpuFramesFused != null ||
-      proof.d3dInteropCacheHits != null || proof.skiaStagingFallback != null) {
+      proof.vizOverlayFramesFused != null || proof.d3dInteropCacheHits != null ||
+      proof.skiaStagingFallback != null) {
     return false;
   }
   if (proof.reason !== undefined && proof.reason !== 'no_runtime_fusion_proof_emitted') return false;
@@ -782,20 +827,32 @@ export function evaluateE2Campaign(armReceipts, { negativeControl = null } = {})
     if (Object.hasOwn(EXPECTED_FUSION_MODES, arm)) {
       const proof = rec.fusionProof;
       const expectedMode = EXPECTED_FUSION_MODES[arm];
-      const missingSplitStageCounts = (expectedMode === 'alpha_only' || expectedMode === 'full_fusion') && (
+      const hasVizGpu = proof?.vizGpuFramesFused != null;
+      const hasVizOverlay = proof?.vizOverlayFramesFused != null;
+      const hasD3dInterop = proof?.d3dInteropCacheHits != null;
+      const validVizGpu = !hasVizGpu || (Number.isSafeInteger(proof.vizGpuFramesFused) && proof.vizGpuFramesFused > 0);
+      const validVizOverlay = !hasVizOverlay || (Number.isSafeInteger(proof.vizOverlayFramesFused) && proof.vizOverlayFramesFused > 0);
+      const validD3dInterop = !hasD3dInterop || (Number.isSafeInteger(proof.d3dInteropCacheHits) && proof.d3dInteropCacheHits > 0);
+      const displayGpuTotal = validVizGpu && validVizOverlay
+        ? safeSumNonNegative([hasVizGpu ? proof.vizGpuFramesFused : 0, hasVizOverlay ? proof.vizOverlayFramesFused : 0])
+        : null;
+      const missingSplitStageCounts =
         !Number.isSafeInteger(proof?.rendererFramesFused) || proof.rendererFramesFused <= 0 ||
-        !Number.isSafeInteger(proof?.vizGpuFramesFused) || proof.vizGpuFramesFused <= 0 ||
-        proof.framesFused > Math.min(proof.rendererFramesFused, proof.vizGpuFramesFused)
-      );
-      const unexpectedAlphaD3dInterop = expectedMode === 'alpha_only' &&
-        proof?.d3dInteropCacheHits != null;
-      const missingFullD3dCacheProof = expectedMode === 'full_fusion' &&
+        !validVizGpu || !validVizOverlay || !validD3dInterop ||
+        (expectedMode === 'alpha_only' && !hasVizGpu) ||
+        (expectedMode === 'full_fusion' && !hasVizGpu && !hasVizOverlay) ||
+        displayGpuTotal === null || displayGpuTotal <= 0 ||
+        proof.framesFused > Math.min(proof.rendererFramesFused, displayGpuTotal);
+      const unexpectedAlphaStages = expectedMode === 'alpha_only' &&
+        (hasD3dInterop || hasVizOverlay);
+      const invalidFullD3dCacheProof = expectedMode === 'full_fusion' &&
         proof?.designId === E2_FULL_FUSION_D3D_CACHE_DESIGN_ID && (
-          !Number.isSafeInteger(proof?.d3dInteropCacheHits) || proof.d3dInteropCacheHits <= 0
+          hasVizOverlay || !hasVizGpu || !hasD3dInterop
         );
-      const invalidOptionalD3dCacheHits = expectedMode === 'full_fusion' &&
-        proof?.d3dInteropCacheHits != null &&
-        (!Number.isSafeInteger(proof.d3dInteropCacheHits) || proof.d3dInteropCacheHits <= 0);
+      const invalidFullDcompProof = expectedMode === 'full_fusion' &&
+        proof?.designId === E2_FULL_FUSION_DCOMP_DESIGN_ID && (
+          !hasVizOverlay && !hasD3dInterop
+        );
       const invalidSavedCounters =
         (proof?.malformedProofLines !== undefined && proof.malformedProofLines !== 0) ||
         (proof?.duplicateProofFields !== undefined && proof.duplicateProofFields !== 0) ||
@@ -807,8 +864,8 @@ export function evaluateE2Campaign(armReceipts, { negativeControl = null } = {})
           !VALID_ZERO_COPY_ROUTES.has(proof.runtimeRoute) ||
           proof.skiaStagingFallback !== 0 ||
           !Number.isSafeInteger(proof.framesFused) || proof.framesFused <= 0 ||
-          missingSplitStageCounts || unexpectedAlphaD3dInterop ||
-          missingFullD3dCacheProof || invalidOptionalD3dCacheHits ||
+          missingSplitStageCounts || unexpectedAlphaStages ||
+          invalidFullD3dCacheProof || invalidFullDcompProof ||
           invalidSavedCounters) {
         blockers.push(`missing_or_invalid_fusion_proof:${arm}`);
       }

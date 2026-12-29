@@ -145,8 +145,115 @@ index 753c92d..bf4b094 100644
    extra->uv_top_left = layer.uv_top_left();
    extra->uv_bottom_right = layer.uv_bottom_right();
  
+diff --git a/components/viz/service/display/dc_layer_overlay.cc b/components/viz/service/display/dc_layer_overlay.cc
+index 3134667..6b0dcde 100644
+--- a/components/viz/service/display/dc_layer_overlay.cc
++++ b/components/viz/service/display/dc_layer_overlay.cc
+@@ -7,6 +7,7 @@
+ #include <limits>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notreached.h"
+@@ -19,6 +20,7 @@
+ #include "components/viz/service/display/display_resource_provider.h"
+ #include "components/viz/service/display/overlay_processor_interface.h"
+ #include "gpu/config/gpu_finch_features.h"
++#include "gpu/config/gpu_switches.h"
+ #include "ui/gfx/color_space.h"
+ #include "ui/gfx/color_space_win.h"
+ #include "ui/gfx/geometry/rect.h"
+@@ -467,6 +469,22 @@ struct ValidateDrawQuadResult {
+   bool is_yuv_overlay = false;
+ };
+ 
++bool IsDoeE2FullFusionEnabled() {
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  return command_line &&
++         command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++}
++
++bool IsDoeE2FullFusionCanvasQuad(
++    const DisplayResourceProvider* resource_provider,
++    const TextureDrawQuad* quad) {
++  return IsDoeE2FullFusionEnabled() && quad->force_rgbx &&
++         !quad->ShouldDrawWithBlending() && !quad->nearest_neighbor &&
++         quad->shared_quad_state->opacity == 1.0f &&
++         !quad->shared_quad_state->mask_filter_info.HasRoundedCorners() &&
++         resource_provider->IsOverlayCandidate(quad->resource_id);
++}
++
+ ValidateDrawQuadResult ValidateDrawQuad(
+     const DisplayResourceProvider* resource_provider,
+     const DrawQuad* quad_to_promote,
+@@ -481,11 +499,13 @@ ValidateDrawQuadResult ValidateDrawQuad(
+ 
+   const TextureDrawQuad* quad = TextureDrawQuad::MaterialCast(quad_to_promote);
+ 
+-  // `DCLayerOverlayProcessor` is only used for video overlays and low-latency
+-  // canvas overlays. This avoid promoting random DComp texture-backed quads
+-  // in the case that delegated compositing is enabled, but failed this frame.
++  // `DCLayerOverlayProcessor` is only used for video overlays, low-latency
++  // canvas overlays, and opt-in E2 full-fusion opaque WebGPU canvas overlays.
++  // This avoids promoting random DComp texture-backed quads in the case that
++  // delegated compositing is enabled, but failed this frame.
+   if (!(quad->is_video_frame ||
+-        resource_provider->IsLowLatencyRendering(quad->resource_id))) {
++        resource_provider->IsLowLatencyRendering(quad->resource_id) ||
++        IsDoeE2FullFusionCanvasQuad(resource_provider, quad))) {
+     return {.code = DC_LAYER_FAILED_UNSUPPORTED_QUAD};
+   }
+ 
+@@ -558,6 +578,10 @@ void FromDrawQuad(const DisplayResourceProvider* resource_provider,
+   dc_layer.protected_video_type = quad->protected_video_type;
+   dc_layer.possible_video_fullscreen_letterboxing =
+       is_possible_full_screen_letterboxing;
++  dc_layer.is_e2_full_fusion_canvas_overlay =
++      !quad->is_video_frame &&
++      !resource_provider->IsLowLatencyRendering(quad->resource_id) &&
++      IsDoeE2FullFusionCanvasQuad(resource_provider, quad);
+   if (quad->is_video_frame) {
+     processed_yuv_overlay_count++;
+   }
+@@ -958,6 +982,19 @@ void DCLayerOverlayProcessor::PromoteCandidates(
+ 
+     // Skip quad if it's an underlay and underlays are not allowed.
+     if (!is_overlay && !requires_overlay) {
++      // E2 full-fusion opaque WebGPU canvas overlays are strictly overlay-only
++      // (plane_z_order = 1); when occluded, fall back to Skia Graphite
++      // force_rgbx composition rather than underlay hole-punching.
++      if (it->material == DrawQuad::Material::kTextureContent &&
++          !TextureDrawQuad::MaterialCast(*it)->is_video_frame &&
++          !resource_provider->IsLowLatencyRendering(
++              TextureDrawQuad::MaterialCast(*it)->resource_id) &&
++          IsDoeE2FullFusionCanvasQuad(resource_provider,
++                                      TextureDrawQuad::MaterialCast(*it))) {
++        RecordDCLayerResult(DC_LAYER_FAILED_UNSUPPORTED_QUAD, *it);
++        continue;
++      }
++
+       DCLayerResult result = IsUnderlayAllowed(*it);
+ 
+       if (result != DC_LAYER_SUCCESS) {
+diff --git a/components/viz/service/display/overlay_candidate.h b/components/viz/service/display/overlay_candidate.h
+index cd37194..6a658c0 100644
+--- a/components/viz/service/display/overlay_candidate.h
++++ b/components/viz/service/display/overlay_candidate.h
+@@ -195,6 +195,10 @@ class VIZ_SERVICE_EXPORT OverlayCandidate {
+   // touching the screen. At this point, Desktop Window Manager(DWM) considers
+   // the video as full screen letterboxing.
+   bool possible_video_fullscreen_letterboxing = false;
++  // Set by DCLayerOverlayProcessor only for opt-in E2 full-fusion opaque WebGPU
++  // canvas overlays so SkiaOutputDeviceDComp attributes post-SWAP_ACK proof and
++  // fail-closed fallback strictly to E2-eligible candidates.
++  bool is_e2_full_fusion_canvas_overlay = false;
+ #endif
+ 
+ #if BUILDFLAG(IS_ANDROID)
 diff --git a/components/viz/service/display_embedder/image_context_impl.cc b/components/viz/service/display_embedder/image_context_impl.cc
-index 533684a..f471a8e 100644
+index 533684a..ade962f 100644
 --- a/components/viz/service/display_embedder/image_context_impl.cc
 +++ b/components/viz/service/display_embedder/image_context_impl.cc
 @@ -8,6 +8,8 @@
@@ -186,7 +293,7 @@ index 533684a..f471a8e 100644
 +      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode="
 +                << (full_fusion ? "full_fusion" : "alpha_only")
 +                << " design_id="
-+                << (full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                << (full_fusion ? "e2-full-fusion-dcomp-v1"
 +                                : "e2-alpha-force-rgbx-v1")
 +                << " runtime_route=skia_staging frames_fused=0 "
 +                   "skia_staging_fallback=1";
@@ -207,7 +314,7 @@ index 533684a..f471a8e 100644
 +      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode="
 +                << (full_fusion ? "full_fusion" : "alpha_only")
 +                << " design_id="
-+                << (full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                << (full_fusion ? "e2-full-fusion-dcomp-v1"
 +                                : "e2-alpha-force-rgbx-v1")
 +                << " runtime_route=skia_staging frames_fused=0 "
 +                   "skia_staging_fallback=1";
@@ -255,8 +362,216 @@ index 582280e..18e2d6d 100644
  };
  
  }  // namespace viz
+diff --git a/components/viz/service/display_embedder/skia_output_device_dcomp.cc b/components/viz/service/display_embedder/skia_output_device_dcomp.cc
+index d20a774..f81abfa 100644
+--- a/components/viz/service/display_embedder/skia_output_device_dcomp.cc
++++ b/components/viz/service/display_embedder/skia_output_device_dcomp.cc
+@@ -10,7 +10,9 @@
+ #include <variant>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/debug/alias.h"
++#include "base/logging.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/notimplemented.h"
+ #include "base/notreached.h"
+@@ -18,6 +20,7 @@
+ #include "components/viz/common/switches.h"
+ #include "components/viz/service/display_embedder/skia_output_surface_dependency.h"
+ #include "gpu/command_buffer/common/mailbox.h"
++#include "gpu/command_buffer/common/shared_image_usage.h"
+ #include "gpu/command_buffer/service/gl_utils.h"
+ #include "gpu/command_buffer/service/shared_context_state.h"
+ #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
+@@ -26,8 +29,10 @@
+ #include "gpu/command_buffer/service/skia_utils.h"
+ #include "gpu/command_buffer/service/texture_manager.h"
+ #include "gpu/config/gpu_driver_bug_workarounds.h"
++#include "gpu/config/gpu_switches.h"
+ #include "gpu/config/gpu_util.h"
+ #include "third_party/skia/include/core/SkCanvas.h"
++#include "third_party/skia/include/core/SkImageInfo.h"
+ #include "third_party/skia/include/core/SkSurface.h"
+ #include "third_party/skia/include/gpu/ganesh/GrDirectContext.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
+@@ -71,6 +76,22 @@ OutputSurface::DCSupportLevel GetDcSupportLevel() {
+   return OutputSurface::DCSupportLevel::kDCLayers;
+ }
+ 
++bool IsDoeE2FullFusionEnabled() {
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  return command_line &&
++         command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++}
++
++bool IsDCompTextureOverlayImage(const gl::DCLayerOverlayImage& overlay_image) {
++  if (overlay_image.type() != gl::DCLayerOverlayType::kDCompVisualContent) {
++    return false;
++  }
++  Microsoft::WRL::ComPtr<IDCompositionTexture> dcomp_texture;
++  return SUCCEEDED(
++      Microsoft::WRL::ComPtr<IUnknown>(overlay_image.dcomp_visual_content())
++          .As(&dcomp_texture));
++}
++
+ }  // namespace
+ 
+ // Holds reference needed to keep overlay textures alive.
+@@ -111,6 +132,15 @@ class SkiaOutputDeviceDComp::OverlayData {
+     return access_->GetDCLayerOverlayImage();
+   }
+ 
++  bool HasOverlayAccess() const { return access_ != nullptr; }
++
++  bool IsOpaqueWebGPUSwapChain() const {
++    return representation_ &&
++           representation_->usage().Has(
++               gpu::SHARED_IMAGE_USAGE_WEBGPU_SWAP_CHAIN_TEXTURE) &&
++           SkAlphaTypeIsOpaque(representation_->alpha_type());
++  }
++
+   void EndOverlayAccess() { access_.reset(); }
+ 
+  private:
+@@ -190,6 +220,9 @@ SkiaOutputDeviceDComp::SkiaOutputDeviceDComp(
+ }
+ 
+ SkiaOutputDeviceDComp::~SkiaOutputDeviceDComp() {
++  // Flush any SWAP_ACK-confirmed E2 overlay proof frames before teardown.
++  FlushE2OverlayProof();
++
+   // `SkiaOutputDeviceDComp` is non-copyable and non-movable, so dtor will only
+   // happen once.
+   CHECK(presenter_);
+@@ -215,19 +248,46 @@ void SkiaOutputDeviceDComp::Present(const std::optional<gfx::Rect>& update_rect,
+                                     OutputSurfaceFrame frame) {
+   StartSwapBuffers({});
+ 
++  // Capture newly scheduled E2 overlay frames by value so pipelined presents
++  // attribute proof strictly to their own SWAP_ACK callback.
++  const uint64_t e2_overlay_frames =
++      std::exchange(pending_e2_overlay_frames_for_next_present_, 0u);
++
+   // The |update_rect| is ignored because the SharedImage backing already
+   // knows the area to be swapped.
+   gfx::FrameData frame_data = std::move(frame.data);
+   presenter_->Present(
+       base::BindOnce(&SkiaOutputDeviceDComp::OnPresentFinished,
+-                     weak_ptr_factory_.GetWeakPtr(), std::move(frame), size_),
++                     weak_ptr_factory_.GetWeakPtr(), std::move(frame), size_,
++                     e2_overlay_frames),
+       std::move(feedback), std::move(frame_data));
+ }
+ 
++void SkiaOutputDeviceDComp::FlushE2OverlayProof() {
++  if (e2_overlay_proof_pending_frames_ > 0u) {
++    LOG(INFO) << "E2_FUSION_PROOF stage=viz_overlay mode=full_fusion "
++                 "design_id=e2-full-fusion-dcomp-v1 "
++                 "runtime_route=zero_copy frames_fused="
++              << e2_overlay_proof_pending_frames_
++              << " skia_staging_fallback=0";
++    e2_overlay_proof_pending_frames_ = 0u;
++  }
++}
++
+ void SkiaOutputDeviceDComp::OnPresentFinished(
+     OutputSurfaceFrame frame,
+     const gfx::Size& swap_size,
++    uint64_t e2_overlay_frames,
+     gfx::SwapCompletionResult result) {
++  if (result.swap_result == gfx::SwapResult::SWAP_ACK &&
++      e2_overlay_frames > 0u) {
++    e2_overlay_proof_pending_frames_ += e2_overlay_frames;
++    if (!e2_overlay_proof_emitted_first_ ||
++        e2_overlay_proof_pending_frames_ >= 16u) {
++      e2_overlay_proof_emitted_first_ = true;
++      FlushE2OverlayProof();
++    }
++  }
+   // Remove entries from |overlays_| for textures that weren't scheduled as an
+   // overlay this frame.
+   if (!overlays_.empty()) {
+@@ -272,6 +332,10 @@ void SkiaOutputDeviceDComp::OnPresentFinished(
+ 
+ void SkiaOutputDeviceDComp::ScheduleOverlays(
+     SkiaOutputSurface::OverlayList overlays) {
++  // ScheduleOverlays replaces the pending overlay list for the next Present(),
++  // so reset any unpresented E2 frame count from an earlier replaced schedule.
++  pending_e2_overlay_frames_for_next_present_ = 0u;
++
+   std::vector<gl::DCLayerOverlayParams> out_overlays;
+   out_overlays.reserve(overlays.size());
+ 
+@@ -297,14 +361,40 @@ void SkiaOutputDeviceDComp::ScheduleOverlays(
+ 
+     const gpu::Mailbox& mailbox = dc_layer.mailbox;
+     if (!mailbox.IsZero()) {
++      const bool is_e2_candidate =
++          IsDoeE2FullFusionEnabled() &&
++          dc_layer.is_e2_full_fusion_canvas_overlay;
++      const auto existing_it = overlays_.find(mailbox);
++      const bool had_access_before =
++          existing_it != overlays_.end() && existing_it->second.HasOverlayAccess();
+       std::optional<gl::DCLayerOverlayImage> overlay_image =
+           BeginOverlayAccess(mailbox);
+       if (overlay_image) {
++        if (is_e2_candidate && !had_access_before) {
++          const auto overlay_it = overlays_.find(mailbox);
++          if (overlay_it != overlays_.end() &&
++              overlay_it->second.IsOpaqueWebGPUSwapChain() &&
++              IsDCompTextureOverlayImage(*overlay_image)) {
++            pending_e2_overlay_frames_for_next_present_ += 1u;
++          } else {
++            LOG(INFO) << "E2_FUSION_PROOF stage=viz_overlay "
++                         "mode=full_fusion "
++                         "design_id=e2-full-fusion-dcomp-v1 "
++                         "runtime_route=skia_staging frames_fused=0 "
++                         "skia_staging_fallback=1";
++          }
++        }
+         params.overlay_image = std::move(overlay_image);
+         params.damage_rect = dc_layer.damage_rect;
+         scheduled_overlay_mailboxes_.insert(mailbox);
+       } else {
+         DLOG(ERROR) << "Failed to ProduceOverlay or GetDCLayerOverlayImage";
++        if (is_e2_candidate) {
++          LOG(INFO) << "E2_FUSION_PROOF stage=viz_overlay mode=full_fusion "
++                       "design_id=e2-full-fusion-dcomp-v1 "
++                       "runtime_route=skia_staging frames_fused=0 "
++                       "skia_staging_fallback=1";
++        }
+ #if DCHECK_IS_ON()
+         params.background_color = SkColors::kRed;
+ #else
+diff --git a/components/viz/service/display_embedder/skia_output_device_dcomp.h b/components/viz/service/display_embedder/skia_output_device_dcomp.h
+index 22dd6af..ecd12bb 100644
+--- a/components/viz/service/display_embedder/skia_output_device_dcomp.h
++++ b/components/viz/service/display_embedder/skia_output_device_dcomp.h
+@@ -5,6 +5,7 @@
+ #ifndef COMPONENTS_VIZ_SERVICE_DISPLAY_EMBEDDER_SKIA_OUTPUT_DEVICE_DCOMP_H_
+ #define COMPONENTS_VIZ_SERVICE_DISPLAY_EMBEDDER_SKIA_OUTPUT_DEVICE_DCOMP_H_
+ 
++#include <cstdint>
+ #include <vector>
+ 
+ #include "base/containers/flat_map.h"
+@@ -78,7 +79,13 @@ class VIZ_SERVICE_EXPORT SkiaOutputDeviceDComp : public SkiaOutputDevice {
+   // Completion callback for |DoPresent|.
+   void OnPresentFinished(OutputSurfaceFrame frame,
+                          const gfx::Size& swap_size,
++                         uint64_t e2_overlay_frames,
+                          gfx::SwapCompletionResult result);
++  void FlushE2OverlayProof();
++
++  uint64_t pending_e2_overlay_frames_for_next_present_ = 0u;
++  uint64_t e2_overlay_proof_pending_frames_ = 0u;
++  bool e2_overlay_proof_emitted_first_ = false;
+ 
+   // Any implementation capable of scheduling a DComp layer. Currently only
+   // |DCompPresenter|.
 diff --git a/components/viz/service/display_embedder/skia_output_surface_impl.cc b/components/viz/service/display_embedder/skia_output_surface_impl.cc
-index 1ce7523..90fc09e 100644
+index 1ce7523..ed28690 100644
 --- a/components/viz/service/display_embedder/skia_output_surface_impl.cc
 +++ b/components/viz/service/display_embedder/skia_output_surface_impl.cc
 @@ -13,9 +13,11 @@
@@ -291,7 +606,7 @@ index 1ce7523..90fc09e 100644
 +      (e2_full_fusion ||
 +       command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion));
 +  const char* e2_mode = e2_full_fusion ? "full_fusion" : "alpha_only";
-+  const char* e2_design_id = e2_full_fusion ? "e2-full-fusion-d3d-cache-v1"
++  const char* e2_design_id = e2_full_fusion ? "e2-full-fusion-dcomp-v1"
 +                                            : "e2-alpha-force-rgbx-v1";
 +
    if (graphite_recorder_) {
@@ -330,7 +645,7 @@ index 1ce7523..90fc09e 100644
    }
  }
 diff --git a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
-index 635c2fa..729287e 100644
+index 635c2fa..3668d42 100644
 --- a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
 +++ b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
 @@ -12,6 +12,7 @@
@@ -364,7 +679,7 @@ index 635c2fa..729287e 100644
 +  const bool full_fusion =
 +      command_line && command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
 +  const char* mode = full_fusion ? "full_fusion" : "alpha_only";
-+  const char* design_id = full_fusion ? "e2-full-fusion-d3d-cache-v1"
++  const char* design_id = full_fusion ? "e2-full-fusion-dcomp-v1"
 +                                      : "e2-alpha-force-rgbx-v1";
 +  if (!insert_success) {
 +    for (ImageContextImpl* ctx : e2_contexts) {
@@ -404,7 +719,7 @@ index 635c2fa..729287e 100644
 +        command_line &&
 +        command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
 +    const char* mode = full_fusion ? "full_fusion" : "alpha_only";
-+    const char* design_id = full_fusion ? "e2-full-fusion-d3d-cache-v1"
++    const char* design_id = full_fusion ? "e2-full-fusion-dcomp-v1"
 +                                        : "e2-alpha-force-rgbx-v1";
 +    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=" << mode
 +              << " design_id=" << design_id
@@ -1497,7 +1812,7 @@ index 1b77642..4a95501 100644
    std::string_view dawn_search_path_view = dawn_search_path;
    if (!dawn_search_path.empty()) {
 diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
-index c8975e2..c01cd12 100644
+index c8975e2..e8e2844 100644
 --- a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
 +++ b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
 @@ -10,6 +10,7 @@
@@ -1715,7 +2030,7 @@ index c8975e2..c01cd12 100644
 +      e2_full_fusion_interop_pending_hits_ >= 16u) {
 +    e2_full_fusion_interop_emitted_first_ = true;
 +    LOG(INFO) << "E2_FUSION_PROOF stage=d3d_interop mode=full_fusion "
-+                 "design_id=e2-full-fusion-d3d-cache-v1 "
++                 "design_id=e2-full-fusion-dcomp-v1 "
 +                 "runtime_route=zero_copy frames_fused="
 +              << e2_full_fusion_interop_pending_hits_
 +              << " skia_staging_fallback=0";
@@ -1726,7 +2041,7 @@ index c8975e2..c01cd12 100644
 +void D3DImageBacking::FlushE2FullFusionInteropProofLocked() {
 +  if (e2_full_fusion_interop_pending_hits_ > 0u) {
 +    LOG(INFO) << "E2_FUSION_PROOF stage=d3d_interop mode=full_fusion "
-+                 "design_id=e2-full-fusion-d3d-cache-v1 "
++                 "design_id=e2-full-fusion-dcomp-v1 "
 +                 "runtime_route=zero_copy frames_fused="
 +              << e2_full_fusion_interop_pending_hits_
 +              << " skia_staging_fallback=0";
@@ -2280,7 +2595,7 @@ index ad8f919..0dd5d83 100644
      {
        AutoLock auto_lock(this);
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 6030a9f..2039216 100644
+index 6030a9f..541449b 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -13,6 +13,7 @@
@@ -2635,7 +2950,7 @@ index 6030a9f..2039216 100644
 +    LOG(INFO) << "E2_FUSION_PROOF stage=gpu_mailbox mode="
 +              << (full_fusion ? "full_fusion" : "alpha_only")
 +              << " design_id="
-+              << (full_fusion ? "e2-full-fusion-d3d-cache-v1"
++              << (full_fusion ? "e2-full-fusion-dcomp-v1"
 +                              : "e2-alpha-force-rgbx-v1")
 +              << " runtime_route=skia_staging "
 +                 "frames_fused=0 skia_staging_fallback=1";
@@ -3267,10 +3582,10 @@ index 88b1b99..9770806 100644
      "graphics/gpu/webgpu_mailbox_texture.cc",
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
 new file mode 100644
-index 0000000..fa70187
+index 0000000..1a7942a
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,121 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -3286,7 +3601,7 @@ index 0000000..fa70187
 +inline constexpr char kE2AlphaFusionMode[] = "alpha_only";
 +inline constexpr char kE2AlphaFusionDesignId[] = "e2-alpha-force-rgbx-v1";
 +inline constexpr char kE2FullFusionMode[] = "full_fusion";
-+inline constexpr char kE2FullFusionDesignId[] = "e2-full-fusion-d3d-cache-v1";
++inline constexpr char kE2FullFusionDesignId[] = "e2-full-fusion-dcomp-v1";
 +inline constexpr uint64_t kE2AlphaFusionLogBatchFrames = 16u;
 +
 +enum class E2AlphaFusionFormat {
@@ -3309,6 +3624,7 @@ index 0000000..fa70187
 +  bool trees_in_viz_enabled = false;
 +  bool trees_in_viz_force_rgbx_supported = false;
 +  bool is_overlay_candidate = false;
++  bool allow_windows_dcomp_overlay_scanout = false;
 +  bool uses_raster_write_fallback = false;
 +};
 +
@@ -3324,7 +3640,9 @@ index 0000000..fa70187
 +//    kRGB_888x on BGRA8Unorm in PromiseTextureFrom).
 +// Safety invariants: fail closed if no live TextureLayer exists to carry
 +// force_rgbx, if TreesInViz is active without TextureLayerExtra.force_rgbx
-+// serialization support, if the SharedImage is an overlay candidate (SCANOUT),
++// serialization support, if the SharedImage is an overlay candidate (SCANOUT)
++// outside the audited Windows full-fusion DComp IDCompositionTexture path
++// (which enforces DXGI_ALPHA_MODE_IGNORE on overlay and force_rgbx on fallback),
 +// or if the swapchain uses CPU raster-write staging fallback.
 +inline constexpr bool CanSkipOpaqueAlphaClearForDisplay(
 +    const E2AlphaFusionGateInputs& inputs) {
@@ -3332,7 +3650,9 @@ index 0000000..fa70187
 +      !inputs.skia_graphite_enabled || !inputs.has_texture_layer ||
 +      (inputs.trees_in_viz_enabled &&
 +       !inputs.trees_in_viz_force_rgbx_supported) ||
-+      inputs.is_overlay_candidate || inputs.uses_raster_write_fallback) {
++      (inputs.is_overlay_candidate &&
++       !inputs.allow_windows_dcomp_overlay_scanout) ||
++      inputs.uses_raster_write_fallback) {
 +    return false;
 +  }
 +  return inputs.format == E2AlphaFusionFormat::kBGRA8Unorm ||
@@ -3423,7 +3743,7 @@ index dd31f61..a5358f9 100644
    // necessary. Returns a sync token which will satisfy when the mailbox's
    // commands have been fully processed; this return value can safely be ignored
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
-index dc43c94..4a545a4 100644
+index dc43c94..bd60e59 100644
 --- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
 @@ -4,9 +4,11 @@
@@ -3475,7 +3795,36 @@ index dc43c94..4a545a4 100644
    client_ = nullptr;
    neutered_ = true;
  }
-@@ -319,9 +337,83 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
+@@ -184,6 +202,11 @@ scoped_refptr<WebGPUMailboxTexture> WebGPUSwapBufferProvider::GetNewTexture(
+     return nullptr;
+   }
+ 
++  wgpu::AdapterInfo adapter_info;
++  device_.GetAdapter().GetInfo(&adapter_info);
++  const bool is_cpu_adapter =
++      adapter_info.adapterType == wgpu::AdapterType::CPU;
++
+   // These SharedImages are read and written by WebGPU clients and can then be
+   // sent off to the display compositor. They can also be read over raster
+   // interface as part of video frame. These textures can also be copied
+@@ -193,14 +216,12 @@ scoped_refptr<WebGPUMailboxTexture> WebGPUSwapBufferProvider::GetNewTexture(
+       gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE |
+       gpu::SHARED_IMAGE_USAGE_WEBGPU_SWAP_CHAIN_TEXTURE |
+       gpu::SHARED_IMAGE_USAGE_GLES2_READ | gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+-      GetSharedImageUsagesForDisplay();
++      GetSharedImageUsagesForDisplay(alpha_mode, is_cpu_adapter);
+   if (usage_ & wgpu::TextureUsage::StorageBinding) {
+     usage |= gpu::SHARED_IMAGE_USAGE_WEBGPU_STORAGE_TEXTURE;
+   }
+ 
+-  wgpu::AdapterInfo adapter_info;
+-  device_.GetAdapter().GetInfo(&adapter_info);
+-  if (adapter_info.adapterType == wgpu::AdapterType::CPU) {
++  if (is_cpu_adapter) {
+     // When using the fallback adapter, service-side writes of the
+     // SharedImage occur via Skia with copies from/to Dawn textures.
+     usage |= gpu::SHARED_IMAGE_USAGE_RASTER_WRITE;
+@@ -319,9 +340,88 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
    return shared_image;
  }
  
@@ -3518,6 +3867,11 @@ index dc43c94..4a545a4 100644
 +      shared_image->usage().Has(gpu::SHARED_IMAGE_USAGE_SCANOUT);
 +  inputs.uses_raster_write_fallback =
 +      shared_image->usage().Has(gpu::SHARED_IMAGE_USAGE_RASTER_WRITE);
++  inputs.allow_windows_dcomp_overlay_scanout =
++      inputs.is_windows && full_fusion && inputs.is_opaque_alpha &&
++      color_space_ == PredefinedColorSpace::kSRGB &&
++      !(usage_ & wgpu::TextureUsage::StorageBinding) &&
++      !inputs.uses_raster_write_fallback;
 +  return blink::CanSkipOpaqueAlphaClearForDisplay(inputs);
 +}
 +
@@ -3559,7 +3913,7 @@ index dc43c94..4a545a4 100644
    gpu::SyncToken sync_token;
  
    scoped_refptr<gpu::ClientSharedImage> shared_image =
-@@ -330,6 +422,24 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
+@@ -330,6 +430,24 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
      return false;
    }
  
@@ -3584,8 +3938,45 @@ index dc43c94..4a545a4 100644
    front_buffer_shared_image_ = shared_image;
    front_buffer_sync_token_ = sync_token;
  
+@@ -429,7 +547,9 @@ BASE_FEATURE(kWebGPUSwapBufferProviderAllowScanout,
+ #endif
+ 
+ gpu::SharedImageUsageSet
+-WebGPUSwapBufferProvider::GetSharedImageUsagesForDisplay() {
++WebGPUSwapBufferProvider::GetSharedImageUsagesForDisplay(
++    SkAlphaType alpha_mode,
++    bool is_cpu_adapter) {
+ #if BUILDFLAG(IS_MAC)
+   // On Mac it is safe to allow SharedImages created with WebGPU usage that will
+   // be sent to the display to be used as overlays, as specifying WebGPU usage
+@@ -450,6 +570,25 @@ WebGPUSwapBufferProvider::GetSharedImageUsagesForDisplay() {
+     usage |= gpu::SHARED_IMAGE_USAGE_SCANOUT;
+   }
+   return usage;
++#elif BUILDFLAG(IS_WIN)
++  gpu::SharedImageUsageSet usage = gpu::SHARED_IMAGE_USAGE_DISPLAY_READ;
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  const bool full_fusion =
++      command_line && command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++  if (full_fusion && alpha_mode == kOpaque_SkAlphaType && !is_cpu_adapter &&
++      (format_ == wgpu::TextureFormat::BGRA8Unorm ||
++       format_ == wgpu::TextureFormat::RGBA8Unorm) &&
++      color_space_ == PredefinedColorSpace::kSRGB &&
++      !(usage_ & wgpu::TextureUsage::StorageBinding) &&
++      GetContextProviderWeakPtr() &&
++      GetContextProviderWeakPtr()
++          ->ContextProvider()
++          .SharedImageInterface()
++          ->GetCapabilities()
++          .supports_scanout_shared_images) {
++    usage |= gpu::SHARED_IMAGE_USAGE_SCANOUT;
++  }
++  return usage;
+ #else
+   // On other platforms we cannot assume and do not require that a SharedImage
+   // created with WebGPU usage be backed by a native buffer.
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h
-index 68d4b07..cb75c3e 100644
+index 68d4b07..4694dcd 100644
 --- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h
 @@ -16,6 +16,7 @@
@@ -3596,7 +3987,18 @@ index 68d4b07..cb75c3e 100644
  #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h"
  #include "third_party/blink/renderer/platform/graphics/graphics_types_3d.h"
  #include "third_party/blink/renderer/platform/graphics/predefined_color_space.h"
-@@ -165,6 +166,10 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
+@@ -113,7 +114,9 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
+ 
+   // Gets the appropriate SharedImage usages to add when a SharedImage that will
+   // be used with WebGPU will additionally be sent to the display.
+-  gpu::SharedImageUsageSet GetSharedImageUsagesForDisplay();
++  gpu::SharedImageUsageSet GetSharedImageUsagesForDisplay(
++      SkAlphaType alpha_mode = kPremul_SkAlphaType,
++      bool is_cpu_adapter = false);
+ 
+   // Returns the SharedImage of the current swapbuffer.
+   scoped_refptr<gpu::ClientSharedImage> GetCurrentSharedImage();
+@@ -165,6 +168,10 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
    // anymore.
    void ReleaseWGPUTextureAccessIfNeeded();
  
@@ -3607,7 +4009,7 @@ index 68d4b07..cb75c3e 100644
    scoped_refptr<DawnControlClientHolder> dawn_control_client_;
    WeakPersistent<Client> client_;
    wgpu::Device device_;
-@@ -186,6 +191,7 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
+@@ -186,6 +193,7 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
  
    scoped_refptr<gpu::ClientSharedImage> front_buffer_shared_image_;
    gpu::SyncToken front_buffer_sync_token_;
