@@ -37,6 +37,7 @@ doe_dx_status doe_dx_native_close(doe_dx_native_context *context) {
     if (context->draw_indexed_signature) ID3D12CommandSignature_Release(context->draw_indexed_signature);
     if (context->dispatch_signature) ID3D12CommandSignature_Release(context->dispatch_signature);
     if (context->shared_timeline_handle) CloseHandle(context->shared_timeline_handle);
+    doe_dx_shared_waits_close(&context->shared_waits);
     if (context->fence) ID3D12Fence_Release(context->fence);
     if (context->queue) ID3D12CommandQueue_Release(context->queue);
     if (context->device) ID3D12Device_Release(context->device);
@@ -113,13 +114,16 @@ fail:
 
 doe_dx_status doe_dx_native_completed(doe_dx_native_context *context, uint64_t *out,
     doe_dx_error *error) {
-    HRESULT removed = ID3D12Device_GetDeviceRemovedReason(context->device);
-    if (FAILED(removed))
-        return doe_dx_fail(DOE_DX_DEVICE_LOST, (int32_t)removed, "GetDeviceRemovedReason", error);
+    /* Removal moves every fence of the device to UINT64_MAX. Its reason is a
+     * system call, so ask only then, not at each of several checks per frame. */
     uint64_t completed = ID3D12Fence_GetCompletedValue(context->fence);
-    if (completed == UINT64_MAX)
+    if (completed == UINT64_MAX) {
+        HRESULT removed = ID3D12Device_GetDeviceRemovedReason(context->device);
+        if (FAILED(removed))
+            return doe_dx_fail(DOE_DX_DEVICE_LOST, (int32_t)removed, "GetDeviceRemovedReason", error);
         return doe_dx_fail(DOE_DX_DEVICE_LOST, (int32_t)DXGI_ERROR_DEVICE_REMOVED,
             "ID3D12Fence.GetCompletedValue", error);
+    }
     *out = completed;
     return doe_dx_fail(DOE_DX_OK, 0, "ID3D12Fence.GetCompletedValue", error);
 }
@@ -131,7 +135,7 @@ doe_dx_status doe_dx_native_signal(doe_dx_native_context *context, uint64_t valu
         HRESULT removed = ID3D12Device_GetDeviceRemovedReason(context->device);
         if (FAILED(removed))
             return doe_dx_fail(DOE_DX_DEVICE_LOST, (int32_t)removed, "GetDeviceRemovedReason", error);
-    }
+    } else doe_dx_shared_waits_signaled(context, value);
     return doe_dx_hresult(result, "ID3D12CommandQueue.Signal", error);
 }
 

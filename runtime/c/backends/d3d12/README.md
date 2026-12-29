@@ -1003,9 +1003,12 @@ SDK emitted no warnings.
 [`doe_d3d12_shared.h`](include/doe_d3d12_shared.h) imports borrowed NT handles
 through official SDK interfaces. Imports own their native leases and admit the
 pinned Dawn 758e5e6a single-mip, single-sample simultaneous-access 2D color subset.
-Producer fences become GPU Queue.Wait dependencies, with native fence/device leases
-on the existing command owner. Begin does not CPU-wait for producer completion.
-A zero-work End still forwards its incoming wait point. EndAccess borrows one
+Producer fences become GPU Queue.Wait dependencies of the next submission, whose
+command owner holds the native fence/device leases. Begin does not CPU-wait for
+producer completion, and submits nothing unless an earlier access's waits are still
+unsubmitted. Those go first, so that the earlier access's release point does not
+wait for the new producer, which may itself wait for that release. An unused access
+submits its waits at End and forwards the signal after them. EndAccess borrows one
 cached context-owned handle for the existing known queue timeline; imports retain
 independent duplicates. Unknown recording/signal state
 rejects export. Keyed imports use D3D11On12 wrapping and key-zero acquisition;

@@ -23,20 +23,17 @@ static native_failure settle_texture(native_device *device,doe_dx_texture *textu
         return native_failure_status(NATIVE_FAILURE);
     return native_d3d12_wait_owner(device,owner,&deadline);
 }
-static native_failure queue_waits(native_device *device,WGPUSharedFence *fences,
-    const WGPUSharedTextureMemoryBeginAccessDescriptor *descriptor)
+/* Submits the producer waits of an unused access, or of any without a texture,
+ * alone, unless open writes just took them along. */
+static native_failure submit_waits(native_device *device,const doe_dx_texture *texture)
 {
-    if (!descriptor->fenceCount) return native_failure_status(NATIVE_OK);
+    const doe_dx_context *context=device->backend.value.d3d12.context;
+    if (!doe_dx_shared_waits_unsubmitted(context,texture)) return native_failure_status(NATIVE_OK);
     native_failure failure=native_d3d12_prepare_recording(device);
+    if (failure.status!=NATIVE_OK || !doe_dx_shared_waits_unsubmitted(context,texture)) return failure;
     native_command_handle commands={0};
-    if (failure.status==NATIVE_OK) failure=native_command_create(&device->backend,&commands);
-    doe_dx_error detail={0};
-    for (size_t i=0;failure.status==NATIVE_OK && i<descriptor->fenceCount;++i)
-        failure=result(doe_dx_commands_wait_shared_fence(commands.value.d3d12.commands,
-            fences[i]->d3d12,descriptor->signaledValues[i],&detail),&detail);
-    if (failure.status==NATIVE_OK) return native_submit_backend_commands_async(device,commands);
-    if (native_command_release(&commands)!=NATIVE_OK) abort();
-    return failure;
+    failure=native_command_create(&device->backend,&commands);
+    return failure.status==NATIVE_OK ? native_submit_backend_commands_async(device,commands) : failure;
 }
 static WGPUTextureFormat public_format(doe_dx_format format)
 {
@@ -165,15 +162,17 @@ WGPUStatus native_d3d12_shared_begin(WGPUSharedTextureMemory memory,doe_resource
     if (!descriptor || descriptor->fenceCount!=descriptor->signaledValueCount ||
         (descriptor->fenceCount && (!descriptor->fences || !descriptor->signaledValues))) return WGPUStatus_Error;
     size_t count=descriptor->fenceCount;
-    if (count>SIZE_MAX/sizeof(WGPUSharedFence)) return WGPUStatus_Error;
+    if (count>SIZE_MAX/sizeof(doe_dx_shared_point)) return WGPUStatus_Error;
     WGPUSharedFence *fences=count ? calloc(count,sizeof(*fences)) : NULL;
-    if (count && !fences) return WGPUStatus_Error;
+    doe_dx_shared_point *points=count ? calloc(count,sizeof(*points)) : NULL;
+    if (count && (!fences || !points)) { free(fences); free(points); return WGPUStatus_Error; }
     size_t retained=0;
     for (;retained<count;++retained) {
         WGPUSharedFence fence=descriptor->fences[retained];
         if (!fence || fence->magic!=SHARED_FENCE_MAGIC || !fence->d3d12 ||
             fence->device->backend.kind!=WGPUBackendType_D3D12 || descriptor->signaledValues[retained]==UINT64_MAX) break;
         wgpuSharedFenceAddRef(fence); fences[retained]=fence;
+        points[retained]=(doe_dx_shared_point){fence->d3d12,descriptor->signaledValues[retained]};
     }
     wgpuSharedTextureMemoryAddRef(memory); doe_resource_texture_retain(texture);
     native_device *device=memory->device;
@@ -190,8 +189,11 @@ WGPUStatus native_d3d12_shared_begin(WGPUSharedTextureMemory memory,doe_resource
     native_lock(device);
     bool success=admitted && failure.status==NATIVE_OK && native_shared_matches_texture(memory,texture) && native_device_result(device)==NATIVE_OK;
     if (success) {
-        failure=queue_waits(device,fences,descriptor);
-        if (failure.status==NATIVE_OK) failure=result(doe_dx_shared_texture_begin(memory->d3d12,descriptor->initialized!=0,descriptor->concurrentRead!=0,&detail),&detail);
+        /* This access's producer may wait for an earlier access to end, whose
+         * release point must then come before this producer's waits. */
+        if (count) failure=submit_waits(device,NULL);
+        if (failure.status==NATIVE_OK) failure=result(doe_dx_shared_texture_begin(memory->d3d12,descriptor->initialized!=0,
+            descriptor->concurrentRead!=0,points,count,&detail),&detail);
         /* Unknown contents are zeroed by the first command that needs them. */
         success=failure.status==NATIVE_OK;
     }
@@ -199,7 +201,7 @@ WGPUStatus native_d3d12_shared_begin(WGPUSharedTextureMemory memory,doe_resource
     if (!success && admitted) (void)doe_dx_shared_texture_end(memory->d3d12,NULL);
     native_unlock(device);
     for (size_t i=0;i<retained;++i) wgpuSharedFenceRelease(fences[i]);
-    free(fences); native_shared_error(device,failure,"DXGI BeginAccess failed");
+    free(fences); free(points); native_shared_error(device,failure,"DXGI BeginAccess failed");
     doe_resource_texture_release(texture); wgpuSharedTextureMemoryRelease(memory);
     return success ? WGPUStatus_Success : WGPUStatus_Error;
 #else
@@ -225,6 +227,8 @@ WGPUStatus native_d3d12_shared_end(WGPUSharedTextureMemory memory,doe_resource_t
     bool reserved=admitted && memory->access==SHARED_ENDING && memory->active_texture==texture;
     if (reserved && failure.status==NATIVE_OK) failure=native_failure_status(native_device_result(device));
     admitted=reserved && native_shared_matches_texture(memory,texture);
+    /* An access without work still forwards its producer's fences. */
+    if (admitted && failure.status==NATIVE_OK) failure=submit_waits(device,memory->d3d12);
     doe_dx_error detail={0}; bool initialized=false;
     if (admitted && failure.status==NATIVE_OK) failure=result(doe_dx_shared_texture_release_point(memory->d3d12,
         &fence->d3d12,&fence->end_value,&initialized,&detail),&detail);

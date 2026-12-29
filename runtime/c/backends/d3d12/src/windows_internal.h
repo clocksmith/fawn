@@ -31,6 +31,10 @@ struct doe_dx_native_context {
     ID3D12CommandQueue *queue;
     ID3D12Fence *fence;
     HANDLE shared_timeline_handle;
+    /* One access's producer waits, for the next submission to queue. No other
+     * access adds to them: its producer would delay this one's release point. */
+    struct doe_dx_shared_wait *shared_waits;
+    struct doe_dx_shared_access *access; /* The one whose waits have no signal yet. */
     HANDLE completion_event;
     bool completion_registered;
     doe_dx_wait_record *waits; /* Native event registrations, never GPU submissions. */
@@ -66,12 +70,18 @@ struct doe_dx_native_buffer {
     uint64_t pass_serial;
     size_t pass_row;
 };
+/* The release point of an access that brought producer waits. */
+struct doe_dx_shared_access {
+    doe_dx_native_context *context; /* NULL without waits. */
+    uint64_t fence; /* The first signal after its waits, or 0. */
+};
 struct doe_dx_native_texture {
     ID3D12Resource *resource;
     D3D12_RESOURCE_DESC description;
     doe_dx_format format;
     bool resolve_supported;
     bool shared; /* Simultaneous-access imports rest at COMMON. */
+    struct doe_dx_shared_access access;
     bool keyed_acquired;
     IDXGIKeyedMutex *keyed_mutex;
     ID3D11Resource *wrapped;
@@ -188,7 +198,7 @@ typedef struct doe_dx_native_fill {
 } doe_dx_native_fill;
 struct doe_dx_native_commands {
     doe_dx_native_context *context; /* Context cannot close with live commands. */
-    struct doe_dx_shared_wait *shared_waits;
+    struct doe_dx_shared_wait *shared_waits; /* Queued by this submission; leases until it retires. */
     ID3D12CommandAllocator *allocator;
     ID3D12GraphicsCommandList *list;
     doe_dx_descriptor_use *descriptors;
@@ -251,8 +261,15 @@ void doe_dx_bind_heaps(doe_dx_native_commands *commands, ID3D12DescriptorHeap *c
 bool doe_dx_same_resources(const doe_dx_native_resources *a, const doe_dx_native_resources *b);
 doe_dx_native_resources doe_dx_copy_resources(doe_dx_native_rows *to, const doe_dx_native_resources *from);
 ID3D12Fence *doe_dx_shared_fence_native(const doe_dx_shared_fence *);
+/* Add retains every fence and its device, or none; it is busy until the waits
+ * before it have their signal. Execute queues the context's
+ * waits and moves their leases to the submission; a failure keeps them all. */
+doe_dx_status doe_dx_shared_waits_add(doe_dx_native_context *,struct doe_dx_shared_access *,
+    const doe_dx_shared_point *,size_t,doe_dx_error *);
 doe_dx_status doe_dx_shared_waits_execute(doe_dx_native_context *,doe_dx_native_commands *,doe_dx_error *);
-void doe_dx_shared_waits_close(doe_dx_native_commands *);
+void doe_dx_shared_waits_signaled(doe_dx_native_context *,uint64_t);
+void doe_dx_shared_waits_forget(struct doe_dx_shared_access *);
+void doe_dx_shared_waits_close(struct doe_dx_shared_wait **);
 void doe_dx_native_commands_cache_close(doe_dx_native_context *context);
 /* Releases empty placed-buffer heaps; a heap with live placements is detached
  * and released by its last buffer. Context close normally finds none live. */

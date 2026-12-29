@@ -10,7 +10,7 @@ typedef struct wait_control {
     HRESULT removed, registration_result;
     DWORD wait_result;
     uint64_t complete_on_wait;
-    unsigned creates, registrations, waits, closes, frees;
+    unsigned creates, registrations, waits, closes, frees, removed_calls;
     bool pending, create_failure, close_failure, timeout_after_wake;
 } wait_control;
 static wait_control seen;
@@ -55,6 +55,7 @@ static void test_free(void *pointer) { seen.frees++; free(pointer); }
 
 static HRESULT STDMETHODCALLTYPE removed(ID3D12Device *device) {
     (void)device;
+    seen.removed_calls++;
     return seen.removed;
 }
 static UINT64 STDMETHODCALLTYPE completed(ID3D12Fence *fence) {
@@ -136,9 +137,12 @@ int main(void) {
     seen.complete_on_wait = 4;
     assert(doe_dx_native_wait(context, 4, 20, &error) == DOE_DX_OK);
     assert(seen.registered_value == 4 && seen.registrations == registrations + 2);
-    /* A fence sentinel and a removed device never become successful output. */
+    /* A fence sentinel and a removed device never become successful output.
+     * Only the sentinel asks the system why. */
+    assert(!seen.removed_calls);
     seen.completed = UINT64_MAX;
     assert(doe_dx_native_wait(context, 5, 20, &error) == DOE_DX_DEVICE_LOST);
+    assert(seen.removed_calls == 1 && error.native_code == (int32_t)DXGI_ERROR_DEVICE_REMOVED);
     seen.completed = 4;
     seen.complete_on_wait = UINT64_MAX;
     assert(doe_dx_native_wait(context, 5, 20, &error) == DOE_DX_DEVICE_LOST);
@@ -146,8 +150,10 @@ int main(void) {
     seen.completed = 4;
     seen.wait_result = WAIT_TIMEOUT;
     assert(doe_dx_native_wait(context, 5, 20, &error) == DOE_DX_PENDING);
-    seen.removed = DXGI_ERROR_DEVICE_REMOVED;
+    seen.removed = DXGI_ERROR_DEVICE_HUNG;
+    seen.completed = UINT64_MAX;
     assert(doe_dx_native_wait(context, 5, 20, &error) == DOE_DX_DEVICE_LOST);
+    assert(error.native_code == (int32_t)DXGI_ERROR_DEVICE_HUNG);
     assert(context->completion_registered && seen.pending && !seen.closes);
     /* Terminal loss signals monitored fences; teardown must consume it. */
     seen.wait_result = WAIT_OBJECT_0;

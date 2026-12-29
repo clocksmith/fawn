@@ -4,7 +4,7 @@
 
 void doe_dx_native_commands_destroy(doe_dx_native_commands *commands) {
     if (!commands) return;
-    doe_dx_shared_waits_close(commands);
+    doe_dx_shared_waits_close(&commands->shared_waits);
     if (commands->list) ID3D12GraphicsCommandList_Release(commands->list);
     if (commands->allocator) ID3D12CommandAllocator_Release(commands->allocator);
     doe_dx_descriptor_use *use = commands->descriptors;

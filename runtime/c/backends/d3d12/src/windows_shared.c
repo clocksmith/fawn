@@ -96,6 +96,7 @@ static doe_dx_status keyed_open(doe_dx_native_context *context,doe_dx_native_tex
 }
 void doe_dx_shared_texture_native_close(doe_dx_native_texture *texture)
 {
+    doe_dx_shared_waits_forget(&texture->access);
     if (texture->keyed_acquired) (void)IDXGIKeyedMutex_ReleaseSync(texture->keyed_mutex,0);
     if (texture->keyed_mutex) IDXGIKeyedMutex_Release(texture->keyed_mutex);
     if (texture->wrapped) {
@@ -165,13 +166,16 @@ doe_dx_status doe_dx_shared_texture_acquire(doe_dx_texture *texture,doe_dx_error
         (int32_t)hr,"shared.keyed.acquire",error);
     native->keyed_acquired=true; return DOE_DX_OK;
 }
-doe_dx_status doe_dx_shared_texture_begin(doe_dx_texture *texture,bool initialized,bool read_only,doe_dx_error *error)
+doe_dx_status doe_dx_shared_texture_begin(doe_dx_texture *texture,bool initialized,bool read_only,
+    const doe_dx_shared_point *points,size_t count,doe_dx_error *error)
 {
     if (!texture || !texture->native || !texture->native->shared || texture->evict_requested) return DOE_DX_INVALID_ARGUMENT;
     if (texture->owner || texture->shared_active) return doe_dx_fail(DOE_DX_BUSY,0,"shared.texture.pending",error);
     for (doe_dx_commands *item=texture->context->pending;item;item=item->next)
         if (!item->fence) return doe_dx_fail(DOE_DX_BUSY,0,"shared.texture.unknown_timeline",error);
     if (read_only && !initialized) return DOE_DX_INVALID_ARGUMENT;
+    doe_dx_status status=doe_dx_shared_waits_add(texture->context->native,&texture->native->access,points,count,error);
+    if (status!=DOE_DX_OK) return status;
     texture->initialized=initialized; texture->shared_read_only=read_only; texture->shared_active=true;
     texture->shared_begin_fence=texture->context->next_fence; return DOE_DX_OK;
 }
@@ -179,11 +183,19 @@ doe_dx_status doe_dx_shared_texture_end(doe_dx_texture *texture,doe_dx_error *er
 {
     if (!texture || !texture->native || !texture->native->shared) return DOE_DX_INVALID_ARGUMENT;
     doe_dx_native_texture *native=texture->native;
-    if (!native->keyed_mutex || !native->keyed_acquired) { texture->shared_active=false; return DOE_DX_OK; }
+    if (!native->keyed_mutex || !native->keyed_acquired) {
+        doe_dx_shared_waits_forget(&native->access); texture->shared_active=false; return DOE_DX_OK;
+    }
     if (texture->owner) return doe_dx_fail(DOE_DX_BUSY,0,"shared.keyed.pending",error);
     HRESULT hr=IDXGIKeyedMutex_ReleaseSync(native->keyed_mutex,0);
     if (hr!=S_OK) return doe_dx_hresult(hr,"shared.keyed.release",error);
+    doe_dx_shared_waits_forget(&native->access);
     native->keyed_acquired=false; texture->shared_active=false; return DOE_DX_OK;
+}
+bool doe_dx_shared_waits_unsubmitted(const doe_dx_context *context,const doe_dx_texture *texture)
+{
+    const doe_dx_native_context *native=context->native;
+    return native->shared_waits && (!texture || (!texture->owner && native->access==&texture->native->access));
 }
 doe_dx_status doe_dx_shared_texture_release_point(doe_dx_texture *texture,
     doe_dx_shared_fence **out,uint64_t *value,bool *initialized,doe_dx_error *error)
@@ -192,7 +204,13 @@ doe_dx_status doe_dx_shared_texture_release_point(doe_dx_texture *texture,
     doe_dx_commands *owner=texture->owner;
     if (owner && (owner->state!=DOE_DX_SUBMITTED || !owner->fence || !owner->work_executed))
         return doe_dx_fail(DOE_DX_BUSY,0,"shared.texture.unresolved",error);
-    uint64_t point=owner ? owner->fence : texture->shared_begin_fence;
+    /* No work runs before the access's waits are queued, so any use follows them.
+     * Without a pending use, the first signal after those waits is the point: a
+     * later one could follow another access's producer. */
+    const struct doe_dx_shared_access *access=&texture->native->access;
+    if (!owner && access->context && !access->fence)
+        return doe_dx_fail(DOE_DX_BUSY,0,"shared.texture.waits",error);
+    uint64_t point=owner ? owner->fence : access->context ? access->fence : texture->shared_begin_fence;
     bool ready=owner ? owner->textures[texture->owner_index].initialized : texture->initialized;
     ID3D12Fence *timeline=texture->context->native->fence;
     ID3D12Fence_AddRef(timeline);

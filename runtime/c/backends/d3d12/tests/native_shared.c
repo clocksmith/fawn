@@ -89,7 +89,7 @@ int main(int argc,char **argv)
     check(doe_dx_commands_create(context,&commands,&error),&error);
     assert(doe_dx_commands_initialize_texture(commands,texture,&error)==DOE_DX_INVALID_STATE);
     check(doe_dx_shared_texture_acquire(texture,&error),&error);
-    check(doe_dx_shared_texture_begin(texture,false,false,&error),&error);
+    check(doe_dx_shared_texture_begin(texture,false,false,NULL,0,&error),&error);
     /* The first read zeroes the unknown contents in its own command. */
     check(doe_dx_commands_read_texture(commands,texture,readback,(doe_dx_texture_layout){0},&error),&error);
     doe_dx_shared_fence *release=NULL; uint64_t value=UINT64_MAX; bool initialized=false;
@@ -118,7 +118,7 @@ int main(int argc,char **argv)
     check(doe_dx_shared_texture_import(context,handle,true,&texture,&error),&error); CloseHandle(handle);
     assert(doe_dx_shared_texture_keyed(texture));
     check(doe_dx_shared_texture_acquire(texture,&error),&error);
-    check(doe_dx_shared_texture_begin(texture,false,false,&error),&error);
+    check(doe_dx_shared_texture_begin(texture,false,false,NULL,0,&error),&error);
     commands=NULL; check(doe_dx_commands_create(context,&commands,&error),&error);
     check(doe_dx_commands_initialize_texture(commands,texture,&error),&error);
     check(doe_dx_commands_submit(commands,&error),&error);
@@ -127,7 +127,7 @@ int main(int argc,char **argv)
     check(doe_dx_context_poll(context,5000,&error),&error);
     check(doe_dx_shared_texture_end(texture,&error),&error);
     check(doe_dx_shared_texture_acquire(texture,&error),&error);
-    check(doe_dx_shared_texture_begin(texture,true,false,&error),&error);
+    check(doe_dx_shared_texture_begin(texture,true,false,NULL,0,&error),&error);
     check(doe_dx_shared_texture_end(texture,&error),&error);
     doe_dx_texture_release(texture);
     check(doe_dx_context_destroy(context),&error);

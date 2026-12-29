@@ -166,6 +166,107 @@ static void queue_waits_and_cached_export(state *s,ID3D12Device *producer)
     wgpuTextureRelease(image); wgpuSharedTextureMemoryRelease(memory); work_done(s);
     printf("PASS imported GPU queue wait: unsignaled producer never CPU-blocks Begin/End, zero-work End forwards wait, foreign fence/device release safe, one cached timeline export handle %s\n",adapter_class_scope());
 }
+/* Earlier queue writes, the producer wait and the frame's work share one submission. */
+static void waits_join_submission(state *s,ID3D12Device *producer)
+{
+    WGPUSharedTextureMemory memory=import_memory(s,producer_texture(producer),false),idle_memory=import_memory(s,producer_texture(producer),false);
+    WGPUTexture image=shared_texture(memory),idle=shared_texture(idle_memory);
+    ID3D12Fence *source=NULL,*timeline=NULL; HANDLE handle=NULL;
+    assert(ID3D12Device_CreateFence(producer,0,D3D12_FENCE_FLAG_SHARED,&IID_ID3D12Fence,(void **)&source)==S_OK);
+    assert(ID3D12Device_CreateSharedHandle(producer,(ID3D12DeviceChild *)source,NULL,GENERIC_ALL,NULL,&handle)==S_OK);
+    WGPUSharedFenceDXGISharedHandleDescriptor dxgi={.chain={.sType=(WGPUSType)DOE_SHARED_STYPE_DXGI_FENCE_DESCRIPTOR},.handle=handle};
+    WGPUSharedFenceDescriptor desc={.nextInChain=&dxgi.chain};
+    WGPUSharedFence fence=wgpuDeviceImportSharedFence(s->device,&desc); assert(fence); CloseHandle(handle);
+    WGPUBuffer upload=buffer(s,256,WGPUBufferUsage_CopyDst|WGPUBufferUsage_CopySrc);
+    WGPUBuffer readback=buffer(s,256,WGPUBufferUsage_CopyDst|WGPUBufferUsage_MapRead);
+    work_done(s);
+    const doe_dx_context *context=((native_device *)s->device)->backend.value.d3d12.context;
+    const uint64_t submitted=context->next_fence,value=3;
+    unsigned char bytes[256]; memset(bytes,0x5A,sizeof(bytes));
+    wgpuQueueWriteBuffer(s->queue,upload,0,bytes,sizeof(bytes));
+    WGPUSharedTextureMemoryBeginAccessDescriptor plain={.initialized=WGPU_TRUE},begin={.initialized=WGPU_TRUE,.fenceCount=1,.fences=&fence,
+        .signaledValueCount=1,.signaledValues=&value};
+    assert(wgpuSharedTextureMemoryBeginAccess(idle_memory,idle,&plain)==WGPUStatus_Success);
+    assert(wgpuSharedTextureMemoryBeginAccess(memory,image,&begin)==WGPUStatus_Success);
+    wgpuSharedFenceRelease(fence);
+    /* An access without a producer never waits for another access's producer. */
+    WGPUSharedTextureMemoryEndAccessState end={0};
+    assert(wgpuSharedTextureMemoryEndAccess(idle_memory,idle,&end)==WGPUStatus_Success);
+    assert(end.signaledValues[0]<=submitted && context->next_fence==submitted);
+    wgpuSharedTextureMemoryEndAccessStateFreeMembers(end); end=(WGPUSharedTextureMemoryEndAccessState){0};
+    WGPUTextureView view=wgpuTextureCreateView(image,NULL);
+    WGPURenderPassColorAttachment color=WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+    color.view=view; color.loadOp=WGPULoadOp_Clear; color.storeOp=WGPUStoreOp_Store;
+    WGPURenderPassDescriptor pass_desc=WGPU_RENDER_PASS_DESCRIPTOR_INIT; pass_desc.colorAttachmentCount=1; pass_desc.colorAttachments=&color;
+    WGPUCommandEncoder encoder=wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPURenderPassEncoder pass=wgpuCommandEncoderBeginRenderPass(encoder,&pass_desc);
+    wgpuRenderPassEncoderEnd(pass); wgpuRenderPassEncoderRelease(pass); wgpuTextureViewRelease(view);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder,upload,0,readback,0,256); submit(s,encoder);
+    assert(context->next_fence==submitted+1);
+    assert(wgpuSharedTextureMemoryEndAccess(memory,image,&end)==WGPUStatus_Success);
+    assert(end.signaledValues[0]==submitted+1 && context->next_fence==submitted+1);
+    WGPUSharedFenceDXGISharedHandleExportInfo out={.chain={.sType=(WGPUSType)DOE_SHARED_STYPE_DXGI_FENCE_EXPORT}};
+    WGPUSharedFenceExportInfo info={.nextInChain=&out.chain}; wgpuSharedFenceExportInfo(end.fences[0],&info);
+    assert(ID3D12Device_OpenSharedHandle(producer,out.handle,&IID_ID3D12Fence,(void **)&timeline)==S_OK);
+    Sleep(50);
+    assert(ID3D12Fence_GetCompletedValue(timeline)<=submitted); /* The producer still holds this work. */
+    assert(ID3D12Fence_Signal(source,value)==S_OK); ID3D12Fence_Release(source);
+    wait_external(producer,out.handle,end.signaledValues[0]); ID3D12Fence_Release(timeline);
+    const unsigned char *seen=map(s,readback,256); assert(!memcmp(seen,bytes,sizeof(bytes))); wgpuBufferUnmap(readback);
+    wgpuSharedTextureMemoryEndAccessStateFreeMembers(end);
+    wgpuBufferRelease(upload); wgpuBufferRelease(readback); wgpuTextureRelease(image); wgpuTextureRelease(idle);
+    wgpuSharedTextureMemoryRelease(memory); wgpuSharedTextureMemoryRelease(idle_memory); work_done(s);
+    printf("PASS producer wait, earlier queue write and frame work: one submission, held until the producer signals, unrelated unused access unaffected %s\n",adapter_class_scope());
+}
+static WGPUSharedFence producer_gate(state *s,ID3D12Device *producer,ID3D12Fence **gate)
+{
+    HANDLE handle=NULL;
+    assert(ID3D12Device_CreateFence(producer,0,D3D12_FENCE_FLAG_SHARED,&IID_ID3D12Fence,(void **)gate)==S_OK);
+    assert(ID3D12Device_CreateSharedHandle(producer,(ID3D12DeviceChild *)*gate,NULL,GENERIC_ALL,NULL,&handle)==S_OK);
+    WGPUSharedFenceDXGISharedHandleDescriptor dxgi={.chain={.sType=(WGPUSType)DOE_SHARED_STYPE_DXGI_FENCE_DESCRIPTOR},.handle=handle};
+    WGPUSharedFenceDescriptor desc={.nextInChain=&dxgi.chain};
+    WGPUSharedFence fence=wgpuDeviceImportSharedFence(s->device,&desc); assert(fence); CloseHandle(handle);
+    return fence;
+}
+/* Two overlapping unused accesses, each with its own producer. The second producer
+ * may be waiting for the first access's release, so it must not hold that back. */
+static void overlapping_accesses(state *s,ID3D12Device *producer,bool second_ends_first)
+{
+    WGPUSharedTextureMemory memories[2]; WGPUTexture images[2]; ID3D12Fence *gates[2]={0},*timeline=NULL;
+    WGPUSharedTextureMemoryEndAccessState ends[2]={0};
+    work_done(s);
+    const uint64_t value=1,submitted=((native_device *)s->device)->backend.value.d3d12.context->next_fence;
+    for (size_t i=0;i<2;++i) {
+        memories[i]=import_memory(s,producer_texture(producer),false); images[i]=shared_texture(memories[i]);
+        WGPUSharedFence fence=producer_gate(s,producer,&gates[i]);
+        WGPUSharedTextureMemoryBeginAccessDescriptor begin={.initialized=WGPU_TRUE,.fenceCount=1,.fences=&fence,
+            .signaledValueCount=1,.signaledValues=&value};
+        assert(wgpuSharedTextureMemoryBeginAccess(memories[i],images[i],&begin)==WGPUStatus_Success);
+        wgpuSharedFenceRelease(fence);
+    }
+    for (size_t i=0;i<2;++i) {
+        const size_t at=second_ends_first ? 1-i : i;
+        assert(wgpuSharedTextureMemoryEndAccess(memories[at],images[at],&ends[at])==WGPUStatus_Success && ends[at].fenceCount==1);
+    }
+    const uint64_t points[2]={ends[0].signaledValues[0],ends[1].signaledValues[0]};
+    assert(points[0]>submitted && points[0]<points[1]);
+    WGPUSharedFenceDXGISharedHandleExportInfo out={.chain={.sType=(WGPUSType)DOE_SHARED_STYPE_DXGI_FENCE_EXPORT}};
+    WGPUSharedFenceExportInfo info={.nextInChain=&out.chain}; wgpuSharedFenceExportInfo(ends[0].fences[0],&info);
+    assert(ID3D12Device_OpenSharedHandle(producer,out.handle,&IID_ID3D12Fence,(void **)&timeline)==S_OK);
+    Sleep(50); assert(ID3D12Fence_GetCompletedValue(timeline)<points[0]);
+    assert(ID3D12Fence_Signal(gates[0],value)==S_OK);
+    wait_external(producer,out.handle,points[0]);
+    Sleep(50); assert(ID3D12Fence_GetCompletedValue(timeline)<points[1]); /* The second producer still holds its own. */
+    assert(ID3D12Fence_Signal(gates[1],value)==S_OK);
+    wait_external(producer,out.handle,points[1]); ID3D12Fence_Release(timeline);
+    for (size_t i=0;i<2;++i) {
+        wgpuSharedTextureMemoryEndAccessStateFreeMembers(ends[i]); ID3D12Fence_Release(gates[i]);
+        wgpuTextureRelease(images[i]); wgpuSharedTextureMemoryRelease(memories[i]);
+    }
+    work_done(s);
+    printf("PASS overlapping unused accesses, %s ends first: the first release needs only its own producer %s\n",
+        second_ends_first ? "second" : "first",adapter_class_scope());
+}
 static void clear_pass(state *s,WGPUTexture image,WGPULoadOp load)
 {
     WGPUTextureView view=wgpuTextureCreateView(image,NULL); assert(view);
@@ -357,7 +458,8 @@ int main(int argc,char **argv)
     WGPUFeatureName features[]={(WGPUFeatureName)DOE_SHARED_FEATURE_DXGI_MEMORY,(WGPUFeatureName)DOE_SHARED_FEATURE_DXGI_FENCE};
     consumer_init_features(&s,features,2);
     ID3D12Device *producer=producer_device();
-    import_copy_and_fence(&s,producer); queue_waits_and_cached_export(&s,producer);
+    import_copy_and_fence(&s,producer); queue_waits_and_cached_export(&s,producer); waits_join_submission(&s,producer);
+    overlapping_accesses(&s,producer,false); overlapping_accesses(&s,producer,true);
     for (first_use use=FIRST_NONE;use<=FIRST_DRAW;++use) lazy_initialization(&s,producer,use);
     concurrent_end(&s,false); concurrent_end(&s,true);
     work_done(&s); ID3D12Device_Release(producer); consumer_finish(&s);

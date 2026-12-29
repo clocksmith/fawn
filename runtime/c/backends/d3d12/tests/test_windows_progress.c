@@ -7,7 +7,7 @@
 typedef struct event_control { bool signaled, pending, closed; } event_control;
 typedef struct control {
     event_control events[8];
-    unsigned creates, registrations, closes, wait_calls;
+    unsigned creates, registrations, closes, wait_calls, removed_calls;
     bool create_failure, close_failure, wait_failure;
     HRESULT registration_result, removed;
     uint64_t completed;
@@ -49,6 +49,7 @@ static BOOL test_close(HANDLE handle)
 static HRESULT STDMETHODCALLTYPE removed(ID3D12Device *device)
 {
     (void)device;
+    seen.removed_calls++;
     return seen.removed;
 }
 static UINT64 STDMETHODCALLTYPE completed(ID3D12Fence *fence)
@@ -94,7 +95,9 @@ int main(void)
     assert(doe_dx_native_progress_unhold(&context, first, NULL) == DOE_DX_COMPLETION_UNKNOWN);
     assert(!seen.closes && doe_dx_native_progress_close(&context) == DOE_DX_BUSY);
     seen.wait_failure = false;
+    assert(!seen.removed_calls); /* No ordinary check asks the system. */
     seen.removed = DXGI_ERROR_DEVICE_REMOVED;
+    seen.completed = UINT64_MAX;
     assert(doe_dx_native_progress_block(second, 1, NULL) == DOE_DX_DEVICE_LOST);
     for (unsigned i = 0; i < seen.creates; ++i) {
         seen.events[i].pending = false;
@@ -107,6 +110,7 @@ int main(void)
     assert(doe_dx_native_progress_close(&context) == DOE_DX_OK);
     assert(!context.waits && seen.closes == 2);
     seen.removed = S_OK;
+    seen.completed = 0;
     seen.registration_result = E_OUTOFMEMORY;
     seen.close_failure = true;
     doe_dx_wait_record *unchanged = (doe_dx_wait_record *)(uintptr_t)1;

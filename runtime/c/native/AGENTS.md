@@ -288,8 +288,10 @@ transitions with sampled aliases. Whole 2D views remain the explicit envelope;
 additional dimensions, formats and public graphics require their actual bridge.
 
 DXGI shared textures retain the existing canonical memory/texture/command owners.
-Producer fence waits are queued GPU dependencies on the pending command owner;
-zero-work End forwards that point, exports borrow a cached timeline handle and
+Producer fence waits are GPU dependencies queued by the next submission, so one
+access joins open queue writes and the frame in one submission. A Begin with producer
+fences first submits an earlier access's unsubmitted waits: they never share a signal. An
+unused access submits its own waits at End and forwards that point, exports borrow a cached timeline handle and
 imports own independent duplicates. An access records only through its matching active texture. Keyed End reserves an
 exclusive ENDING state before its owner wait unlocks; recheck that reservation,
 texture availability and device state afterward. Failure retains the original

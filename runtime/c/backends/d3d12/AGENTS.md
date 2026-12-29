@@ -232,10 +232,14 @@
 - DXGI NT-handle imports own native leases and admit only pinned Dawn's single-mip,
   single-sample simultaneous-access 2D color subset. Existing texture commands own
   imports through retirement. A canonical shared texture records only inside its
-  matching access. Producer waits become GPU Queue.Wait dependencies on the
-  existing command owner, retaining SDK fence/device leases through retirement.
-  A wait failure suppresses work/initialization, while partial waits and unknown
-  signals retain all obligations. Zero-work End forwards the incoming queue point.
+  matching access. Producer waits join the context at Begin and become GPU
+  Queue.Wait dependencies of its next submission, whatever that records; its command
+  owner then retains the SDK fence/device leases through retirement. A wait failure
+  suppresses work/initialization and keeps all waits for the next submission; unknown
+  signals retain all obligations. An unused access submits its own waits before End
+  and forwards the signal after them. Waits of two accesses never share a submission:
+  the second's producer may itself wait for the first's release, so a Begin with
+  producer fences first submits the earlier access's waits.
   EndAccess borrows one context-owned cached timeline handle; imported handles
   own independent duplicates. Never guess an unknown signal. Keyed imports use SDK D3D11On12 wrapping, acquire/release key zero, and
   settle their own texture before release. No CPU copy substitutes for sharing.
