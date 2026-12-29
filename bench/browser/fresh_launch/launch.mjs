@@ -5,6 +5,7 @@
 // timing windows. Benchmark pages live under bench/browser/fixtures; cycle uses browser/chromium/resources
 // and pinned static assets in ../assets.
 import { PAGES } from "./pages.mjs";
+import { E0_TRACE_CATEGORIES, summarizeTraceE0 } from "./trace_e0.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -293,11 +294,14 @@ function providerModules(gpuPid) {
       };
     }
     if (process.platform === "win32") {
-      const mods = psJson(`(Get-Process -Id ${gpuPid}).Modules | Select-Object -ExpandProperty ModuleName | ConvertTo-Json -Compress`) ?? [];
+      const mods = psJson(`@((Get-Process -Id ${gpuPid}).Modules | Select-Object ModuleName,FileName) | ConvertTo-Json -Compress`) ?? [];
       const list = Array.isArray(mods) ? mods : [mods];
-      return { doeRuntimeMapped: list.some((n) => /webgpu_doe_c\.dll$/i.test(n)),
-        doeCompilerMapped: list.some((n) => /doe_compiler\.dll$/i.test(n)),
-        matches: list.filter((n) => /doe|webgpu|d3d12|dxil|dxcompiler/i.test(n)) };
+      const relevant = list.filter((m) => /doe|webgpu|d3d12|dxil|dxcompiler/i.test(m?.ModuleName ?? ""));
+      const names = [...new Set(relevant.map((m) => m.ModuleName))];
+      return { doeRuntimeMapped: names.some((n) => /^webgpu_doe_c\.dll$/i.test(n)),
+        doeCompilerMapped: names.some((n) => /^doe_compiler\.dll$/i.test(n)),
+        matches: names,
+        loadedArtifacts: [...new Set(relevant.map((m) => m.FileName).filter(Boolean))].sort() };
     }
   } catch (error) { return { error: String(error) }; }
   return {};
@@ -321,6 +325,8 @@ try {
   if (spec.autoCompletion !== undefined && typeof spec.autoCompletion !== 'boolean') throw new Error('autoCompletion must be a boolean');
   if (spec.particleOracle !== undefined && typeof spec.particleOracle !== 'boolean') throw new Error('particleOracle must be a boolean');
   if (spec.trace !== undefined && typeof spec.trace !== 'boolean') throw new Error('trace must be a boolean');
+  if (spec.traceProfile !== undefined && !['default', 'e0'].includes(spec.traceProfile)) throw new Error('traceProfile must be default or e0');
+  if (spec.requireGpuCompositing !== undefined && typeof spec.requireGpuCompositing !== 'boolean') throw new Error('requireGpuCompositing must be a boolean');
   if (spec.particleOracle && spec.page !== 'heavy_particles') throw new Error('particleOracle requires heavy_particles');
   srv = await serve();
   const artifactStat = statSync(spec.browserPath, { bigint: true });
@@ -378,10 +384,14 @@ try {
 
   await sleep(spec.warmupMs);
   let procs0 = await procInfo();
+  const traceProfile = spec.traceProfile ?? "default";
+  const traceCategories = traceProfile === "e0"
+    ? E0_TRACE_CATEGORIES
+    : "gpu,cc,viz,benchmark,disabled-by-default-gpu.service";
   let traceComplete;
   if (spec.trace) {
     traceComplete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
-    await cdp.send('Tracing.start', { categories: 'gpu,cc,viz,benchmark,disabled-by-default-gpu.service', transferMode: 'ReturnAsStream' });
+    await cdp.send('Tracing.start', { categories: traceCategories, transferMode: 'ReturnAsStream' });
   }
   const c0 = await page.evaluate(() => ({ n: __bench.completions.length, r: __bench.raf.length, pageCalls: __bench.pageCompletionCalls, injectedCalls: __bench.injectedCompletionCalls, t: performance.now() }));
   if (spec.particleOracle) await page.evaluate(() => globalThis.__fawnParticleOracleArm());
@@ -505,7 +515,9 @@ try {
       if (/WaitForCommandsToBeScheduled/.test(event.name ?? '')) counts[event.name] = (counts[event.name] ?? 0) + 1;
       if (flushSites.has(event.name)) flushCounts[event.name] = (flushCounts[event.name] ?? 0) + 1;
     }
-    result.trace = { path, sha256: sha256(bytes), dataLossOccurred: false, iosurfaceSchedulingEvents: counts, flushEvents: flushCounts,
+    result.trace = { path, sha256: sha256(bytes), profile: traceProfile, categories: traceCategories,
+      dataLossOccurred: false, iosurfaceSchedulingEvents: counts, flushEvents: flushCounts,
+      ...(traceProfile === "e0" ? { e0Summary: summarizeTraceE0(trace.traceEvents) } : {}),
       scope: 'trace spans the measurement window; counts cover named instrumented sites only, may overlap, and are not totals for all waits or flushes' };
   }
   if (spec.particleOracle) {
@@ -559,6 +571,20 @@ try {
   result.processes = procs1.map((p) => ({ type: p.type, id: p.id }));
   const gpuPid = procs1.find((p) => p.type === "gpu")?.id;
   result.provider = providerModules(gpuPid);
+  // Sample compositor environment strictly post-window and only for E0 or explicit compositing controls,
+  // avoiding any IPC perturbation inside cold-start or steady-state timing windows.
+  if (traceProfile === "e0" || spec.requireGpuCompositing === true) {
+    const sysInfo = await cdp.send("SystemInfo.getInfo").catch(() => null);
+    result.compositorEnvironment = {
+      sampledAt: "post_window",
+      gpuCompositing: sysInfo?.gpu?.featureStatus?.gpu_compositing ?? null,
+      skiaBackendType: sysInfo?.gpu?.auxAttributes?.skiaBackendType ?? null,
+      processCrashCount: sysInfo?.gpu?.auxAttributes?.processCrashCount ?? null,
+    };
+    if (spec.requireGpuCompositing && result.compositorEnvironment.gpuCompositing !== "enabled") {
+      fail("compositor", `requireGpuCompositing failed: gpuCompositing=${result.compositorEnvironment.gpuCompositing} (crashes=${result.compositorEnvironment.processCrashCount})`);
+    }
+  }
   // Visual checksum: centre clip, two captures 400 ms apart.
   const vp = await page.evaluate(() => [innerWidth, innerHeight]);
   const clip = { x: Math.floor(vp[0] * 0.3), y: Math.floor(vp[1] * 0.3), width: Math.floor(vp[0] * 0.4), height: Math.floor(vp[1] * 0.3) };

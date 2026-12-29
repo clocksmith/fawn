@@ -63,6 +63,16 @@ METRICS = [
     ("gpu_mem_mb", "GPU-process memory", "MB", "p50", True),
     ("gpu_gfx_mem_mb", "GPU-process graphics memory", "MB", "p50", True),
     ("total_mem_mb", "total browser memory", "MB", "p50", True),
+    ("e0_draw_frame_p50_ms", "E0 DirectRenderer::DrawFrame p50", "ms", "p50", True),
+    ("e0_draw_frame_p95_ms", "E0 DirectRenderer::DrawFrame p95", "ms", "p50", True),
+    ("e0_swap_buffers_p50_ms", "E0 SkiaRenderer::SwapBuffers p50", "ms", "p50", True),
+    ("e0_style_total_ms", "E0 Blink UpdateLayoutTree total", "ms", "p50", True),
+    ("e0_layout_total_ms", "E0 Blink Layout total", "ms", "p50", True),
+    ("e0_dirty_objects_max", "E0 Blink Layout dirtyObjects max", "nodes", "p50", True),
+    ("e0_render_surface_max", "E0 cc RenderSurfaceReasonCount max", "surfaces", "p50", True),
+    ("e0_render_surface_list_max", "E0 cc render_surface_list.size() max", "surfaces", "p50", True),
+    ("e0_bypass_rpdq_count", "E0 CanPassBeDrawnDirectly Bypass RPDQ count", "passes", "p50", False),
+    ("e0_draw_render_pass_count", "E0 DirectRenderer::DrawRenderPass count", "passes", "p50", True),
 ]
 
 
@@ -98,6 +108,23 @@ def launch_metrics(r: dict[str, Any]) -> dict[str, float]:
         if ded is not None:
             out["gpu_gfx_mem_mb"] = ((ded or 0) + (sh or 0)) / 1e6
         out["total_mem_mb"] = (m.get("totalPrivateBytes") or 0) / 1e6
+    trace = r.get("trace") or {}
+    e0 = trace.get("e0Summary") if trace.get("profile") == "e0" else None
+    if e0:
+        gv = e0.get("gpuVizTiming") or {}
+        bl = e0.get("blinkStyleLayout") or {}
+        rs = e0.get("renderSurfaceReasonCounts") or {}
+        cp = e0.get("canPassBeDrawnDirectly") or {}
+        out["e0_draw_frame_p50_ms"] = (gv.get("drawFrame") or {}).get("p50Ms")
+        out["e0_draw_frame_p95_ms"] = (gv.get("drawFrame") or {}).get("p95Ms")
+        out["e0_swap_buffers_p50_ms"] = (gv.get("swapBuffers") or {}).get("p50Ms")
+        out["e0_style_total_ms"] = (bl.get("updateLayoutTree") or {}).get("totalMs")
+        out["e0_layout_total_ms"] = (bl.get("layout") or {}).get("totalMs")
+        out["e0_dirty_objects_max"] = (bl.get("layout") or {}).get("dirtyObjectsMax")
+        out["e0_render_surface_max"] = rs.get("totalMax")
+        out["e0_render_surface_list_max"] = rs.get("listSizeMax")
+        out["e0_bypass_rpdq_count"] = cp.get("bypassedCount")
+        out["e0_draw_render_pass_count"] = cp.get("drawRenderPassCount")
     return {k: v for k, v in out.items() if isinstance(v, (int, float)) and math.isfinite(v)}
 
 
@@ -139,10 +166,15 @@ def main() -> int:
         traced = sp.get("trace", False)
         if not isinstance(traced, bool):
             parser.error(f"Invalid trace mode in {f}")
-        trace_modes.setdefault(sp["page"], set()).add(traced)
+        trace_profile = sp.get("traceProfile", "default") if traced else "none"
+        if traced and trace_profile not in ("default", "e0"):
+            parser.error(f"Invalid trace profile in {f}")
+        if (r.get("trace") or {}).get("profile", trace_profile) != trace_profile:
+            parser.error(f"Trace profile differs from launch specification in {f}")
+        trace_modes.setdefault(sp["page"], set()).add((traced, trace_profile))
         key = (sp["page"], sp["arm"])
         rec = rows.setdefault(key, {"launches": 0, "ok": 0, "failures": [], "metrics": [], "provider": {},
-                                    "adapters": set(), "visual": [], "oracle": [], "positions": [], "versions": set()})
+                                    "compositor": {}, "adapters": set(), "visual": [], "oracle": [], "positions": [], "versions": set()})
         rec["launches"] += 1
         rec["positions"].append(sp.get("position"))
         rec["versions"].add(r.get("browserVersion"))
@@ -153,6 +185,10 @@ def main() -> int:
             rec["failures"].append({"rep": sp["rep"], "failures": r.get("failures")})
         pm = (r.get("provider") or {}).get("doeRuntimeMapped")
         rec["provider"][str(pm)] = rec["provider"].get(str(pm), 0) + 1
+        ce = r.get("compositorEnvironment") or {}
+        comp_state = ce.get("gpuCompositing") if ce.get("gpuCompositing") is not None else ce.get("gpuCompositingAfterGoto")
+        if comp_state is not None:
+            rec["compositor"][str(comp_state)] = rec["compositor"].get(str(comp_state), 0) + 1
         ai = r.get("adapterInfo") or {}
         rec["adapters"].add(" / ".join(str(ai.get(k) or "") for k in ("vendor", "architecture", "device", "description")))
         v = (r.get("visual") or {}).get("b")
@@ -171,7 +207,7 @@ def main() -> int:
     if any(len(modes) > 1 for modes in particle_oracle_modes.values()):
         parser.error("Cannot combine particle oracle instrumentation modes for the same page")
     if any(len(modes) > 1 for modes in trace_modes.values()):
-        parser.error("Cannot combine traced and untraced receipts for a page")
+        parser.error("Cannot combine traced and untraced receipts or different trace profiles for a page")
     if len(presentation_modes) != 1:
         parser.error("Cannot combine headed and headless launch receipts")
     pages = sorted({p for p, _ in rows})
@@ -188,7 +224,9 @@ def main() -> int:
             if not rec:
                 continue
             a = pg["arms"][arm] = {"launches": rec["launches"], "ok": rec["ok"], "failures": rec["failures"],
-                                   "doeRuntimeMappedCounts": rec["provider"], "adapters": sorted(rec["adapters"]),
+                                   "doeRuntimeMappedCounts": rec["provider"],
+                                   "gpuCompositingAfterGotoCounts": rec["compositor"],
+                                   "adapters": sorted(rec["adapters"]),
                                    "browserVersions": sorted(x for x in rec["versions"] if x),
                                    "positionCounts": {str(p): rec["positions"].count(p) for p in sorted(set(rec["positions"]))},
                                    "metrics": {}}

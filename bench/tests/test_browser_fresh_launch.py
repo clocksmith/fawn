@@ -209,6 +209,149 @@ exports.chromium = {launch: async options => {
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Cannot combine traced and untraced", result.stderr)
 
+    def test_analysis_rejects_mixed_trace_profiles(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            launches = directory / "launches"
+            launches.mkdir()
+            for rep, profile in enumerate(("default", "e0")):
+                receipt = {"spec": {"page": "heavy_particles", "arm": "chrome", "rep": rep,
+                                    "browserPath": "/fixture/browser", "args": [],
+                                    "trace": True, "traceProfile": profile}, "ok": True}
+                (launches / f"r{rep}.json").write_text(json.dumps(receipt), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "bench/cli.py"), "browser-analyze", str(directory)],
+                cwd=ROOT, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Cannot combine traced and untraced", result.stderr)
+
+    def test_analysis_rejects_trace_profile_different_from_launch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            launches = directory / "launches"
+            launches.mkdir()
+            receipt = {"spec": {"page": "heavy_particles", "arm": "chrome", "rep": 0,
+                                "browserPath": "/fixture/browser", "args": [],
+                                "trace": True, "traceProfile": "e0"},
+                       "trace": {"profile": "default"}, "ok": True}
+            (launches / "r.json").write_text(json.dumps(receipt), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "bench/cli.py"), "browser-analyze", str(directory)],
+                cwd=ROOT, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Trace profile differs from launch specification", result.stderr)
+
+    def test_analysis_aggregates_e0_trace_metrics_and_compositor_state(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            launches = directory / "launches"
+            launches.mkdir()
+            for rep in range(3):
+                receipt = {
+                    "spec": {"page": "heavy_particles", "arm": "chrome", "rep": rep,
+                             "browserPath": "/fixture/browser", "args": [],
+                             "headless": False, "trace": True, "traceProfile": "e0"},
+                    "ok": True,
+                    "compositorEnvironment": {"sampledAt": "post_window", "gpuCompositing": "enabled"},
+                    "trace": {
+                        "profile": "e0",
+                        "e0Summary": {
+                            "renderSurfaceReasonCounts": {"totalMax": 4, "listSizeMax": 5},
+                            "canPassBeDrawnDirectly": {"bypassedCount": 12, "drawRenderPassCount": 30},
+                            "blinkStyleLayout": {
+                                "updateLayoutTree": {"totalMs": 3.5},
+                                "layout": {"totalMs": 2.0, "dirtyObjectsMax": 7},
+                            },
+                            "gpuVizTiming": {
+                                "drawFrame": {"p50Ms": 1.25, "p95Ms": 2.5},
+                                "swapBuffers": {"p50Ms": 0.4},
+                            },
+                        },
+                    },
+                }
+                (launches / f"chrome.{rep}.json").write_text(json.dumps(receipt), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "bench/cli.py"), "browser-analyze", str(directory)],
+                cwd=ROOT, capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
+            arm = summary["pages"]["heavy_particles"]["arms"]["chrome"]
+            self.assertEqual(arm["gpuCompositingAfterGotoCounts"], {"enabled": 3})
+            self.assertEqual(arm["metrics"]["e0_draw_frame_p50_ms:p50"]["value"], 1.25)
+            self.assertEqual(arm["metrics"]["e0_bypass_rpdq_count:p50"]["value"], 12)
+            self.assertEqual(arm["metrics"]["e0_render_surface_max:p50"]["value"], 4)
+            self.assertEqual(arm["metrics"]["e0_render_surface_list_max:p50"]["value"], 5)
+            self.assertEqual(arm["metrics"]["e0_dirty_objects_max:p50"]["value"], 7)
+
+    def test_e0_trace_parser_attributes_sizes_and_handles_be_and_x_events(self) -> None:
+        script = r"""
+import assert from 'node:assert/strict';
+import { summarizeTraceE0 } from './bench/browser/fresh_launch/trace_e0.mjs';
+
+const events = [
+  // Unrelated events carrying width/height MUST NOT be misattributed as render surfaces.
+  { name: 'DecodeImage', ph: 'X', ts: 100, dur: 500, args: { width: 4096, height: 4096 } },
+  { name: 'Paint', ph: 'X', ts: 200, dur: 300, args: { width: 1920, height: 1080 } },
+  // Verified SkiaRenderer backing size event MUST be attributed with exact sourceEvent.
+  { name: 'renderer.skia.render_pass_backings', ph: 'i', ts: 250, args: { value: 'allocate backing for render_pass 2, {"size":"640x480"}' } },
+  // B/E paired events (UpdateLayoutTree + Layout + CalculateRenderPasses).
+  { name: 'UpdateLayoutTree', ph: 'B', pid: 1, tid: 1, ts: 1000, args: {} },
+  { name: 'UpdateLayoutTree', ph: 'E', pid: 1, tid: 1, ts: 2500, args: { elementCount: 18 } },
+  { name: 'Layout', ph: 'B', pid: 1, tid: 1, ts: 3000, args: { beginData: { dirtyObjects: 9, totalObjects: 120, partialLayout: true } } },
+  { name: 'Layout', ph: 'E', pid: 1, tid: 1, ts: 5000, args: {} },
+  { name: 'LayerTreeHostImpl::CalculateRenderPasses', ph: 'B', pid: 1, tid: 2, ts: 6000, args: { 'render_surface_list.size()': 3 } },
+  { name: 'LayerTreeHostImpl::CalculateRenderPasses', ph: 'E', pid: 1, tid: 2, ts: 6200, args: {} },
+  // Instant cc/viz events + X complete events.
+  { name: 'RenderSurfaceReasonCount', ph: 'i', ts: 6100, args: { total: 3 } },
+  { name: 'RenderSurfaceReasonCount', ph: 'i', ts: 6101, args: { kOpacity: 2 } },
+  { name: 'Bypass RPDQ', ph: 'i', ts: 6300, args: { render_pass_id: 2 } },
+  { name: 'DirectRenderer::DrawFrame', ph: 'X', ts: 6400, dur: 1500, args: {} },
+  { name: 'DirectRenderer::DrawRenderPass', ph: 'X', ts: 6500, dur: 400, args: { id: 1, NumberOfQuads: 12 } },
+  { name: 'DirectRenderer::DrawRenderPass', ph: 'X', ts: 6900, dur: 300, args: { id: 3, NumberOfQuads: 4 } },
+  { name: 'SkiaRenderer::DoDrawQuad', ph: 'X', ts: 6600, dur: 50, args: { material: 'kTextureContent' } },
+];
+
+const out = summarizeTraceE0(events);
+assert.equal(out.surfaceSizes.uniqueCount, 1);
+assert.equal(out.surfaceSizes.maxAreaPx, 640 * 480);
+assert.equal(out.surfaceSizes.top[0].sourceEvent, 'renderer.skia.render_pass_backings');
+assert.equal(out.blinkStyleLayout.updateLayoutTree.count, 1);
+assert.equal(out.blinkStyleLayout.updateLayoutTree.totalMs, 1.5);
+assert.equal(out.blinkStyleLayout.updateLayoutTree.elementCountMax, 18);
+assert.equal(out.blinkStyleLayout.layout.count, 1);
+assert.equal(out.blinkStyleLayout.layout.totalMs, 2.0);
+assert.equal(out.blinkStyleLayout.layout.dirtyObjectsMax, 9);
+assert.equal(out.blinkStyleLayout.layout.partialLayoutCount, 1);
+assert.equal(out.renderSurfaceReasonCounts.totalMax, 3);
+assert.equal(out.renderSurfaceReasonCounts.listSizeMax, 3);
+assert.equal(out.renderSurfaceReasonCounts.byReason.kOpacity.max, 2);
+assert.equal(out.canPassBeDrawnDirectly.bypassedCount, 1);
+assert.equal(out.canPassBeDrawnDirectly.drawRenderPassCount, 2);
+assert.equal(out.canPassBeDrawnDirectly.nonRootDrawRenderPassEstimate, 1);
+assert.equal(out.canPassBeDrawnDirectly.bypassRateEstimate, 0.5);
+assert.equal(out.gpuVizTiming.drawFrame.p50Ms, 1.5);
+
+const nested = summarizeTraceE0([
+  { name: 'UpdateLayoutTree', ph: 'B', pid: 1, tid: 1, ts: 100, args: { elementCount: 4 } },
+  { name: 'Layout', ph: 'B', pid: 1, tid: 1, ts: 200 },
+  { name: 'Layout', ph: 'B', pid: 1, tid: 2, ts: 250 },
+  { ph: 'E', pid: 1, tid: 1, ts: 400 },
+  { ph: 'E', pid: 1, tid: 1, ts: 500, args: { elementCount: 6 } },
+  { ph: 'E', pid: 1, tid: 2, ts: 550 },
+]);
+assert.equal(nested.blinkStyleLayout.updateLayoutTree.elementCountSum, 6);
+assert.equal(nested.blinkStyleLayout.updateLayoutTree.totalMs, 0.4);
+assert.equal(nested.blinkStyleLayout.layout.totalMs, 0.5);
+"""
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            cwd=ROOT, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_headless_cannot_resume_a_headed_schedule(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
