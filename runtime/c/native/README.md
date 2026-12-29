@@ -1293,7 +1293,7 @@ creation and dispatch (`pipelines.c`, `queue.c` on Vulkan; `d3d12_stage_bindings
   tracked texture gets a slot view for that recording only, which the recording
   retains until its work retires (`slotViews` in the ledger counts the ones held).
   Copies, clears, query resolves and render attachments mark their destination pages or
-  tiles on the host; an attachment marks its whole texture.
+  tiles on the host (scoped to the targeted mip levels and array layers).
 - `BranchBegin` fills a new slot with a full copy and refills a recycled slot by copying
   back only the units the previous branch marked, GPU and host marks together, then
   clears the marks. `BranchEnd` needs the caller to have observed completion; it reads
@@ -1301,7 +1301,9 @@ creation and dispatch (`pipelines.c`, `queue.c` on Vulkan; `d3d12_stage_bindings
   commands recorded; `doeNativeSnapshotGetMarks` exposes one branch's marks.
 - Refused, never run unmarked: devices other than Vulkan or D3D12; a second snapshot or slot; tracked
   buffers without CopySrc, with map usage, still mapped, or above 4 GiB; textures other
-  than single-sample, single-mip, single-layer 2D; a branch submission that dispatches or
+  than single-sample 2D (multi-mip and multi-layer 2D arrays are admitted when their
+  per-mip tile grids fit in 16 bits and total marks stay below `UINT32_MAX / 4`); a
+  branch submission that dispatches or
   draws a pipeline writing storage without marks; queue writes to a tracked resource
   while the snapshot lives; compute programs submitted during a branch; render pipelines
   whose fragment stage carries the mark binding.

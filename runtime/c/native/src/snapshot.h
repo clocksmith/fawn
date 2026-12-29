@@ -9,15 +9,19 @@
 #include "doe_native_snapshot.h"
 
 enum { NATIVE_SNAPSHOT_PAGE_BYTES = 1u << DOE_COMPILER_WRITE_MARK_PAGE_SHIFT,
-    NATIVE_SNAPSHOT_TILE_TEXELS = 1u << DOE_COMPILER_WRITE_MARK_TILE_SHIFT };
+    NATIVE_SNAPSHOT_TILE_TEXELS = 1u << DOE_COMPILER_WRITE_MARK_TILE_SHIFT,
+    NATIVE_SNAPSHOT_MAX_MIPS = 32u };
 
 typedef struct native_snapshot_resource {
     doe_resource_buffer *buffer;       /* Base buffer, retained; NULL for a texture. */
     doe_resource_texture *texture;     /* Base texture, retained; NULL for a buffer. */
     WGPUBuffer slot_buffer;            /* Private slot copy. */
     WGPUTexture slot_texture;
-    uint64_t size;                     /* Bytes of the resource. */
-    uint32_t width, height, texel_bytes, tiles_x, tiles_y;
+    uint64_t size;                     /* Bytes of the resource (sum over all mips and layers). */
+    uint32_t width, height, layers, mip_levels, texel_bytes;
+    uint32_t mip_first[NATIVE_SNAPSHOT_MAX_MIPS];
+    uint32_t mip_tiles_x[NATIVE_SNAPSHOT_MAX_MIPS];
+    uint32_t mip_tiles_y[NATIVE_SNAPSHOT_MAX_MIPS];
     uint32_t first, units;             /* Mark range: first index and page or tile count. */
     native_buffer_handle saved_buffer; /* Base handles while a branch is lowered. */
     doe_vk_texture *saved_texture;
@@ -25,6 +29,19 @@ typedef struct native_snapshot_resource {
     doe_dx_texture *saved_d3d12_texture;
 #endif
 } native_snapshot_resource;
+
+static inline uint32_t native_snapshot_mip_extent(uint32_t base, uint32_t mip)
+{
+    uint32_t extent = mip < 32u ? (base >> mip) : 0u;
+    return extent ? extent : 1u;
+}
+
+static inline uint32_t native_snapshot_subresource_first(const native_snapshot_resource *resource,
+    uint32_t mip, uint32_t layer)
+{
+    uint32_t layer_tiles = resource->mip_tiles_x[mip] * resource->mip_tiles_y[mip];
+    return resource->first + resource->mip_first[mip] + layer * layer_tiles;
+}
 
 /* One per base view a lowering meets, released by native_snapshot_lower_end. */
 typedef struct native_snapshot_view {

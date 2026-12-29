@@ -72,6 +72,27 @@ static native_snapshot *open_branch(const native_device *device)
     return snapshot && snapshot->active ? snapshot : NULL;
 }
 
+static bool texture_mark_words(const native_snapshot_resource *resource,
+    const doe_resource_view_desc *desc, uint32_t *w0, uint32_t *w1)
+{
+    if (!desc || desc->mip_count != 1u || desc->base_mip >= resource->mip_levels ||
+        !desc->layer_count || desc->base_layer >= resource->layers ||
+        desc->layer_count > resource->layers - desc->base_layer) return false;
+    uint32_t tx = resource->mip_tiles_x[desc->base_mip];
+    uint32_t ty = resource->mip_tiles_y[desc->base_mip];
+    if (desc->dimension == WGPUTextureViewDimension_2D) {
+        *w0 = native_snapshot_subresource_first(resource, desc->base_mip, desc->base_layer);
+        *w1 = tx;
+        return true;
+    }
+    if (desc->dimension == WGPUTextureViewDimension_2DArray) {
+        *w0 = native_snapshot_subresource_first(resource, desc->base_mip, desc->base_layer);
+        *w1 = (ty << 16u) | tx;
+        return true;
+    }
+    return false;
+}
+
 doe_vk_status native_marks_dispatch(native_device *device, const native_pipeline *pipeline,
     const doe_vk_binding_resource *bindings, doe_vk_binding_resource *mark, uint32_t *words)
 {
@@ -106,8 +127,9 @@ doe_vk_status native_marks_dispatch(native_device *device, const native_pipeline
             for (size_t v = 0; v < snapshot->view_count; ++v) {
                 const native_snapshot_view *view = &snapshot->views[v];
                 if (bindings[bound].value.view != view->slot) continue;
-                words[2 * k] = snapshot->resources[view->resource].first;
-                words[2 * k + 1] = snapshot->resources[view->resource].tiles_x;
+                if (!texture_mark_words(&snapshot->resources[view->resource],
+                        doe_resource_view_description(view->view), &words[2 * k], &words[2 * k + 1]))
+                    return DOE_VK_UNSUPPORTED;
             }
         }
     }
@@ -147,11 +169,13 @@ native_failure native_marks_dispatch_d3d12(native_device *device, const native_p
                 words[2 * k + 1] = (uint32_t)resolved[bound].resource.buffer.offset;
             }
         } else {
-            const doe_resource_texture *tex = doe_resource_view_texture(resolved[bound].resource.view);
+            const doe_resource_view *view = resolved[bound].resource.view;
+            const doe_resource_texture *tex = doe_resource_view_texture(view);
             for (size_t r = snapshot->buffer_count; r < snapshot->count; ++r) {
                 if (snapshot->resources[r].texture != tex) continue;
-                words[2 * k] = snapshot->resources[r].first;
-                words[2 * k + 1] = snapshot->resources[r].tiles_x;
+                if (!texture_mark_words(&snapshot->resources[r],
+                        doe_resource_view_description(view), &words[2 * k], &words[2 * k + 1]))
+                    return native_failure_status(NATIVE_UNSUPPORTED);
             }
         }
     }
@@ -194,23 +218,50 @@ static void mark_bytes(native_snapshot *snapshot, const doe_resource_buffer *buf
         snapshot->host_marks[resource->first + page] = 1;
 }
 
-static void mark_tiles(native_snapshot *snapshot, size_t index, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+static void mark_tiles(native_snapshot *snapshot, size_t index, uint32_t mip,
+    uint32_t base_layer, uint32_t layer_count, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
-    if (index == SIZE_MAX || !width || !height) return;
+    if (index == SIZE_MAX || !layer_count || !width || !height) return;
     const native_snapshot_resource *resource = &snapshot->resources[index];
-    if (x >= resource->width || y >= resource->height) return;
-    uint32_t right = width > resource->width - x ? resource->width : x + width;
-    uint32_t bottom = height > resource->height - y ? resource->height : y + height;
-    for (uint32_t row = y / NATIVE_SNAPSHOT_TILE_TEXELS; row <= (bottom - 1) / NATIVE_SNAPSHOT_TILE_TEXELS; ++row)
-        for (uint32_t column = x / NATIVE_SNAPSHOT_TILE_TEXELS; column <= (right - 1) / NATIVE_SNAPSHOT_TILE_TEXELS; ++column)
-            snapshot->host_marks[resource->first + row * resource->tiles_x + column] = 1;
+    if (mip >= resource->mip_levels || base_layer >= resource->layers) return;
+    uint32_t mw = native_snapshot_mip_extent(resource->width, mip);
+    uint32_t mh = native_snapshot_mip_extent(resource->height, mip);
+    if (x >= mw || y >= mh) return;
+    uint32_t layers = layer_count > resource->layers - base_layer ? resource->layers - base_layer : layer_count;
+    uint32_t right = width > mw - x ? mw : x + width;
+    uint32_t bottom = height > mh - y ? mh : y + height;
+    uint32_t tx = resource->mip_tiles_x[mip];
+    for (uint32_t layer = base_layer; layer < base_layer + layers; ++layer) {
+        uint32_t sub = native_snapshot_subresource_first(resource, mip, layer);
+        for (uint32_t row = y / NATIVE_SNAPSHOT_TILE_TEXELS; row <= (bottom - 1u) / NATIVE_SNAPSHOT_TILE_TEXELS; ++row)
+            for (uint32_t column = x / NATIVE_SNAPSHOT_TILE_TEXELS; column <= (right - 1u) / NATIVE_SNAPSHOT_TILE_TEXELS; ++column)
+                snapshot->host_marks[sub + row * tx + column] = 1;
+    }
 }
 
 static void mark_view(native_snapshot *snapshot, const doe_resource_view *view)
 {
     if (!view) return;
     size_t index = tracked_texture(snapshot, doe_resource_view_texture(view));
-    if (index != SIZE_MAX) mark_tiles(snapshot, index, 0, 0, UINT32_MAX, UINT32_MAX);
+    if (index == SIZE_MAX) return;
+    const doe_resource_view_desc *desc = doe_resource_view_description(view);
+    const native_snapshot_resource *resource = &snapshot->resources[index];
+    if (desc->base_mip >= resource->mip_levels) return;
+    uint32_t mips = desc->mip_count > resource->mip_levels - desc->base_mip ?
+        resource->mip_levels - desc->base_mip : desc->mip_count;
+    for (uint32_t mip = desc->base_mip; mip < desc->base_mip + mips; ++mip)
+        mark_tiles(snapshot, index, mip, desc->base_layer, desc->layer_count, 0, 0, UINT32_MAX, UINT32_MAX);
+}
+
+static bool vk_view_dimension(WGPUTextureViewDimension dimension, doe_vk_view_dimension *out)
+{
+    switch (dimension) {
+    case WGPUTextureViewDimension_2D: *out = DOE_VK_VIEW_2D; return true;
+    case WGPUTextureViewDimension_2DArray: *out = DOE_VK_VIEW_2D_ARRAY; return true;
+    case WGPUTextureViewDimension_Cube: *out = DOE_VK_VIEW_CUBE; return true;
+    case WGPUTextureViewDimension_CubeArray: *out = DOE_VK_VIEW_CUBE_ARRAY; return true;
+    default: return false;
+    }
 }
 
 /* The slot view over the same description, created once per base view for
@@ -221,6 +272,12 @@ static native_failure cache_view(native_snapshot *snapshot, doe_resource_view *v
     if (!view) return native_failure_status(NATIVE_OK);
     size_t index = tracked_texture(snapshot, doe_resource_view_texture(view));
     if (index == SIZE_MAX) return native_failure_status(NATIVE_OK);
+    const doe_resource_view_desc *desc = doe_resource_view_description(view);
+    doe_vk_view_dimension vk_dim = DOE_VK_VIEW_2D;
+    if (desc->swizzled || !vk_view_dimension(desc->dimension, &vk_dim))
+        return native_failure_status(NATIVE_UNSUPPORTED);
+    if (snapshot->device->backend.kind == WGPUBackendType_D3D12)
+        return native_failure_status(NATIVE_OK);
     for (size_t i = 0; i < snapshot->view_count; ++i)
         if (snapshot->views[i].view == view) return native_failure_status(NATIVE_OK);
     if (snapshot->view_count == snapshot->view_capacity) {
@@ -230,14 +287,8 @@ static native_failure cache_view(native_snapshot *snapshot, doe_resource_view *v
         snapshot->views = grown;
         snapshot->view_capacity = capacity;
     }
-    const doe_resource_view_desc *desc = doe_resource_view_description(view);
-    /* Stage 1 tracks 2D single-layer textures: their views are plain 2D. */
-    if (desc->swizzled || desc->dimension != WGPUTextureViewDimension_2D)
-        return native_failure_status(NATIVE_UNSUPPORTED);
-    if (snapshot->device->backend.kind == WGPUBackendType_D3D12)
-        return native_failure_status(NATIVE_OK);
     doe_vk_texture_view_desc native = {.base_mip=desc->base_mip,.mip_count=desc->mip_count,
-        .base_layer=desc->base_layer,.layer_count=desc->layer_count,.dimension=DOE_VK_VIEW_2D};
+        .base_layer=desc->base_layer,.layer_count=desc->layer_count,.dimension=vk_dim};
     if (!native_texture_aspect(desc->aspect, &native.aspect) ||
         !native_texture_format(snapshot->device->features, desc->format, &native.format))
         return native_failure_status(NATIVE_UNSUPPORTED);
@@ -323,6 +374,7 @@ static native_failure scan_record(native_snapshot *snapshot, const doe_resource_
         const doe_resource_texture_copy *copy = &record->value.texture.copy;
         if (record->value.texture.direction == DOE_RESOURCE_BUFFER_TO_TEXTURE)
             mark_tiles(snapshot, tracked_texture(snapshot, record->value.texture.texture),
+                copy->mip, copy->origin[2], copy->depth_or_layers,
                 copy->origin[0], copy->origin[1], copy->width, copy->height);
         else mark_bytes(snapshot, record->value.texture.buffer, copy->offset, record->value.texture.region.required_bytes);
         break;
@@ -330,6 +382,7 @@ static native_failure scan_record(native_snapshot *snapshot, const doe_resource_
     case DOE_COMMAND_COPY_TEXTURE: {
         const doe_resource_texture_blit *blit = &record->value.blit;
         mark_tiles(snapshot, tracked_texture(snapshot, blit->destination.texture),
+            blit->destination.mip, blit->destination.origin[2], blit->depth_or_layers,
             blit->destination.origin[0], blit->destination.origin[1], blit->width, blit->height);
         break;
     }

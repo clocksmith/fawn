@@ -8,18 +8,20 @@
  * render attachments that name a tracked resource are lowered against the
  * slot, so the base resources are never written. The compiler marks the 64 KiB
  * page of every storage-buffer store and atomic and the 256x256 tile of every
- * 2D textureStore; submission marks the destination ranges of copies, clears,
- * query resolves and render attachments. BranchBegin fills a new slot with a
- * full copy and refills a recycled slot by copying back only the pages and
- * tiles the previous branch marked.
+ * 2D or 2D-array textureStore; submission marks the destination ranges (and
+ * mip/layer subresources) of copies, clears, query resolves and render
+ * attachments. BranchBegin fills a new slot with a full copy and refills a
+ * recycled slot by copying back only the pages and tiles (in only the marked
+ * mips and layers) the previous branch marked.
  *
  * Stage 1 limits, each refused with a device error instead of run unmarked:
- * Vulkan and D3D12 devices only; one snapshot and one slot per device; write marks must
- * be enabled before any shader module is created; tracked buffers need
- * CopySrc, no map usage and must be unmapped; tracked textures are
- * single-sample, single-mip, single-layer 2D with CopySrc; a branch submission
- * that dispatches a pipeline compiled without marks, and queue writes to a
- * tracked resource, are refused. Outside a branch the base stays frozen while
+ * Vulkan and D3D12 devices only; one snapshot and one slot per device; write
+ * marks must be enabled before any shader module is created; tracked buffers
+ * need CopySrc, no map usage and must be unmapped; tracked textures are
+ * single-sample 2D textures (including multi-mip and multi-layer 2D arrays)
+ * with CopySrc and a tiled format; a branch submission that dispatches a
+ * pipeline compiled without marks, and queue writes to a tracked resource, are
+ * refused. Outside a branch the base stays frozen while
  * the snapshot lives: submissions and compute programs that would write a
  * tracked resource (copies, clears, attachments, writable storage bindings)
  * are refused, since the next restore copies back only the previous branch's

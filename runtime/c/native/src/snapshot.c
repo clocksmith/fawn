@@ -91,19 +91,44 @@ static bool track_texture(native_device *device, WGPUTexture texture, native_sna
 {
     const doe_resource_texture_desc *desc = doe_resource_texture_description((doe_resource_texture *)texture);
     resource->texel_bytes = native_snapshot_texel_bytes(desc->format);
-    if (desc->dimension != WGPUTextureDimension_2D || desc->depth_or_layers != 1 || desc->mip_levels != 1 ||
-        desc->samples != 1 || !(desc->usage & WGPUTextureUsage_CopySrc) || !resource->texel_bytes)
-        return fail(device, "snapshot textures are single-sample, single-mip, single-layer 2D with CopySrc and a tiled format");
+    if (desc->dimension != WGPUTextureDimension_2D || !desc->depth_or_layers || !desc->mip_levels ||
+        desc->mip_levels > NATIVE_SNAPSHOT_MAX_MIPS || desc->samples != 1 ||
+        !(desc->usage & WGPUTextureUsage_CopySrc) || !resource->texel_bytes)
+        return fail(device, "snapshot textures are single-sample 2D with CopySrc and a tiled format");
     resource->width = desc->width;
     resource->height = desc->height;
-    resource->size = (uint64_t)desc->width * desc->height * resource->texel_bytes;
-    resource->tiles_x = (desc->width + NATIVE_SNAPSHOT_TILE_TEXELS - 1) / NATIVE_SNAPSHOT_TILE_TEXELS;
-    resource->tiles_y = (desc->height + NATIVE_SNAPSHOT_TILE_TEXELS - 1) / NATIVE_SNAPSHOT_TILE_TEXELS;
-    resource->units = resource->tiles_x * resource->tiles_y;
+    resource->layers = desc->depth_or_layers;
+    resource->mip_levels = desc->mip_levels;
+    resource->size = 0;
+    uint64_t total_units = 0;
+    for (uint32_t m = 0; m < desc->mip_levels; ++m) {
+        uint32_t mw = native_snapshot_mip_extent(desc->width, m);
+        uint32_t mh = native_snapshot_mip_extent(desc->height, m);
+        uint64_t tx = ((uint64_t)mw + NATIVE_SNAPSHOT_TILE_TEXELS - 1u) / NATIVE_SNAPSHOT_TILE_TEXELS;
+        uint64_t ty = ((uint64_t)mh + NATIVE_SNAPSHOT_TILE_TEXELS - 1u) / NATIVE_SNAPSHOT_TILE_TEXELS;
+        if (tx > 65535u || ty > 65535u)
+            return fail(device, "snapshot texture tile grid exceeds 16-bit packed limits");
+        uint64_t layer_tiles = tx * ty;
+        if (layer_tiles > (UINT32_MAX / 4u) / desc->depth_or_layers)
+            return fail(device, "snapshot mark range exceeds 32 bits");
+        uint64_t mip_units = layer_tiles * desc->depth_or_layers;
+        if (mip_units >= UINT32_MAX / 4u - total_units)
+            return fail(device, "snapshot mark range exceeds 32 bits");
+        resource->mip_first[m] = (uint32_t)total_units;
+        resource->mip_tiles_x[m] = (uint32_t)tx;
+        resource->mip_tiles_y[m] = (uint32_t)ty;
+        total_units += mip_units;
+        uint64_t mip_bytes = (uint64_t)mw * mh * resource->texel_bytes * desc->depth_or_layers;
+        if (mip_bytes > UINT64_MAX - resource->size)
+            return fail(device, "snapshot texture size overflows 64 bits");
+        resource->size += mip_bytes;
+    }
+    resource->units = (uint32_t)total_units;
     WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
     descriptor.usage = desc->usage | WGPUTextureUsage_CopyDst;
     descriptor.dimension = WGPUTextureDimension_2D;
-    descriptor.size = (WGPUExtent3D){desc->width, desc->height, 1};
+    descriptor.size = (WGPUExtent3D){desc->width, desc->height, desc->depth_or_layers};
+    descriptor.mipLevelCount = desc->mip_levels;
     descriptor.format = desc->format;
     descriptor.viewFormatCount = desc->view_format_count;
     descriptor.viewFormats = desc->view_formats;
@@ -185,33 +210,38 @@ void *doeNativeSnapshotCreate(WGPUDevice handle, const DoeNativeSnapshotDesc *de
     return snapshot;
 }
 
-/* Copies of one marked run: a page range of a buffer, a tile run of a row. */
-static void copy_unit_run(native_snapshot *snapshot, WGPUCommandEncoder encoder, size_t index,
-    uint32_t first, uint32_t end)
+/* Copies of one marked buffer page range or texture subresource tile row run. */
+static void copy_buffer_run(native_snapshot *snapshot, WGPUCommandEncoder encoder,
+    const native_snapshot_resource *resource, uint32_t first, uint32_t end)
 {
-    const native_snapshot_resource *resource = &snapshot->resources[index];
-    if (resource->buffer) {
-        uint64_t offset = (uint64_t)first * NATIVE_SNAPSHOT_PAGE_BYTES;
-        uint64_t limit = (uint64_t)end * NATIVE_SNAPSHOT_PAGE_BYTES;
-        uint64_t size = (limit < resource->size ? limit : resource->size) - offset;
-        wgpuCommandEncoderCopyBufferToBuffer(encoder, (WGPUBuffer)resource->buffer, offset,
-            resource->slot_buffer, offset, size);
-        snapshot->ledger.lastPrepareBytes += size;
-    } else {
-        uint32_t row = first / resource->tiles_x, column = first % resource->tiles_x;
-        uint32_t x = column * NATIVE_SNAPSHOT_TILE_TEXELS, y = row * NATIVE_SNAPSHOT_TILE_TEXELS;
-        uint32_t right = (column + (end - first)) * NATIVE_SNAPSHOT_TILE_TEXELS;
-        uint32_t bottom = y + NATIVE_SNAPSHOT_TILE_TEXELS;
-        if (right > resource->width) right = resource->width;
-        if (bottom > resource->height) bottom = resource->height;
-        WGPUTexelCopyTextureInfo source = {.texture=(WGPUTexture)resource->texture,.origin={x,y,0},
-            .aspect=WGPUTextureAspect_All};
-        WGPUTexelCopyTextureInfo destination = source;
-        destination.texture = resource->slot_texture;
-        const WGPUExtent3D extent = {right - x, bottom - y, 1};
-        wgpuCommandEncoderCopyTextureToTexture(encoder, &source, &destination, &extent);
-        snapshot->ledger.lastPrepareBytes += (uint64_t)extent.width * extent.height * resource->texel_bytes;
-    }
+    uint64_t offset = (uint64_t)first * NATIVE_SNAPSHOT_PAGE_BYTES;
+    uint64_t limit = (uint64_t)end * NATIVE_SNAPSHOT_PAGE_BYTES;
+    uint64_t size = (limit < resource->size ? limit : resource->size) - offset;
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, (WGPUBuffer)resource->buffer, offset,
+        resource->slot_buffer, offset, size);
+    snapshot->ledger.lastPrepareBytes += size;
+    ++snapshot->ledger.lastPrepareCopies;
+}
+
+static void copy_texture_run(native_snapshot *snapshot, WGPUCommandEncoder encoder,
+    const native_snapshot_resource *resource, uint32_t mip, uint32_t layer,
+    uint32_t row, uint32_t col, uint32_t end_col)
+{
+    uint32_t mw = native_snapshot_mip_extent(resource->width, mip);
+    uint32_t mh = native_snapshot_mip_extent(resource->height, mip);
+    uint32_t x = col * NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint32_t y = row * NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint32_t right = end_col * NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint32_t bottom = y + NATIVE_SNAPSHOT_TILE_TEXELS;
+    if (right > mw) right = mw;
+    if (bottom > mh) bottom = mh;
+    WGPUTexelCopyTextureInfo source = {.texture=(WGPUTexture)resource->texture,
+        .mipLevel=mip,.origin={x,y,layer},.aspect=WGPUTextureAspect_All};
+    WGPUTexelCopyTextureInfo destination = source;
+    destination.texture = resource->slot_texture;
+    const WGPUExtent3D extent = {right - x, bottom - y, 1};
+    wgpuCommandEncoderCopyTextureToTexture(encoder, &source, &destination, &extent);
+    snapshot->ledger.lastPrepareBytes += (uint64_t)extent.width * extent.height * resource->texel_bytes;
     ++snapshot->ledger.lastPrepareCopies;
 }
 
@@ -219,16 +249,32 @@ static void prepare_slot(native_snapshot *snapshot, WGPUCommandEncoder encoder)
 {
     for (size_t i = 0; i < snapshot->count; ++i) {
         const native_snapshot_resource *resource = &snapshot->resources[i];
-        /* A texture run never spans a tile row; a buffer run spans any pages. */
-        const uint32_t row = resource->buffer ? resource->units : resource->tiles_x;
-        for (uint32_t start = 0; start < resource->units; start += row) {
-            uint32_t unit = start;
-            while (unit < start + row) {
+        if (resource->buffer) {
+            uint32_t unit = 0;
+            while (unit < resource->units) {
                 if (snapshot->filled && !snapshot->last_marks[resource->first + unit]) { ++unit; continue; }
                 uint32_t end = unit + 1;
-                while (end < start + row && (!snapshot->filled || snapshot->last_marks[resource->first + end])) ++end;
-                copy_unit_run(snapshot, encoder, i, unit, end);
+                while (end < resource->units && (!snapshot->filled || snapshot->last_marks[resource->first + end])) ++end;
+                copy_buffer_run(snapshot, encoder, resource, unit, end);
                 unit = end;
+            }
+            continue;
+        }
+        for (uint32_t mip = 0; mip < resource->mip_levels; ++mip) {
+            const uint32_t tx = resource->mip_tiles_x[mip], ty = resource->mip_tiles_y[mip];
+            for (uint32_t layer = 0; layer < resource->layers; ++layer) {
+                const uint32_t sub = native_snapshot_subresource_first(resource, mip, layer);
+                for (uint32_t row = 0; row < ty; ++row) {
+                    const uint32_t row_base = sub + row * tx;
+                    uint32_t col = 0;
+                    while (col < tx) {
+                        if (snapshot->filled && !snapshot->last_marks[row_base + col]) { ++col; continue; }
+                        uint32_t end = col + 1;
+                        while (end < tx && (!snapshot->filled || snapshot->last_marks[row_base + end])) ++end;
+                        copy_texture_run(snapshot, encoder, resource, mip, layer, row, col, end);
+                        col = end;
+                    }
+                }
             }
         }
     }
@@ -270,17 +316,22 @@ uint32_t doeNativeSnapshotBranchBegin(void *handle)
     return 1;
 }
 
-static uint64_t unit_bytes(const native_snapshot_resource *resource, uint32_t unit)
+static uint64_t buffer_unit_bytes(const native_snapshot_resource *resource, uint32_t unit)
 {
-    if (resource->buffer) {
-        uint64_t offset = (uint64_t)unit * NATIVE_SNAPSHOT_PAGE_BYTES;
-        uint64_t rest = resource->size - offset;
-        return rest < NATIVE_SNAPSHOT_PAGE_BYTES ? rest : NATIVE_SNAPSHOT_PAGE_BYTES;
-    }
-    uint32_t x = unit % resource->tiles_x * NATIVE_SNAPSHOT_TILE_TEXELS;
-    uint32_t y = unit / resource->tiles_x * NATIVE_SNAPSHOT_TILE_TEXELS;
-    uint32_t width = resource->width - x < NATIVE_SNAPSHOT_TILE_TEXELS ? resource->width - x : NATIVE_SNAPSHOT_TILE_TEXELS;
-    uint32_t height = resource->height - y < NATIVE_SNAPSHOT_TILE_TEXELS ? resource->height - y : NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint64_t offset = (uint64_t)unit * NATIVE_SNAPSHOT_PAGE_BYTES;
+    uint64_t rest = resource->size - offset;
+    return rest < NATIVE_SNAPSHOT_PAGE_BYTES ? rest : NATIVE_SNAPSHOT_PAGE_BYTES;
+}
+
+static uint64_t texture_unit_bytes(const native_snapshot_resource *resource, uint32_t mip,
+    uint32_t row, uint32_t col)
+{
+    uint32_t mw = native_snapshot_mip_extent(resource->width, mip);
+    uint32_t mh = native_snapshot_mip_extent(resource->height, mip);
+    uint32_t x = col * NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint32_t y = row * NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint32_t width = mw - x < NATIVE_SNAPSHOT_TILE_TEXELS ? mw - x : NATIVE_SNAPSHOT_TILE_TEXELS;
+    uint32_t height = mh - y < NATIVE_SNAPSHOT_TILE_TEXELS ? mh - y : NATIVE_SNAPSHOT_TILE_TEXELS;
     return (uint64_t)width * height * resource->texel_bytes;
 }
 
@@ -309,12 +360,30 @@ uint32_t doeNativeSnapshotBranchEnd(void *handle)
     snapshot->ledger.lastMarkedBytes = 0;
     for (size_t i = 0; i < snapshot->count; ++i) {
         const native_snapshot_resource *resource = &snapshot->resources[i];
-        for (uint32_t unit = 0; unit < resource->units; ++unit) {
-            const uint32_t index = resource->first + unit;
-            snapshot->last_marks[index] = (uint8_t)(words[index] != 0 || snapshot->host_marks[index] != 0);
-            if (!snapshot->last_marks[index]) continue;
-            ++snapshot->ledger.lastMarkedUnits;
-            snapshot->ledger.lastMarkedBytes += unit_bytes(resource, unit);
+        if (resource->buffer) {
+            for (uint32_t unit = 0; unit < resource->units; ++unit) {
+                const uint32_t index = resource->first + unit;
+                snapshot->last_marks[index] = (uint8_t)(words[index] != 0 || snapshot->host_marks[index] != 0);
+                if (!snapshot->last_marks[index]) continue;
+                ++snapshot->ledger.lastMarkedUnits;
+                snapshot->ledger.lastMarkedBytes += buffer_unit_bytes(resource, unit);
+            }
+            continue;
+        }
+        for (uint32_t mip = 0; mip < resource->mip_levels; ++mip) {
+            const uint32_t tx = resource->mip_tiles_x[mip], ty = resource->mip_tiles_y[mip];
+            for (uint32_t layer = 0; layer < resource->layers; ++layer) {
+                const uint32_t sub = native_snapshot_subresource_first(resource, mip, layer);
+                for (uint32_t row = 0; row < ty; ++row) {
+                    for (uint32_t col = 0; col < tx; ++col) {
+                        const uint32_t index = sub + row * tx + col;
+                        snapshot->last_marks[index] = (uint8_t)(words[index] != 0 || snapshot->host_marks[index] != 0);
+                        if (!snapshot->last_marks[index]) continue;
+                        ++snapshot->ledger.lastMarkedUnits;
+                        snapshot->ledger.lastMarkedBytes += texture_unit_bytes(resource, mip, row, col);
+                    }
+                }
+            }
         }
     }
     free(words);

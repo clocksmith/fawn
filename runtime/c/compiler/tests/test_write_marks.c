@@ -184,10 +184,10 @@ static void refused_hlsl(const char *source, const char *expected)
 
 static void check_hlsl_write_marks(void)
 {
-    static char off_text[65536], on_text[65536], plain_text[65536], wide_text[65536], slots_text[65536];
+    static char off_text[65536], on_text[65536], plain_text[65536], wide_text[65536], slots_text[65536], array_text[65536];
     char msg[256];
     DoeCompilerStatus st = DOE_COMPILER_OK;
-    uint32_t off_flags = 0u, on_flags = 0u, plain_flags = 0u, wide_flags = 0u, slots_flags = 0u;
+    uint32_t off_flags = 0u, on_flags = 0u, plain_flags = 0u, wide_flags = 0u, slots_flags = 0u, array_flags = 0u;
 
     compile_hlsl(marked_source, 0u, &st, &off_flags, off_text, sizeof(off_text), msg, sizeof(msg));
     assert(st == DOE_COMPILER_OK && !(off_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
@@ -217,14 +217,31 @@ static void check_hlsl_write_marks(void)
     /* Definition + head mark + tail (+ 511u) mark = 3 occurrences of doe_mark_word(. */
     assert(count_substr(wide_text, "doe_mark_word(") == 3u && strstr(wide_text, "+ 511u"));
 
+    compile_hlsl("@group(0) @binding(0) var image: texture_storage_2d_array<r32uint, write>;\n"
+                 "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) g: vec3<u32>) {\n"
+                 "  textureStore(image, vec2<u32>(g.x, g.y), g.z, vec4<u32>(1u));\n"
+                 "}\n",
+                 DOE_COMPILER_WRITE_MARKS, &st, &array_flags, array_text, sizeof(array_text), msg, sizeof(msg));
+    if (st != DOE_COMPILER_OK) fprintf(stderr, "HLSL 2d-array failed: %s\n", msg);
+    assert(st == DOE_COMPILER_OK && (array_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
+    assert(strstr(array_text, "doe_mark_w1 & 65535u") && strstr(array_text, "doe_mark_w1 >> 16u") &&
+           strstr(array_text, "doe_ml * (doe_tx * doe_ty)"));
+
     refused_hlsl("requires immediate_address_space; struct P { v: u32 } var<immediate> p: P;\n"
                  "@group(0) @binding(0) var<storage, read_write> d: array<u32>;\n"
                  "@compute @workgroup_size(1) fn main() { d[0] = p.v; }\n", "var<immediate>");
     refused_hlsl("@group(0) @binding(0) var<storage, read_write> d: array<array<u32, 16385>, 2>;\n"
                  "@compute @workgroup_size(1) fn main() { d[1] = d[0]; }\n", "larger than one 64 KiB page");
-    refused_hlsl("@group(0) @binding(0) var image: texture_storage_2d_array<r32uint, write>;\n"
-                 "@compute @workgroup_size(1) fn main() { textureStore(image, vec2<u32>(0u), 0u, vec4<u32>(1u)); }\n",
-                 "2D storage textures only");
+    refused_hlsl("@group(0) @binding(0) var image: texture_storage_1d<r32uint, write>;\n"
+                 "@compute @workgroup_size(1) fn main() { textureStore(image, 0u, vec4<u32>(1u)); }\n",
+                 "2D and 2D-array storage textures only");
+    refused_hlsl("@group(0) @binding(0) var image: texture_storage_3d<r32uint, write>;\n"
+                 "@compute @workgroup_size(1) fn main() { textureStore(image, vec3<u32>(0u), vec4<u32>(1u)); }\n",
+                 "2D and 2D-array storage textures only");
+    refused_hlsl("@group(0) @binding(0) var image: texture_storage_2d<r32uint, write>;\n"
+                 "fn put(t: texture_storage_2d<r32uint, write>) { textureStore(t, vec2<u32>(0u), vec4<u32>(1u)); }\n"
+                 "@compute @workgroup_size(1) fn main() { put(image); }\n",
+                 "function parameter");
     refused_hlsl(writable_module(17u), "at most 16 writable storage resources");
 
     compile_hlsl(writable_module(16u), DOE_COMPILER_WRITE_MARKS, &st, &slots_flags, slots_text, sizeof(slots_text), msg, sizeof(msg));
@@ -266,14 +283,29 @@ int main(int argc, char **argv)
         DOE_COMPILER_WRITE_MARKS, &wide);
     assert(wide.status == DOE_COMPILER_OK && opcode_count(&wide, 68u) == 3u);
     save(directory, "write-marks-wide.spv", &wide);
+    static compiled array2d;
+    compile("@group(0) @binding(0) var image: texture_storage_2d_array<r32uint, write>;\n"
+            "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) g: vec3<u32>) {\n"
+            "  textureStore(image, vec2<u32>(g.x, g.y), g.z, vec4<u32>(1u));\n"
+            "}\n", DOE_COMPILER_WRITE_MARKS, &array2d);
+    if (array2d.status != DOE_COMPILER_OK) fprintf(stderr, "SPIR-V 2d-array failed: %s\n", array2d.message);
+    assert(array2d.status == DOE_COMPILER_OK && hidden_binding(&array2d) && opcode_count(&array2d, 199u) >= 1u);
+    save(directory, "write-marks-2d-array.spv", &array2d);
     refused("requires immediate_address_space; struct P { v: u32 } var<immediate> p: P;\n"
             "@group(0) @binding(0) var<storage, read_write> d: array<u32>;\n"
             "@compute @workgroup_size(1) fn main() { d[0] = p.v; }\n", "var<immediate>");
     refused("@group(0) @binding(0) var<storage, read_write> d: array<array<u32, 16385>, 2>;\n"
             "@compute @workgroup_size(1) fn main() { d[1] = d[0]; }\n", "larger than one 64 KiB page");
-    refused("@group(0) @binding(0) var image: texture_storage_2d_array<r32uint, write>;\n"
-            "@compute @workgroup_size(1) fn main() { textureStore(image, vec2<u32>(0u), 0u, vec4<u32>(1u)); }\n",
-            "2D storage textures only");
+    refused("@group(0) @binding(0) var image: texture_storage_1d<r32uint, write>;\n"
+            "@compute @workgroup_size(1) fn main() { textureStore(image, 0u, vec4<u32>(1u)); }\n",
+            "2D and 2D-array storage textures only");
+    refused("@group(0) @binding(0) var image: texture_storage_3d<r32uint, write>;\n"
+            "@compute @workgroup_size(1) fn main() { textureStore(image, vec3<u32>(0u), vec4<u32>(1u)); }\n",
+            "2D and 2D-array storage textures only");
+    refused("@group(0) @binding(0) var image: texture_storage_2d<r32uint, write>;\n"
+            "fn put(t: texture_storage_2d<r32uint, write>) { textureStore(t, vec2<u32>(0u), vec4<u32>(1u)); }\n"
+            "@compute @workgroup_size(1) fn main() { put(image); }\n",
+            "function parameter");
     /* Sixteen writable resources fit: two words each, 128 immediate bytes,
      * Vulkan's guaranteed push range. A seventeenth exceeds this fixture's
      * resource capacity; native/tests/snapshot_canary.c shows its refusal. */

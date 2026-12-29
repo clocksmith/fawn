@@ -10,13 +10,15 @@
  * - Every store or write-atomic on a read_write storage buffer marks each
  *   64 KiB page touched (plus tail page when value size exceeds guaranteed
  *   binding alignment of min(type_alignment, 32)).
- * - Every textureStore on a 2D storage texture marks its 256x256 texel tile.
+ * - Every textureStore on a 2D or 2D-array storage texture marks its 256x256
+ *   texel tile in that layer.
  * - Hidden UAV mark buffer at DOE_COMPILER_WRITE_MARK_GROUP (space0),
  *   DOE_COMPILER_WRITE_MARK_BINDING (u1000) as RWStructuredBuffer<uint>.
  * - Hidden root-constant cbuffer at b1, space7 carrying two uint words per
  *   writable storage resource (slot k = source-order rank among writable
  *   storage resources): word 2k = first mark index, word 2k + 1 = binding byte
- *   offset (buffer) or tiles per row (texture).
+ *   offset (buffer), tiles per row (2D texture), or (tiles_y << 16) | tiles_x
+ *   (2D-array texture).
  * - Indices are clamped to len - 1, which the consumer reserves as a sink. */
 
 enum { MARK_PAGE_BYTES = 1u << DOE_COMPILER_WRITE_MARK_PAGE_SHIFT, MARK_BINDING_ALIGNMENT = 32u };
@@ -125,7 +127,7 @@ void hlsl_marks_buffer(HlslEmitter *e, const IrInstruction *ir) {
 }
 
 void hlsl_marks_texel(HlslEmitter *e, const IrInstruction *ir, uint32_t texture, uint32_t coordinates,
-    uint32_t dimension) {
+    uint32_t layer, uint32_t dimension) {
     if (!e->uses_write_marks) return;
     const CompilerWorkspace *c = e->module;
     if (texture == 0u || texture > c->instruction_count || c->instructions[texture - 1u].opcode != IR_HANDLE) {
@@ -134,9 +136,10 @@ void hlsl_marks_texel(HlslEmitter *e, const IrInstruction *ir, uint32_t texture,
         return;
     }
     const uint32_t resource = c->instructions[texture - 1u].operands.scalar.binding;
-    if (resource >= c->resource_count || dimension != DOE_COMPILER_VIEW_2D) {
+    if (resource >= c->resource_count ||
+        (dimension != DOE_COMPILER_VIEW_2D && dimension != DOE_COMPILER_VIEW_2D_ARRAY)) {
         e->offset = ir->source_offset;
-        hlsl_error(e, "write marks support textureStore on 2D storage textures only");
+        hlsl_error(e, "write marks support textureStore on 2D and 2D-array storage textures only");
         return;
     }
     const uint32_t slot = mark_slot(c, resource);
@@ -144,6 +147,21 @@ void hlsl_marks_texel(HlslEmitter *e, const IrInstruction *ir, uint32_t texture,
     hlsl_text(e, "uint2 doe_mc = uint2(");
     hlsl_value(e, coordinates);
     hlsl_text(e, ");\n");
+    if (dimension == DOE_COMPILER_VIEW_2D_ARRAY) {
+        hlsl_indent(e);
+        hlsl_text(e, "uint doe_ml = uint(");
+        hlsl_value(e, layer);
+        hlsl_text(e, ");\n");
+        hlsl_indent(e);
+        hlsl_format(e, "uint doe_tx = doe_mark_w%u & 65535u;\n", 2u * slot + 1u);
+        hlsl_indent(e);
+        hlsl_format(e, "uint doe_ty = doe_mark_w%u >> 16u;\n", 2u * slot + 1u);
+        hlsl_indent(e);
+        hlsl_format(e,
+            "doe_mark_word(doe_mark_w%u + doe_ml * (doe_tx * doe_ty) + (doe_mc.y >> %uu) * doe_tx + (doe_mc.x >> %uu));\n",
+            2u * slot, DOE_COMPILER_WRITE_MARK_TILE_SHIFT, DOE_COMPILER_WRITE_MARK_TILE_SHIFT);
+        return;
+    }
     hlsl_indent(e);
     hlsl_format(e, "doe_mark_word(doe_mark_w%u + (doe_mc.y >> %uu) * doe_mark_w%u + (doe_mc.x >> %uu));\n",
         2u * slot, DOE_COMPILER_WRITE_MARK_TILE_SHIFT, 2u * slot + 1u, DOE_COMPILER_WRITE_MARK_TILE_SHIFT);

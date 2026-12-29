@@ -96,6 +96,7 @@ bool hlsl_marks_active(const HlslEmitter *);
 bool hlsl_marks_buffer_write(const HlslEmitter *, const IrInstruction *);
 void hlsl_marks_declare(HlslEmitter *);
 void hlsl_marks_buffer(HlslEmitter *, const IrInstruction *);
-void hlsl_marks_texel(HlslEmitter *, const IrInstruction *, uint32_t texture, uint32_t coordinates, uint32_t dimension);
+void hlsl_marks_texel(HlslEmitter *, const IrInstruction *, uint32_t texture, uint32_t coordinates,
+    uint32_t layer, uint32_t dimension);
 uint32_t hlsl_profile(HlslEmitter *);
 #endif

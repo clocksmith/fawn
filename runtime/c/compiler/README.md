@@ -317,13 +317,15 @@ MSL rejects it) is the opt-in write tracking of the native snapshot extension
 read_write storage buffer it stores 1 into the hidden mark word of each 64 KiB page the
 access touches, computed from the access chain's clamped indices and the type layout
 (a value wider than the smaller of its alignment and 32 bytes, WebGPU's floor for
-binding offsets, also marks the page of its last byte), and after every in-bounds 2D `textureStore` into the word of its 256x256 tile. The mark
+binding offsets, also marks the page of its last byte), and after every in-bounds 2D or
+2D-array `textureStore` into the word of its 256x256 tile in that layer. The mark
 buffer is a hidden storage binding (group 0, binding 1000); a hidden immediate block
-holds two words per writable resource (first mark index, then the binding byte offset
-or the tiles per row), in the source order of the module's writable storage resources.
+holds two words per writable resource (first mark index, then the binding byte offset,
+the tiles per row for 2D, or `(tiles_y << 16) | tiles_x` for 2D-array), in the source
+order of the module's writable storage resources.
 Indices clamp to the buffer's last word. The flag refuses `var<immediate>`, more than
 sixteen writable storage resources (128 immediate bytes, Vulkan's guaranteed range and D3D12's 32-word write-mark root constant table), a single store larger than one page, and
-`textureStore` on other dimensions or through a function parameter. Without the flag,
+`textureStore` on 1D/3D dimensions or through a function parameter. Without the flag,
 or without a writable storage resource, the output is unchanged. `make test-write-marks`
 checks both SPIR-V (with `spirv-val`) and HLSL output on the marked modules.
 MSL writes min/max over the slot-30 size table ([its charter](targets/metal/AGENTS.md))

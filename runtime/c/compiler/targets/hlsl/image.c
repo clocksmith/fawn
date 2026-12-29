@@ -220,7 +220,7 @@ static void texel(HlslEmitter *e, const IrInstruction *ir, const HlslImage *imag
         if (components == 2u) hlsl_text(e, ".xy");
         if (components == 3u) hlsl_text(e, ".xyz");
         hlsl_text(e, ";\n");
-        hlsl_marks_texel(e, ir, image->texture, image->coordinates, image->type->state.image.dimension);
+        hlsl_marks_texel(e, ir, image->texture, image->coordinates, image->layer, image->type->state.image.dimension);
     } else {
         hlsl_text(e, ";\n");
         hlsl_indent(e);

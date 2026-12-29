@@ -2,15 +2,17 @@
  * Copyright (c) 2026 Doe contributors */
 #include "spirv_internal.h"
 
-/* Opt-in write marks (DOE_COMPILER_WRITE_MARKS, SPIR-V only).
+/* Opt-in write marks (DOE_COMPILER_WRITE_MARKS, SPIR-V and HLSL).
  *
  * Every store or atomic on a read_write storage buffer also stores 1 into the
  * hidden mark word of each 64 KiB page the access touches, and every
- * textureStore on a 2D storage texture marks its 256x256 texel tile. The mark
- * buffer is one hidden storage binding (DOE_COMPILER_WRITE_MARK_GROUP/BINDING);
- * a hidden immediate block carries two words per marked slot:
- *   word 2k     first mark index of slot k's region,
- *   word 2k + 1 binding byte offset (buffer) or tiles per row (texture).
+ * textureStore on a 2D or 2D-array storage texture marks its 256x256 texel
+ * tile in that layer. The mark buffer is one hidden storage binding
+ * (DOE_COMPILER_WRITE_MARK_GROUP/BINDING); a hidden immediate block carries
+ * two words per marked slot:
+ *   word 2k     first mark index of slot k's region (or view base mip/layer),
+ *   word 2k + 1 binding byte offset (buffer), tiles per row (2D texture), or
+ *               (tiles_y << 16) | tiles_x (2D-array texture).
  * Slot k is the source-order rank among the module's writable storage
  * resources; the consumer derives the same order from module reflection.
  * Indices are clamped to the last mark word, which the consumer keeps as a
@@ -192,8 +194,11 @@ bool spirv_marks_plan(Emitter *e, const IrInstruction *ir)
         return spirv_emit_error(e, ir->source_offset, "write marks refuse textureStore through a function parameter");
     const uint32_t resource = c->instructions[handle - 1u].operands.scalar.binding;
     const ImageType image = c->types[ir->operands.composite.reserved - IR_PRIMITIVE_COUNT].state.image;
-    if (resource >= c->resource_count || image.dimension != DOE_COMPILER_VIEW_2D)
-        return spirv_emit_error(e, ir->source_offset, "write marks support textureStore on 2D storage textures only");
+    if (resource >= c->resource_count ||
+        (image.dimension != DOE_COMPILER_VIEW_2D && image.dimension != DOE_COMPILER_VIEW_2D_ARRAY))
+        return spirv_emit_error(e, ir->source_offset, "write marks support textureStore on 2D and 2D-array storage textures only");
+    if (image.dimension == DOE_COMPILER_VIEW_2D_ARRAY &&
+        (spirv_unsigned_constant(e, 65535u) == 0u || spirv_unsigned_constant(e, 16u) == 0u)) return false;
     return plan_slot_words(e, mark_slot(c, resource));
 }
 
@@ -306,11 +311,12 @@ bool spirv_marks_buffer(Emitter *e, const IrInstruction *ir)
 }
 
 /* Called after OpImageWrite inside its bounds guard; coordinate is the
- * admitted u32 vec2. tile = first + (y >> 8) * tiles_per_row + (x >> 8). */
+ * admitted u32 vec2 (2D) or vec3 (2D-array: x, y, layer). */
 bool spirv_marks_texel(Emitter *e, const IrInstruction *ir, uint32_t coordinate)
 {
     if (e->marks.count == 0u || ir->operands.composite.kind != IMAGE_STORE) return true;
     const CompilerWorkspace *c = e->program;
+    const ImageType image = c->types[ir->operands.composite.reserved - IR_PRIMITIVE_COUNT].state.image;
     const uint32_t handle = c->typed_operands[ir->operands.composite.first];
     const uint32_t slot = mark_slot(c, c->instructions[handle - 1u].operands.scalar.binding);
     const uint32_t x = spirv_reserve_ids(e, 1u), y = spirv_reserve_ids(e, 1u);
@@ -319,9 +325,18 @@ bool spirv_marks_texel(Emitter *e, const IrInstruction *ir, uint32_t coordinate)
     const uint32_t shift = spirv_unsigned_constant(e, DOE_COMPILER_WRITE_MARK_TILE_SHIFT);
     const uint32_t column = binary(e, OP_SHIFT_RIGHT_LOGICAL, x, shift);
     const uint32_t row = binary(e, OP_SHIFT_RIGHT_LOGICAL, y, shift);
-    const uint32_t first = base_word(e, 2u * slot), per_row = base_word(e, 2u * slot + 1u);
+    const uint32_t first = base_word(e, 2u * slot), packed = base_word(e, 2u * slot + 1u);
+    uint32_t per_row = packed, base = first;
+    if (image.dimension == DOE_COMPILER_VIEW_2D_ARRAY) {
+        const uint32_t layer = spirv_reserve_ids(e, 1u);
+        EMIT(OP_COMPOSITE_EXTRACT, ID_U32, layer, coordinate, 2u);
+        per_row = binary(e, OP_BIT_AND, packed, spirv_unsigned_constant(e, 65535u));
+        const uint32_t per_col = binary(e, OP_SHIFT_RIGHT_LOGICAL, packed, spirv_unsigned_constant(e, 16u));
+        const uint32_t layer_tiles = binary(e, OP_IMUL, per_row, per_col);
+        base = binary(e, OP_IADD, first, binary(e, OP_IMUL, layer, layer_tiles));
+    }
     const uint32_t tile = binary(e, OP_IADD, binary(e, OP_IMUL, row, per_row), column);
-    return !e->failed && store_mark(e, binary(e, OP_IADD, first, tile));
+    return !e->failed && store_mark(e, binary(e, OP_IADD, base, tile));
 }
 
 /* Each marked store adds at most this many IDs beyond its own access. */
