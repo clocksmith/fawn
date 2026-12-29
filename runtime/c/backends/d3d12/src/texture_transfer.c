@@ -12,6 +12,8 @@ static doe_dx_status transfer(doe_dx_commands *commands, doe_dx_buffer *buffer,
     if (status != DOE_DX_OK) return doe_dx_fail(status, 0, "texture.transfer", error);
     if (buffer->memory != (upload ? DOE_DX_UPLOAD : DOE_DX_READBACK))
         return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "texture.transfer.heap", error);
+    if (!upload && buffer->shared_readonly)
+        return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "texture.transfer.shared_readonly", error);
     doe_dx_texture_footprint footprint;
     status = doe_dx_texture_copy_footprint(texture, layout, &footprint);
     if (status != DOE_DX_OK) return doe_dx_fail(status, 0, "texture.transfer.layout", error);

@@ -46,6 +46,7 @@ struct doe_dx_buffer {
     bool lent_write;
     bool lent; /* Mapped READBACK bytes lent to a read mapping. */
     bool evict_requested; /* Native allocation retires after its last GPU use. */
+    bool shared_readonly; /* Cross-device shared DEFAULT buffer; read/copy-source only. */
 };
 struct doe_dx_texture {
     doe_dx_surface *surface;

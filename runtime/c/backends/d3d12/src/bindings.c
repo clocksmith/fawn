@@ -68,6 +68,8 @@ doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *commands,const doe_dx
         if (!binding->size || !doe_dx_range(buffer->size, binding->offset, binding->size))
             return doe_dx_fail(DOE_DX_RANGE, 0, "commands.bindings.range", error);
         const doe_dx_binding_layout *layout = &plan->bindings[index];
+        if (buffer->shared_readonly && doe_dx_buffer_descriptor_kind(layout) == DOE_DX_DESCRIPTOR_UAV)
+            return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.bindings.shared_readonly", error);
         if (doe_dx_buffer_descriptor_kind(layout) == DOE_DX_DESCRIPTOR_CBV) {
             if (binding->offset % commands->context->caps.limits.uniform_offset_alignment ||
                 binding->size % commands->context->caps.limits.uniform_offset_alignment)

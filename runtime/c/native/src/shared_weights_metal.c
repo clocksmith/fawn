@@ -2,6 +2,7 @@
  * Read-only sharing of settled Metal buffer contents between two devices. */
 #include "doe_native_snapshot.h"
 #include "metal_frontend.h"
+#include "d3d12_frontend.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,8 +22,13 @@ static bool device_settled(native_device *device)
 static doe_resource_status private_copy(doe_resource_buffer *buffer)
 {
     native_buffer *payload = doe_resource_buffer_native(buffer);
+    if (!payload || !payload->device) return DOE_RESOURCE_USAGE;
+#if defined(_WIN32)
+    if (payload->device->backend.kind == WGPUBackendType_D3D12)
+        return native_d3d12_buffer_private_copy(payload);
+#endif
     doe_mtl_buffer *copy = NULL;
-    if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_Metal ||
+    if (payload->device->backend.kind != WGPUBackendType_Metal ||
         !payload->handle.metal) return DOE_RESOURCE_USAGE;
     const doe_mtl_status mtl = doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL);
     if (mtl != DOE_MTL_OK)

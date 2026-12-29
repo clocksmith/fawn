@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "internal.h"
+#ifdef _WIN32
+#include "windows_internal.h"
+#endif
 
 /* Smallest DEFAULT size published known zero (the placed-buffer bound). */
 #define DOE_DX_KNOWN_ZERO_DEFAULT_MIN (UINT64_C(1) << 20)
@@ -71,6 +74,94 @@ doe_dx_status doe_dx_buffer_create_default_known_zero(doe_dx_context *context, u
     *out = buffer;
     *known_zero = zero;
     return doe_dx_fail(DOE_DX_OK,0,"default_known_zero.create",error);
+}
+
+doe_dx_status doe_dx_buffer_create_shared_uninitialized(doe_dx_context *context,
+    uint64_t size, doe_dx_buffer **out_buffer, doe_dx_error *error) {
+    if (!context || !size || !out_buffer)
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "shared_buffer.create", error);
+    if (size > SIZE_MAX || size > context->caps.limits.max_buffer_size || context->objects == SIZE_MAX)
+        return doe_dx_fail(DOE_DX_RANGE, 0, "shared_buffer.create", error);
+    if (context->lost) return doe_dx_fail(DOE_DX_DEVICE_LOST, 0, "shared_buffer.create", error);
+#ifdef _WIN32
+    doe_dx_buffer *buffer = calloc(1, sizeof(*buffer));
+    if (!buffer) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "shared_buffer.allocate", error);
+    doe_dx_status status = doe_dx_native_buffer_create_shared(context->native,
+        size, &buffer->native, error);
+    if (status != DOE_DX_OK) {
+        free(buffer);
+        return doe_dx_context_result(context, status, error);
+    }
+    buffer->context = context;
+    buffer->references = 1;
+    buffer->size = size;
+    buffer->memory = DOE_DX_DEFAULT;
+    context->objects++;
+    *out_buffer = buffer;
+    return doe_dx_fail(DOE_DX_OK, 0, "shared_buffer.create", error);
+#else
+    return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "shared_buffer.platform", error);
+#endif
+}
+
+doe_dx_status doe_dx_buffer_publish_shared_handle(doe_dx_context *context,
+    doe_dx_buffer *buffer, void **out_nt_handle, doe_dx_error *error) {
+    if (!context || !buffer || !out_nt_handle || buffer->context != context ||
+        buffer->memory != DOE_DX_DEFAULT || !buffer->native)
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "shared_buffer.publish", error);
+    if (context->lost) return doe_dx_fail(DOE_DX_DEVICE_LOST, 0, "shared_buffer.publish", error);
+    if (!buffer->initialized || buffer->owner || buffer->pending ||
+        buffer->evict_requested || buffer->shared_readonly)
+        return doe_dx_fail(DOE_DX_INVALID_STATE, 0, "shared_buffer.publish.state", error);
+#ifdef _WIN32
+    void *nt_handle = NULL;
+    doe_dx_status status = doe_dx_native_buffer_create_shared_handle(context->native,
+        buffer->native, &nt_handle, error);
+    if (status != DOE_DX_OK) return doe_dx_context_result(context, status, error);
+    buffer->shared_readonly = true;
+    *out_nt_handle = nt_handle;
+    return doe_dx_fail(DOE_DX_OK, 0, "shared_buffer.publish", error);
+#else
+    return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "shared_buffer.platform", error);
+#endif
+}
+
+doe_dx_status doe_dx_buffer_open_shared_readonly(doe_dx_context *context,
+    void *nt_handle, uint64_t size, doe_dx_buffer **out_buffer, doe_dx_error *error) {
+    if (!context || !nt_handle || !size || !out_buffer)
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "shared_buffer.open", error);
+    if (size > SIZE_MAX || size > context->caps.limits.max_buffer_size || context->objects == SIZE_MAX)
+        return doe_dx_fail(DOE_DX_RANGE, 0, "shared_buffer.open", error);
+    if (context->lost) return doe_dx_fail(DOE_DX_DEVICE_LOST, 0, "shared_buffer.open", error);
+#ifdef _WIN32
+    doe_dx_buffer *buffer = calloc(1, sizeof(*buffer));
+    if (!buffer) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "shared_buffer.open.allocate", error);
+    doe_dx_status status = doe_dx_native_buffer_open_shared_readonly(context->native,
+        nt_handle, size, &buffer->native, error);
+    if (status != DOE_DX_OK) {
+        free(buffer);
+        return doe_dx_context_result(context, status, error);
+    }
+    buffer->context = context;
+    buffer->references = 1;
+    buffer->size = size;
+    buffer->memory = DOE_DX_DEFAULT;
+    buffer->initialized = true;
+    buffer->shared_readonly = true;
+    context->objects++;
+    *out_buffer = buffer;
+    return doe_dx_fail(DOE_DX_OK, 0, "shared_buffer.open", error);
+#else
+    return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "shared_buffer.platform", error);
+#endif
+}
+
+void doe_dx_shared_handle_close(void *nt_handle) {
+#ifdef _WIN32
+    doe_dx_native_shared_handle_close(nt_handle);
+#else
+    (void)nt_handle;
+#endif
 }
 
 doe_dx_status doe_dx_zero_upload_acquire(doe_dx_context *context, uint64_t size,

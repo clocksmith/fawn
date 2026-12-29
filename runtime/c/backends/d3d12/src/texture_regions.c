@@ -38,6 +38,8 @@ doe_dx_status doe_dx_commands_texture_region(doe_dx_commands *commands,
     if (status != DOE_DX_OK) return doe_dx_fail(status,0,"texture.region.resources",error);
     if (buffer->memory != DOE_DX_DEFAULT && buffer->memory != (upload ? DOE_DX_UPLOAD : DOE_DX_READBACK))
         return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"texture.region.heap",error);
+    if (!upload && buffer->shared_readonly)
+        return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"texture.region.shared_readonly",error);
     if (texture->samples!=1) return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"texture.region.samples",error);
     doe_dx_texture_footprint footprint;
     status = doe_dx_texture_region_footprint(&texture->desc,region,layout,&footprint);

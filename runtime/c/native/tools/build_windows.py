@@ -100,20 +100,25 @@ def compiler_inputs(directory: Path) -> tuple[Path, Path]:
 
 def build_signal_control(compiler: str, strict: list[str], sources: list[Path], objects: list[Path],
                          out: Path, compiler_imports: Path) -> Path:
-    """Build only: one explicit private Signal fault over actual SDK/WARP objects."""
+    """Build only: explicit private Signal/SetEventOnCompletion faults over actual SDK/WARP objects."""
     context_source = C_ROOT / 'backends/d3d12/src/windows_context.c'
     fault_object = out / 'd3d12_windows_context_signal_fault.obj'
     invoke(strict + ['/Ddoe_dx_native_signal=fawn_real_native_signal', '/c', str(context_source),
                      '/Fo' + str(fault_object)], out)
+    progress_source = C_ROOT / 'backends/d3d12/src/windows_progress.c'
+    progress_fault_object = out / 'd3d12_windows_progress_hold_fault.obj'
+    invoke(strict + ['/Ddoe_dx_native_progress_hold=fawn_real_native_progress_hold', '/c', str(progress_source),
+                     '/Fo' + str(progress_fault_object)], out)
     context_object = objects[sources.index(context_source)]
-    retained = [obj for obj in objects if obj != context_object]
+    progress_object = objects[sources.index(progress_source)]
+    retained = [obj for obj in objects if obj not in (context_object, progress_object)]
     source = ROOT / 'tests/d3d12_async.c'
     fixture_object = out / 'd3d12_async_signal.obj'
     fixture = out / 'd3d12_async_signal.exe'
     invoke(strict + ['/DDOE_TEST_SIGNAL_FAULT=1', '/c', str(source),
                      '/Fo' + str(fixture_object)], out)
     invoke_link([compiler, '--target=x86_64-pc-windows-msvc', '/nologo', str(fixture_object),
-            *map(str, retained), str(fault_object), '/Fe' + str(fixture), '/link',
+            *map(str, retained), str(fault_object), str(progress_fault_object), '/Fe' + str(fixture), '/link',
             str(compiler_imports), 'kernel32.lib', 'user32.lib', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib'],
             out, 'signal-fault-link.rsp')
     return fixture

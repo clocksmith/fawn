@@ -132,6 +132,8 @@ static doe_dx_status resolve_queries(doe_dx_commands *commands,bool allow_defaul
         return doe_dx_fail(DOE_DX_RANGE, 0, "commands.resolve.slots", error);
     if (destination->memory != DOE_DX_READBACK && (!allow_default || destination->memory != DOE_DX_DEFAULT))
         return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.resolve.heap", error);
+    if (destination->shared_readonly)
+        return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.resolve.shared_readonly", error);
     if (offset % 8) return doe_dx_fail(DOE_DX_ALIGNMENT, 0, "commands.resolve.offset", error);
     uint64_t bytes = (uint64_t)count * 8;
     if (!doe_dx_range(destination->size, offset, bytes))

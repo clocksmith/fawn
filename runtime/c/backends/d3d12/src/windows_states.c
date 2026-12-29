@@ -80,7 +80,7 @@ static void settle(doe_dx_native_commands *commands, doe_dx_native_buffer *const
     const size_t count = only ? only_count : commands->held_count;
     for (size_t index = 0; index < count; ++index) {
         doe_dx_native_buffer *buffer = only ? only[index] : commands->held[index];
-        if (!buffer || buffer->held_serial != commands->serial) continue;
+        if (!buffer || buffer->shared_readonly || buffer->held_serial != commands->serial) continue;
         if (buffer->held_state == D3D12_RESOURCE_STATE_COPY_DEST) continue;
         transition(&barriers[pending++], buffer->resource, buffer->held_state, D3D12_RESOURCE_STATE_COPY_DEST);
         buffer->held_state = D3D12_RESOURCE_STATE_COPY_DEST;
@@ -103,7 +103,7 @@ void doe_dx_settle_tracked(doe_dx_native_commands *commands, doe_dx_native_buffe
     settle(commands, buffers, count);
     size_t added = 0;
     for (size_t index = 0; index < count; ++index)
-        if (buffers[index] && buffers[index]->held_serial != commands->serial) added++;
+        if (buffers[index] && !buffers[index]->shared_readonly && buffers[index]->held_serial != commands->serial) added++;
     if (!reserve_held(commands, added)) {
         /* Cannot remember them: fall back to the explicit COPY_DEST contract. */
         commands->untracked = true;
@@ -111,7 +111,7 @@ void doe_dx_settle_tracked(doe_dx_native_commands *commands, doe_dx_native_buffe
     }
     for (size_t index = 0; index < count; ++index) {
         doe_dx_native_buffer *buffer = buffers[index];
-        if (!buffer || buffer->held_serial == commands->serial) continue;
+        if (!buffer || buffer->shared_readonly || buffer->held_serial == commands->serial) continue;
         commands->held[commands->held_count++] = buffer;
         buffer->held_serial = commands->serial;
         buffer->held_state = D3D12_RESOURCE_STATE_COPY_DEST;
@@ -136,7 +136,8 @@ bool doe_dx_hold_buffers(doe_dx_native_commands *commands, const doe_dx_buffer_s
         const D3D12_RESOURCE_STATES wanted = states[index].state;
         const bool held = buffer->held_serial == commands->serial;
         const D3D12_RESOURCE_STATES current = held ? buffer->held_state :
-            commands->untracked ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_COMMON;
+            (commands->untracked && !buffer->shared_readonly) ?
+            D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_COMMON;
         D3D12_RESOURCE_STATES next = wanted;
         if (current == D3D12_RESOURCE_STATE_COMMON) {
             /* First use in this list: implicit promotion from the decayed state. */
@@ -170,7 +171,7 @@ void doe_dx_apply_buffer_states(ID3D12GraphicsCommandList *list, const doe_dx_bu
     UINT pending = 0;
     for (size_t index = 0; index < count; ++index) {
         const D3D12_RESOURCE_STATES state = states[index].state;
-        if (state == D3D12_RESOURCE_STATE_COPY_DEST) continue;
+        if (states[index].buffer->shared_readonly || state == D3D12_RESOURCE_STATE_COPY_DEST) continue;
         transition(&barriers[pending++], states[index].buffer->resource,
             restore ? state : D3D12_RESOURCE_STATE_COPY_DEST, restore ? D3D12_RESOURCE_STATE_COPY_DEST : state);
         if (pending == BARRIER_CHUNK) {

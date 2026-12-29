@@ -191,6 +191,8 @@ static doe_dx_status copy_bytes(doe_dx_commands *commands,
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "commands.copy", error);
     if (source->memory == DOE_DX_READBACK || destination->memory == DOE_DX_UPLOAD)
         return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.copy.heap", error);
+    if (destination->shared_readonly)
+        return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.copy.shared_readonly", error);
     if (!doe_dx_range(source->size, source_offset, size) ||
         !doe_dx_range(destination->size, destination_offset, size))
         return doe_dx_fail(DOE_DX_RANGE, 0, "commands.copy", error);
@@ -284,7 +286,7 @@ doe_dx_status doe_dx_commands_order_buffer_writes(doe_dx_commands *commands, doe
     size_t count = 0;
     for (size_t index = 0; index < commands->buffer_count; ++index) {
         doe_dx_buffer *buffer = commands->buffers[index].buffer;
-        if (buffer->memory != DOE_DX_DEFAULT) continue;
+        if (buffer->memory != DOE_DX_DEFAULT || buffer->shared_readonly) continue;
         chunk[count++] = buffer->native;
         if (count == 16) {
             doe_dx_native_order_buffers(commands->native, chunk, count);
@@ -300,6 +302,8 @@ doe_dx_status doe_dx_commands_order_buffer(doe_dx_commands *commands, doe_dx_buf
     if (status != DOE_DX_OK) return status;
     if (!buffer || buffer->memory != DOE_DX_DEFAULT || !doe_dx_find_buffer(commands, buffer))
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "commands.order.buffer", error);
+    if (buffer->shared_readonly)
+        return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.order.shared_readonly", error);
     doe_dx_native_order_buffers(commands->native, &buffer->native, 1);
     return doe_dx_fail(DOE_DX_OK, 0, "commands.order", error);
 }

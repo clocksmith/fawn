@@ -155,6 +155,20 @@ doe_dx_status doe_dx_buffer_create_readback_zeroed(doe_dx_context *context, uint
  * are written only on success. General buffer_create semantics are unchanged. */
 doe_dx_status doe_dx_buffer_create_default_known_zero(doe_dx_context *context, uint64_t size,
     doe_dx_buffer **out, bool *known_zero, doe_dx_error *error);
+/* Allocates a committed D3D12_HEAP_FLAG_SHARED DEFAULT buffer in COMMON,
+ * initially uninitialized and writable for its one-shot frontend upload copy. */
+doe_dx_status doe_dx_buffer_create_shared_uninitialized(doe_dx_context *context,
+    uint64_t size, doe_dx_buffer **out_buffer, doe_dx_error *error);
+/* Publishes a cross-device NT handle for a fully initialized, retired shared
+ * buffer and seals it shared_readonly. Refuses uninitialized or active work. */
+doe_dx_status doe_dx_buffer_publish_shared_handle(doe_dx_context *context,
+    doe_dx_buffer *buffer, void **out_nt_handle, doe_dx_error *error);
+/* Opens an existing shared read-only DEFAULT buffer handle on another context
+ * of the same adapter LUID with zero copy and zero extra allocation. */
+doe_dx_status doe_dx_buffer_open_shared_readonly(doe_dx_context *context,
+    void *nt_handle, uint64_t size, doe_dx_buffer **out_buffer, doe_dx_error *error);
+/* Closes an NT handle returned by doe_dx_buffer_publish_shared_handle. */
+void doe_dx_shared_handle_close(void *nt_handle);
 /* Retained, immutable zero-filled UPLOAD storage, at least size bytes. Context
  * serialization is required. Up to one MiB is reused/grown on the existing
  * context; larger requests remain uncached. CPU writes reject this buffer.

@@ -56,6 +56,7 @@ struct doe_dx_native_buffer {
     struct doe_dx_buffer_heap *heap; /* Non-NULL for a placed allocation. */
     uint64_t heap_mask;              /* Exactly the 64 KiB slots this resource owns. */
     bool zeroed; /* D3D12 zeroed it at creation: committed, or never-placed slots. */
+    bool shared_readonly; /* Cross-device shared DEFAULT buffer resting in COMMON. */
     /* Shader state a dispatch left this buffer in, valid only while held_serial
      * names the recording that holds it (see windows_states.c); otherwise the
      * buffer rests at COPY_DEST. The holding recording owns a buffer lease. */
@@ -302,5 +303,12 @@ doe_dx_status doe_dx_prepare_descriptors(doe_dx_native_commands *commands,
     doe_dx_descriptor_use **out, doe_dx_error *error);
 void doe_dx_transition(ID3D12GraphicsCommandList *list, ID3D12Resource *resource,
     D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
+doe_dx_status doe_dx_native_buffer_create_shared(doe_dx_native_context *context,
+    uint64_t size, doe_dx_native_buffer **out, doe_dx_error *error);
+doe_dx_status doe_dx_native_buffer_create_shared_handle(doe_dx_native_context *context,
+    doe_dx_native_buffer *buffer, void **out_nt_handle, doe_dx_error *error);
+doe_dx_status doe_dx_native_buffer_open_shared_readonly(doe_dx_native_context *context,
+    void *nt_handle, uint64_t size, doe_dx_native_buffer **out, doe_dx_error *error);
+void doe_dx_native_shared_handle_close(void *nt_handle);
 #endif
 #endif

@@ -54,7 +54,10 @@ void native_buffer_close(native_buffer *buffer)
         if (buffer->shared_upload) native_shared_upload_leave(buffer);
         doe_mtl_buffer_release(buffer->handle.metal);
     }
-    else if (buffer->device->backend.kind == WGPUBackendType_D3D12) native_d3d12_buffer_close(buffer);
+    else if (buffer->device->backend.kind == WGPUBackendType_D3D12) {
+        if (buffer->shared_upload) native_shared_upload_leave(buffer);
+        native_d3d12_buffer_close(buffer);
+    }
     buffer->handle = (native_buffer_handle){0};
 }
 

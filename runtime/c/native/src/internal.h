@@ -140,6 +140,11 @@ bool native_shared_upload_adopt(doe_resource_buffer *buffer, native_buffer *payl
     size_t size, uint8_t hash[32], bool *listed);
 /* After the write: make this buffer's allocation the one later uploads join. */
 void native_shared_upload_offer(doe_resource_buffer *buffer, native_buffer *payload, const uint8_t hash[32]);
+/* D3D12 first uploader: upload once into a settled shared_readonly resource,
+ * publish its NT handle, swap allocation and seal. False falls back to normal write. */
+bool native_shared_upload_offer_d3d12(doe_resource_buffer *buffer, native_buffer *payload,
+    const void *bytes, size_t size, const uint8_t hash[32],
+    doe_resource_status *out_status, native_failure *out_failure, bool *out_submitted);
 /* Gives up payload's share. True when it was the only one. */
 bool native_shared_upload_leave(native_buffer *payload);
 void native_shared_weights_install_private_copy(void);

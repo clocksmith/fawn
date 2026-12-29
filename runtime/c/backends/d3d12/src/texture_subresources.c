@@ -58,6 +58,8 @@ doe_dx_status doe_dx_commands_texture_region_ex(doe_dx_commands *commands,doe_dx
     if (status!=DOE_DX_OK) return doe_dx_fail(status,0,"texture.subresource.resources",error);
     if (buffer->memory!=DOE_DX_DEFAULT && buffer->memory!=(upload ? DOE_DX_UPLOAD : DOE_DX_READBACK))
         return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"texture.subresource.heap",error);
+    if (!upload && buffer->shared_readonly)
+        return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"texture.subresource.shared_readonly",error);
     doe_dx_texture_footprint footprint;
     status=doe_dx_texture_region_layout(texture,region,layout,&footprint);
     if (status!=DOE_DX_OK) return doe_dx_fail(status,0,"texture.subresource.layout",error);

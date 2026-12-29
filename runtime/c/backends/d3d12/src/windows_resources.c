@@ -339,4 +339,79 @@ doe_dx_status doe_dx_native_read(doe_dx_native_buffer *buffer, uint64_t offset,
     return doe_dx_fail(DOE_DX_OK, 0, "native.buffer.read", error);
 }
 
+doe_dx_status doe_dx_native_buffer_create_shared(doe_dx_native_context *context,
+    uint64_t size, doe_dx_native_buffer **out, doe_dx_error *error) {
+    if (size > context->limits.max_buffer_size || size > context->limits.max_buffer_allocation_bytes)
+        return doe_dx_fail(DOE_DX_RANGE, 0, "native.shared_buffer.size", error);
+    doe_dx_native_buffer *buffer = calloc(1, sizeof(*buffer));
+    if (!buffer) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "native.shared_buffer.allocate", error);
+    const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT,
+        .CreationNodeMask = 1, .VisibleNodeMask = 1};
+    D3D12_RESOURCE_DESC description = {0};
+    description.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    description.Width = size;
+    description.Height = 1;
+    description.DepthOrArraySize = 1;
+    description.MipLevels = 1;
+    description.SampleDesc.Count = 1;
+    description.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+    description.Flags = D3D12_RESOURCE_FLAG_NONE;
+    HRESULT hr = ID3D12Device_CreateCommittedResource(context->device, &heap,
+        D3D12_HEAP_FLAG_SHARED, &description, D3D12_RESOURCE_STATE_COMMON, NULL,
+        &IID_ID3D12Resource, (void **)&buffer->resource);
+    if (FAILED(hr)) {
+        doe_dx_native_buffer_destroy(buffer);
+        return doe_dx_hresult(hr, "ID3D12Device.CreateCommittedResource.shared_buffer", error);
+    }
+    buffer->size = size;
+    buffer->memory = DOE_DX_DEFAULT;
+    /* Stays writable until the initial upload copy settles via doe_dx_commands. */
+    buffer->shared_readonly = false;
+    *out = buffer;
+    return doe_dx_fail(DOE_DX_OK, 0, "native.shared_buffer.create", error);
+}
+
+doe_dx_status doe_dx_native_buffer_create_shared_handle(doe_dx_native_context *context,
+    doe_dx_native_buffer *buffer, void **out_nt_handle, doe_dx_error *error) {
+    if (!context || !buffer || !buffer->resource || !out_nt_handle)
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "native.shared_buffer.handle", error);
+    HANDLE nt_handle = NULL;
+    HRESULT hr = ID3D12Device_CreateSharedHandle(context->device, (ID3D12DeviceChild *)buffer->resource,
+        NULL, GENERIC_ALL, NULL, &nt_handle);
+    if (FAILED(hr) || !nt_handle)
+        return doe_dx_hresult(FAILED(hr) ? hr : E_FAIL, "ID3D12Device.CreateSharedHandle.buffer", error);
+    buffer->shared_readonly = true;
+    *out_nt_handle = nt_handle;
+    return doe_dx_fail(DOE_DX_OK, 0, "native.shared_buffer.handle", error);
+}
+
+doe_dx_status doe_dx_native_buffer_open_shared_readonly(doe_dx_native_context *context,
+    void *nt_handle, uint64_t size, doe_dx_native_buffer **out, doe_dx_error *error) {
+    if (!nt_handle || size > context->limits.max_buffer_size)
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "native.shared_buffer.open", error);
+    doe_dx_native_buffer *buffer = calloc(1, sizeof(*buffer));
+    if (!buffer) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "native.shared_buffer.open.allocate", error);
+    HRESULT hr = ID3D12Device_OpenSharedHandle(context->device, (HANDLE)nt_handle,
+        &IID_ID3D12Resource, (void **)&buffer->resource);
+    if (FAILED(hr) || !buffer->resource) {
+        doe_dx_native_buffer_destroy(buffer);
+        return doe_dx_hresult(FAILED(hr) ? hr : E_FAIL, "ID3D12Device.OpenSharedHandle.buffer", error);
+    }
+    D3D12_RESOURCE_DESC actual = {0};
+    ID3D12Resource_GetDesc(buffer->resource, &actual);
+    if (actual.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER || actual.Width < size) {
+        doe_dx_native_buffer_destroy(buffer);
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "native.shared_buffer.open.desc", error);
+    }
+    buffer->size = size;
+    buffer->memory = DOE_DX_DEFAULT;
+    buffer->shared_readonly = true;
+    *out = buffer;
+    return doe_dx_fail(DOE_DX_OK, 0, "native.shared_buffer.open", error);
+}
+
+void doe_dx_native_shared_handle_close(void *nt_handle) {
+    if (nt_handle) CloseHandle((HANDLE)nt_handle);
+}
+
 #endif

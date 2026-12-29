@@ -219,6 +219,117 @@ native_failure native_d3d12_buffer_evict(native_buffer *buffer)
 #endif
 }
 
+void native_d3d12_buffer_swap_shared(native_buffer *buffer, doe_dx_buffer *shared_alloc)
+{
+#if defined(_WIN32)
+    native_d3d12_buffer *payload = buffer->handle.d3d12;
+    if (payload->zero_deferred) unlink_deferred(buffer->device, payload);
+    doe_dx_buffer *own = payload->allocation;
+    payload->allocation = shared_alloc;
+    doe_dx_buffer_release(own);
+#else
+    (void)buffer;
+    (void)shared_alloc;
+#endif
+}
+
+native_failure native_d3d12_buffer_create_shared_upload(native_device *device,
+    const void *bytes, size_t size, doe_dx_buffer **out_buffer, bool *submitted)
+{
+#if defined(_WIN32)
+    *out_buffer = NULL;
+    *submitted = false;
+    native_failure failure = native_d3d12_prepare_recording(device);
+    if (failure.status != NATIVE_OK) return failure;
+    doe_dx_context *context = device->backend.value.d3d12.context;
+    doe_dx_error error = {0};
+    doe_dx_buffer *shared_buf = NULL;
+    doe_dx_status status = doe_dx_buffer_create_shared_uninitialized(context, size, &shared_buf, &error);
+    if (status != DOE_DX_OK) return native_failure_d3d12(status, &error);
+    doe_dx_buffer *staging = NULL;
+    status = doe_dx_upload_acquire(context, size, &staging, &error);
+    if (status == DOE_DX_OK) status = doe_dx_buffer_write(staging, 0, bytes, size, &error);
+    native_command_handle command = {0};
+    if (status == DOE_DX_OK) failure = native_command_create(&device->backend, &command);
+    else failure = native_failure_d3d12(status, &error);
+    if (failure.status == NATIVE_OK) {
+        status = doe_dx_commands_copy_bytes(command.value.d3d12.commands,
+            staging, 0, shared_buf, 0, size, &error);
+        failure = native_failure_d3d12(status, &error);
+    }
+    doe_dx_buffer_release(staging);
+    if (failure.status != NATIVE_OK) {
+        if (command.value.d3d12.commands && native_command_release(&command) != NATIVE_OK) abort();
+        doe_dx_buffer_release(shared_buf);
+        return failure;
+    }
+    /* Submitted through the canonical frontend pending owner so Signal,
+     * SetEventOnCompletion, or wait failures retain device & resource leases
+     * on device->pending for pending_progress retirement before final close. */
+    *submitted = true;
+    failure = native_submit_backend_commands(device, command);
+    if (failure.status != NATIVE_OK) {
+        doe_dx_buffer_release(shared_buf);
+        return failure;
+    }
+    *out_buffer = shared_buf;
+    return native_failure_status(NATIVE_OK);
+#else
+    (void)device; (void)bytes; (void)size; (void)out_buffer; (void)submitted;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+#endif
+}
+
+doe_resource_status native_d3d12_buffer_private_copy(native_buffer *payload)
+{
+#if defined(_WIN32)
+    if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_D3D12 ||
+        !payload->handle.d3d12 || !payload->handle.d3d12->allocation) return DOE_RESOURCE_USAGE;
+    native_device *device = payload->device;
+    native_d3d12_buffer *d3d = payload->handle.d3d12;
+    native_failure failure = native_d3d12_prepare_recording(device);
+    if (failure.status != NATIVE_OK)
+        return failure.status == NATIVE_OUT_OF_MEMORY ? DOE_RESOURCE_OUT_OF_MEMORY : DOE_RESOURCE_USAGE;
+    doe_dx_context *context = device->backend.value.d3d12.context;
+    doe_dx_buffer *copy = NULL;
+    doe_dx_error error = {0};
+    doe_dx_status status = doe_dx_buffer_create(context, d3d->allocation_size, DOE_DX_DEFAULT, &copy, &error);
+    if (status != DOE_DX_OK)
+        return status == DOE_DX_OUT_OF_MEMORY ? DOE_RESOURCE_OUT_OF_MEMORY : DOE_RESOURCE_USAGE;
+    native_command_handle command = {0};
+    failure = native_command_create(&device->backend, &command);
+    if (failure.status == NATIVE_OK) {
+        status = doe_dx_commands_copy_bytes(command.value.d3d12.commands,
+            d3d->allocation, 0, copy, 0, d3d->allocation_size, &error);
+        failure = native_failure_d3d12(status, &error);
+    }
+    if (failure.status != NATIVE_OK) {
+        if (command.value.d3d12.commands && native_command_release(&command) != NATIVE_OK) abort();
+        doe_dx_buffer_release(copy);
+        return failure.status == NATIVE_OUT_OF_MEMORY ? DOE_RESOURCE_OUT_OF_MEMORY : DOE_RESOURCE_USAGE;
+    }
+    /* Asynchronous submission keeps device->mutex held (zero re-entrancy inside
+     * resource_sealed_write), stays FIFO-ordered on the direct queue ahead of
+     * the triggering write, and registers full device->pending retirement. */
+    failure = native_submit_backend_commands_async(device, command);
+    if (failure.status != NATIVE_OK) {
+        doe_dx_buffer_release(copy);
+        return failure.status == NATIVE_OUT_OF_MEMORY ? DOE_RESOURCE_OUT_OF_MEMORY : DOE_RESOURCE_USAGE;
+    }
+    /* Leave the shared registry only after the private copy is accepted; even a
+     * sole holder copies so first-write timing never leaks sharing state. The
+     * submitted CoW command retains `shared` until GPU retirement. */
+    if (payload->shared_upload) native_shared_upload_leave(payload);
+    doe_dx_buffer *shared = d3d->allocation;
+    d3d->allocation = copy;
+    doe_dx_buffer_release(shared);
+    return DOE_RESOURCE_OK;
+#else
+    (void)payload;
+    return DOE_RESOURCE_USAGE;
+#endif
+}
+
 native_failure native_d3d12_buffer_read(native_buffer *buffer, uint64_t offset, void *bytes, size_t size)
 {
 #if defined(_WIN32)

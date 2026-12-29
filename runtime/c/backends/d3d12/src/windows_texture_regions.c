@@ -17,10 +17,13 @@ void doe_dx_native_texture_region_transfer(doe_dx_native_commands *commands,
     image.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
     if (upload) {
         if (texture->shared) doe_dx_transition(commands->list,texture->resource,doe_dx_texture_rest(texture),D3D12_RESOURCE_STATE_COPY_DEST);
-        if (buffer->memory == DOE_DX_DEFAULT)
+        if (buffer->shared_readonly) {
+            const doe_dx_buffer_state read = {buffer, D3D12_RESOURCE_STATE_COPY_SOURCE};
+            (void)doe_dx_hold_buffers(commands,&read,1);
+        } else if (buffer->memory == DOE_DX_DEFAULT)
             doe_dx_transition(commands->list,buffer->resource,D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_COPY_SOURCE);
         ID3D12GraphicsCommandList_CopyTextureRegion(commands->list,&image,region.x,region.y,0,&linear,NULL);
-        if (buffer->memory == DOE_DX_DEFAULT)
+        if (buffer->memory == DOE_DX_DEFAULT && !buffer->shared_readonly)
             doe_dx_transition(commands->list,buffer->resource,D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
         if (texture->shared) doe_dx_transition(commands->list,texture->resource,D3D12_RESOURCE_STATE_COPY_DEST,doe_dx_texture_rest(texture));
     } else {

@@ -2,16 +2,18 @@
  * Actual private queue gate plus public operations; GPU output is independent. */
 #include "../src/pending.h"
 #include "../src/d3d12_frontend.h"
+#include "../include/doe_native_snapshot.h"
+#include "../../common/include/doe_sha256.h"
 #include "../../backends/d3d12/src/internal.h"
 #include "../../backends/d3d12/src/windows_internal.h"
 #include "consumer.h"
 #include <d3d12sdklayers.h>
 
 #if defined(DOE_TEST_SIGNAL_FAULT)
-/* Link only this control against the official SDK implementation with its one
- * private C entry renamed. No COM vtable or GPU object is replaced. */
-static atomic_bool fail_signal;
-static atomic_uint failed_signals,retried_signals;
+/* Link only this control against the official SDK implementation with two
+ * private C entries renamed. No COM vtable or GPU object is replaced. */
+static atomic_bool fail_signal, fail_hold;
+static atomic_uint failed_signals, retried_signals, failed_holds;
 static _Atomic(doe_dx_context *) signal_context;
 doe_dx_status fawn_real_native_signal(doe_dx_native_context *,uint64_t,doe_dx_error *);
 doe_dx_status doe_dx_native_signal(doe_dx_native_context *context,uint64_t value,doe_dx_error *error)
@@ -27,6 +29,17 @@ doe_dx_status doe_dx_native_signal(doe_dx_native_context *context,uint64_t value
         atomic_fetch_add(&retried_signals,1);
     }
     return fawn_real_native_signal(context,value,error);
+}
+doe_dx_status fawn_real_native_progress_hold(doe_dx_native_context *,uint64_t,doe_dx_wait_record **,doe_dx_error *);
+doe_dx_status doe_dx_native_progress_hold(doe_dx_native_context *context,uint64_t value,
+    doe_dx_wait_record **out,doe_dx_error *error)
+{
+    doe_dx_context *owner=atomic_load(&signal_context);
+    if (owner && context==owner->native && atomic_exchange(&fail_hold,false)) {
+        atomic_fetch_add(&failed_holds,1);
+        return doe_dx_fail(DOE_DX_OUT_OF_MEMORY,(int32_t)E_OUTOFMEMORY,"ID3D12Fence.SetEventOnCompletion.lease",error);
+    }
+    return fawn_real_native_progress_hold(context,value,out,error);
 }
 #endif
 
@@ -321,6 +334,84 @@ static void failed_signal_registration(bool map_request)
     assert(returned && test.future.id && timeout && closed && retained && retried && cancelled && typed &&
         !atomic_load(&test.gate.watchdog_fired));
 }
+
+/* Shared-upload & CoW Signal / SetEventOnCompletion faults must stay linked on
+ * device->pending so pending_progress retires them and final device destroy/
+ * release closes native_d3d12_close cleanly with zero subsequent submissions. */
+static void shared_upload_fault_close_case(int mode)
+{
+    /* mode 0: shared upload Signal fault; mode 1: shared upload SetEventOnCompletion fault; mode 2: CoW Signal fault. */
+    state s={0}; consumer_init(&s);
+    native_device *device=(native_device *)s.device;
+    doe_dx_context *context=device->backend.value.d3d12.context;
+    const size_t size=65536u;
+    unsigned char *bytes=malloc(size); assert(bytes);
+    memset(bytes,(int)(0x41+mode),size);
+    uint8_t hash[32]; doe_common_sha256(bytes,size,hash);
+    doeNativeShareListedUploads(hash,1);
+
+    WGPUBuffer target=buffer(&s,size,WGPUBufferUsage_Storage|WGPUBufferUsage_CopyDst|WGPUBufferUsage_CopySrc);
+    /* Materialize any deferred zero first so the fault hits the shared-upload or CoW command itself. */
+    if (mode == 2) {
+        wgpuQueueWriteBuffer(s.queue,target,0,bytes,size);
+        assert(!s.errors);
+    } else {
+        native_lock(device);
+        assert(native_d3d12_prepare_recording(device).status == NATIVE_OK);
+        native_drain_pending(device);
+        native_unlock(device);
+    }
+    ID3D12Fence *gate=NULL;
+    if (mode == 1) {
+        assert(ID3D12Device_CreateFence(context->native->device,0,D3D12_FENCE_FLAG_NONE,
+            &IID_ID3D12Fence,(void **)&gate)==S_OK);
+        assert(ID3D12CommandQueue_Wait(context->native->queue,gate,1)==S_OK);
+    }
+    native_lock(device);
+    atomic_store(&signal_context,context);
+    atomic_store(&failed_signals,0);
+    atomic_store(&retried_signals,0);
+    atomic_store(&failed_holds,0);
+    atomic_store(&fail_signal,mode != 1);
+    atomic_store(&fail_hold,mode == 1);
+    native_unlock(device);
+
+    if (mode == 2) {
+        const uint32_t patch=0xdeadbeefu;
+        wgpuQueueWriteBuffer(s.queue,target,0,&patch,sizeof(patch));
+    } else {
+        wgpuQueueWriteBuffer(s.queue,target,0,bytes,size);
+    }
+    assert(s.errors >= 1);
+    if (mode == 1) {
+        assert(atomic_load(&failed_holds) == 1);
+        assert(ID3D12Fence_Signal(gate,1) == S_OK);
+    } else {
+        assert(atomic_load(&failed_signals) == 1);
+    }
+    /* Zero subsequent submissions: pending_progress must autonomously retire
+     * device->pending (retrying Signal if needed) before final device close. */
+    bool drained=false;
+    for (unsigned attempt=0; attempt<2000 && !drained; ++attempt) {
+        native_lock(device);
+        drained = device->pending == NULL;
+        native_unlock(device);
+        if (!drained) Sleep(5);
+    }
+    assert(drained);
+    if (mode != 1) assert(atomic_load(&retried_signals) >= 1);
+
+    native_lock(device); atomic_store(&signal_context,NULL); native_unlock(device);
+    if (gate) ID3D12Fence_Release(gate);
+    wgpuBufferRelease(target);
+    wgpuDeviceDestroy(s.device);
+    wgpuQueueRelease(s.queue);
+    wgpuDeviceRelease(s.device); /* Executes native_d3d12_close synchronously: must not abort()! */
+    wgpuAdapterRelease(s.adapter);
+    wgpuInstanceRelease(s.instance);
+    doeNativeShareListedUploads(NULL,0);
+    free(bytes);
+}
 #endif
 
 typedef struct initialization_case {
@@ -577,7 +668,10 @@ int main(int argc,char **argv)
     if (argc==3 && !strcmp(argv[1],"--signal-fault") && !strcmp(argv[2],"--warp")) {
         assert(_putenv_s("DOE_C_TEST_BACKEND","d3d12")==0 && _putenv_s("DOE_C_TEST_ADAPTER","software")==0);
         failed_signal_registration(false); failed_signal_registration(true);
-        printf("PASS failed Signal asynchronous registration, retry/pending leases, cancellation and real42 readback %s\n",adapter_class_scope());
+        shared_upload_fault_close_case(0);
+        shared_upload_fault_close_case(1);
+        shared_upload_fault_close_case(2);
+        printf("PASS failed Signal/SetEventOnCompletion registration, shared-upload/CoW pending retirement and clean close %s\n",adapter_class_scope());
         return 0;
     }
 #endif

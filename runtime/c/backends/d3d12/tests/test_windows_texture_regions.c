@@ -9,9 +9,11 @@ typedef struct observed {
     D3D12_BOX box;
     bool has_box;
     UINT x, y, z;
-    size_t copies, transitions;
+    size_t copies, transitions, holds;
     ID3D12Resource *resource[4];
     D3D12_RESOURCE_STATES before[4], after[4];
+    doe_dx_native_buffer *held_buffer;
+    D3D12_RESOURCE_STATES held_state;
 } observed;
 static observed seen;
 static void STDMETHODCALLTYPE copy_region(ID3D12GraphicsCommandList *self,
@@ -40,6 +42,15 @@ void doe_dx_transition(ID3D12GraphicsCommandList *list,ID3D12Resource *resource,
 void doe_dx_settle_buffers(doe_dx_native_commands *commands)
 {
     (void)commands;
+}
+bool doe_dx_hold_buffers(doe_dx_native_commands *commands, const doe_dx_buffer_state *states, size_t count)
+{
+    (void)commands;
+    assert(count == 1 && states);
+    seen.holds++;
+    seen.held_buffer = states[0].buffer;
+    seen.held_state = states[0].state;
+    return true;
 }
 static void restored(ID3D12Resource *resource)
 {
@@ -71,7 +82,14 @@ int main(void)
     memset(&seen,0,sizeof(seen));
     buffer.memory = DOE_DX_UPLOAD;
     doe_dx_native_texture_region_transfer(&commands,&buffer,&texture,&footprint,region,true);
-    assert(seen.copies == 1 && !seen.transitions);
+    assert(seen.copies == 1 && !seen.transitions && !seen.holds);
+    memset(&seen,0,sizeof(seen));
+    buffer.memory = DOE_DX_DEFAULT;
+    buffer.shared_readonly = true;
+    doe_dx_native_texture_region_transfer(&commands,&buffer,&texture,&footprint,region,true);
+    assert(seen.copies == 1 && !seen.transitions && seen.holds == 1);
+    assert(seen.held_buffer == &buffer && seen.held_state == D3D12_RESOURCE_STATE_COPY_SOURCE);
+    buffer.shared_readonly = false;
     memset(&seen,0,sizeof(seen));
     buffer.memory = DOE_DX_DEFAULT;
     doe_dx_native_texture_region_transfer(&commands,&buffer,&texture,&footprint,region,false);

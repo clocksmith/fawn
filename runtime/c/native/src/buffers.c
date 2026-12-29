@@ -172,6 +172,7 @@ void wgpuBufferDestroy(WGPUBuffer handle)
         if (doe_mtl_buffer_owner(payload->handle.metal) && doe_mtl_buffer_size(payload->handle.metal) >= NATIVE_RELEASE_SOON_BYTES)
             native_metal_release_soon(device);
     } else if (device->backend.kind == WGPUBackendType_D3D12 && payload->handle.d3d12) {
+        if (payload->shared_upload) native_shared_upload_leave(payload);
         failure = native_d3d12_buffer_evict(payload);
     } else if (device->backend.kind == WGPUBackendType_Vulkan && payload->handle.vulkan) {
         /* As on Metal. Only a buffer in use needs a look at what has finished. */
@@ -401,14 +402,24 @@ void wgpuQueueWriteBuffer(WGPUQueue handle, WGPUBuffer buffer_handle,
         if (sharable && native_shared_upload_adopt(buffer, payload, bytes, size, hash, &listed)) {
             /* The buffer now reads another upload of the same bytes. */
         } else if (failure.status == NATIVE_OK && status == DOE_RESOURCE_OK) {
-            if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Vulkan)
-                failure = staged_queue_write(payload, offset, bytes, size);
-            else if (vulkan_in_flight) failure = native_vulkan_write_record(device, payload, offset, bytes, size);
-            else if (metal_in_flight) failure = native_metal_write_record(device, payload, offset, bytes, size);
-            else if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Metal)
-                failure = staged_metal_write(payload, offset, bytes, size);
-            else failure = native_buffer_write(payload, offset, bytes, size);
-            if (listed && failure.status == NATIVE_OK) native_shared_upload_offer(buffer, payload, hash);
+            bool offer_submitted = false;
+            native_failure offer_failure = native_failure_status(NATIVE_OK);
+            if (listed && device->backend.kind == WGPUBackendType_D3D12 &&
+                native_shared_upload_offer_d3d12(buffer, payload, bytes, size, hash,
+                    &status, &offer_failure, &offer_submitted)) {
+                /* Uploaded once into a settled D3D12 shared_readonly buffer, or re-validation ended the write. */
+            } else if (offer_submitted || device->refusal.status != NATIVE_OK) {
+                failure = offer_failure.status != NATIVE_OK ? offer_failure : device->refusal;
+            } else {
+                if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Vulkan)
+                    failure = staged_queue_write(payload, offset, bytes, size);
+                else if (vulkan_in_flight) failure = native_vulkan_write_record(device, payload, offset, bytes, size);
+                else if (metal_in_flight) failure = native_metal_write_record(device, payload, offset, bytes, size);
+                else if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Metal)
+                    failure = staged_metal_write(payload, offset, bytes, size);
+                else failure = native_buffer_write(payload, offset, bytes, size);
+                if (listed && failure.status == NATIVE_OK) native_shared_upload_offer(buffer, payload, hash);
+            }
         }
     }
     native_unlock(device);

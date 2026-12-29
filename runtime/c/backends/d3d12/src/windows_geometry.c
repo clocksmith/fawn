@@ -100,13 +100,30 @@ doe_dx_status doe_dx_input_layout(doe_dx_native_context *context,const doe_dx_me
 
 void doe_dx_geometry_transition(doe_dx_native_commands *commands, const doe_dx_native_geometry *geometry,
     const doe_dx_mesh_draw_desc *draw, bool restore) {
-    for (size_t index = 0; index < draw->vertex_count; index++)
-        doe_dx_transition(commands->list, geometry->vertices[index].buffer->resource,
+    for (size_t index = 0; index < draw->vertex_count; index++) {
+        doe_dx_native_buffer *vertex = geometry->vertices[index].buffer;
+        if (vertex->shared_readonly) {
+            if (!restore) {
+                const doe_dx_buffer_state read = {vertex, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER};
+                (void)doe_dx_hold_buffers(commands, &read, 1);
+            }
+            continue;
+        }
+        doe_dx_transition(commands->list, vertex->resource,
             restore ? D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : D3D12_RESOURCE_STATE_COPY_DEST,
             restore ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
-    if (draw->indices) doe_dx_transition(commands->list, geometry->indices.buffer->resource,
-        restore ? D3D12_RESOURCE_STATE_INDEX_BUFFER : D3D12_RESOURCE_STATE_COPY_DEST,
-        restore ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_INDEX_BUFFER);
+    }
+    if (draw->indices) {
+        doe_dx_native_buffer *indices = geometry->indices.buffer;
+        if (indices->shared_readonly) {
+            if (!restore) {
+                const doe_dx_buffer_state read = {indices, D3D12_RESOURCE_STATE_INDEX_BUFFER};
+                (void)doe_dx_hold_buffers(commands, &read, 1);
+            }
+        } else doe_dx_transition(commands->list, indices->resource,
+            restore ? D3D12_RESOURCE_STATE_INDEX_BUFFER : D3D12_RESOURCE_STATE_COPY_DEST,
+            restore ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_INDEX_BUFFER);
+    }
     if (geometry->depth) doe_dx_transition(commands->list, geometry->depth->resource,
         restore ? D3D12_RESOURCE_STATE_DEPTH_WRITE : D3D12_RESOURCE_STATE_COPY_DEST,
         restore ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_DEPTH_WRITE);

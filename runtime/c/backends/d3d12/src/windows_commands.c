@@ -102,13 +102,15 @@ void doe_dx_native_copy(doe_dx_native_commands *commands, doe_dx_native_buffer *
     uint64_t source_offset, doe_dx_native_buffer *destination,
     uint64_t destination_offset, uint64_t size) {
     /* The destination returns to COPY_DEST; a DEFAULT source is tracked at
-     * COPY_SOURCE, so consecutive copies out of one buffer record no barrier. */
-    doe_dx_native_buffer *written = destination->memory == DOE_DX_DEFAULT ? destination : NULL;
+     * COPY_SOURCE, so consecutive copies out of one buffer record no barrier.
+     * Shared read-only buffers rest in COMMON and implicitly promote on read. */
+    doe_dx_native_buffer *written = destination->memory == DOE_DX_DEFAULT && !destination->shared_readonly ?
+        destination : NULL;
     doe_dx_settle_tracked(commands, &written, 1);
     bool round_trip = false;
     if (source->memory == DOE_DX_DEFAULT) {
         const doe_dx_buffer_state read = {source, D3D12_RESOURCE_STATE_COPY_SOURCE};
-        if (!doe_dx_hold_buffers(commands, &read, 1)) {
+        if (!doe_dx_hold_buffers(commands, &read, 1) && !source->shared_readonly) {
             doe_dx_settle_buffers(commands);
             doe_dx_transition(commands->list, source->resource,
                 D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -138,7 +140,7 @@ void doe_dx_native_order_buffers(doe_dx_native_commands *commands,
         const size_t chunk = count - first < CHUNK ? count - first : CHUNK;
         UINT pending = 0;
         for (size_t index = first; index < first + chunk; ++index) {
-            if (!rests(commands, buffers[index])) continue;
+            if (buffers[index]->shared_readonly || !rests(commands, buffers[index])) continue;
             barriers[pending] = (D3D12_RESOURCE_BARRIER){.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION};
             barriers[pending].Transition.pResource = buffers[index]->resource;
             barriers[pending].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
@@ -248,8 +250,11 @@ static doe_dx_status record_dispatch(doe_dx_native_commands *commands,
     const bool held = doe_dx_hold_buffers(commands, states, count);
     if (!held) {
         /* No room to remember states: the original per-dispatch round trip,
-         * from the explicit COPY_DEST contract. */
+         * from the explicit COPY_DEST contract. Already-held shared_readonly
+         * buffers still widen in place without touching COPY_DEST. */
         doe_dx_settle_buffers(commands);
+        for (size_t i = 0; i < count; ++i)
+            if (states[i].buffer->shared_readonly) (void)doe_dx_hold_buffers(commands, &states[i], 1);
         doe_dx_apply_buffer_states(list, states, count, false);
     }
     doe_dx_transition_set_textures(commands, &set, 1, false, false);

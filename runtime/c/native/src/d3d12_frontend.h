@@ -74,6 +74,10 @@ native_failure native_d3d12_buffer_create(native_buffer *buffer, uint64_t size, 
     native_buffer_memory_intent intent);
 void native_d3d12_buffer_close(native_buffer *buffer);
 native_failure native_d3d12_buffer_evict(native_buffer *buffer);
+void native_d3d12_buffer_swap_shared(native_buffer *buffer, doe_dx_buffer *shared_alloc);
+native_failure native_d3d12_buffer_create_shared_upload(native_device *device,
+    const void *bytes, size_t size, doe_dx_buffer **out_buffer, bool *submitted);
+doe_resource_status native_d3d12_buffer_private_copy(native_buffer *payload);
 native_failure native_d3d12_buffer_read(native_buffer *buffer, uint64_t offset, void *bytes, size_t size);
 native_failure native_d3d12_buffer_write(native_buffer *buffer, uint64_t offset, const void *bytes, size_t size);
 native_failure native_d3d12_record_commands(native_command_handle *commands, doe_resource_commands *resources);

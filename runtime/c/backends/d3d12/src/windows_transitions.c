@@ -150,6 +150,9 @@ static void transition_sets(doe_dx_native_commands *commands,const doe_dx_resour
         buffer_count=doe_dx_add_buffer_state(buffers,buffer_count,indices->buffer,D3D12_RESOURCE_STATE_INDEX_BUFFER);
     if (indirect && indirect->buffer)
         buffer_count=doe_dx_add_buffer_state(buffers,buffer_count,indirect->buffer,D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
+    if (!restore)
+        for (size_t i=0;i<buffer_count;++i)
+            if (buffers[i].buffer->shared_readonly) (void)doe_dx_hold_buffers(commands,&buffers[i],1);
     doe_dx_apply_buffer_states(commands->list,buffers,buffer_count,restore);
     transition_textures(commands->list,textures,set_textures(sets,count,textures),depth,shader_read(graphics),restore);
 }
@@ -324,6 +327,8 @@ bool doe_dx_pass_states_begin(doe_dx_native_commands *commands,const doe_dx_nati
         return false;
     }
     free(owners);
+    for (size_t i=0;i<pass->buffer_count;++i)
+        if (pass->buffers[i].buffer->shared_readonly) (void)doe_dx_hold_buffers(commands,&pass->buffers[i],1);
     doe_dx_apply_buffer_states(commands->list,pass->buffers,pass->buffer_count,false);
     transition_textures(commands->list,pass->textures,pass->texture_count,depth,shader_read(true),false);
     *out=pass;
