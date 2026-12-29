@@ -179,12 +179,20 @@ typedef struct doe_dx_compute_reuse {
     doe_dx_native_rows rows;
     doe_dx_native_resources resources; /* Borrows the rows. */
 } doe_dx_compute_reuse;
+typedef struct doe_dx_native_fill {
+    struct doe_dx_native_fill *next;
+    doe_dx_native_texture *texture;
+    doe_dx_native_buffer *zero; /* NULL when `views` are cleared instead. */
+    doe_dx_descriptor_use *views;
+    UINT view_count, view_stride;
+} doe_dx_native_fill;
 struct doe_dx_native_commands {
     doe_dx_native_context *context; /* Context cannot close with live commands. */
     struct doe_dx_shared_wait *shared_waits;
     ID3D12CommandAllocator *allocator;
     ID3D12GraphicsCommandList *list;
     doe_dx_descriptor_use *descriptors;
+    doe_dx_native_fill *fills; /* Prepared for the next operation; empty between operations. */
     uint64_t serial; /* Unique recording identity for held buffer states. */
     doe_dx_native_buffer **held; /* Buffers touched in this list; leases are this command's. */
     size_t held_count, held_capacity;

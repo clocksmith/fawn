@@ -192,7 +192,7 @@ WGPUStatus native_d3d12_shared_begin(WGPUSharedTextureMemory memory,doe_resource
     if (success) {
         failure=queue_waits(device,fences,descriptor);
         if (failure.status==NATIVE_OK) failure=result(doe_dx_shared_texture_begin(memory->d3d12,descriptor->initialized!=0,descriptor->concurrentRead!=0,&detail),&detail);
-        if (failure.status==NATIVE_OK && !descriptor->initialized) failure=native_d3d12_initialize_texture(device,memory->d3d12);
+        /* Unknown contents are zeroed by the first command that needs them. */
         success=failure.status==NATIVE_OK;
     }
     if (admitted) { memory->access=success ? SHARED_ACTIVE : SHARED_IDLE; memory->active_texture=success ? texture : NULL; }

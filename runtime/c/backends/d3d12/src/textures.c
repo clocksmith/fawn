@@ -204,7 +204,10 @@ doe_dx_status doe_dx_texture_preflight(doe_dx_commands *commands,
     }
     if ((texture->desc.usage & usage) != usage) return DOE_DX_UNSUPPORTED;
     if (!doe_dx_find_texture(commands, texture) && texture->references == UINT32_MAX) return DOE_DX_RANGE;
-    if (readable && !doe_dx_texture_ready(commands, texture)) return DOE_DX_UNINITIALIZED;
+    /* A shared texture's access may begin with unknown contents: the operation
+     * that needs them first zeroes them (doe_dx_zero_unknown). Nothing is changed here. */
+    if (readable && !doe_dx_texture_ready(commands, texture) &&
+        (!texture->shared || texture->shared_read_only)) return DOE_DX_UNINITIALIZED;
     return DOE_DX_OK;
 }
 

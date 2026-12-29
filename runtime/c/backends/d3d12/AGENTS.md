@@ -239,3 +239,8 @@
   EndAccess borrows one context-owned cached timeline handle; imported handles
   own independent duplicates. Never guess an unknown signal. Keyed imports use SDK D3D11On12 wrapping, acquire/release key zero, and
   settle their own texture before release. No CPU copy substitutes for sharing.
+  BeginAccess on unknown contents submits no work of its own: the first command
+  that reads or partly writes the texture zeroes it first, and a first render pass
+  clears its attachment. An access without work ends still uninitialized.
+  Validation only admits such a texture. Its zero fill is prepared after validation,
+  and recorded and published with the operation once that cannot fail, or not at all.

@@ -153,6 +153,7 @@ doe_dx_status doe_dx_native_draw(doe_dx_native_commands *commands,
     rtv->next = commands->descriptors;
     commands->descriptors = rtv;
     /* All fallible preparation is complete; no rejected call partially records. */
+    doe_dx_native_zero_record(commands);
     ID3D12GraphicsCommandList *list = commands->list;
     doe_dx_settle_buffers(commands);
     doe_dx_transition(list, color->resource, doe_dx_texture_rest(color), D3D12_RESOURCE_STATE_RENDER_TARGET);

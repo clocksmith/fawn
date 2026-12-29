@@ -120,6 +120,13 @@ typedef struct doe_dx_texture_use {
     doe_dx_texture *texture;
     bool initialized;
 } doe_dx_texture_use;
+/* One zero fill that the operation being prepared needs first. */
+typedef struct doe_dx_zero_fill doe_dx_zero_fill;
+struct doe_dx_zero_fill {
+    doe_dx_zero_fill *next;
+    doe_dx_texture *texture;
+    doe_dx_buffer *zero; /* Owned until publication; NULL when views clear instead. */
+};
 typedef struct doe_dx_timestamp_use {
     doe_dx_timestamps *timestamps;
     uint64_t initialized; /* Legacy first 64 slots retain their representation. */
@@ -149,6 +156,7 @@ struct doe_dx_commands {
      * pipeline lookup/ownership table. Drop each record's reference once. */
     doe_dx_pipeline **pipelines;
     size_t pipeline_count, pipeline_capacity;
+    doe_dx_zero_fill *fills; /* Empty between operations. */
     doe_dx_commands *next;
     doe_dx_commands *conflict; /* Borrowed first conflicting recording owner. */
 };
@@ -205,6 +213,20 @@ bool doe_dx_format_valid(doe_dx_format format);
 doe_dx_status doe_dx_texture_preflight(doe_dx_commands *commands,
     doe_dx_texture *texture, uint32_t usage, bool readable);
 doe_dx_texture_use *doe_dx_find_texture(doe_dx_commands *commands, doe_dx_texture *texture);
+/* Zero fills for the shared textures among these whose contents are unknown, in
+ * the command that first needs them: a separate one would make this wait for it.
+ * Call after the operation is validated and before it reserves its uses. This does
+ * the fallible work and adds to `needed`, but records and publishes nothing; a
+ * failure drops every fill. Then a native operation that can fail records them
+ * itself: publish them after it succeeded, else drop them. */
+doe_dx_status doe_dx_zero_unknown(doe_dx_commands *commands, doe_dx_texture *const *textures,
+    size_t count, doe_dx_reservation *needed, doe_dx_error *error);
+void doe_dx_zero_publish(doe_dx_commands *commands);
+void doe_dx_zero_drop(doe_dx_commands *commands);
+/* For operations that cannot fail once their uses are reserved: reserves, and
+ * records and publishes the zero fills these textures need. */
+doe_dx_status doe_dx_reserve_zeroed(doe_dx_commands *commands, doe_dx_texture *const *textures,
+    size_t count, doe_dx_reservation needed, doe_dx_error *error);
 /* Whether every texel has a value for what `commands` records next. */
 bool doe_dx_texture_ready(doe_dx_commands *,doe_dx_texture *);
 void doe_dx_use_texture(doe_dx_commands *commands, doe_dx_texture *texture);

@@ -90,7 +90,7 @@ int main(int argc,char **argv)
     assert(doe_dx_commands_initialize_texture(commands,texture,&error)==DOE_DX_INVALID_STATE);
     check(doe_dx_shared_texture_acquire(texture,&error),&error);
     check(doe_dx_shared_texture_begin(texture,false,false,&error),&error);
-    check(doe_dx_commands_initialize_texture(commands,texture,&error),&error);
+    /* The first read zeroes the unknown contents in its own command. */
     check(doe_dx_commands_read_texture(commands,texture,readback,(doe_dx_texture_layout){0},&error),&error);
     doe_dx_shared_fence *release=NULL; uint64_t value=UINT64_MAX; bool initialized=false;
     assert(doe_dx_shared_texture_release_point(texture,&release,&value,&initialized,&error)==DOE_DX_BUSY);

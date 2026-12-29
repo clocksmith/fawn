@@ -84,9 +84,124 @@ static void depth_float_class(void)
     doe_dx_pipeline_release(floats); doe_dx_pipeline_release(uints);
     assert(doe_dx_context_destroy(context)==DOE_DX_OK); mock_reset();
 }
+/* A refused operation leaves a shared texture and its command as they were. */
+static void untouched(const doe_dx_commands *commands,const doe_dx_texture *texture,size_t buffers)
+{
+    assert(!commands->texture_count && !commands->buffer_count && !commands->pipeline_count && !commands->fills);
+    assert(!texture->owner && !texture->initialized && texture->references==1);
+    assert(!mock.zero_fills && mock.buffers==buffers);
+}
+/* Reading unknown contents is refused, except in a shared texture: its owner may
+ * hand them over, so the reading command zeroes them first, once. */
+static void shared_unknown_contents(void)
+{
+    mock_reset(); doe_dx_context *context=NULL;
+    assert(doe_dx_context_create(NULL,&context,NULL)==DOE_DX_OK);
+    unsigned char code=1;
+    doe_dx_texture_binding_layout image={.format=DOE_DX_RGBA8_UNORM,.access=DOE_DX_READ_ONLY};
+    doe_dx_texture_contract contract={.sample_class=DOE_DX_SAMPLE_FLOAT,.dimension=2};
+    doe_dx_dynamic_pipeline_desc desc={.resources={.buffers={&code,1,NULL,0},.textures=&image,.texture_count=1},
+        .texture_contracts=&contract};
+    doe_dx_pipeline *pipeline=NULL;
+    assert(doe_dx_pipeline_create_dynamic(context,&desc,&pipeline,NULL)==DOE_DX_OK);
+    const doe_dx_texture_desc shape={4,4,DOE_DX_RGBA8_UNORM,DOE_DX_TEXTURE_SAMPLED};
+    doe_dx_texture *texture=NULL;
+    assert(doe_dx_texture_create(context,&shape,&texture,NULL)==DOE_DX_OK);
+    doe_dx_commands *commands=NULL; assert(doe_dx_commands_create(context,&commands,NULL)==DOE_DX_OK);
+    doe_dx_dynamic_resources values={.resources={.textures=&texture,.texture_count=1}};
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_UNINITIALIZED);
+    untouched(commands,texture,0);
+    texture->shared=texture->shared_active=true;
+    mock.zero_bytes=64;
+    /* Refused while validating, allocating the fill, preparing it, and in the native dispatch. */
+    const doe_dx_texture_view_desc missing={.format=DOE_DX_RGBA8_UNORM,.dimension=2,.base_mip=1,.mip_count=1,.layer_count=1};
+    values.texture_views=&missing;
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)!=DOE_DX_OK);
+    untouched(commands,texture,0);
+    values.texture_views=NULL;
+    mock.failure=MOCK_BUFFER;
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_NATIVE_FAILURE);
+    untouched(commands,texture,0);
+    mock.failure=MOCK_DRAW;
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_NATIVE_FAILURE);
+    untouched(commands,texture,0);
+    mock.failure=MOCK_DISPATCH;
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_NATIVE_FAILURE);
+    untouched(commands,texture,0);
+    mock.failure=MOCK_NONE;
+    for (unsigned i=0;i<2;++i)
+        assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_OK);
+    assert(commands->texture_count==1 && commands->textures[0].initialized && !texture->initialized);
+    assert(mock.zero_fills==1 && commands->buffer_count==1 && mock.buffers==1);
+    doe_dx_commands_release(commands);
+    assert(!texture->initialized && !mock.buffers); /* Never submitted, so still unknown. */
+    doe_dx_texture_release(texture); doe_dx_pipeline_release(pipeline);
+    assert(doe_dx_context_destroy(context)==DOE_DX_OK); mock_reset();
+}
+/* Every copy that needs a shared texture's unknown contents, valid or refused late. */
+enum { READ, READ_REGION, READ_SUBRESOURCE, WRITE_REGION, WRITE_SUBRESOURCE, COPY, BLIT_FROM, BLIT_TO,
+    BLIT_SUBRESOURCE, MOVE, COPIES };
+static doe_dx_status copy(unsigned kind,doe_dx_commands *commands,doe_dx_texture *shared,doe_dx_texture *other,
+    doe_dx_texture *small,doe_dx_buffer *upload,doe_dx_buffer *readback,bool bad)
+{
+    const doe_dx_texture_layout layout={.offset=bad ? 1u : 0u}; /* Misaligned. */
+    const doe_dx_texture_region all={0,0,4,4},part={0,0,2,2},past={3,3,2,2};
+    const doe_dx_texture_region_ex from={.rect=part},to={.rect={bad ? 1u : 2u,bad ? 1u : 2u,2,2}};
+    switch (kind) {
+    case READ: return doe_dx_commands_read_texture(commands,shared,readback,layout,NULL);
+    case READ_REGION: return doe_dx_commands_texture_region(commands,readback,layout,shared,all,false,NULL);
+    case READ_SUBRESOURCE: return doe_dx_commands_texture_region_ex(commands,readback,layout,shared,
+        (doe_dx_texture_region_ex){.rect=all},false,NULL);
+    case WRITE_REGION: return doe_dx_commands_texture_region(commands,upload,layout,shared,part,true,NULL);
+    case WRITE_SUBRESOURCE: return doe_dx_commands_texture_region_ex(commands,upload,layout,shared,from,true,NULL);
+    case COPY: return doe_dx_commands_copy_texture(commands,shared,bad ? small : other,NULL);
+    case BLIT_FROM: return doe_dx_commands_blit_texture(commands,shared,bad ? past : part,other,0,0,NULL);
+    case BLIT_TO: return doe_dx_commands_blit_texture(commands,other,part,shared,bad ? 3 : 0,0,NULL);
+    case BLIT_SUBRESOURCE: return doe_dx_commands_blit_texture_ex(commands,shared,from,other,
+        bad ? (doe_dx_texture_region_ex){.rect=past} : to,NULL);
+    default: return doe_dx_commands_blit_texture_ex(commands,shared,from,shared,to,NULL); /* Overlaps when bad. */
+    }
+}
+static void shared_unknown_copies(void)
+{
+    mock_reset(); doe_dx_context *context=NULL;
+    assert(doe_dx_context_create(NULL,&context,NULL)==DOE_DX_OK);
+    const uint32_t usage=DOE_DX_TEXTURE_COPY_SRC|DOE_DX_TEXTURE_COPY_DST;
+    doe_dx_texture *shared=NULL,*other=NULL,*small=NULL;
+    assert(doe_dx_texture_create(context,&(doe_dx_texture_desc){4,4,DOE_DX_RGBA8_UNORM,usage},&shared,NULL)==DOE_DX_OK);
+    assert(doe_dx_texture_create(context,&(doe_dx_texture_desc){4,4,DOE_DX_RGBA8_UNORM,usage},&other,NULL)==DOE_DX_OK);
+    assert(doe_dx_texture_create(context,&(doe_dx_texture_desc){2,2,DOE_DX_RGBA8_UNORM,usage},&small,NULL)==DOE_DX_OK);
+    doe_dx_texture_footprint footprint;
+    assert(doe_dx_texture_copy_footprint(shared,(doe_dx_texture_layout){0},&footprint)==DOE_DX_OK);
+    doe_dx_buffer *upload=NULL,*readback=NULL;
+    assert(doe_dx_buffer_create(context,footprint.span,DOE_DX_UPLOAD,&upload,NULL)==DOE_DX_OK);
+    assert(doe_dx_buffer_create_readback_zeroed(context,footprint.span,&readback,NULL)==DOE_DX_OK);
+    shared->shared=shared->shared_active=true;
+    other->initialized=true;
+    mock.zero_bytes=64;
+    for (unsigned kind=0;kind<COPIES;++kind) {
+        doe_dx_commands *commands=NULL; assert(doe_dx_commands_create(context,&commands,NULL)==DOE_DX_OK);
+        mock.zero_fills=0;
+        assert(copy(kind,commands,shared,other,small,upload,readback,true)!=DOE_DX_OK);
+        untouched(commands,shared,2);
+        mock.failure=MOCK_DRAW; /* The fill's own preparation. */
+        assert(copy(kind,commands,shared,other,small,upload,readback,false)==DOE_DX_NATIVE_FAILURE);
+        untouched(commands,shared,2);
+        mock.failure=MOCK_NONE;
+        for (unsigned i=0;i<2;++i) assert(copy(kind,commands,shared,other,small,upload,readback,false)==DOE_DX_OK);
+        assert(mock.zero_fills==1 && doe_dx_texture_ready(commands,shared) && !shared->initialized);
+        doe_dx_commands_release(commands);
+        assert(!shared->owner && !shared->initialized && mock.buffers==2);
+    }
+    doe_dx_buffer_release(upload); doe_dx_buffer_release(readback);
+    doe_dx_texture_release(shared); doe_dx_texture_release(other); doe_dx_texture_release(small);
+    assert(doe_dx_context_destroy(context)==DOE_DX_OK); mock_reset();
+}
 int main(void)
 {
     disjoint_storage_views();
+    shared_unknown_contents();
+    shared_unknown_copies();
     depth_float_class();
     mock_reset();
     doe_dx_context *context = NULL;

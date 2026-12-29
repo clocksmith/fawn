@@ -507,8 +507,63 @@ static void same_texture_views(void)
     assert(doe_dx_context_destroy(context)==DOE_DX_OK);
     mock_reset();
 }
+/* A pass that is refused after an earlier draw bound a shared texture with
+ * unknown contents neither zeroes nor keeps it; an accepted one zeroes it once. */
+static void shared_unknown_contents(void)
+{
+    doe_dx_context *context=NULL;
+    assert(doe_dx_context_create(NULL,&context,NULL)==DOE_DX_OK);
+    const doe_dx_texture_desc desc={4,4,DOE_DX_RGBA8_UNORM,DOE_DX_TEXTURE_RENDER_ATTACHMENT|DOE_DX_TEXTURE_SAMPLED};
+    doe_dx_texture *color=NULL,*shared=NULL;
+    assert(doe_dx_texture_create(context,&desc,&color,NULL)==DOE_DX_OK);
+    assert(doe_dx_texture_create(context,&desc,&shared,NULL)==DOE_DX_OK);
+    shared->shared=shared->shared_active=true;
+    mock.zero_bytes=64;
+    unsigned char code=1;
+    doe_dx_texture_binding_layout image={.format=DOE_DX_RGBA8_UNORM,.access=DOE_DX_READ_ONLY};
+    doe_dx_texture_contract contract={.sample_class=DOE_DX_SAMPLE_FLOAT,.dimension=2};
+    doe_dx_render_pipeline_desc layout={.color_format=DOE_DX_RGBA8_UNORM};
+    layout.stages[0].resources.buffers=(doe_dx_pipeline_desc){&code,1,NULL,0};
+    layout.stages[1]=(doe_dx_dynamic_pipeline_desc){.resources={.buffers={&code,1,NULL,0},.textures=&image,.texture_count=1},
+        .texture_contracts=&contract};
+    doe_dx_pipeline *pipeline=NULL;
+    assert(doe_dx_pipeline_create_render(context,&layout,&pipeline,NULL)==DOE_DX_OK);
+    doe_dx_render_draw packets[2]={draw(pipeline),draw(pipeline)};
+    packets[0].stages[1].resources=(doe_dx_compute_resources){.textures=&shared,.texture_count=1};
+    doe_dx_render_pass pass={.color=color,.clear=true};
+    doe_dx_commands *commands=NULL;
+    assert(doe_dx_commands_create(context,&commands,NULL)==DOE_DX_OK);
+    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK);
+    pass.draws=packets; pass.draw_count=2;
+    for (unsigned native=0;native<2;++native) { /* Draw two lacks its texture, then the native pass fails. */
+        if (native) { packets[1]=packets[0]; mock.zero_bytes=0; mock.failure=MOCK_DRAW; }
+        assert(doe_dx_commands_render(commands,&pass,NULL)!=DOE_DX_OK);
+        assert(commands->texture_count==1 && !commands->buffer_count && !commands->pipeline_count && !commands->fills);
+        assert(!shared->owner && !mock.zero_fills && !mock.buffers && mock.render_passes==1);
+    }
+    mock.failure=MOCK_NONE;
+    assert(doe_dx_commands_submit(commands,NULL)==DOE_DX_OK);
+    mock.completed=1;
+    assert(doe_dx_context_poll(context,0,NULL)==DOE_DX_OK);
+    assert(color->initialized && !shared->initialized);
+    doe_dx_commands_release(commands); commands=NULL;
+    mock.zero_bytes=64;
+    assert(doe_dx_commands_create(context,&commands,NULL)==DOE_DX_OK);
+    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK);
+    assert(mock.zero_fills==1 && doe_dx_texture_ready(commands,shared) && commands->buffer_count==1);
+    /* As an attachment the pass itself clears it, so no fill is needed. */
+    doe_dx_commands_release(commands); commands=NULL;
+    assert(doe_dx_commands_create(context,&commands,NULL)==DOE_DX_OK);
+    assert(doe_dx_commands_render(commands,&(doe_dx_render_pass){.color=shared},NULL)==DOE_DX_OK);
+    assert(mock.zero_fills==1 && mock.render_clear && doe_dx_texture_ready(commands,shared));
+    doe_dx_commands_release(commands); doe_dx_pipeline_release(pipeline);
+    doe_dx_texture_release(color); doe_dx_texture_release(shared);
+    assert(doe_dx_context_destroy(context)==DOE_DX_OK);
+    mock_reset();
+}
 int main(void)
 {
+    shared_unknown_contents();
     doe_dx_context *context=NULL;
     assert(doe_dx_context_create(&(doe_dx_options){0},&context,NULL)==DOE_DX_OK);
     doe_dx_texture *color=NULL;

@@ -27,7 +27,7 @@ static doe_dx_status transfer(doe_dx_commands *commands, doe_dx_buffer *buffer,
     }
     doe_dx_reservation needed = {.buffers=doe_dx_find_buffer(commands, buffer) ? 0u : 1u,
         .textures=doe_dx_find_texture(commands, texture) ? 0u : 1u};
-    status = doe_dx_reserve_uses(commands, needed, error);
+    status = doe_dx_reserve_zeroed(commands, &texture, upload ? 0 : 1, needed, error);
     if (status != DOE_DX_OK) return status;
     doe_dx_use_buffer(commands, buffer);
     doe_dx_use_texture(commands, texture);
@@ -64,7 +64,7 @@ doe_dx_status doe_dx_commands_copy_texture(doe_dx_commands *commands,
         return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "texture.copy.shape", error);
     doe_dx_reservation needed = {.textures=(doe_dx_find_texture(commands, source) ? 0u : 1u) +
         (doe_dx_find_texture(commands, destination) ? 0u : 1u)};
-    status = doe_dx_reserve_uses(commands, needed, error);
+    status = doe_dx_reserve_zeroed(commands, &source, 1, needed, error);
     if (status != DOE_DX_OK) return status;
     doe_dx_use_texture(commands, source);
     doe_dx_use_texture(commands, destination);

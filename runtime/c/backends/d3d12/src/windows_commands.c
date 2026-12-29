@@ -225,6 +225,7 @@ static doe_dx_status record_dispatch(doe_dx_native_commands *commands,
         doe_dx_status status = dispatch_descriptors(commands, pipeline, resources, &use, error);
         if (status != DOE_DX_OK) return status;
     }
+    doe_dx_native_zero_record(commands); /* Nothing below can fail. */
     ID3D12GraphicsCommandList *list = commands->list;
     doe_dx_bind_compute_root(commands, pipeline->root);
     doe_dx_bind_state(commands, pipeline->state);

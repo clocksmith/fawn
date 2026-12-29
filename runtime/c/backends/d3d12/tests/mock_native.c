@@ -19,6 +19,8 @@ struct doe_dx_native_commands {
     size_t texture_count, texture_capacity;
     doe_dx_native_timestamps **timestamps;
     size_t timestamp_count, timestamp_capacity;
+    struct { doe_dx_native_texture *texture; doe_dx_native_buffer *zero; } *fills;
+    size_t fill_count, fill_capacity; /* Prepared, not recorded. */
 };
 mock_state mock;
 
@@ -264,6 +266,7 @@ doe_dx_status doe_dx_native_commands_create(doe_dx_native_context *context,
 
 void doe_dx_native_commands_destroy(doe_dx_native_commands *commands) {
     if (!commands) return;
+    assert(!commands->fill_count);
     assert(!commands->execution || mock.completed >= commands->execution || mock.lost);
     for (size_t index = 0; index < commands->buffer_count; index++)
         commands->buffers[index]->recorded--;
@@ -278,6 +281,7 @@ void doe_dx_native_commands_destroy(doe_dx_native_commands *commands) {
     free(commands->buffers);
     free(commands->pipelines);
     free(commands->textures);
+    free(commands->fills);
     free(commands->timestamps);
     free(commands);
 }
@@ -332,6 +336,7 @@ void doe_dx_native_order_buffers(doe_dx_native_commands *commands,
 }
 
 static void record_texture(doe_dx_native_commands *commands, doe_dx_native_texture *texture) {
+    assert(!commands->fill_count); /* Fills come before the operation that needs them. */
     commands->textures = observation_capacity(commands->textures,commands->texture_count,
         &commands->texture_capacity,sizeof(*commands->textures));
     commands->textures[commands->texture_count++] = texture;
@@ -366,6 +371,7 @@ doe_dx_status doe_dx_native_dispatch(doe_dx_native_commands *commands,
     uint32_t x, uint32_t y, uint32_t z, doe_dx_error *error) {
     doe_dx_status status = outcome(MOCK_DISPATCH, error);
     if (status != DOE_DX_OK) return status;
+    doe_dx_native_zero_record(commands);
     record_resources(commands, pipeline, resources);
     mock.x = x;
     mock.y = y;
@@ -379,6 +385,7 @@ doe_dx_status doe_dx_native_dispatch_indirect(doe_dx_native_commands *commands,
     doe_dx_native_buffer *arguments, uint64_t offset, doe_dx_error *error) {
     doe_dx_status status = outcome(MOCK_DISPATCH_INDIRECT, error);
     if (status != DOE_DX_OK) return status;
+    doe_dx_native_zero_record(commands);
     record_resources(commands, pipeline, resources);
     record_buffer(commands, arguments);
     mock.indirect_arguments = arguments;
@@ -503,6 +510,7 @@ doe_dx_status doe_dx_native_draw(doe_dx_native_commands *commands,
     const doe_dx_mesh_draw_desc *mesh, doe_dx_error *error) {
     doe_dx_status status = outcome(MOCK_DRAW, error);
     if (status != DOE_DX_OK) return status;
+    doe_dx_native_zero_record(commands);
     record_resources(commands, pipeline, resources);
     record_texture(commands, color);
     mock.draw_color = color;
@@ -608,6 +616,7 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
 {
     doe_dx_status status=outcome(MOCK_DRAW,error);
     if (status!=DOE_DX_OK) return status;
+    doe_dx_native_zero_record(commands);
     for (uint32_t i=0;i<color_count;++i) {
         if (colors[i].texture) record_texture(commands,colors[i].texture);
         if (colors[i].resolve) record_texture(commands,colors[i].resolve);
@@ -652,15 +661,26 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
     return DOE_DX_OK;
 }
 
-uint64_t doe_dx_native_texture_upload_bytes(const doe_dx_native_texture *texture) { assert(texture); return 0; }
-doe_dx_status doe_dx_native_texture_initialize(doe_dx_native_commands *commands,doe_dx_native_texture *texture,
+uint64_t doe_dx_native_texture_upload_bytes(const doe_dx_native_texture *texture) { assert(texture); return mock.zero_bytes; }
+doe_dx_status doe_dx_native_zero_prepare(doe_dx_native_commands *commands,doe_dx_native_texture *texture,
     doe_dx_native_buffer *zero,doe_dx_error *error) {
     doe_dx_status status=outcome(MOCK_DRAW,error);
     if (status!=DOE_DX_OK) return status;
-    record_texture(commands,texture);
-    if (zero) record_buffer(commands,zero);
+    commands->fills=observation_capacity(commands->fills,commands->fill_count,&commands->fill_capacity,sizeof(*commands->fills));
+    commands->fills[commands->fill_count].texture=texture;
+    commands->fills[commands->fill_count++].zero=zero;
     return DOE_DX_OK;
 }
+void doe_dx_native_zero_record(doe_dx_native_commands *commands) {
+    size_t count=commands->fill_count;
+    commands->fill_count=0;
+    for (size_t i=0;i<count;++i) {
+        record_texture(commands,commands->fills[i].texture);
+        if (commands->fills[i].zero) record_buffer(commands,commands->fills[i].zero);
+    }
+    mock.zero_fills+=count;
+}
+void doe_dx_native_zero_drop(doe_dx_native_commands *commands) { commands->fill_count=0; }
 
 void doe_dx_native_texture_region_transfer_ex(doe_dx_native_commands *commands,doe_dx_native_buffer *buffer,
     doe_dx_native_texture *texture,const doe_dx_texture_footprint *footprint,doe_dx_texture_region_ex region,bool upload) {

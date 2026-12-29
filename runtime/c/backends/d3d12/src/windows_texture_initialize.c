@@ -29,8 +29,9 @@ uint64_t doe_dx_native_texture_upload_bytes(const doe_dx_native_texture *texture
     return texture->upload_bytes;
 }
 
-static doe_dx_status initialize_attachments(doe_dx_native_commands *commands,doe_dx_native_texture *texture,doe_dx_error *error)
+static doe_dx_status prepare_views(doe_dx_native_commands *commands,doe_dx_native_fill *fill,doe_dx_error *error)
 {
+    const doe_dx_native_texture *texture=fill->texture;
     const D3D12_RESOURCE_DESC *desc=&texture->description;
     bool depth=(desc->Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL)!=0;
     if (desc->Dimension==D3D12_RESOURCE_DIMENSION_TEXTURE3D)
@@ -65,12 +66,20 @@ static doe_dx_status initialize_attachments(doe_dx_native_commands *commands,doe
             ID3D12Device_CreateRenderTargetView(device,texture->resource,&view,handle);
         }
     }
-    /* All fallible descriptor preparation is complete before recording/publishing. */
-    use->next=commands->descriptors; commands->descriptors=use;
+    fill->views=use; fill->view_count=count; fill->view_stride=stride;
+    return DOE_DX_OK;
+}
+static void clear_views(doe_dx_native_commands *commands,const doe_dx_native_fill *fill)
+{
+    doe_dx_native_texture *texture=fill->texture;
+    bool depth=(texture->description.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL)!=0;
+    D3D12_CPU_DESCRIPTOR_HANDLE start={0};
+    fill->views->heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(fill->views->heap,&start);
+    fill->views->next=commands->descriptors; commands->descriptors=fill->views;
     D3D12_RESOURCE_STATES state=depth ? D3D12_RESOURCE_STATE_DEPTH_WRITE : D3D12_RESOURCE_STATE_RENDER_TARGET;
     doe_dx_transition(commands->list,texture->resource,doe_dx_texture_rest(texture),state);
-    for (uint32_t i=0;i<count;++i) {
-        D3D12_CPU_DESCRIPTOR_HANDLE handle={start.ptr+(SIZE_T)i*stride};
+    for (uint32_t i=0;i<fill->view_count;++i) {
+        D3D12_CPU_DESCRIPTOR_HANDLE handle={start.ptr+(SIZE_T)i*fill->view_stride};
         if (depth) {
             D3D12_CLEAR_FLAGS flags=D3D12_CLEAR_FLAG_DEPTH;
             if (doe_dx_format_stencil(texture->format)) flags=(D3D12_CLEAR_FLAGS)(flags|D3D12_CLEAR_FLAG_STENCIL);
@@ -81,24 +90,53 @@ static doe_dx_status initialize_attachments(doe_dx_native_commands *commands,doe
         }
     }
     doe_dx_transition(commands->list,texture->resource,state,doe_dx_texture_rest(texture));
-    return DOE_DX_OK;
 }
-
-doe_dx_status doe_dx_native_texture_initialize(doe_dx_native_commands *commands,doe_dx_native_texture *texture,
-    doe_dx_native_buffer *zero,doe_dx_error *error)
+static void copy_zero(doe_dx_native_commands *commands,const doe_dx_native_fill *fill)
 {
-    if (!texture->upload_bytes) return initialize_attachments(commands,texture,error);
-    if (!zero || zero->memory!=DOE_DX_UPLOAD || zero->size<texture->upload_bytes)
-        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"texture.initialize_upload",error);
+    doe_dx_native_texture *texture=fill->texture;
     if (texture->shared) doe_dx_transition(commands->list,texture->resource,doe_dx_texture_rest(texture),D3D12_RESOURCE_STATE_COPY_DEST);
     for (uint32_t i=0;i<texture->footprint_count;++i) {
         D3D12_TEXTURE_COPY_LOCATION source={0},target={0};
-        source.pResource=zero->resource; source.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        source.pResource=fill->zero->resource; source.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         source.PlacedFootprint=texture->footprints[i];
         target.pResource=texture->resource; target.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX; target.SubresourceIndex=i;
         ID3D12GraphicsCommandList_CopyTextureRegion(commands->list,&target,0,0,0,&source,NULL);
     }
     if (texture->shared) doe_dx_transition(commands->list,texture->resource,D3D12_RESOURCE_STATE_COPY_DEST,doe_dx_texture_rest(texture));
+}
+
+doe_dx_status doe_dx_native_zero_prepare(doe_dx_native_commands *commands,doe_dx_native_texture *texture,
+    doe_dx_native_buffer *zero,doe_dx_error *error)
+{
+    if (texture->upload_bytes && (!zero || zero->memory!=DOE_DX_UPLOAD || zero->size<texture->upload_bytes))
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"texture.initialize_upload",error);
+    doe_dx_native_fill *fill=calloc(1,sizeof(*fill));
+    if (!fill) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY,0,"texture.initialize_fill",error);
+    fill->texture=texture;
+    fill->zero=zero;
+    doe_dx_status status=texture->upload_bytes ? DOE_DX_OK : prepare_views(commands,fill,error);
+    if (status!=DOE_DX_OK) { free(fill); return status; }
+    fill->next=commands->fills;
+    commands->fills=fill;
     return DOE_DX_OK;
+}
+void doe_dx_native_zero_record(doe_dx_native_commands *commands)
+{
+    while (commands->fills) {
+        doe_dx_native_fill *fill=commands->fills;
+        commands->fills=fill->next;
+        if (fill->views) clear_views(commands,fill);
+        else copy_zero(commands,fill);
+        free(fill);
+    }
+}
+void doe_dx_native_zero_drop(doe_dx_native_commands *commands)
+{
+    while (commands->fills) {
+        doe_dx_native_fill *fill=commands->fills;
+        commands->fills=fill->next;
+        if (fill->views) doe_dx_release_descriptors(fill->views);
+        free(fill);
+    }
 }
 #endif

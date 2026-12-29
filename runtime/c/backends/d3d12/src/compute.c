@@ -18,11 +18,17 @@ doe_dx_status doe_dx_commands_dispatch_dynamic(doe_dx_commands *commands,
     doe_dx_reservation needed = {0};
     status = doe_dx_prepare_dynamic_resources(commands, pipeline, values, &rows, &native, &needed, error);
     if (status != DOE_DX_OK) return status;
-    status = doe_dx_reserve_uses(commands, needed, error);
+    status = doe_dx_zero_unknown(commands, values->resources.textures, values->resources.texture_count, &needed, error);
     if (status != DOE_DX_OK) return status;
+    status = doe_dx_reserve_uses(commands, needed, error);
     /* All descriptor allocation precedes native command mutation. */
-    status = doe_dx_native_dispatch(commands->native, pipeline->native, &native, x, y, z, error);
-    if (status != DOE_DX_OK) return doe_dx_context_result(commands->context, status, error);
+    if (status == DOE_DX_OK)
+        status = doe_dx_native_dispatch(commands->native, pipeline->native, &native, x, y, z, error);
+    if (status != DOE_DX_OK) {
+        doe_dx_zero_drop(commands);
+        return doe_dx_context_result(commands->context, status, error);
+    }
+    doe_dx_zero_publish(commands);
     doe_dx_use_resources(commands, pipeline, &values->resources);
     return doe_dx_fail(DOE_DX_OK, 0, "commands.dispatch", error);
 }
@@ -67,11 +73,17 @@ doe_dx_status doe_dx_commands_dispatch_indirect_dynamic(doe_dx_commands *command
         if (values->resources.buffers[index].buffer == arguments)
             return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.indirect.alias", error);
     if (!doe_dx_find_buffer(commands, arguments)) needed.buffers++;
-    status = doe_dx_reserve_uses(commands, needed, error);
+    status = doe_dx_zero_unknown(commands, values->resources.textures, values->resources.texture_count, &needed, error);
     if (status != DOE_DX_OK) return status;
-    status = doe_dx_native_dispatch_indirect(commands->native, pipeline->native,
-        &native, arguments->native, offset, error);
-    if (status != DOE_DX_OK) return doe_dx_context_result(commands->context, status, error);
+    status = doe_dx_reserve_uses(commands, needed, error);
+    if (status == DOE_DX_OK)
+        status = doe_dx_native_dispatch_indirect(commands->native, pipeline->native,
+            &native, arguments->native, offset, error);
+    if (status != DOE_DX_OK) {
+        doe_dx_zero_drop(commands);
+        return doe_dx_context_result(commands->context, status, error);
+    }
+    doe_dx_zero_publish(commands);
     doe_dx_use_resources(commands, pipeline, &values->resources);
     doe_dx_use_buffer(commands, arguments);
     return doe_dx_fail(DOE_DX_OK, 0, "commands.dispatch_indirect", error);

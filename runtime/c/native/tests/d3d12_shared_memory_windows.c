@@ -65,7 +65,7 @@ static WGPUTexture shared_texture(WGPUSharedTextureMemory memory)
     assert(properties.size.width==2 && properties.size.height==2 && properties.format==WGPUTextureFormat_RGBA8Unorm);
     WGPUTextureDescriptor desc=WGPU_TEXTURE_DESCRIPTOR_INIT;
     desc.size=properties.size; desc.format=properties.format;
-    desc.usage=WGPUTextureUsage_CopySrc|WGPUTextureUsage_CopyDst|WGPUTextureUsage_RenderAttachment;
+    desc.usage=WGPUTextureUsage_CopySrc|WGPUTextureUsage_CopyDst|WGPUTextureUsage_RenderAttachment|WGPUTextureUsage_TextureBinding;
     assert(desc.dimension==WGPUTextureDimension_Undefined);
     WGPUTexture image=wgpuSharedTextureMemoryCreateTexture(memory,&desc); assert(image);
     assert(desc.dimension==WGPUTextureDimension_Undefined && wgpuTextureGetDimension(image)==WGPUTextureDimension_2D);
@@ -166,6 +166,124 @@ static void queue_waits_and_cached_export(state *s,ID3D12Device *producer)
     wgpuTextureRelease(image); wgpuSharedTextureMemoryRelease(memory); work_done(s);
     printf("PASS imported GPU queue wait: unsignaled producer never CPU-blocks Begin/End, zero-work End forwards wait, foreign fence/device release safe, one cached timeline export handle %s\n",adapter_class_scope());
 }
+static void clear_pass(state *s,WGPUTexture image,WGPULoadOp load)
+{
+    WGPUTextureView view=wgpuTextureCreateView(image,NULL); assert(view);
+    WGPURenderPassColorAttachment color=WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+    color.view=view; color.loadOp=load; color.storeOp=WGPUStoreOp_Store; color.clearValue=(WGPUColor){1,0,1,1};
+    WGPURenderPassDescriptor desc=WGPU_RENDER_PASS_DESCRIPTOR_INIT;
+    desc.colorAttachmentCount=1; desc.colorAttachments=&color;
+    WGPUCommandEncoder encoder=wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPURenderPassEncoder pass=wgpuCommandEncoderBeginRenderPass(encoder,&desc);
+    wgpuRenderPassEncoderEnd(pass); wgpuRenderPassEncoderRelease(pass);
+    submit(s,encoder); wgpuTextureViewRelease(view);
+}
+/* Shader reads: a dispatch, or a draw whose pass has another attachment. Each
+ * writes what it saw, so the result is not masked by a later zero fill. */
+static WGPUBuffer dispatch_seen(state *s,WGPUTexture image)
+{
+    WGPUComputePipeline reader=pipeline(s,"@group(0) @binding(0) var image: texture_2d<f32>;"
+        "@group(0) @binding(1) var<storage, read_write> seen: array<vec4f, 4>;"
+        "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {"
+        "  seen[id.x] = textureLoad(image, vec2u(id.x % 2u, id.x / 2u), 0); }");
+    WGPUTextureView view=wgpuTextureCreateView(image,NULL);
+    WGPUBuffer seen=buffer(s,64,WGPUBufferUsage_Storage|WGPUBufferUsage_CopySrc),readback=buffer(s,64,WGPUBufferUsage_CopyDst|WGPUBufferUsage_MapRead);
+    WGPUBindGroupEntry entries[2]={{.binding=0,.textureView=view},{.binding=1,.buffer=seen,.size=64}};
+    WGPUBindGroup bindings=group(s,reader,entries,2);
+    WGPUCommandEncoder encoder=wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    dispatch(encoder,reader,bindings);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder,seen,0,readback,0,64); submit(s,encoder);
+    wgpuBindGroupRelease(bindings); wgpuBufferRelease(seen); wgpuTextureViewRelease(view); wgpuComputePipelineRelease(reader);
+    return readback;
+}
+static WGPUBuffer draw_seen(state *s,WGPUTexture image)
+{
+    WGPUShaderSourceWGSL source=WGPU_SHADER_SOURCE_WGSL_INIT;
+    source.code=(WGPUStringView){"@group(0) @binding(0) var image: texture_2d<f32>;"
+        "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {"
+        "  return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0); }"
+        "@fragment fn fs(@builtin(position) at: vec4f) -> @location(0) vec4f { return textureLoad(image, vec2u(at.xy), 0); }",WGPU_STRLEN};
+    WGPUShaderModule module=wgpuDeviceCreateShaderModule(s->device,&(WGPUShaderModuleDescriptor){.nextInChain=&source.chain}); assert(module);
+    WGPUColorTargetState target=WGPU_COLOR_TARGET_STATE_INIT; target.format=WGPUTextureFormat_RGBA8Unorm;
+    WGPUFragmentState fragment=WGPU_FRAGMENT_STATE_INIT; fragment.module=module; fragment.targetCount=1; fragment.targets=&target;
+    WGPURenderPipelineDescriptor desc=WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT; desc.vertex.module=module; desc.fragment=&fragment;
+    WGPURenderPipeline reader=wgpuDeviceCreateRenderPipeline(s->device,&desc); assert(reader); wgpuShaderModuleRelease(module);
+    WGPUTexture seen=texture(s,WGPUTextureFormat_RGBA8Unorm,WGPUTextureUsage_RenderAttachment|WGPUTextureUsage_CopySrc,1);
+    WGPUBuffer readback=buffer(s,264,WGPUBufferUsage_CopyDst|WGPUBufferUsage_MapRead);
+    WGPUTextureView from=wgpuTextureCreateView(image,NULL),onto=wgpuTextureCreateView(seen,NULL);
+    WGPUBindGroupLayout layout=wgpuRenderPipelineGetBindGroupLayout(reader,0);
+    WGPUBindGroupEntry entry={.binding=0,.textureView=from};
+    WGPUBindGroup bindings=wgpuDeviceCreateBindGroup(s->device,&(WGPUBindGroupDescriptor){.layout=layout,.entryCount=1,.entries=&entry}); assert(bindings);
+    WGPURenderPassColorAttachment color=WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+    color.view=onto; color.loadOp=WGPULoadOp_Clear; color.storeOp=WGPUStoreOp_Store; color.clearValue=(WGPUColor){1,1,1,1};
+    WGPURenderPassDescriptor pass_desc=WGPU_RENDER_PASS_DESCRIPTOR_INIT; pass_desc.colorAttachmentCount=1; pass_desc.colorAttachments=&color;
+    WGPUCommandEncoder encoder=wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPURenderPassEncoder pass=wgpuCommandEncoderBeginRenderPass(encoder,&pass_desc);
+    wgpuRenderPassEncoderSetPipeline(pass,reader); wgpuRenderPassEncoderSetBindGroup(pass,0,bindings,0,NULL);
+    wgpuRenderPassEncoderDraw(pass,3,1,0,0); wgpuRenderPassEncoderEnd(pass); wgpuRenderPassEncoderRelease(pass);
+    WGPUTexelCopyTextureInfo source_texels={.texture=seen};
+    WGPUTexelCopyBufferInfo to={.buffer=readback,.layout={.bytesPerRow=256,.rowsPerImage=2}};
+    wgpuCommandEncoderCopyTextureToBuffer(encoder,&source_texels,&to,&(WGPUExtent3D){2,2,1}); submit(s,encoder);
+    wgpuBindGroupRelease(bindings); wgpuBindGroupLayoutRelease(layout); wgpuTextureViewRelease(from); wgpuTextureViewRelease(onto);
+    wgpuTextureRelease(seen); wgpuRenderPipelineRelease(reader);
+    return readback;
+}
+typedef enum first_use { FIRST_NONE, FIRST_CLEAR, FIRST_LOAD, FIRST_PARTIAL_WRITE, FIRST_DISPATCH, FIRST_DRAW } first_use;
+/* Unknown contents cost no submission at Begin, and never reach a reader. */
+static void lazy_initialization(state *s,ID3D12Device *producer,first_use use)
+{
+    WGPUSharedTextureMemory memory=import_memory(s,producer_texture(producer),false);
+    WGPUTexture image=shared_texture(memory);
+    /* Real earlier contents: a missing zero fill cannot pass as fresh zero memory. */
+    WGPUSharedTextureMemoryBeginAccessDescriptor begin={.initialized=WGPU_FALSE};
+    WGPUSharedTextureMemoryEndAccessState end={0};
+    assert(wgpuSharedTextureMemoryBeginAccess(memory,image,&begin)==WGPUStatus_Success);
+    clear_pass(s,image,WGPULoadOp_Clear);
+    assert(wgpuSharedTextureMemoryEndAccess(memory,image,&end)==WGPUStatus_Success && end.initialized);
+    wgpuSharedTextureMemoryEndAccessStateFreeMembers(end); work_done(s);
+    const doe_dx_context *context=((native_device *)s->device)->backend.value.d3d12.context;
+    const uint64_t submitted=context->next_fence;
+    assert(wgpuSharedTextureMemoryBeginAccess(memory,image,&begin)==WGPUStatus_Success);
+    assert(context->next_fence==submitted);
+    const unsigned char white[4]={255,255,255,255};
+    if (use==FIRST_CLEAR) clear_pass(s,image,WGPULoadOp_Clear);
+    if (use==FIRST_LOAD) clear_pass(s,image,WGPULoadOp_Load);
+    if (use==FIRST_PARTIAL_WRITE) {
+        WGPUTexelCopyTextureInfo to={.texture=image}; WGPUTexelCopyBufferLayout layout={.bytesPerRow=4,.rowsPerImage=1};
+        WGPUExtent3D one={1,1,1}; wgpuQueueWriteTexture(s->queue,&to,white,sizeof(white),&layout,&one);
+    }
+    if (use==FIRST_DISPATCH || use==FIRST_DRAW) {
+        const size_t size=use==FIRST_DISPATCH ? 64 : 264;
+        WGPUBuffer readback=use==FIRST_DISPATCH ? dispatch_seen(s,image) : draw_seen(s,image);
+        const unsigned char *seen=map(s,readback,size);
+        for (size_t i=0;i<size;++i) assert(!seen[i]);
+        wgpuBufferUnmap(readback); wgpuBufferRelease(readback);
+    }
+    end=(WGPUSharedTextureMemoryEndAccessState){0};
+    if (use==FIRST_NONE) {
+        assert(wgpuSharedTextureMemoryEndAccess(memory,image,&end)==WGPUStatus_Success);
+        assert(!end.initialized && end.fenceCount==1 && context->next_fence==submitted);
+    } else {
+        WGPUBuffer readback=buffer(s,264,WGPUBufferUsage_CopyDst|WGPUBufferUsage_MapRead);
+        WGPUCommandEncoder encoder=wgpuDeviceCreateCommandEncoder(s->device,NULL);
+        WGPUTexelCopyTextureInfo from={.texture=image};
+        WGPUTexelCopyBufferInfo to={.buffer=readback,.layout={.bytesPerRow=256,.rowsPerImage=2}};
+        WGPUExtent3D size={2,2,1};
+        wgpuCommandEncoderCopyTextureToBuffer(encoder,&from,&to,&size); submit(s,encoder);
+        assert(wgpuSharedTextureMemoryEndAccess(memory,image,&end)==WGPUStatus_Success && end.initialized);
+        const unsigned char *pixels=map(s,readback,264),magenta[4]={255,0,255,255},zero[4]={0};
+        for (size_t row=0;row<2;++row) for (size_t column=0;column<2;++column) {
+            const unsigned char *expected=use==FIRST_CLEAR ? magenta : use==FIRST_PARTIAL_WRITE && !row && !column ? white : zero;
+            assert(!memcmp(pixels+row*256+column*4,expected,4));
+        }
+        wgpuBufferUnmap(readback); wgpuBufferRelease(readback);
+    }
+    wgpuSharedTextureMemoryEndAccessStateFreeMembers(end);
+    wgpuTextureRelease(image); wgpuSharedTextureMemoryRelease(memory); work_done(s);
+    const char *const names[]={"no use ends uninitialized","clear pass","load pass reads zero","partial write leaves zero elsewhere",
+        "dispatch reads zero","draw reads zero"};
+    printf("PASS unknown contents: Begin submits nothing, %s %s\n",names[use],adapter_class_scope());
+}
 typedef struct end_call {
     WGPUSharedTextureMemory memory; WGPUTexture texture;
     WGPUSharedTextureMemoryEndAccessState output;
@@ -195,6 +313,7 @@ static void concurrent_end(state *s,bool destroy_during_wait)
     assert(ID3D12CommandQueue_Wait(context->queue,gate,1)==S_OK);
     WGPUSharedTextureMemoryBeginAccessDescriptor begin={.initialized=WGPU_FALSE};
     assert(wgpuSharedTextureMemoryBeginAccess(memory,image,&begin)==WGPUStatus_Success);
+    clear_pass(s,image,WGPULoadOp_Clear); /* The parked work that End has to wait for. */
     end_call calls[2]={0}; HANDLE threads[2],events[2];
     for (unsigned i=0;i<2;++i) {
         calls[i]=(end_call){.memory=memory,.texture=image,.output={.initialized=63,.fenceCount=71,.signaledValueCount=81},
@@ -238,7 +357,9 @@ int main(int argc,char **argv)
     WGPUFeatureName features[]={(WGPUFeatureName)DOE_SHARED_FEATURE_DXGI_MEMORY,(WGPUFeatureName)DOE_SHARED_FEATURE_DXGI_FENCE};
     consumer_init_features(&s,features,2);
     ID3D12Device *producer=producer_device();
-    import_copy_and_fence(&s,producer); queue_waits_and_cached_export(&s,producer); concurrent_end(&s,false); concurrent_end(&s,true);
+    import_copy_and_fence(&s,producer); queue_waits_and_cached_export(&s,producer);
+    for (first_use use=FIRST_NONE;use<=FIRST_DRAW;++use) lazy_initialization(&s,producer,use);
+    concurrent_end(&s,false); concurrent_end(&s,true);
     work_done(&s); ID3D12Device_Release(producer); consumer_finish(&s);
     printf("PASS public native DLL shared-memory WARP consumer %s\n",adapter_class_scope()); return 0;
 }

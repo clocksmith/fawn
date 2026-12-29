@@ -35,10 +35,20 @@ doe_dx_status doe_dx_commands_draw_mesh(doe_dx_commands *commands, doe_dx_pipeli
     status = doe_dx_prepare_geometry(commands, pipeline, resources, mesh, &geometry, &needed, error);
     if (status != DOE_DX_OK) return status;
     if (!doe_dx_find_texture(commands, draw->color)) needed.textures++;
-    status = doe_dx_reserve_uses(commands, needed, error);
+    status = doe_dx_zero_unknown(commands, resources->textures, resources->texture_count, &needed, error);
+    if (status == DOE_DX_OK && !draw->clear)
+        status = doe_dx_zero_unknown(commands, &draw->color, 1, &needed, error);
+    if (status == DOE_DX_OK && mesh->depth && !mesh->clear_depth)
+        status = doe_dx_zero_unknown(commands, &mesh->depth, 1, &needed, error);
     if (status != DOE_DX_OK) return status;
-    status = doe_dx_native_draw(commands->native, pipeline->native, &native, draw->color->native, &geometry, mesh, error);
-    if (status != DOE_DX_OK) return doe_dx_context_result(commands->context, status, error);
+    status = doe_dx_reserve_uses(commands, needed, error);
+    if (status == DOE_DX_OK)
+        status = doe_dx_native_draw(commands->native, pipeline->native, &native, draw->color->native, &geometry, mesh, error);
+    if (status != DOE_DX_OK) {
+        doe_dx_zero_drop(commands);
+        return doe_dx_context_result(commands->context, status, error);
+    }
+    doe_dx_zero_publish(commands);
     doe_dx_use_resources(commands, pipeline, resources);
     doe_dx_use_texture(commands, draw->color);
     doe_dx_use_geometry(commands, mesh);

@@ -81,6 +81,8 @@ typedef struct mock_state {
     uint64_t resolve_offset, frequency;
     doe_dx_native_buffer *resolve_buffer;
     uint32_t x, y, z;
+    uint64_t zero_bytes; /* Staging that a texture's zero fill needs. */
+    size_t zero_fills;
     size_t indirect_dispatches;
     doe_dx_native_buffer *indirect_arguments;
     uint64_t indirect_offset;

@@ -159,7 +159,12 @@ doe_dx_status doe_dx_native_format_caps(doe_dx_native_context *,doe_dx_format,do
 doe_dx_status doe_dx_native_texture_create(doe_dx_native_context *context,
     const doe_dx_texture_shape *shape, doe_dx_native_texture **out, doe_dx_error *error);
 uint64_t doe_dx_native_texture_upload_bytes(const doe_dx_native_texture *);
-doe_dx_status doe_dx_native_texture_initialize(doe_dx_native_commands *,doe_dx_native_texture *,doe_dx_native_buffer *,doe_dx_error *);
+/* Prepare does all fallible work for zeroing a whole texture and records nothing.
+ * A dispatch, draw or render pass records the prepared fills itself, before its own
+ * commands and once it can no longer fail; other operations call record first. */
+doe_dx_status doe_dx_native_zero_prepare(doe_dx_native_commands *,doe_dx_native_texture *,doe_dx_native_buffer *,doe_dx_error *);
+void doe_dx_native_zero_record(doe_dx_native_commands *);
+void doe_dx_native_zero_drop(doe_dx_native_commands *);
 void doe_dx_native_texture_destroy(doe_dx_native_texture *texture);
 void doe_dx_native_texture_transfer(doe_dx_native_commands *commands,
     doe_dx_native_buffer *buffer, doe_dx_native_texture *texture,

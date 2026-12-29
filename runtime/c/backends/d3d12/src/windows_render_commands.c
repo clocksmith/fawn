@@ -354,6 +354,7 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
     tail->next=commands->descriptors;
     commands->descriptors=head;
     commands->sizes=sizes;
+    doe_dx_native_zero_record(commands);
     doe_dx_settle_buffers(commands);
     ID3D12GraphicsCommandList *list=commands->list;
     for (uint32_t i=0;i<color_count;++i) if (colors[i].texture) {

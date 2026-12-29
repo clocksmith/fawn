@@ -71,7 +71,7 @@ doe_dx_status doe_dx_commands_texture_region_ex(doe_dx_commands *commands,doe_dx
     }
     doe_dx_reservation needed={.buffers=doe_dx_find_buffer(commands,buffer) ? 0u : 1u,
         .textures=doe_dx_find_texture(commands,texture) ? 0u : 1u};
-    status=doe_dx_reserve_uses(commands,needed,error);
+    status=doe_dx_reserve_zeroed(commands,&texture,1,needed,error);
     if (status!=DOE_DX_OK) return status;
     doe_dx_use_buffer(commands,buffer); doe_dx_use_texture(commands,texture);
     doe_dx_native_texture_region_transfer_ex(commands->native,buffer->native,texture->native,&footprint,region,upload);
@@ -113,7 +113,7 @@ doe_dx_status doe_dx_commands_blit_texture_ex(doe_dx_commands *commands,doe_dx_t
         status=doe_dx_texture_create(commands->context,&desc,&scratch,error);
         if (status!=DOE_DX_OK) return status;
         doe_dx_reservation reserve={.textures=1u+(doe_dx_find_texture(commands,source) ? 0u : 1u)};
-        status=doe_dx_reserve_uses(commands,reserve,error);
+        status=doe_dx_reserve_zeroed(commands,&source,1,reserve,error);
         if (status==DOE_DX_OK) {
             /* Exact full scratch copy initializes every texel before it is read;
              * no zero bit, CPU pixel copy or untracked temporary allocation. */
@@ -128,7 +128,8 @@ doe_dx_status doe_dx_commands_blit_texture_ex(doe_dx_commands *commands,doe_dx_t
     }
     doe_dx_reservation needed={.textures=(doe_dx_find_texture(commands,source) ? 0u : 1u)+
         (source!=destination && !doe_dx_find_texture(commands,destination) ? 1u : 0u)};
-    status=doe_dx_reserve_uses(commands,needed,error);
+    doe_dx_texture *const both[]={source,destination};
+    status=doe_dx_reserve_zeroed(commands,both,2,needed,error);
     if (status!=DOE_DX_OK) return status;
     doe_dx_use_texture(commands,source); doe_dx_use_texture(commands,destination);
     doe_dx_native_texture_blit_ex(commands->native,source->native,from,destination->native,to);

@@ -452,6 +452,11 @@ doe_dx_status doe_dx_commands_render(doe_dx_commands *commands,const doe_dx_rend
             status=doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.read_only_write",error);
     }
     if (status==DOE_DX_OK && active_query) status=doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.query_unclosed",error);
+    for (size_t i=0;i<sets.count;++i)
+        for (size_t stage=0;status==DOE_DX_OK && stage<DOE_DX_RENDER_STAGES;++stage) {
+            const doe_dx_compute_resources *values=&sets.ordered[i]->first->stages[stage].resources;
+            status=doe_dx_zero_unknown(commands,values->textures,values->texture_count,&needed,error);
+        }
     if (status==DOE_DX_OK) status=doe_dx_reserve_uses(commands,needed,error);
     size_t retained=0;
     while (status==DOE_DX_OK && retained<pass->draw_count) {
@@ -473,6 +478,7 @@ doe_dx_status doe_dx_commands_render(doe_dx_commands *commands,const doe_dx_rend
             pass->depth ? &depth : NULL,draws,pass->draw_count,error);
     }
     if (status==DOE_DX_OK) {
+        doe_dx_zero_publish(commands);
         /* Every draw of a set binds the same resources: publish them once. */
         for (size_t i=0;i<sets.count;++i)
             for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
@@ -503,7 +509,10 @@ doe_dx_status doe_dx_commands_render(doe_dx_commands *commands,const doe_dx_rend
                 doe_dx_find_texture(commands,resources[j])->initialized=true;
             }
         }
-    } else for (size_t i=0;i<retained;++i) doe_dx_pipeline_release(pass->draws[i].pipeline);
+    } else {
+        doe_dx_zero_drop(commands);
+        for (size_t i=0;i<retained;++i) doe_dx_pipeline_release(pass->draws[i].pipeline);
+    }
     if (draws) return_rows(commands->context,draws);
     free_sets(commands->context,&sets);
     return status==DOE_DX_OK ? doe_dx_fail(status,0,"render.pass",error) : doe_dx_context_result(commands->context,status,error);

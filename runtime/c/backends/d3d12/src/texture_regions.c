@@ -55,7 +55,7 @@ doe_dx_status doe_dx_commands_texture_region(doe_dx_commands *commands,
     if (status != DOE_DX_OK) return doe_dx_fail(status,0,"texture.region.initialization",error);
     doe_dx_reservation needed = {.buffers=doe_dx_find_buffer(commands,buffer) ? 0u : 1u,
         .textures=doe_dx_find_texture(commands,texture) ? 0u : 1u};
-    status = doe_dx_reserve_uses(commands,needed,error);
+    status = doe_dx_reserve_zeroed(commands,&texture,upload && entire ? 0 : 1,needed,error);
     if (status != DOE_DX_OK) return status;
     doe_dx_use_buffer(commands,buffer);
     doe_dx_use_texture(commands,texture);
@@ -91,7 +91,8 @@ doe_dx_status doe_dx_commands_blit_texture(doe_dx_commands *commands,
     if (status != DOE_DX_OK) return doe_dx_fail(status,0,"texture.blit.region",error);
     doe_dx_reservation needed = {.textures=(doe_dx_find_texture(commands,source) ? 0u : 1u) +
         (doe_dx_find_texture(commands,destination) ? 0u : 1u)};
-    status = doe_dx_reserve_uses(commands,needed,error);
+    doe_dx_texture *const both[] = {source,destination};
+    status = doe_dx_reserve_zeroed(commands,both,2,needed,error);
     if (status != DOE_DX_OK) return status;
     doe_dx_use_texture(commands,source);
     doe_dx_use_texture(commands,destination);
