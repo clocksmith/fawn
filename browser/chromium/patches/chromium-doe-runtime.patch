@@ -2181,6 +2181,588 @@ index 947e486..3ff03d6 100644
    std::optional<base::WaitableEventWatcher> pending_copy_event_watcher_
        GUARDED_BY(lock_);
  
+diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.cc b/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.cc
+index bd861c9..cdb15db 100644
+--- a/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.cc
++++ b/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.cc
+@@ -259,14 +259,16 @@ D3DImageBackingFactory::D3DImageBackingFactory(
+     scoped_refptr<DXGISharedHandleManager> dxgi_shared_handle_manager,
+     const GLFormatCaps& gl_format_caps,
+     const GpuDriverBugWorkarounds& workarounds,
+-    bool enable_webnn_only_d3d_factory)
++    bool enable_webnn_only_d3d_factory,
++    bool graphite_uses_external_device)
+     : SharedImageBackingFactory(kSupportedUsage),
+       d3d11_device_(std::move(d3d11_device)),
+       dxgi_shared_handle_manager_(std::move(dxgi_shared_handle_manager)),
+       angle_d3d11_device_(gl::QueryD3D11DeviceObjectFromANGLE()),
+       gl_format_caps_(gl_format_caps),
+       use_update_subresource1_(!workarounds.disable_d3d11_update_subresource1),
+-      enable_webnn_only_d3d_factory_(enable_webnn_only_d3d_factory) {
++      enable_webnn_only_d3d_factory_(enable_webnn_only_d3d_factory),
++      graphite_uses_external_device_(graphite_uses_external_device) {
+   CHECK(angle_d3d11_device_ || enable_webnn_only_d3d_factory)
+       << "D3DImageBackingFactory requires a D3D11 device.";
+ 
+@@ -471,6 +473,10 @@ bool D3DImageBackingFactory::IsSwapChainSupported(
+   if (gpu_preferences.gr_context_type == GrContextType::kGraphiteDawn) {
+     // This is only supported if graphite and ANGLE share the same D3D11 device.
+     CHECK(dawn_context_provider);
++    // An external device cannot open swap chain buffers.
++    if (dawn_context_provider->backend_type() == wgpu::BackendType::WebGPU) {
++      return false;
++    }
+     auto dawn_d3d11_device = dawn_context_provider->GetD3D11Device();
+     auto angle_d3d11_device = gl::QueryD3D11DeviceObjectFromANGLE();
+     if (dawn_d3d11_device != angle_d3d11_device) {
+@@ -731,7 +737,7 @@ std::unique_ptr<SharedImageBacking> D3DImageBackingFactory::CreateSharedImage(
+           gfx::ColorSpaceWin::GetDXGIColorSpace(color_space));
+   // TODO(crbug.com/40204134): Look into using DXGI handle when MF VEA is used.
+   const bool needs_cross_device_synchronization =
+-      has_webgpu_usage ||
++      has_webgpu_usage || graphite_uses_external_device_ ||
+       (has_gl_usage && (d3d11_device_ != angle_d3d11_device_));
+   const bool needs_shared_handle =
+       needs_cross_device_synchronization || want_dcomp_texture;
+diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h b/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h
+index 35b4854..dea2d44 100644
+--- a/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h
++++ b/gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h
+@@ -43,7 +43,8 @@ class GPU_GLES2_EXPORT D3DImageBackingFactory
+       scoped_refptr<DXGISharedHandleManager> dxgi_shared_handle_manager,
+       const GLFormatCaps& gl_format_caps,
+       const GpuDriverBugWorkarounds& workarounds = GpuDriverBugWorkarounds(),
+-      bool enable_webnn_only_d3d_factory = false);
++      bool enable_webnn_only_d3d_factory = false,
++      bool graphite_uses_external_device = false);
+ 
+   D3DImageBackingFactory(const D3DImageBackingFactory&) = delete;
+   D3DImageBackingFactory& operator=(const D3DImageBackingFactory&) = delete;
+@@ -178,6 +179,9 @@ class GPU_GLES2_EXPORT D3DImageBackingFactory
+ 
+   // Allow D3D factory for WebNN even if support is disabled.
+   const bool enable_webnn_only_d3d_factory_ = false;
++
++  // True if Graphite draws on a device that can only open shared handles.
++  const bool graphite_uses_external_device_ = false;
+ };
+ 
+ }  // namespace gpu
+diff --git a/gpu/command_buffer/service/shared_image/d3d_image_utils.cc b/gpu/command_buffer/service/shared_image/d3d_image_utils.cc
+index f3f59ef..ecafc54 100644
+--- a/gpu/command_buffer/service/shared_image/d3d_image_utils.cc
++++ b/gpu/command_buffer/service/shared_image/d3d_image_utils.cc
+@@ -7,7 +7,9 @@
+ #include <dawn/native/D3D11Backend.h>
+ #include <dawn/native/D3D12Backend.h>
+ 
++#include "base/compiler_specific.h"
+ #include "base/logging.h"
++#include "base/memory/ptr_util.h"
+ #include "base/notreached.h"
+ #include "base/strings/stringprintf.h"
+ #include "gpu/command_buffer/common/shared_image_usage.h"
+@@ -192,6 +194,170 @@ GPU_GLES2_EXPORT wgpu::SharedFence CreateDawnSharedFence(
+   return shared_fence;
+ }
+ 
++D3D11ExternalDawnTexture::D3D11ExternalDawnTexture() = default;
++
++D3D11ExternalDawnTexture::~D3D11ExternalDawnTexture() {
++  if (texture_) {
++    texture_.Destroy();
++  }
++}
++
++// static
++std::unique_ptr<D3D11ExternalDawnTexture> D3D11ExternalDawnTexture::Create(
++    ID3D11Texture2D* like,
++    const gfx::Size& size,
++    const SkColor4f& color,
++    const wgpu::Device& device) {
++  auto result = base::WrapUnique(new D3D11ExternalDawnTexture());
++  like->GetDevice(&result->d3d11_device_);
++  if (!gfx::D3DSharedFence::IsSupported(result->d3d11_device_.Get())) {
++    LOG(ERROR) << "An external Dawn device requires D3D11 fences.";
++    return nullptr;
++  }
++
++  D3D11_TEXTURE2D_DESC desc;
++  like->GetDesc(&desc);
++  desc.Width = size.width();
++  desc.Height = size.height();
++  desc.MipLevels = 1;
++  desc.ArraySize = 1;
++  desc.Usage = D3D11_USAGE_DEFAULT;
++  desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
++  desc.CPUAccessFlags = 0;
++  desc.MiscFlags =
++      D3D11_RESOURCE_MISC_SHARED | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
++  HRESULT hr = result->d3d11_device_->CreateTexture2D(&desc, nullptr,
++                                                      &result->d3d11_texture_);
++  Microsoft::WRL::ComPtr<IDXGIResource1> dxgi_resource;
++  HANDLE handle = nullptr;
++  if (SUCCEEDED(hr)) {
++    hr = result->d3d11_texture_.As(&dxgi_resource);
++  }
++  if (SUCCEEDED(hr)) {
++    hr = dxgi_resource->CreateSharedHandle(
++        nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE,
++        nullptr, &handle);
++  }
++  if (FAILED(hr)) {
++    LOG(ERROR) << "Failed to create a shared texture: "
++               << logging::SystemErrorCodeToString(hr);
++    return nullptr;
++  }
++  // Dawn opens the handle on import and does not keep it.
++  base::win::ScopedHandle scoped_handle(handle);
++  result->memory_ = CreateDawnSharedTextureMemory(
++      device, /*use_keyed_mutex=*/false, scoped_handle.get());
++
++  result->d3d11_fence_ =
++      gfx::D3DSharedFence::CreateForD3D11(result->d3d11_device_);
++  if (result->memory_ && result->d3d11_fence_) {
++    result->imported_d3d11_fence_ =
++        CreateDawnSharedFence(device, result->d3d11_fence_);
++  }
++  if (!result->imported_d3d11_fence_ ||
++      !ClearD3D11TextureToColor(result->d3d11_texture_, color) ||
++      !result->SignalExternalDevice()) {
++    LOG(ERROR) << "Failed to share a texture with the external Dawn device.";
++    return nullptr;
++  }
++  return result;
++}
++
++wgpu::Texture D3D11ExternalDawnTexture::BeginAccess(const wgpu::Device& device,
++                                                    wgpu::TextureUsage usage) {
++  if (failed_) {
++    return nullptr;
++  }
++  if (!texture_ || texture_.GetUsage() != usage) {
++    if (texture_) {
++      texture_.Destroy();
++    }
++    texture_ = CreateDawnSharedTexture(memory_, usage,
++                                       /*internal_usage=*/
++                                       wgpu::TextureUsage::None,
++                                       /*view_formats=*/{});
++  }
++
++  const uint64_t value = d3d11_fence_->GetFenceValue();
++  wgpu::SharedTextureMemoryBeginAccessDescriptor desc = {};
++  desc.initialized = true;
++  desc.fenceCount = 1;
++  desc.fences = &imported_d3d11_fence_;
++  desc.signaledValueCount = 1;
++  desc.signaledValues = &value;
++  if (!texture_ ||
++      memory_.BeginAccess(texture_, &desc) != wgpu::Status::Success) {
++    LOG(ERROR) << "Failed to begin access on the external Dawn device.";
++    failed_ = true;
++    return nullptr;
++  }
++  return texture_;
++}
++
++bool D3D11ExternalDawnTexture::EndAccessAndCopy(ID3D11Texture2D* destination,
++                                                const gfx::Rect& rect,
++                                                const gfx::Point& offset) {
++  failed_ = !EndAccessAndWait() || !destination;
++  if (failed_) {
++    return false;
++  }
++  if (!rect.IsEmpty()) {
++    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
++    d3d11_device_->GetImmediateContext(&context);
++    const D3D11_BOX box = {
++        static_cast<UINT>(rect.x()),     static_cast<UINT>(rect.y()),      0u,
++        static_cast<UINT>(rect.right()), static_cast<UINT>(rect.bottom()), 1u,
++    };
++    context->CopySubresourceRegion(
++        destination, /*DstSubresource=*/0, offset.x(), offset.y(), /*DstZ=*/0,
++        d3d11_texture_.Get(), /*SrcSubresource=*/0, &box);
++  }
++  failed_ = !SignalExternalDevice();
++  return !failed_;
++}
++
++bool D3D11ExternalDawnTexture::EndAccessAndWait() {
++  wgpu::SharedTextureMemoryEndAccessState end_state = {};
++  if (memory_.EndAccess(texture_, &end_state) != wgpu::Status::Success ||
++      !end_state.initialized || end_state.fenceCount == 0 ||
++      end_state.fenceCount != end_state.signaledValueCount) {
++    LOG(ERROR) << "The external Dawn device did not finish the draw.";
++    return false;
++  }
++  for (size_t i = 0; i < end_state.fenceCount; ++i) {
++    wgpu::SharedFenceDXGISharedHandleExportInfo handle_info;
++    wgpu::SharedFenceExportInfo export_info;
++    export_info.nextInChain = &handle_info;
++    UNSAFE_TODO(end_state.fences[i]).ExportInfo(&export_info);
++    if (!base::win::HandleTraits::IsHandleValid(handle_info.handle)) {
++      LOG(ERROR) << "The external Dawn device returned an invalid fence.";
++      return false;
++    }
++    if (!external_fence_ ||
++        !external_fence_->IsSameFenceAsHandle(handle_info.handle)) {
++      external_fence_ =
++          gfx::D3DSharedFence::CreateFromUnownedHandle(handle_info.handle);
++    }
++    external_fence_->Update(UNSAFE_TODO(end_state.signaledValues[i]));
++    if (!external_fence_->WaitD3D11(d3d11_device_)) {
++      LOG(ERROR) << "D3D11 could not wait for the external Dawn device.";
++      return false;
++    }
++  }
++  return true;
++}
++
++bool D3D11ExternalDawnTexture::SignalExternalDevice() {
++  if (!d3d11_fence_->IncrementAndSignalD3D11()) {
++    return false;
++  }
++  // The external device waits for this even if D3D11 has no further work.
++  Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
++  d3d11_device_->GetImmediateContext(&context);
++  context->Flush();
++  return true;
++}
++
+ std::string D3D11TextureDescToString(const D3D11_TEXTURE2D_DESC& desc) {
+   return base::StringPrintf(
+       "width=%u,height=%u,miplevels=%u,arraysize=%u,format=%u,samplecount=%u,"
+diff --git a/gpu/command_buffer/service/shared_image/d3d_image_utils.h b/gpu/command_buffer/service/shared_image/d3d_image_utils.h
+index 53df823..ee2c73a 100644
+--- a/gpu/command_buffer/service/shared_image/d3d_image_utils.h
++++ b/gpu/command_buffer/service/shared_image/d3d_image_utils.h
+@@ -11,6 +11,7 @@
+ #include <d3d12.h>
+ #include <wrl/client.h>
+ 
++#include <memory>
+ #include <variant>
+ 
+ // clang-format off
+@@ -20,6 +21,9 @@
+ #include "base/containers/span.h"
+ #include "gpu/gpu_gles2_export.h"
+ #include "third_party/skia/include/core/SkColor.h"
++#include "ui/gfx/geometry/point.h"
++#include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/size.h"
+ #include "ui/gfx/win/d3d_shared_fence.h"
+ #include "ui/gl/buildflags.h"
+ 
+@@ -60,6 +64,52 @@ GPU_GLES2_EXPORT wgpu::SharedFence CreateDawnSharedFence(
+     const wgpu::Device& device,
+     scoped_refptr<gfx::D3DSharedFence> fence);
+ 
++// A D3D11 texture that an external Dawn device draws into through a shared
++// handle. The caller copies it to a texture that cannot be shared, such as a
++// swap chain buffer. Fences order the two devices in both directions.
++class D3D11ExternalDawnTexture {
++ public:
++  // Uses the D3D11 device and format of `like`, and clears it to `color`.
++  static std::unique_ptr<D3D11ExternalDawnTexture> Create(
++      ID3D11Texture2D* like,
++      const gfx::Size& size,
++      const SkColor4f& color,
++      const wgpu::Device& device);
++
++  D3D11ExternalDawnTexture(const D3D11ExternalDawnTexture&) = delete;
++  D3D11ExternalDawnTexture& operator=(const D3D11ExternalDawnTexture&) = delete;
++  ~D3D11ExternalDawnTexture();
++
++  // The external device waits for the last copy before it draws. Returns null
++  // after any failure, since the devices are then no longer ordered.
++  wgpu::Texture BeginAccess(const wgpu::Device& device,
++                            wgpu::TextureUsage usage);
++
++  // Always ends the draw, then copies `rect` to `offset` in `destination`. On
++  // failure the destination is not usable and neither is this object.
++  bool EndAccessAndCopy(ID3D11Texture2D* destination,
++                        const gfx::Rect& rect,
++                        const gfx::Point& offset);
++
++ private:
++  D3D11ExternalDawnTexture();
++
++  bool EndAccessAndWait();
++  // Lets the external device draw again once D3D11 is done with the texture.
++  bool SignalExternalDevice();
++
++  Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device_;
++  Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11_texture_;
++  wgpu::SharedTextureMemory memory_;
++  wgpu::Texture texture_;
++  // Signaled by D3D11 and waited on by the external device.
++  scoped_refptr<gfx::D3DSharedFence> d3d11_fence_;
++  wgpu::SharedFence imported_d3d11_fence_;
++  // Signaled by the external device and waited on by D3D11.
++  scoped_refptr<gfx::D3DSharedFence> external_fence_;
++  bool failed_ = false;
++};
++
+ std::string D3D11TextureDescToString(const D3D11_TEXTURE2D_DESC& desc);
+ 
+ }  // namespace gpu
+diff --git a/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.cc b/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.cc
+index 4d1aacc..1df4290 100644
+--- a/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.cc
++++ b/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.cc
+@@ -271,6 +271,10 @@ DCompSurfaceImageBacking::ProduceSkiaGraphite(
+   DCHECK_EQ(context_state->gr_context_type(), GrContextType::kGraphiteDawn);
+ 
+   auto device = context_state->dawn_context_provider()->GetDevice();
++  is_external_device_ =
++      context_state->dawn_context_provider()->backend_type() ==
++      wgpu::BackendType::WebGPU;
++  external_context_state_ = context_state->GetWeakPtr();
+   auto dawn_representation =
+       std::make_unique<DCompSurfaceDawnImageRepresentation>(
+           manager, this, tracker, device, wgpu::BackendType::D3D11);
+@@ -422,6 +426,26 @@ wgpu::Texture DCompSurfaceImageBacking::BeginDrawDawn(
+     return nullptr;
+   }
+ 
++  if (is_external_device_) {
++    CHECK_EQ(internal_usage, wgpu::TextureUsage::None);
++    if (!external_texture_) {
++      external_texture_ = D3D11ExternalDawnTexture::Create(
++          draw_texture.Get(), size(),
++          format().HasAlpha() ? SkColors::kTransparent : SkColors::kBlack,
++          device);
++    }
++    wgpu::Texture texture = external_texture_
++                                ? external_texture_->BeginAccess(device, usage)
++                                : nullptr;
++    if (!texture) {
++      FailExternalDraw(std::move(draw_texture));
++      return nullptr;
++    }
++    dcomp_surface_draw_texture_ = std::move(draw_texture);
++    update_rect_ = update_rect;
++    return texture;
++  }
++
+   if (!dcomp_surface_draw_texture_copy_) {
+     Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device;
+     draw_texture->GetDevice(&d3d11_device);
+@@ -501,6 +525,19 @@ wgpu::Texture DCompSurfaceImageBacking::BeginDrawDawn(
+ 
+ void DCompSurfaceImageBacking::EndDrawDawn(const wgpu::Device& device,
+                                            wgpu::Texture texture) {
++  if (external_texture_) {
++    Microsoft::WRL::ComPtr<ID3D11Texture2D> draw_texture =
++        std::move(dcomp_surface_draw_texture_);
++    if (!external_texture_->EndAccessAndCopy(draw_texture.Get(), update_rect_,
++                                             dcomp_update_offset_)) {
++      FailExternalDraw(std::move(draw_texture));
++      return;
++    }
++    draw_texture.Reset();
++    EndDraw();
++    return;
++  }
++
+   DCHECK_EQ(cached_wgpu_texture_.Get(), texture.Get());
+   // We don't need any synchronization here because dawn and dcomp are using the
+   // same d3d11 device.
+@@ -528,4 +565,15 @@ void DCompSurfaceImageBacking::EndDrawDawn(const wgpu::Device& device,
+   EndDraw();
+ }
+ 
++void DCompSurfaceImageBacking::FailExternalDraw(
++    Microsoft::WRL::ComPtr<ID3D11Texture2D> draw_texture) {
++  LOG(ERROR) << "Failed to draw to the DComp surface from an external device";
++  ClearD3D11TextureToColor(draw_texture, SkColors::kTransparent);
++  draw_texture.Reset();
++  EndDraw();
++  if (external_context_state_) {
++    external_context_state_->MarkContextLost();
++  }
++}
++
+ }  // namespace gpu
+diff --git a/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.h b/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.h
+index 64aa97a..fbe26cb 100644
+--- a/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.h
++++ b/gpu/command_buffer/service/shared_image/dcomp_surface_image_backing.h
+@@ -12,6 +12,7 @@
+ #include <wrl/client.h>
+ 
+ #include "base/memory/scoped_refptr.h"
++#include "base/memory/weak_ptr.h"
+ #include "gpu/command_buffer/common/shared_image_info.h"
+ #include "gpu/command_buffer/service/shared_image/dcomp_surface_image_representation.h"
+ #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
+@@ -22,8 +23,10 @@
+ 
+ namespace gpu {
+ 
+-class SharedImageManager;
++class D3D11ExternalDawnTexture;
+ class MemoryTypeTracker;
++class SharedContextState;
++class SharedImageManager;
+ 
+ // Implementation of SharedImageBacking that holds a DComp surface.
+ class GPU_GLES2_EXPORT DCompSurfaceImageBacking
+@@ -104,6 +107,9 @@ class GPU_GLES2_EXPORT DCompSurfaceImageBacking
+                               const wgpu::TextureUsage internal_usage,
+                               const gfx::Rect& update_rect);
+   void EndDrawDawn(const wgpu::Device& device, wgpu::Texture texture);
++  // Fills |draw_texture|, as DComp requires, and loses the context so that
++  // everything is redrawn.
++  void FailExternalDraw(Microsoft::WRL::ComPtr<ID3D11Texture2D> draw_texture);
+ 
+   // Used to restore the surface that was current before BeginDraw at EndDraw.
+   std::optional<ui::ScopedMakeCurrent> scoped_make_current_;
+@@ -136,6 +142,12 @@ class GPU_GLES2_EXPORT DCompSurfaceImageBacking
+   wgpu::Texture cached_wgpu_texture_;
+   wgpu::TextureUsage cached_wgpu_texture_usage_ = wgpu::TextureUsage::None;
+ 
++  // Used instead of |dcomp_surface_draw_texture_copy_| when Graphite draws on
++  // an external device.
++  bool is_external_device_ = false;
++  std::unique_ptr<D3D11ExternalDawnTexture> external_texture_;
++  base::WeakPtr<SharedContextState> external_context_state_;
++
+   // This is a number that increments once for every EndDraw on a surface, and
+   // is used to determine when the contents have changed so Commit() needs to
+   // be called on the device.
+diff --git a/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.cc b/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.cc
+index ac4fdd3..0562925 100644
+--- a/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.cc
++++ b/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.cc
+@@ -343,7 +343,10 @@ DXGISwapChainImageBacking::ProduceSkiaGraphite(
+   DCHECK_EQ(context_state->gr_context_type(), GrContextType::kGraphiteDawn);
+ 
+   auto device = context_state->dawn_context_provider()->GetDevice();
+-  if (!shared_texture_memory_) {
++  const bool external =
++      context_state->dawn_context_provider()->backend_type() ==
++      wgpu::BackendType::WebGPU;
++  if (external ? !external_texture_ : !shared_texture_memory_) {
+     Microsoft::WRL::ComPtr<ID3D11Texture2D> backbuffer_texture;
+     HRESULT hr =
+         dxgi_swap_chain_->GetBuffer(0, IID_PPV_ARGS(&backbuffer_texture));
+@@ -353,9 +356,17 @@ DXGISwapChainImageBacking::ProduceSkiaGraphite(
+       return nullptr;
+     }
+ 
+-    shared_texture_memory_ =
+-        CreateDawnSharedTextureMemory(device, backbuffer_texture);
+-    if (!shared_texture_memory_) {
++    if (external) {
++      external_texture_ = D3D11ExternalDawnTexture::Create(
++          backbuffer_texture.Get(), size(),
++          format().HasAlpha() ? SkColors::kTransparent : SkColors::kBlack,
++          device);
++      external_context_state_ = context_state->GetWeakPtr();
++    } else {
++      shared_texture_memory_ =
++          CreateDawnSharedTextureMemory(device, backbuffer_texture);
++    }
++    if (external ? !external_texture_ : !shared_texture_memory_) {
+       LOG(ERROR) << "Failed to create shared texture memory.";
+       return nullptr;
+     }
+@@ -377,7 +388,17 @@ wgpu::Texture DXGISwapChainImageBacking::BeginAccessDawn(
+     wgpu::TextureUsage usage,
+     wgpu::TextureUsage internal_usage,
+     const gfx::Rect& update_rect) {
+-  DidBeginWriteAccess(update_rect);
++  const bool ready = DidBeginWriteAccess(update_rect);
++
++  if (external_texture_) {
++    CHECK_EQ(internal_usage, wgpu::TextureUsage::None);
++    wgpu::Texture external =
++        ready ? external_texture_->BeginAccess(device, usage) : nullptr;
++    if (!external) {
++      OnExternalDrawFailed();
++    }
++    return external;
++  }
+ 
+   CHECK(shared_texture_memory_);
+   wgpu::SharedTextureMemoryD3DSwapchainBeginState swapchain_begin_state = {};
+@@ -416,9 +437,31 @@ wgpu::Texture DXGISwapChainImageBacking::BeginAccessDawn(
+ 
+ void DXGISwapChainImageBacking::EndAccessDawn(const wgpu::Device& device,
+                                               wgpu::Texture texture) {
++  if (external_texture_) {
++    // Present1() keeps pixels outside the swap rect from the previous buffer.
++    Microsoft::WRL::ComPtr<ID3D11Texture2D> backbuffer_texture;
++    HRESULT hr =
++        dxgi_swap_chain_->GetBuffer(0, IID_PPV_ARGS(&backbuffer_texture));
++    const gfx::Rect rect = pending_swap_rect_.value_or(gfx::Rect(size()));
++    if (!external_texture_->EndAccessAndCopy(
++            SUCCEEDED(hr) ? backbuffer_texture.Get() : nullptr, rect,
++            rect.origin())) {
++      OnExternalDrawFailed();
++    }
++    return;
++  }
++
+   DCHECK_EQ(cached_wgpu_texture_.Get(), texture.Get());
+   wgpu::SharedTextureMemoryEndAccessState end_state = {};
+   shared_texture_memory_.EndAccess(texture, &end_state);
+ }
+ 
++void DXGISwapChainImageBacking::OnExternalDrawFailed() {
++  LOG(ERROR) << "Failed to draw to the swap chain from an external device";
++  pending_swap_rect_.reset();
++  if (external_context_state_) {
++    external_context_state_->MarkContextLost();
++  }
++}
++
+ }  // namespace gpu
+diff --git a/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.h b/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.h
+index 959739f..1b1d7e1 100644
+--- a/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.h
++++ b/gpu/command_buffer/service/shared_image/dxgi_swap_chain_image_backing.h
+@@ -13,6 +13,7 @@
+ 
+ #include <utility>
+ 
++#include "base/memory/weak_ptr.h"
+ #include "gpu/command_buffer/common/mailbox.h"
+ #include "gpu/command_buffer/common/shared_image_info.h"
+ #include "gpu/command_buffer/service/shared_image/d3d_image_backing.h"
+@@ -28,6 +29,7 @@
+ 
+ namespace gpu {
+ 
++class D3D11ExternalDawnTexture;
+ class D3DImageBacking;
+ class SharedContextState;
+ class SharedImageManager;
+@@ -93,6 +95,9 @@ class GPU_GLES2_EXPORT DXGISwapChainImageBacking
+                                 wgpu::TextureUsage internal_usage,
+                                 const gfx::Rect& update_rect);
+   void EndAccessDawn(const wgpu::Device& device, wgpu::Texture texture);
++  // Drops the pending present and loses the context, so that everything is
++  // redrawn instead of showing stale pixels.
++  void OnExternalDrawFailed();
+ 
+   std::optional<gfx::Rect> pending_swap_rect_;
+ 
+@@ -109,6 +114,11 @@ class GPU_GLES2_EXPORT DXGISwapChainImageBacking
+   wgpu::Texture cached_wgpu_texture_;
+   wgpu::TextureUsage cached_wgpu_texture_usage_ = wgpu::TextureUsage::None;
+ 
++  // Used instead of |shared_texture_memory_| when Graphite draws on an external
++  // device, which cannot open the backbuffer.
++  std::unique_ptr<D3D11ExternalDawnTexture> external_texture_;
++  base::WeakPtr<SharedContextState> external_context_state_;
++
+   // Count of buffers in |dxgi_swap_chain_| that need to have their alpha
+   // channels be cleared to opaque before use. If positive at the start of write
+   // access, this count will be decremented and the back buffer cleared.
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc b/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
 index 09e1dc4..a627dfb 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
@@ -2595,6 +3177,22 @@ index ad8f919..0dd5d83 100644
      wgpu::SharedTextureMemory shared_texture_memory;
      {
        AutoLock auto_lock(this);
+diff --git a/gpu/command_buffer/service/shared_image/shared_image_factory.cc b/gpu/command_buffer/service/shared_image/shared_image_factory.cc
+index b494eff..b5c3c51 100644
+--- a/gpu/command_buffer/service/shared_image/shared_image_factory.cc
++++ b/gpu/command_buffer/service/shared_image/shared_image_factory.cc
+@@ -329,7 +329,10 @@ SharedImageFactory::SharedImageFactory(
+         context_state_->GetD3D11Device(),
+         shared_image_manager_->dxgi_shared_handle_manager(),
+         context_state_->GetGLFormatCaps(), workarounds_,
+-        enable_webnn_only_d3d_factory);
++        enable_webnn_only_d3d_factory,
++        /*graphite_uses_external_device=*/context_state_->IsGraphiteDawn() &&
++            context_state_->dawn_context_provider()->backend_type() ==
++                wgpu::BackendType::WebGPU);
+     factories_.push_back(std::move(d3d_factory));
+   }
+   {
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 index 6030a9f..541449b 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
