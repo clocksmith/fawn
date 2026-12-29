@@ -63,7 +63,7 @@ index bc8c38e..c10630c 100644
    const PrepareResourceBehavior prepare_resource_behavior_;
  
 diff --git a/cc/layers/texture_layer_impl.cc b/cc/layers/texture_layer_impl.cc
-index cdc9e0d..2900afb 100644
+index cdc9e0d..d3a6b77 100644
 --- a/cc/layers/texture_layer_impl.cc
 +++ b/cc/layers/texture_layer_impl.cc
 @@ -54,6 +54,7 @@ void TextureLayerImpl::CopyPropertiesTo(LayerImpl* layer) const {
@@ -82,12 +82,16 @@ index cdc9e0d..2900afb 100644
    quad->dynamic_range_limit = GetDynamicRangeLimit();
    ValidateQuadResources(quad);
  }
-@@ -225,6 +227,10 @@ void TextureLayerImpl::SetForceTextureToOpaque(bool opaque) {
+@@ -225,6 +227,14 @@ void TextureLayerImpl::SetForceTextureToOpaque(bool opaque) {
    force_texture_to_opaque_ = opaque;
  }
  
 +void TextureLayerImpl::SetForceRgbx(bool force_rgbx) {
++  if (force_rgbx_ == force_rgbx) {
++    return;
++  }
 +  force_rgbx_ = force_rgbx;
++  NoteLayerPropertyChanged();
 +}
 +
  void TextureLayerImpl::SetUVTopLeft(const gfx::PointF& top_left) {
@@ -121,6 +125,26 @@ index 7a5ded1..5e669cc 100644
  
    // True while the |transferable_resource_| is owned by this layer, and
    // becomes false once it is passed to another layer or to the
+diff --git a/cc/mojo_embedder/viz_layer_context.cc b/cc/mojo_embedder/viz_layer_context.cc
+index 753c92d..bf4b094 100644
+--- a/cc/mojo_embedder/viz_layer_context.cc
++++ b/cc/mojo_embedder/viz_layer_context.cc
+@@ -753,6 +753,7 @@ void SerializeHudLayerExtra(HeadsUpDisplayLayerImpl& layer,
+   extra->blend_background_color = false;
+   // HUD content (text, graphs) often has alpha.
+   extra->force_texture_to_opaque = false;
++  extra->force_rgbx = false;
+ 
+   viz::ResourceId resource_id = viz::kInvalidResourceId;
+   gfx::Size resource_size_in_pixels;
+@@ -787,6 +788,7 @@ void SerializeTextureLayerExtra(
+     gpu::SharedImageInterface* shared_image_interface) {
+   extra->blend_background_color = layer.blend_background_color();
+   extra->force_texture_to_opaque = layer.force_texture_to_opaque();
++  extra->force_rgbx = layer.force_rgbx();
+   extra->uv_top_left = layer.uv_top_left();
+   extra->uv_bottom_right = layer.uv_bottom_right();
+ 
 diff --git a/components/viz/service/display_embedder/image_context_impl.cc b/components/viz/service/display_embedder/image_context_impl.cc
 index 533684a..c3ad500 100644
 --- a/components/viz/service/display_embedder/image_context_impl.cc
@@ -412,6 +436,18 @@ index fe15099..75b58cc 100644
    THREAD_CHECKER(thread_checker_);
  
  #if BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(IS_CHROMEOS) && \
+diff --git a/components/viz/service/layers/layer_context_impl.cc b/components/viz/service/layers/layer_context_impl.cc
+index a93e866..6bd3b6a 100644
+--- a/components/viz/service/layers/layer_context_impl.cc
++++ b/components/viz/service/layers/layer_context_impl.cc
+@@ -829,6 +829,7 @@ void UpdateTextureLayerExtra(const mojom::TextureLayerExtraPtr& extra,
+                              cc::TextureLayerImpl& layer) {
+   layer.SetBlendBackgroundColor(extra->blend_background_color);
+   layer.SetForceTextureToOpaque(extra->force_texture_to_opaque);
++  layer.SetForceRgbx(extra->force_rgbx);
+   layer.SetUVTopLeft(extra->uv_top_left);
+   layer.SetUVBottomRight(extra->uv_bottom_right);
+ 
 diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
 index 1b29f20..f0e274d 100644
 --- a/content/browser/gpu/gpu_process_host.cc
@@ -2822,6 +2858,18 @@ index 7fe9953..3a46336 100644
    };
  
    SandboxSeccompBPF() = delete;
+diff --git a/services/viz/public/mojom/compositing/layer.mojom b/services/viz/public/mojom/compositing/layer.mojom
+index a3b6a7f..9f81ff9 100644
+--- a/services/viz/public/mojom/compositing/layer.mojom
++++ b/services/viz/public/mojom/compositing/layer.mojom
+@@ -90,6 +90,7 @@ struct SurfaceLayerExtra {
+ struct TextureLayerExtra {
+   bool blend_background_color;
+   bool force_texture_to_opaque;
++  bool force_rgbx;
+   gfx.mojom.PointF uv_top_left;
+   gfx.mojom.PointF uv_bottom_right;
+   bool update_transferable_resource;
 diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
 index 88b1b99..9770806 100644
 --- a/third_party/blink/renderer/platform/BUILD.gn
@@ -2836,10 +2884,10 @@ index 88b1b99..9770806 100644
      "graphics/gpu/webgpu_mailbox_texture.cc",
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
 new file mode 100644
-index 0000000..6f1f1ba
+index 0000000..3be5de7
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,110 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2874,6 +2922,7 @@ index 0000000..6f1f1ba
 +  bool skia_graphite_enabled = false;
 +  bool has_texture_layer = false;
 +  bool trees_in_viz_enabled = false;
++  bool trees_in_viz_force_rgbx_supported = false;
 +  bool is_overlay_candidate = false;
 +  bool uses_raster_write_fallback = false;
 +};
@@ -2889,15 +2938,16 @@ index 0000000..6f1f1ba
 +// 5. Renderer-verified active Skia Graphite (Ganesh-D3D/Metal reject
 +//    kRGB_888x on BGRA8Unorm in PromiseTextureFrom).
 +// Safety invariants: fail closed if no live TextureLayer exists to carry
-+// force_rgbx, if TreesInViz is active (TextureLayerExtra does not serialize
-+// force_rgbx), if the SharedImage is an overlay candidate (SCANOUT), or if the
-+// swapchain uses CPU raster-write staging fallback.
++// force_rgbx, if TreesInViz is active without TextureLayerExtra.force_rgbx
++// serialization support, if the SharedImage is an overlay candidate (SCANOUT),
++// or if the swapchain uses CPU raster-write staging fallback.
 +inline constexpr bool CanSkipOpaqueAlphaClearForDisplay(
 +    const E2AlphaFusionGateInputs& inputs) {
 +  if (!inputs.is_windows || !inputs.switch_enabled || !inputs.is_opaque_alpha ||
 +      !inputs.skia_graphite_enabled || !inputs.has_texture_layer ||
-+      inputs.trees_in_viz_enabled || inputs.is_overlay_candidate ||
-+      inputs.uses_raster_write_fallback) {
++      (inputs.trees_in_viz_enabled &&
++       !inputs.trees_in_viz_force_rgbx_supported) ||
++      inputs.is_overlay_candidate || inputs.uses_raster_write_fallback) {
 +    return false;
 +  }
 +  return inputs.format == E2AlphaFusionFormat::kBGRA8Unorm ||
@@ -2984,7 +3034,7 @@ index dd31f61..a5358f9 100644
    // necessary. Returns a sync token which will satisfy when the mailbox's
    // commands have been fully processed; this return value can safely be ignored
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
-index dc43c94..19290c6 100644
+index dc43c94..8eb4276 100644
 --- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
 @@ -4,9 +4,11 @@
@@ -3036,7 +3086,7 @@ index dc43c94..19290c6 100644
    client_ = nullptr;
    neutered_ = true;
  }
-@@ -319,9 +337,73 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
+@@ -319,9 +337,76 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
    return shared_image;
  }
  
@@ -3069,6 +3119,9 @@ index dc43c94..19290c6 100644
 +  inputs.has_texture_layer = (layer_ != nullptr);
 +  inputs.trees_in_viz_enabled =
 +      base::FeatureList::IsEnabled(::features::kTreesInViz);
++  // TextureLayerExtra.force_rgbx is serialized through VizLayerContext ->
++  // LayerContextImpl.
++  inputs.trees_in_viz_force_rgbx_supported = true;
 +  inputs.is_overlay_candidate =
 +      shared_image->usage().Has(gpu::SHARED_IMAGE_USAGE_SCANOUT);
 +  inputs.uses_raster_write_fallback =
@@ -3110,7 +3163,7 @@ index dc43c94..19290c6 100644
    gpu::SyncToken sync_token;
  
    scoped_refptr<gpu::ClientSharedImage> shared_image =
-@@ -330,6 +412,20 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
+@@ -330,6 +415,20 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
      return false;
    }
  
