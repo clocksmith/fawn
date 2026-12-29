@@ -22,11 +22,13 @@ const DEFAULT_FUSION_PROOF = {
   },
   doe_full_fusion: {
     verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'e2-full-v1',
-    runtimeRoute: 'zero_copy', framesFused: 120, skiaStagingFallback: 0,
+    runtimeRoute: 'zero_copy', framesFused: 120, rendererFramesFused: 120,
+    vizGpuFramesFused: 120, skiaStagingFallback: 0,
   },
   dawn_full_fusion: {
     verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'e2-full-v1',
-    runtimeRoute: 'zero_copy', framesFused: 120, skiaStagingFallback: 0,
+    runtimeRoute: 'zero_copy', framesFused: 120, rendererFramesFused: 120,
+    vizGpuFramesFused: 120, skiaStagingFallback: 0,
   },
 };
 
@@ -184,7 +186,8 @@ test('falsifies nonpositive/nonfinite samples, same-design mismatch, batching co
         fusionScope: { isCommandBatchingSeparated: false },
         fusionProof: {
           verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'doe-only-v1',
-          runtimeRoute: 'zero_copy', framesFused: 120, skiaStagingFallback: 0,
+          runtimeRoute: 'zero_copy', framesFused: 120, rendererFramesFused: 120,
+          vizGpuFramesFused: 120, skiaStagingFallback: 0,
         },
       },
     },
@@ -272,7 +275,8 @@ test('parseFusionProofFromLogs requires explicit runtime telemetry and rejects a
   assert.equal(missing.reason, 'no_runtime_fusion_proof_emitted');
 
   const kvOk = parseFusionProofFromLogs(
-    '[1234:INFO] E2_FUSION_PROOF mode=full_fusion design_id=e2-full-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
     { expectedArm: 'doe_full_fusion' },
   );
   assert.equal(kvOk.verified, true);
@@ -280,7 +284,19 @@ test('parseFusionProofFromLogs requires explicit runtime telemetry and rejects a
   assert.equal(kvOk.designId, 'e2-full-v1');
   assert.equal(kvOk.runtimeRoute, 'zero_copy');
   assert.equal(kvOk.framesFused, 35);
+  assert.equal(kvOk.rendererFramesFused, 35);
+  assert.equal(kvOk.vizGpuFramesFused, 35);
   assert.equal(kvOk.skiaStagingFallback, 0);
+
+  // Unstaged full_fusion logs must fail closed for both arbitrary design_id and e2-full-fusion-d3d-cache-v1.
+  for (const designId of ['e2-full-v1', 'e2-full-fusion-d3d-cache-v1']) {
+    const unstagedFull = parseFusionProofFromLogs(
+      `[1234:INFO] E2_FUSION_PROOF mode=full_fusion design_id=${designId} runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n`,
+      { expectedArm: 'doe_full_fusion' },
+    );
+    assert.equal(unstagedFull.verified, false, designId);
+    assert.equal(unstagedFull.reason, 'missing_renderer_skip_proof', designId);
+  }
 
   const jsonOk = parseFusionProofFromLogs(
     'renderer: E2_FUSION_PROOF {"stage":"renderer_skip","mode":"alpha_only","designId":"e2-alpha-v1","framesFused":32}\n' +
@@ -538,6 +554,11 @@ test('evaluateE2Campaign falsifies any single omitted measured field across prov
     ['missing_alpha_rendererFramesFused', (f) => { delete f.doe_alpha_fusion.fusionProof.rendererFramesFused; }],
     ['missing_alpha_vizGpuFramesFused', (f) => { delete f.doe_alpha_fusion.fusionProof.vizGpuFramesFused; }],
     ['inflated_alpha_framesFused', (f) => { f.doe_alpha_fusion.fusionProof.vizGpuFramesFused = 10; }],
+    ['alpha_unexpected_d3dInteropCacheHits', (f) => { f.doe_alpha_fusion.fusionProof.d3dInteropCacheHits = 1; }],
+    ['missing_full_rendererFramesFused', (f) => { delete f.doe_full_fusion.fusionProof.rendererFramesFused; }],
+    ['missing_full_vizGpuFramesFused', (f) => { delete f.doe_full_fusion.fusionProof.vizGpuFramesFused; }],
+    ['inflated_full_framesFused', (f) => { f.doe_full_fusion.fusionProof.vizGpuFramesFused = 10; }],
+    ['full_nonpositive_d3dInteropCacheHits', (f) => { f.doe_full_fusion.fusionProof.d3dInteropCacheHits = 0; }],
     ['unsafe_integer_framesFused', (f) => { f.doe_full_fusion.fusionProof.framesFused = 9007199254740992; }],
     ['fused_nonzero_malformedProofLines', (f) => { f.doe_full_fusion.fusionProof.malformedProofLines = 1; }],
     ['fused_nonzero_duplicateProofFields', (f) => { f.doe_full_fusion.fusionProof.duplicateProofFields = 1; }],
@@ -588,8 +609,12 @@ test('evaluateE2Campaign falsifies contradictory fusionProof on unfused control 
 
   const wrongArmLog = parseFusionProofFromLogs(
     'E2_FUSION_PROOF ' + JSON.stringify({
-      arm: 'dawn_full_fusion', mode: 'full_fusion', designId: 'e2-full-v1',
-      runtimeRoute: 'zero_copy', framesFused: 120, skiaStagingFallback: 0,
+      stage: 'renderer_skip', arm: 'dawn_full_fusion', mode: 'full_fusion',
+      designId: 'e2-full-v1', framesFused: 120,
+    }) + '\n' +
+    'E2_FUSION_PROOF ' + JSON.stringify({
+      stage: 'viz_gpu', arm: 'dawn_full_fusion', mode: 'full_fusion',
+      designId: 'e2-full-v1', runtimeRoute: 'zero_copy', framesFused: 120, skiaStagingFallback: 0,
     }),
     { expectedArm: 'doe_full_fusion' },
   );
@@ -601,4 +626,88 @@ test('evaluateE2Campaign falsifies contradictory fusionProof on unfused control 
   const ev = evaluateE2Campaign(receipts, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
   assert.equal(ev.promotionStatus, 'falsified');
   assert(ev.blockers.includes('missing_or_invalid_fusion_proof:doe_full_fusion'));
+});
+
+test('parseFusionProofFromLogs and evaluateE2Campaign enforce d3d_interop proof for e2-full-fusion-d3d-cache-v1', () => {
+  const validFullLog = [
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 frames_fused=1',
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 frames_fused=16',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=1 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=1 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+  ].join('\n');
+  const parsed = parseFusionProofFromLogs(validFullLog, { expectedArm: 'doe_full_fusion' });
+  assert.equal(parsed.verified, true);
+  assert.equal(parsed.mode, 'full_fusion');
+  assert.equal(parsed.designId, 'e2-full-fusion-d3d-cache-v1');
+  assert.equal(parsed.framesFused, 17);
+  assert.equal(parsed.rendererFramesFused, 17);
+  assert.equal(parsed.vizGpuFramesFused, 17);
+  assert.equal(parsed.d3dInteropCacheHits, 17);
+  assert.equal(parsed.skiaStagingFallback, 0);
+
+  // Missing stage=d3d_interop for e2-full-fusion-d3d-cache-v1 must fail closed.
+  const missingD3dLog = [
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 frames_fused=16',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+  ].join('\n');
+  const missingD3d = parseFusionProofFromLogs(missingD3dLog, { expectedArm: 'doe_full_fusion' });
+  assert.equal(missingD3d.verified, false);
+  assert.equal(missingD3d.reason, 'missing_d3d_interop_cache_proof');
+
+  // Zero hits or fallback on stage=d3d_interop must fail closed.
+  const zeroD3d = parseFusionProofFromLogs([
+    missingD3dLog,
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=zero_copy frames_fused=0 skia_staging_fallback=0',
+  ].join('\n'), { expectedArm: 'doe_full_fusion' });
+  assert.equal(zeroD3d.verified, false);
+  assert.equal(zeroD3d.reason, 'nonpositive_frames_fused:d3d_interop:0');
+
+  const fallbackD3d = parseFusionProofFromLogs([
+    missingD3dLog,
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=full_fusion design_id=e2-full-fusion-d3d-cache-v1 runtime_route=skia_staging frames_fused=1 skia_staging_fallback=1',
+  ].join('\n'), { expectedArm: 'doe_full_fusion' });
+  assert.equal(fallbackD3d.verified, false);
+  assert(fallbackD3d.reason.startsWith('skia_staging_fallback_detected'));
+
+  // Unexpected stage=d3d_interop on alpha_only arm must fail closed.
+  const alphaWithD3d = parseFusionProofFromLogs([
+    '[111:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=16',
+    '[222:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+    '[222:INFO] E2_FUSION_PROOF stage=d3d_interop mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=16 skia_staging_fallback=0',
+  ].join('\n'), { expectedArm: 'doe_alpha_fusion' });
+  assert.equal(alphaWithD3d.verified, false);
+  assert.equal(alphaWithD3d.reason, 'unexpected_d3d_interop_stage_for_alpha_only');
+
+  // Campaign evaluation promotes with full d3d_interop proof on both doe_full_fusion and dawn_full_fusion.
+  const promoReceipts = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  promoReceipts.doe_full_fusion.fusionProof = { ...parsed };
+  promoReceipts.dawn_full_fusion.fusionProof = { ...parsed };
+  const promoEv = evaluateE2Campaign(promoReceipts, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+  assert.equal(promoEv.promotionStatus, 'promoted');
+
+  // Omitting d3dInteropCacheHits on saved e2-full-fusion-d3d-cache-v1 receipt must falsify.
+  const strippedReceipts = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  strippedReceipts.doe_full_fusion.fusionProof = { ...parsed };
+  delete strippedReceipts.doe_full_fusion.fusionProof.d3dInteropCacheHits;
+  strippedReceipts.dawn_full_fusion.fusionProof = { ...parsed };
+  const strippedEv = evaluateE2Campaign(strippedReceipts, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+  assert.equal(strippedEv.promotionStatus, 'falsified');
+  assert(strippedEv.blockers.includes('missing_or_invalid_fusion_proof:doe_full_fusion'));
+
+  // Unfused control arm carrying d3dInteropCacheHits must falsify.
+  const unfusedDirty = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+  unfusedDirty.doe_unfused.fusionProof = {
+    verified: false,
+    framesFused: 0,
+    matchedLines: 0,
+    malformedProofLines: 0,
+    duplicateProofFields: 0,
+    d3dInteropCacheHits: 1,
+    reason: 'no_runtime_fusion_proof_emitted',
+  };
+  const dirtyEv = evaluateE2Campaign(unfusedDirty, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+  assert.equal(dirtyEv.promotionStatus, 'falsified');
+  assert(dirtyEv.blockers.includes('contradictory_fusion_proof_on_unfused_arm:doe_unfused'));
 });

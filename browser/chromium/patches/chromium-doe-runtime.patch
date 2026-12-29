@@ -146,18 +146,27 @@ index 753c92d..bf4b094 100644
    extra->uv_bottom_right = layer.uv_bottom_right();
  
 diff --git a/components/viz/service/display_embedder/image_context_impl.cc b/components/viz/service/display_embedder/image_context_impl.cc
-index 533684a..c3ad500 100644
+index 533684a..f471a8e 100644
 --- a/components/viz/service/display_embedder/image_context_impl.cc
 +++ b/components/viz/service/display_embedder/image_context_impl.cc
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,8 @@
  
  #include "base/check.h"
  #include "base/check_op.h"
++#include "base/command_line.h"
 +#include "base/logging.h"
  #include "base/metrics/histogram_functions.h"
  #include "base/trace_event/trace_event.h"
  #include "components/viz/common/resources/shared_image_format_utils.h"
-@@ -328,9 +329,38 @@ void ImageContextImpl::BeginAccessIfNecessary(
+@@ -18,6 +20,7 @@
+ #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
+ #include "gpu/command_buffer/service/skia_utils.h"
+ #include "gpu/command_buffer/service/texture_manager.h"
++#include "gpu/config/gpu_switches.h"
+ #include "skia/buildflags.h"
+ #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+ #include "third_party/skia/include/core/SkCanvas.h"
+@@ -328,9 +331,52 @@ void ImageContextImpl::BeginAccessIfNecessary(
      gpu::SharedImageRepresentationFactory* representation_factory,
      std::vector<GrBackendSemaphore>* begin_semaphores,
      std::vector<GrBackendSemaphore>* end_semaphores) {
@@ -170,9 +179,16 @@ index 533684a..c3ad500 100644
 +    e2_alpha_fusion_fulfilled_zero_copy_ = false;
      CreateFallbackImage(context_state);
 +    if (e2_alpha_fusion_force_rgbx_) {
-+      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                   "design_id=e2-alpha-force-rgbx-v1 "
-+                   "runtime_route=skia_staging frames_fused=0 "
++      const auto* command_line = base::CommandLine::ForCurrentProcess();
++      const bool full_fusion =
++          command_line &&
++          command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode="
++                << (full_fusion ? "full_fusion" : "alpha_only")
++                << " design_id="
++                << (full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                                : "e2-alpha-force-rgbx-v1")
++                << " runtime_route=skia_staging frames_fused=0 "
 +                   "skia_staging_fallback=1";
 +    }
 +    return;
@@ -184,9 +200,16 @@ index 533684a..c3ad500 100644
 +        !graphite_textures_.empty() && graphite_fallback_textures_.empty();
 +    if (!fulfilled_graphite_zero_copy) {
 +      e2_alpha_fusion_fulfilled_zero_copy_ = false;
-+      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                   "design_id=e2-alpha-force-rgbx-v1 "
-+                   "runtime_route=skia_staging frames_fused=0 "
++      const auto* command_line = base::CommandLine::ForCurrentProcess();
++      const bool full_fusion =
++          command_line &&
++          command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode="
++                << (full_fusion ? "full_fusion" : "alpha_only")
++                << " design_id="
++                << (full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                                : "e2-alpha-force-rgbx-v1")
++                << " runtime_route=skia_staging frames_fused=0 "
 +                   "skia_staging_fallback=1";
 +    } else if (!was_accessed) {
 +      // Defer stage=viz_gpu zero_copy log until SkiaOutputSurfaceImplOnGpu
@@ -233,7 +256,7 @@ index 582280e..18e2d6d 100644
  
  }  // namespace viz
 diff --git a/components/viz/service/display_embedder/skia_output_surface_impl.cc b/components/viz/service/display_embedder/skia_output_surface_impl.cc
-index 1ce7523..493062b 100644
+index 1ce7523..90fc09e 100644
 --- a/components/viz/service/display_embedder/skia_output_surface_impl.cc
 +++ b/components/viz/service/display_embedder/skia_output_surface_impl.cc
 @@ -13,9 +13,11 @@
@@ -256,19 +279,25 @@ index 1ce7523..493062b 100644
  #include "gpu/ipc/service/context_url.h"
  #include "gpu/vulkan/buildflags.h"
  #include "skia/buildflags.h"
-@@ -570,6 +573,11 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
+@@ -570,6 +573,17 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
      }
    }
  
 +  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  const bool e2_full_fusion =
++      command_line && command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
 +  const bool e2_alpha_fusion_active =
 +      force_rgbx && command_line &&
-+      command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion);
++      (e2_full_fusion ||
++       command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion));
++  const char* e2_mode = e2_full_fusion ? "full_fusion" : "alpha_only";
++  const char* e2_design_id = e2_full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                                            : "e2-alpha-force-rgbx-v1";
 +
    if (graphite_recorder_) {
      skgpu::graphite::TextureInfo texture_info =
          GetGraphitePromiseTextureInfo(image_context,
-@@ -584,6 +592,18 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
+@@ -584,6 +598,18 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
          texture_info, color_info, origin, graphite_use_volatile_promise_images_,
          FulfillGraphite, CleanUp, ReleaseGraphite, fulfill);
      LOG_IF(ERROR, !image) << "Failed to create the promise sk image";
@@ -278,33 +307,49 @@ index 1ce7523..493062b 100644
 +        // fallback texture substitution in ImageContextImpl::BeginAccessIfNecessary.
 +        image_context->SetE2AlphaFusionForceRgbx(true);
 +      } else {
-+        LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                     "design_id=e2-alpha-force-rgbx-v1 "
-+                     "runtime_route=skia_staging frames_fused=0 "
++        LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=" << e2_mode
++                  << " design_id=" << e2_design_id
++                  << " runtime_route=skia_staging frames_fused=0 "
 +                     "skia_staging_fallback=1";
 +      }
 +    }
      image_context->SetImage(std::move(image), {texture_info});
    } else {
      CHECK(gr_context_thread_safe_);
-@@ -596,6 +616,12 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
+@@ -596,6 +622,12 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
          image_context->origin(), color_type, image_context->alpha_type(),
          image_context->GetSkColorSpace(), FulfillGanesh, CleanUp, fulfill);
      LOG_IF(ERROR, !image) << "Failed to create the promise sk image";
 +    if (e2_alpha_fusion_active) {
-+      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                   "design_id=e2-alpha-force-rgbx-v1 "
-+                   "runtime_route=skia_staging frames_fused=0 "
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=" << e2_mode
++                << " design_id=" << e2_design_id
++                << " runtime_route=skia_staging frames_fused=0 "
 +                   "skia_staging_fallback=1";
 +    }
      image_context->SetImage(std::move(image), {backend_format});
    }
  }
 diff --git a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
-index 635c2fa..42f9f03 100644
+index 635c2fa..729287e 100644
 --- a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
 +++ b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
-@@ -353,9 +353,58 @@ void SkiaOutputSurfaceImplOnGpu::ReleaseAsyncReadResultHelpers() {
+@@ -12,6 +12,7 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/containers/span.h"
+ #include "base/debug/crash_logging.h"
+ #include "base/debug/dump_without_crashing.h"
+@@ -53,6 +54,7 @@
+ #include "gpu/command_buffer/common/mailbox.h"
+ #include "gpu/command_buffer/common/shared_image_usage.h"
+ #include "gpu/command_buffer/common/swap_buffers_complete_params.h"
++#include "gpu/config/gpu_switches.h"
+ #include "gpu/command_buffer/common/sync_token.h"
+ #include "gpu/command_buffer/service/display_compositor_memory_and_task_controller_on_gpu.h"
+ #include "gpu/command_buffer/service/feature_info.h"
+@@ -353,9 +355,71 @@ void SkiaOutputSurfaceImplOnGpu::ReleaseAsyncReadResultHelpers() {
    async_read_result_helpers_.clear();
  }
  
@@ -315,15 +360,21 @@ index 635c2fa..42f9f03 100644
 +  if (e2_contexts.empty()) {
 +    return;
 +  }
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  const bool full_fusion =
++      command_line && command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++  const char* mode = full_fusion ? "full_fusion" : "alpha_only";
++  const char* design_id = full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                                      : "e2-alpha-force-rgbx-v1";
 +  if (!insert_success) {
 +    for (ImageContextImpl* ctx : e2_contexts) {
 +      if (ctx) {
 +        (void)ctx->TakeE2AlphaFusionFulfilledZeroCopy();
 +      }
 +    }
-+    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                 "design_id=e2-alpha-force-rgbx-v1 "
-+                 "runtime_route=skia_staging frames_fused=0 "
++    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=" << mode
++              << " design_id=" << design_id
++              << " runtime_route=skia_staging frames_fused=0 "
 +                 "skia_staging_fallback=1";
 +    return;
 +  }
@@ -335,9 +386,9 @@ index 635c2fa..42f9f03 100644
 +    if (!e2_alpha_fusion_emitted_first_ ||
 +        e2_alpha_fusion_pending_frames_ >= 16u) {
 +      e2_alpha_fusion_emitted_first_ = true;
-+      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                   "design_id=e2-alpha-force-rgbx-v1 "
-+                   "runtime_route=zero_copy frames_fused="
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=" << mode
++                << " design_id=" << design_id
++                << " runtime_route=zero_copy frames_fused="
 +                << e2_alpha_fusion_pending_frames_
 +                << " skia_staging_fallback=0";
 +      e2_alpha_fusion_pending_frames_ = 0;
@@ -348,9 +399,16 @@ index 635c2fa..42f9f03 100644
 +void SkiaOutputSurfaceImplOnGpu::FlushE2AlphaFusionVizProof() {
 +  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 +  if (e2_alpha_fusion_pending_frames_ > 0) {
-+    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
-+                 "design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy "
-+                 "frames_fused="
++    const auto* command_line = base::CommandLine::ForCurrentProcess();
++    const bool full_fusion =
++        command_line &&
++        command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++    const char* mode = full_fusion ? "full_fusion" : "alpha_only";
++    const char* design_id = full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                                        : "e2-alpha-force-rgbx-v1";
++    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=" << mode
++              << " design_id=" << design_id
++              << " runtime_route=zero_copy frames_fused="
 +              << e2_alpha_fusion_pending_frames_ << " skia_staging_fallback=0";
 +    e2_alpha_fusion_pending_frames_ = 0;
 +  }
@@ -363,7 +421,7 @@ index 635c2fa..42f9f03 100644
  
    // We need to have context current or lost during the destruction.
    bool has_context = false;
-@@ -498,6 +547,12 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintCurrentFrame(
+@@ -498,6 +562,12 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintCurrentFrame(
  
    if (graphite_recording) {
      CHECK(return_release_fence_cb.is_null());
@@ -376,7 +434,7 @@ index 635c2fa..42f9f03 100644
      promise_image_access_helper_.BeginAccess(std::move(image_contexts),
                                               /*begin_semaphores=*/nullptr,
                                               /*end_semaphores=*/nullptr);
-@@ -505,6 +560,7 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintCurrentFrame(
+@@ -505,6 +575,7 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintCurrentFrame(
          context_state_->graphite_shared_context(),
          std::move(graphite_recording), std::move(on_finished));
      RecordInsertRenderPassRecording(draw_success);
@@ -384,7 +442,7 @@ index 635c2fa..42f9f03 100644
      if (!draw_success) {
        draw_render_pass_failed_ = true;
      }
-@@ -710,6 +766,13 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
+@@ -710,6 +781,13 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
    SkSurface* surface = scoped_access->surface();
    DCHECK(surface);
  
@@ -398,7 +456,7 @@ index 635c2fa..42f9f03 100644
    promise_image_access_helper_.BeginAccess(std::move(image_contexts),
                                             &begin_semaphores, &end_semaphores);
  
-@@ -722,6 +785,7 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
+@@ -722,6 +800,7 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
      }
      bool insert_success = graphite_shared_context()->insertRecording(info);
      RecordInsertRenderPassRecording(insert_success);
@@ -406,7 +464,7 @@ index 635c2fa..42f9f03 100644
      if (local_scoped_access &&
          local_scoped_access->NeedGraphiteContextSubmit()) {
        graphite_shared_context()->submit();
-@@ -735,6 +799,10 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
+@@ -735,6 +814,10 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
      return;
    }
  
@@ -449,10 +507,10 @@ index a93e866..6bd3b6a 100644
    layer.SetUVBottomRight(extra->uv_bottom_right);
  
 diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
-index 1b29f20..f0e274d 100644
+index 1b29f20..3f5a377 100644
 --- a/content/browser/gpu/gpu_process_host.cc
 +++ b/content/browser/gpu/gpu_process_host.cc
-@@ -329,6 +329,10 @@ static const char* const kSwitchNames[] = {
+@@ -329,6 +329,11 @@ static const char* const kSwitchNames[] = {
      switches::kGpuDriverBugListTestGroup,
      switches::kGpuWatchdogTimeoutSeconds,
      switches::kUseCmdDecoder,
@@ -460,10 +518,11 @@ index 1b29f20..f0e274d 100644
 +    switches::kDisableWebGPUDoe,
 +    switches::kDoeWebGPULibraryPath,
 +    switches::kEnableDoeE2AlphaFusion,
++    switches::kEnableDoeE2FullFusion,
      switches::kForceVideoOverlays,
      switches::kSkiaGraphiteDawnBackend,
  #if BUILDFLAG(IS_ANDROID)
-@@ -1342,6 +1346,19 @@ bool GpuProcessHost::LaunchGpuProcess() {
+@@ -1342,6 +1347,19 @@ bool GpuProcessHost::LaunchGpuProcess() {
  
    cmd_line->AppendSwitchASCII(switches::kProcessType, switches::kGpuProcess);
  
@@ -484,14 +543,15 @@ index 1b29f20..f0e274d 100644
    if (kind_ == GPU_PROCESS_KIND_INFO_COLLECTION) {
      cmd_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
 diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
-index cf64747..5bf0b1f 100644
+index cf64747..ce9e2aa 100644
 --- a/content/browser/renderer_host/render_process_host_impl.cc
 +++ b/content/browser/renderer_host/render_process_host_impl.cc
-@@ -3956,6 +3956,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+@@ -3956,6 +3956,8 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
        switches::kEnablePreciseMemoryInfo,
        switches::kEnableSkiaBenchmarking,
        switches::kEnableUnsafeWebGPU,
 +      switches::kEnableDoeE2AlphaFusion,
++      switches::kEnableDoeE2FullFusion,
        switches::kEnableViewport,
        switches::kEnableVtune,
        switches::kEnableWebGLDeveloperExtensions,
@@ -1437,7 +1497,7 @@ index 1b77642..4a95501 100644
    std::string_view dawn_search_path_view = dawn_search_path;
    if (!dawn_search_path.empty()) {
 diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
-index c8975e2..f9cb44e 100644
+index c8975e2..c01cd12 100644
 --- a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
 +++ b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
 @@ -10,6 +10,7 @@
@@ -1448,15 +1508,59 @@ index c8975e2..f9cb44e 100644
  #include "base/compiler_specific.h"
  
  // clang-format off
-@@ -39,6 +40,7 @@
+@@ -39,6 +40,8 @@
  #include "gpu/command_buffer/service/shared_image/skia_gl_image_representation.h"
  #include "gpu/command_buffer/service/shared_image/skia_graphite_dawn_image_representation.h"
  #include "gpu/config/gpu_finch_features.h"
++#include "gpu/config/gpu_switches.h"
 +#include "gpu/config/gpu_util.h"
  #include "third_party/abseil-cpp/absl/functional/overload.h"
  #include "third_party/skia/include/gpu/ganesh/GrBackendSemaphore.h"
  #include "ui/gfx/color_space_win.h"
-@@ -986,8 +988,19 @@ std::unique_ptr<DawnImageRepresentation> D3DImageBacking::ProduceDawn(
+@@ -69,6 +72,12 @@ namespace gpu {
+ 
+ namespace {
+ 
++bool IsDoeE2FullFusionEnabled() {
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  return command_line &&
++         command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++}
++
+ bool WaitFence(const D3DAccessObject& access_object,
+                gfx::D3DSharedFence* fence) {
+   return std::visit(
+@@ -745,7 +754,29 @@ D3DImageBacking::D3DImageBacking(
+       dawn_shared_texture_cache_(
+           base::MakeRefCounted<DawnSharedTextureCache>()) {}
+ 
++D3DImageBacking::CachedDawnSharedFence::CachedDawnSharedFence(
++    scoped_refptr<gfx::D3DSharedFence> d3d_fence,
++    wgpu::SharedFence dawn_fence)
++    : d3d_fence(std::move(d3d_fence)), dawn_fence(std::move(dawn_fence)) {}
++D3DImageBacking::CachedDawnSharedFence::~CachedDawnSharedFence() = default;
++D3DImageBacking::CachedDawnSharedFence::CachedDawnSharedFence(
++    CachedDawnSharedFence&&) = default;
++D3DImageBacking::CachedDawnSharedFence&
++D3DImageBacking::CachedDawnSharedFence::operator=(CachedDawnSharedFence&&) =
++    default;
++
++D3DImageBacking::CachedDeviceFences::CachedDeviceFences() = default;
++D3DImageBacking::CachedDeviceFences::~CachedDeviceFences() = default;
++D3DImageBacking::CachedDeviceFences::CachedDeviceFences(CachedDeviceFences&&) =
++    default;
++D3DImageBacking::CachedDeviceFences&
++D3DImageBacking::CachedDeviceFences::operator=(CachedDeviceFences&&) = default;
++
+ D3DImageBacking::~D3DImageBacking() {
++  {
++    AutoLock auto_lock(this);
++    FlushE2FullFusionInteropProofLocked();
++  }
+   if (!have_context()) {
+     for (auto& texture_holder : gl_texture_holders_) {
+       if (texture_holder) {
+@@ -986,15 +1017,37 @@ std::unique_ptr<DawnImageRepresentation> D3DImageBacking::ProduceDawn(
    }
  #endif
  
@@ -1478,10 +1582,15 @@ index c8975e2..f9cb44e 100644
      LOG(ERROR) << "Unsupported Dawn backend: "
                 << static_cast<WGPUBackendType>(backend_type);
      return nullptr;
-@@ -995,6 +1008,12 @@ std::unique_ptr<DawnImageRepresentation> D3DImageBacking::ProduceDawn(
+   }
  
++  const bool e2_full_fusion_enabled = IsDoeE2FullFusionEnabled();
++
    {
      AutoLock auto_lock(this);
++    if (e2_full_fusion_enabled) {
++      PruneLostDawnDevicesLocked(device);
++    }
 +    if (external &&
 +        (!dxgi_shared_handle_state_ ||
 +         !base::win::HandleTraits::IsHandleValid(
@@ -1491,6 +1600,271 @@ index c8975e2..f9cb44e 100644
      auto* dawn_context_provider = context_state->dawn_context_provider();
      const bool is_graphite_device =
          dawn_context_provider &&
+@@ -1195,6 +1248,136 @@ wgpu::Texture D3DImageBacking::GetOrCreateDawnTexture(
+   return texture;
+ }
+ 
++void D3DImageBacking::PruneLostDawnDevicesLocked(
++    const wgpu::Device& current_device) {
++  dawn_shared_texture_cache_->EraseDataIfDeviceLost();
++
++  std::vector<WGPUDevice> lost_devices;
++  for (const auto& [wgpu_device, entry] : dawn_shared_fence_cache_) {
++    if (!entry.shared_texture_memory ||
++        entry.shared_texture_memory.IsDeviceLost()) {
++      lost_devices.push_back(wgpu_device);
++    }
++  }
++  for (WGPUDevice lost : lost_devices) {
++    dawn_shared_fence_cache_.erase(lost);
++    dawn_signaled_fences_map_.erase(lost);
++  }
++
++  if (dxgi_shared_handle_state_) {
++    auto existing_stm =
++        dxgi_shared_handle_state_->GetSharedTextureMemory(current_device);
++    if (existing_stm && existing_stm.IsDeviceLost()) {
++      dxgi_shared_handle_state_->EraseDawnSharedTextureMemory(current_device);
++      dawn_signaled_fences_map_.erase(current_device.Get());
++      dawn_shared_fence_cache_.erase(current_device.Get());
++    }
++  }
++}
++
++wgpu::SharedFence D3DImageBacking::LookupCachedDawnSharedFenceLocked(
++    const wgpu::Device& device,
++    const wgpu::SharedTextureMemory& shared_texture_memory,
++    const scoped_refptr<gfx::D3DSharedFence>& wait_fence) {
++  auto it = dawn_shared_fence_cache_.find(device.Get());
++  if (it == dawn_shared_fence_cache_.end()) {
++    return nullptr;
++  }
++
++  auto& entry = it->second;
++  if (!entry.shared_texture_memory ||
++      entry.shared_texture_memory.IsDeviceLost() ||
++      entry.shared_texture_memory.Get() != shared_texture_memory.Get()) {
++    entry.fences.clear();
++    return nullptr;
++  }
++
++  // Drop fences no longer referenced outside this cache to avoid leaks.
++  std::erase_if(entry.fences, [](const CachedDawnSharedFence& item) {
++    return !item.d3d_fence || item.d3d_fence->HasOneRef();
++  });
++
++  for (const auto& item : entry.fences) {
++    if (item.d3d_fence.get() == wait_fence.get()) {
++      return item.dawn_fence;
++    }
++  }
++  return nullptr;
++}
++
++void D3DImageBacking::CacheDawnSharedFencesLocked(
++    const wgpu::Device& device,
++    const wgpu::SharedTextureMemory& shared_texture_memory,
++    std::vector<CachedDawnSharedFence> newly_imported_fences) {
++  if (newly_imported_fences.empty() || !shared_texture_memory ||
++      shared_texture_memory.IsDeviceLost()) {
++    return;
++  }
++
++  constexpr size_t kMaxCachedFencesPerDevice = 8u;
++  auto& entry = dawn_shared_fence_cache_[device.Get()];
++  if (!entry.shared_texture_memory ||
++      entry.shared_texture_memory.IsDeviceLost() ||
++      entry.shared_texture_memory.Get() != shared_texture_memory.Get()) {
++    entry.fences.clear();
++    entry.shared_texture_memory = shared_texture_memory;
++  }
++
++  // Drop fences no longer referenced outside this cache to avoid leaks.
++  std::erase_if(entry.fences, [](const CachedDawnSharedFence& item) {
++    return !item.d3d_fence || item.d3d_fence->HasOneRef();
++  });
++
++  for (auto& imported : newly_imported_fences) {
++    if (!imported.d3d_fence || !imported.dawn_fence) {
++      continue;
++    }
++    bool updated = false;
++    for (auto& existing : entry.fences) {
++      if (existing.d3d_fence.get() == imported.d3d_fence.get()) {
++        existing.dawn_fence = std::move(imported.dawn_fence);
++        updated = true;
++        break;
++      }
++    }
++    if (!updated) {
++      if (entry.fences.size() >= kMaxCachedFencesPerDevice) {
++        entry.fences.erase(entry.fences.begin());
++      }
++      entry.fences.push_back(std::move(imported));
++    }
++  }
++}
++
++void D3DImageBacking::RecordE2FullFusionInteropHitLocked(uint64_t hits) {
++  if (hits == 0u ||
++      !usage().Has(SHARED_IMAGE_USAGE_WEBGPU_SWAP_CHAIN_TEXTURE)) {
++    return;
++  }
++  e2_full_fusion_interop_pending_hits_ += hits;
++  if (!e2_full_fusion_interop_emitted_first_ ||
++      e2_full_fusion_interop_pending_hits_ >= 16u) {
++    e2_full_fusion_interop_emitted_first_ = true;
++    LOG(INFO) << "E2_FUSION_PROOF stage=d3d_interop mode=full_fusion "
++                 "design_id=e2-full-fusion-d3d-cache-v1 "
++                 "runtime_route=zero_copy frames_fused="
++              << e2_full_fusion_interop_pending_hits_
++              << " skia_staging_fallback=0";
++    e2_full_fusion_interop_pending_hits_ = 0u;
++  }
++}
++
++void D3DImageBacking::FlushE2FullFusionInteropProofLocked() {
++  if (e2_full_fusion_interop_pending_hits_ > 0u) {
++    LOG(INFO) << "E2_FUSION_PROOF stage=d3d_interop mode=full_fusion "
++                 "design_id=e2-full-fusion-d3d-cache-v1 "
++                 "runtime_route=zero_copy frames_fused="
++              << e2_full_fusion_interop_pending_hits_
++              << " skia_staging_fallback=0";
++    e2_full_fusion_interop_pending_hits_ = 0u;
++  }
++}
++
+ void D3DImageBacking::UpdateExternalFence(
+     scoped_refptr<gfx::D3DSharedFence> external_fence) {
+   // TODO(crbug.com/40192861): Handle cases that write_fences_ is not empty.
+@@ -1407,6 +1590,7 @@ wgpu::Texture D3DImageBacking::BeginAccessDawn(
+   auto shared_texture_memory = GetSharedTextureMemory(device);
+   CHECK(shared_texture_memory);
+ 
++  const bool e2_full_fusion_enabled = IsDoeE2FullFusionEnabled();
+   // Defer clearing fences until later to handle Dawn failure to import texture.
+   auto wait_fences = GetPendingWaitFences(D3DAccessObject{dawn_d3d11_device},
+                                           device, write_access);
+@@ -1416,10 +1600,25 @@ wgpu::Texture D3DImageBacking::BeginAccessDawn(
+   }
+   std::vector<wgpu::SharedFence> shared_fences;
+   std::vector<uint64_t> signaled_values;
++  std::vector<CachedDawnSharedFence> newly_imported_fences;
++  bool any_fence_cache_hit = false;
+   for (auto& wait_fence : *wait_fences) {
+-    // TODO(crbug.com/335003893): Look into caching the wgpu::SharedFence object
+-    // in gfx::D3DSharedFence.
+-    shared_fences.push_back(CreateDawnSharedFence(device, wait_fence));
++    if (e2_full_fusion_enabled) {
++      wgpu::SharedFence cached = LookupCachedDawnSharedFenceLocked(
++          device, shared_texture_memory, wait_fence);
++      if (cached) {
++        any_fence_cache_hit = true;
++        shared_fences.push_back(std::move(cached));
++      } else {
++        wgpu::SharedFence imported = CreateDawnSharedFence(device, wait_fence);
++        if (imported) {
++          newly_imported_fences.emplace_back(wait_fence, imported);
++        }
++        shared_fences.push_back(std::move(imported));
++      }
++    } else {
++      shared_fences.push_back(CreateDawnSharedFence(device, wait_fence));
++    }
+     signaled_values.push_back(wait_fence->GetFenceValue());
+   }
+   wgpu::SharedTextureMemoryD3DSwapchainBeginState swapchain_begin_state = {};
+@@ -1467,12 +1666,23 @@ wgpu::Texture D3DImageBacking::BeginAccessDawn(
+       wgpu::Status::Success) {
+     LOG(ERROR) << "SharedTextureMemory::BeginAccess() failed.";
+     dawn_shared_texture_cache_->RemoveWGPUTextureFromCache(device, texture);
++    dawn_shared_fence_cache_.erase(device.Get());
+     TrackEndAccessToWGPUTexture(texture);
++    CheckForDawnDeviceLoss(device, shared_texture_memory);
+     return nullptr;
+   }
+ 
+   // Clear fences and update state iff Dawn BeginAccess succeeds.
+   BeginAccessCommon(write_access);
++  if (e2_full_fusion_enabled) {
++    if (!newly_imported_fences.empty()) {
++      CacheDawnSharedFencesLocked(device, shared_texture_memory,
++                                  std::move(newly_imported_fences));
++    }
++    if (any_fence_cache_hit) {
++      RecordE2FullFusionInteropHitLocked(1u);
++    }
++  }
+ 
+   return texture;
+ }
+@@ -1604,6 +1814,7 @@ void D3DImageBacking::CheckForDawnDeviceLoss(
+   if (shared_texture_memory.IsDeviceLost()) {
+     dawn_shared_texture_cache_->EraseDataIfDeviceLost();
+     dawn_signaled_fences_map_.erase(device.Get());
++    dawn_shared_fence_cache_.erase(device.Get());
+     if (dxgi_shared_handle_state_) {
+       dxgi_shared_handle_state_->EraseDawnSharedTextureMemory(device);
+     }
+diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing.h b/gpu/command_buffer/service/shared_image/d3d_image_backing.h
+index 947e486..3ff03d6 100644
+--- a/gpu/command_buffer/service/shared_image/d3d_image_backing.h
++++ b/gpu/command_buffer/service/shared_image/d3d_image_backing.h
+@@ -343,6 +343,31 @@ class GPU_GLES2_EXPORT D3DImageBacking final
+       wgpu::TextureUsage wgpu_internal_usage,
+       const std::vector<wgpu::TextureFormat>& view_formats)
+       EXCLUSIVE_LOCKS_REQUIRED(lock_);
++  struct CachedDawnSharedFence {
++    CachedDawnSharedFence(scoped_refptr<gfx::D3DSharedFence> d3d_fence,
++                          wgpu::SharedFence dawn_fence);
++    ~CachedDawnSharedFence();
++    CachedDawnSharedFence(CachedDawnSharedFence&&);
++    CachedDawnSharedFence& operator=(CachedDawnSharedFence&&);
++
++    scoped_refptr<gfx::D3DSharedFence> d3d_fence;
++    wgpu::SharedFence dawn_fence;
++  };
++  void PruneLostDawnDevicesLocked(const wgpu::Device& current_device)
++      EXCLUSIVE_LOCKS_REQUIRED(lock_);
++  wgpu::SharedFence LookupCachedDawnSharedFenceLocked(
++      const wgpu::Device& device,
++      const wgpu::SharedTextureMemory& shared_texture_memory,
++      const scoped_refptr<gfx::D3DSharedFence>& wait_fence)
++      EXCLUSIVE_LOCKS_REQUIRED(lock_);
++  void CacheDawnSharedFencesLocked(
++      const wgpu::Device& device,
++      const wgpu::SharedTextureMemory& shared_texture_memory,
++      std::vector<CachedDawnSharedFence> newly_imported_fences)
++      EXCLUSIVE_LOCKS_REQUIRED(lock_);
++  void RecordE2FullFusionInteropHitLocked(uint64_t hits)
++      EXCLUSIVE_LOCKS_REQUIRED(lock_);
++  void FlushE2FullFusionInteropProofLocked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+   void NotifyGraphiteAboutInitializedStatus() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+ 
+   // Flush pending graphite submits. It will call Graphite's Context::submit.
+@@ -544,6 +569,22 @@ class GPU_GLES2_EXPORT D3DImageBacking final
+   base::flat_map<WGPUDevice, D3DSharedFenceSet> dawn_signaled_fences_map_
+       GUARDED_BY(lock_);
+ 
++  struct CachedDeviceFences {
++    CachedDeviceFences();
++    ~CachedDeviceFences();
++    CachedDeviceFences(CachedDeviceFences&&);
++    CachedDeviceFences& operator=(CachedDeviceFences&&);
++
++    // Retained STM handle allows IsDeviceLost() validation without
++    // dereferencing a raw WGPUDevice pointer.
++    wgpu::SharedTextureMemory shared_texture_memory;
++    std::vector<CachedDawnSharedFence> fences;
++  };
++  base::flat_map<WGPUDevice, CachedDeviceFences> dawn_shared_fence_cache_
++      GUARDED_BY(lock_);
++  uint64_t e2_full_fusion_interop_pending_hits_ GUARDED_BY(lock_) = 0u;
++  bool e2_full_fusion_interop_emitted_first_ GUARDED_BY(lock_) = false;
++
+   std::optional<base::WaitableEventWatcher> pending_copy_event_watcher_
+       GUARDED_BY(lock_);
+ 
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc b/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
 index 09e1dc4..a627dfb 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
@@ -1906,7 +2280,7 @@ index ad8f919..0dd5d83 100644
      {
        AutoLock auto_lock(this);
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 6030a9f..01f860e 100644
+index 6030a9f..2039216 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -13,6 +13,7 @@
@@ -2248,22 +2622,29 @@ index 6030a9f..01f860e 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2154,6 +2315,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+@@ -2154,6 +2315,21 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
      wgpu::TextureUsage usage,
      wgpu::TextureUsage internal_usage,
      std::vector<wgpu::TextureFormat> view_formats) {
 +  if (const auto* command_line = base::CommandLine::ForCurrentProcess();
 +      command_line &&
-+      command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion)) {
-+    LOG(INFO) << "E2_FUSION_PROOF stage=gpu_mailbox mode=alpha_only "
-+                 "design_id=e2-alpha-force-rgbx-v1 runtime_route=skia_staging "
++      (command_line->HasSwitch(switches::kEnableDoeE2FullFusion) ||
++       command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion))) {
++    const bool full_fusion =
++        command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++    LOG(INFO) << "E2_FUSION_PROOF stage=gpu_mailbox mode="
++              << (full_fusion ? "full_fusion" : "alpha_only")
++              << " design_id="
++              << (full_fusion ? "e2-full-fusion-d3d-cache-v1"
++                              : "e2-alpha-force-rgbx-v1")
++              << " runtime_route=skia_staging "
 +                 "frames_fused=0 skia_staging_fallback=1";
 +  }
 +
    // Before using the shared context, ensure it is current if we're on GL.
    if (shared_context_state_->GrContextIsGL()) {
      shared_context_state_->MakeCurrent(/* gl_surface */ nullptr);
-@@ -2164,6 +2333,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+@@ -2164,6 +2340,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
        shared_image_representation_factory_->ProduceSkia(
            mailbox, shared_context_state_.get());
  
@@ -2278,7 +2659,7 @@ index 6030a9f..01f860e 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2249,6 +2426,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
+@@ -2249,6 +2433,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
    if (it->second.adapterType == wgpu::AdapterType::CPU) {
      representation_and_access = AssociateMailboxUsingSkiaFallback(
          mailbox, flags, device, usage, internal_usage, std::move(view_formats));
@@ -2289,7 +2670,7 @@ index 6030a9f..01f860e 100644
    } else {
      representation_and_access =
          AssociateMailboxDawn(mailbox, flags, device, it->second.backendType,
-@@ -2348,6 +2529,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
+@@ -2348,6 +2536,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
                                                const wgpu::Device& device,
                                                wgpu::BackendType backendType,
                                                wgpu::BufferUsage usage) {
@@ -2367,10 +2748,10 @@ index 0000000..bf6c4ad
 +
 +#endif  // GPU_COMMAND_BUFFER_SERVICE_WEBGPU_SKIA_FALLBACK_H_
 diff --git a/gpu/config/gpu_switches.cc b/gpu/config/gpu_switches.cc
-index 018cc8b..da1ffea 100644
+index 018cc8b..691e295 100644
 --- a/gpu/config/gpu_switches.cc
 +++ b/gpu/config/gpu_switches.cc
-@@ -6,6 +6,12 @@
+@@ -6,6 +6,13 @@
  
  namespace switches {
  
@@ -2378,16 +2759,17 @@ index 018cc8b..da1ffea 100644
 +const char kDisableWebGPUDoe[] = "disable-webgpu-doe";
 +const char kDoeWebGPULibraryPath[] = "doe-webgpu-library-path";
 +const char kEnableDoeE2AlphaFusion[] = "enable-doe-e2-alpha-fusion";
++const char kEnableDoeE2FullFusion[] = "enable-doe-e2-full-fusion";
 +const char kFawnMesaShaderCacheDir[] = "fawn-mesa-shader-cache-dir";
 +
  // Passes the number of recent GPU crashes to the GPU process.
  const char kGpuRecentCrashCount[] = "gpu-recent-crash-count";
  
 diff --git a/gpu/config/gpu_switches.h b/gpu/config/gpu_switches.h
-index c4aa207..56a0877 100644
+index c4aa207..685370b 100644
 --- a/gpu/config/gpu_switches.h
 +++ b/gpu/config/gpu_switches.h
-@@ -9,6 +9,13 @@
+@@ -9,6 +9,14 @@
  
  namespace switches {
  
@@ -2395,6 +2777,7 @@ index c4aa207..56a0877 100644
 +GPU_CONFIG_EXPORT extern const char kDisableWebGPUDoe[];
 +GPU_CONFIG_EXPORT extern const char kDoeWebGPULibraryPath[];
 +GPU_CONFIG_EXPORT extern const char kEnableDoeE2AlphaFusion[];
++GPU_CONFIG_EXPORT extern const char kEnableDoeE2FullFusion[];
 +// Fawn: the GPU process's private Mesa shader cache directory (absolute).
 +GPU_CONFIG_EXPORT extern const char kFawnMesaShaderCacheDir[];
 +
@@ -2884,10 +3267,10 @@ index 88b1b99..9770806 100644
      "graphics/gpu/webgpu_mailbox_texture.cc",
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
 new file mode 100644
-index 0000000..3be5de7
+index 0000000..fa70187
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,116 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2902,6 +3285,8 @@ index 0000000..3be5de7
 +
 +inline constexpr char kE2AlphaFusionMode[] = "alpha_only";
 +inline constexpr char kE2AlphaFusionDesignId[] = "e2-alpha-force-rgbx-v1";
++inline constexpr char kE2FullFusionMode[] = "full_fusion";
++inline constexpr char kE2FullFusionDesignId[] = "e2-full-fusion-d3d-cache-v1";
 +inline constexpr uint64_t kE2AlphaFusionLogBatchFrames = 16u;
 +
 +enum class E2AlphaFusionFormat {
@@ -2960,9 +3345,13 @@ index 0000000..3be5de7
 +// fallback counts are attested independently in the GPU process by Viz and the
 +// WebGPU decoder. `frames_fused_delta` is a non-cumulative per-batch count.
 +inline std::string FormatE2AlphaFusionRendererProofLine(
-+    uint64_t frames_fused_delta) {
-+  return std::string("E2_FUSION_PROOF stage=renderer_skip mode=") +
-+         kE2AlphaFusionMode + " design_id=" + kE2AlphaFusionDesignId +
++    uint64_t frames_fused_delta,
++    bool full_fusion = false) {
++  const char* mode = full_fusion ? kE2FullFusionMode : kE2AlphaFusionMode;
++  const char* design_id =
++      full_fusion ? kE2FullFusionDesignId : kE2AlphaFusionDesignId;
++  return std::string("E2_FUSION_PROOF stage=renderer_skip mode=") + mode +
++         " design_id=" + design_id +
 +         " frames_fused=" + std::to_string(frames_fused_delta);
 +}
 +
@@ -3034,7 +3423,7 @@ index dd31f61..a5358f9 100644
    // necessary. Returns a sync token which will satisfy when the mailbox's
    // commands have been fully processed; this return value can safely be ignored
 diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
-index dc43c94..8eb4276 100644
+index dc43c94..4a545a4 100644
 --- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
 +++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
 @@ -4,9 +4,11 @@
@@ -3086,7 +3475,7 @@ index dc43c94..8eb4276 100644
    client_ = nullptr;
    neutered_ = true;
  }
-@@ -319,9 +337,76 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
+@@ -319,9 +337,83 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
    return shared_image;
  }
  
@@ -3108,9 +3497,12 @@ index dc43c94..8eb4276 100644
 +#else
 +  inputs.is_windows = false;
 +#endif
++  const bool full_fusion =
++      command_line && command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
 +  inputs.switch_enabled =
-+      command_line &&
-+      command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion);
++      full_fusion ||
++      (command_line &&
++       command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion));
 +  inputs.is_opaque_alpha = shared_image->alpha_type() == kOpaque_SkAlphaType;
 +  inputs.format = WGPUFormatToE2AlphaFusion(format_);
 +  inputs.skia_graphite_enabled =
@@ -3132,7 +3524,11 @@ index dc43c94..8eb4276 100644
 +void WebGPUSwapBufferProvider::FlushAlphaFusionProof() {
 +  if (const uint64_t delta = alpha_fusion_proof_batcher_.FlushPending();
 +      delta > 0) {
-+    LOG(INFO) << FormatE2AlphaFusionRendererProofLine(delta);
++    const auto* command_line = base::CommandLine::ForCurrentProcess();
++    const bool full_fusion =
++        command_line &&
++        command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++    LOG(INFO) << FormatE2AlphaFusionRendererProofLine(delta, full_fusion);
 +  }
 +}
 +
@@ -3163,7 +3559,7 @@ index dc43c94..8eb4276 100644
    gpu::SyncToken sync_token;
  
    scoped_refptr<gpu::ClientSharedImage> shared_image =
-@@ -330,6 +415,20 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
+@@ -330,6 +422,24 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
      return false;
    }
  
@@ -3177,7 +3573,11 @@ index dc43c94..8eb4276 100644
 +  if (skipped_alpha_clear) {
 +    if (const uint64_t delta = alpha_fusion_proof_batcher_.RecordFusedFrame();
 +        delta > 0) {
-+      LOG(INFO) << FormatE2AlphaFusionRendererProofLine(delta);
++      const auto* command_line = base::CommandLine::ForCurrentProcess();
++      const bool full_fusion =
++          command_line &&
++          command_line->HasSwitch(switches::kEnableDoeE2FullFusion);
++      LOG(INFO) << FormatE2AlphaFusionRendererProofLine(delta, full_fusion);
 +    }
 +  }
 +
