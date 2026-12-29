@@ -15,6 +15,8 @@ class FawnVoice extends AudioWorkletProcessor {
     this.on = false;
     this.predict = false;
     this.gain = 0;
+    this.inGap = false;
+    this.nextFrame = null;
     this.companion = new LiveCompanion(sampleRate);
     // Run once on a vowel-like tone, so compiling never lands on live audio.
     for (let i = 0; i < MIX_POLICY.warmS * sampleRate; i++)
@@ -31,14 +33,38 @@ class FawnVoice extends AudioWorkletProcessor {
     };
     this.port.postMessage({ ready: true });
   }
-  process([input], [output, monitor]) {
+  process(inputs, outputs) {
     if (this.closed) return false;
-    const mic = input[0];
-    if (!mic) return true;
-    for (let c = 0; c < output.length; c++) output[c].set(input[c] ?? mic);
+    const input = inputs?.[0];
+    const output = outputs?.[0];
+    const monitor = outputs?.[1];
+    const mic = input?.[0];
+    const frame = typeof currentFrame === 'number' ? currentFrame : null;
+    const missing = !mic || mic.length === 0;
+    const jumped = !missing && frame !== null && this.nextFrame !== null && frame !== this.nextFrame;
+    if (missing || jumped) {
+      if (!this.inGap || jumped) {
+        this.companion?.reset();
+        this.gain = 0;
+      }
+      this.inGap = missing;
+      if (missing) {
+        this.nextFrame = null;
+        if (output) for (let c = 0; c < output.length; c++) output[c].fill(0);
+        if (monitor) for (let c = 0; c < monitor.length; c++) monitor[c].fill(0);
+        return true;
+      }
+    } else {
+      this.inGap = false;
+    }
+    this.nextFrame = frame !== null ? frame + mic.length : null;
+    if (output) for (let c = 0; c < output.length; c++) output[c].set(input[c] ?? mic);
     const speaker = monitor?.[0];
     const target = this.on && this.companion ? MIX_POLICY.companionGain : 0;
-    if (!this.companion || (target === 0 && this.gain === 0)) return true;
+    if (!this.companion || (target === 0 && this.gain === 0)) {
+      if (monitor) for (let c = 0; c < monitor.length; c++) monitor[c].fill(0);
+      return true;
+    }
     const step = MIX_POLICY.companionGain / (MIX_POLICY.fadeS * sampleRate);
     try {
       for (let i = 0; i < mic.length; i++) {
@@ -48,7 +74,7 @@ class FawnVoice extends AudioWorkletProcessor {
         const companion = (this.predict ? this.companion.monitorOut : follow) * this.gain;
         // Optional second output for live playback: companion only, with steady-vowel lead when leadS > 0.
         if (speaker) speaker[i] = this.companion.monitorOut * this.gain;
-        if (companion !== 0) for (let c = 0; c < output.length; c++) {
+        if (companion !== 0 && output) for (let c = 0; c < output.length; c++) {
           output[c][i] = limit(output[c][i] + companion);
         }
       }

@@ -10,7 +10,11 @@ const COMPANION_POLICY = Object.freeze({
   startHz: 150, registerS: 1.5, lowestHz: 65, highestHz: 420,
   // Its melody moves less than the person's and has a slow drift of its own.
   melody: 0.6, driftHz: 0.7, drift: 0.025, glideS: 0.03,
-  voiced: 0.5, noiseGrainS: 0.004, openRatio: 3, closeRatio: 1.8, floorLevel: 0.0012, floorRiseS: 4,
+  voiced: 0.5, noiseGrainS: 0.004, openRatio: 3, voicedOpenRatio: 1.55, unvoicedOpenRatio: 4.2,
+  closeRatio: 1.4, floorLevel: 0.0012, floorRiseS: 4, floorRiseClosedS: 0.08, closeHoldS: 0.007,
+  speechDropRatio: 0.14, speechCloseCap: 0.015, speechAttackS: 0.015, speechDecayS: 0.3,
+  unvoicedNoiseCap: 0.0085, rawDropRatio: 0.38,
+  lowPitchVoicing: 0.6, lowPitchRawRatio: 2.2, lowPitchHpRatio: 1.18,
   // Steady-vowel short-horizon prediction (applied to live speaker monitor only, never output 0).
   maxLeadS: 0.08, steadyVoicing: 0.68, steadyHfMax: 0.35, steadyFluxMax: 0.36,
   steadyDropRatio: 0.78, steadyJumpOct: 0.16, steadyMinHops: 2, steadyRiseS: 0.02,
@@ -58,6 +62,7 @@ export class LiveCompanion {
     this.frontend.reset();
     this.ring.fill(0);
     this.gate = new SmoothStopGate(this.rate);
+    this.gate.closeHold = Math.round(this.rate * COMPANION_POLICY.closeHoldS);
     this.now = 0;
     this.fill = 0;
     for (const bank of [this.reactive, this.monitor]) {
@@ -85,17 +90,64 @@ export class LiveCompanion {
     this.octaveVel = 0;
     this.envVel = 0;
     this.floor = COMPANION_POLICY.floorLevel;
+    this.rawFloor = COMPANION_POLICY.floorLevel;
+    this.speechRms = 0;
+    this.speechRawRms = 0;
     this.speaking = false;
   }
   // Every 5 ms: is someone speaking, at what pitch, and is it a steady vowel safe to extrapolate?
   listen() {
     const P = COMPANION_POLICY, dt = this.hop / this.rate;
-    const { hpRms, voicing, pitchHz, hfRatio, dMag } = this.frontend.push(this.frame);
+    const { rms, hpRms, voicing, pitchHz, hfRatio, dMag } = this.frontend.push(this.frame);
+    const gateRms = Math.sqrt(this.gate.sumSq / this.gate.winLen);
+    const rawDrop = this.gate.open && hpRms < P.unvoicedNoiseCap
+      && this.speechRawRms > 0 && rms < this.speechRawRms * P.rawDropRatio;
+    const closedNoise = !this.gate.open && voicing < P.voiced && hpRms < 0.02;
     this.floor = hpRms < this.floor ? Math.max(P.floorLevel / 4, hpRms)
+      : rawDrop ? Math.min(0.02, Math.max(this.floor, hpRms))
+      : closedNoise ? this.floor + (hpRms - this.floor) * (1 - Math.exp(-dt / P.floorRiseClosedS))
       : this.floor * (1 + dt / P.floorRiseS);
+    this.rawFloor = rms < this.rawFloor ? Math.max(P.floorLevel / 4, rms)
+      : rawDrop ? Math.min(0.02, Math.max(this.rawFloor, rms))
+      : closedNoise && rms < 0.02 ? this.rawFloor + (rms - this.rawFloor) * (1 - Math.exp(-dt / P.floorRiseClosedS))
+      : this.rawFloor * (1 + dt / P.floorRiseS);
     const base = Math.max(P.floorLevel, Math.min(this.floor, 0.02));
-    this.gate.setThresholds(base * P.closeRatio);
-    if (hpRms > base * P.openRatio) this.gate.allowOpen(true);
+    const rawBase = Math.max(P.floorLevel, Math.min(this.rawFloor, 0.02));
+    const lowPitchVoiced = !rawDrop && voicing >= P.lowPitchVoicing && pitchHz > 0
+      && rms > rawBase * P.lowPitchRawRatio
+      && hpRms > base * P.lowPitchHpRatio && gateRms > base * 1.15;
+    if (this.gate.open) {
+      if (!rawDrop && hpRms > this.gate.closeThresh * 1.15 && gateRms > this.gate.closeThresh) {
+        const tau = hpRms > this.speechRms ? P.speechAttackS : P.speechDecayS;
+        this.speechRms = this.speechRms
+          ? this.speechRms + (hpRms - this.speechRms) * (1 - Math.exp(-dt / tau))
+          : hpRms;
+        const rTau = rms > this.speechRawRms ? P.speechAttackS : P.speechDecayS;
+        this.speechRawRms = this.speechRawRms
+          ? this.speechRawRms + (rms - this.speechRawRms) * (1 - Math.exp(-dt / rTau))
+          : rms;
+      }
+    } else if (this.gate.gain === 0) {
+      this.speechRms = 0;
+      this.speechRawRms = 0;
+    }
+    const baseClose = lowPitchVoiced ? base * P.lowPitchHpRatio : base * P.closeRatio;
+    const closeThresh = Math.max(
+      baseClose,
+      Math.min(P.speechCloseCap, this.speechRms * P.speechDropRatio),
+      rawDrop ? P.unvoicedNoiseCap * 1.1 : 0,
+    );
+    this.gate.setThresholds(closeThresh);
+    const openThresh = lowPitchVoiced
+      ? base * P.lowPitchHpRatio
+      : voicing >= P.voiced
+        ? Math.max(closeThresh * 1.1, base * P.voicedOpenRatio)
+        : Math.max(closeThresh * 1.35, base * P.unvoicedOpenRatio);
+    if (!this.gate.open && hpRms > openThresh && gateRms > openThresh) {
+      this.gate.allowOpen(true);
+      this.speechRms = Math.max(this.speechRms, hpRms);
+      this.speechRawRms = Math.max(this.speechRawRms, rms);
+    }
     this.speaking = this.gate.open;
     this.voicing = voicing;
     const prevRms = this.prevHpRms;
@@ -169,12 +221,19 @@ export class LiveCompanion {
   }
   // Line a new grain up with the one before, so whole pitch pulses are kept intact.
   align(guess, period, from) {
-    const { ring } = this, reach = Math.round(period * 0.14), half = Math.round(period * 0.5);
-    let best = guess, score = -Infinity;
-    for (let shift = -reach; shift <= reach; shift += 3) {
+    const { ring, now } = this;
+    const oldest = Math.max(0, now - RING + 1);
+    const reach = Math.round(period * 0.14), half = Math.round(period * 0.5);
+    const minShift = Math.max(-reach, oldest - guess);
+    const maxShift = Math.min(reach, now - guess);
+    let best = Math.max(oldest, Math.min(now, guess)), score = -Infinity;
+    for (let shift = minShift; shift <= maxShift; shift += 3) {
       const at = guess + shift;
+      const lo = Math.max(-half, oldest - from, oldest - at);
+      const hi = Math.min(half, now - from, now - at);
+      if (lo > hi) continue;
       let dot = 0, energy = 1e-9;
-      for (let i = -half; i <= half; i += 3) {
+      for (let i = lo; i <= hi; i += 3) {
         const a = ring[(from + i) & MASK], b = ring[(at + i) & MASK];
         dot += a * b;
         energy += b * b;
@@ -186,6 +245,7 @@ export class LiveCompanion {
   }
   scheduleBank(bank, pitchHz, levelScale, reduceReach) {
     const P = COMPANION_POLICY, voiced = this.voicing >= P.voiced && pitchHz > 0 && this.speaking;
+    const oldest = Math.max(0, this.now - RING + 1);
     const tract = this.voice?.tract ?? 1;
     const half = voiced ? Math.min(this.period, this.rate / 70) : P.noiseGrainS * this.rate;
     const lead = half / tract, spacing = voiced ? this.rate / pitchHz : lead;
@@ -196,6 +256,7 @@ export class LiveCompanion {
       const steps = Math.floor((at - bank.lastIn) / this.period);
       at = steps <= 0 ? bank.lastIn : steps > 6 ? at : this.align(Math.round(bank.lastIn + steps * this.period), this.period, Math.round(bank.lastIn));
     }
+    at = Math.max(oldest, Math.min(this.now, at));
     bank.lastIn = at;
     bank.lastVoiced = voiced;
     const grain = bank.grains.find(each => !each.live);
@@ -206,6 +267,7 @@ export class LiveCompanion {
     bank.nextMark = this.now + spacing;
   }
   sumBank(grains) {
+    const oldest = Math.max(0, this.now - RING + 1);
     let sum = 0;
     for (let index = 0; index < grains.length; index++) {
       const grain = grains[index];
@@ -213,7 +275,10 @@ export class LiveCompanion {
       const offset = (this.now - grain.out) * grain.tract;
       if (offset >= grain.half) { grain.live = false; continue; }
       const place = grain.in + offset, whole = floor(place), part = place - whole;
-      const value = this.ring[whole & MASK] * (1 - part) + this.ring[(whole + 1) & MASK] * part;
+      if (whole < oldest || whole > this.now) continue;
+      const value = part === 0 || whole === this.now
+        ? this.ring[whole & MASK]
+        : this.ring[whole & MASK] * (1 - part) + this.ring[(whole + 1) & MASK] * part;
       sum += value * grain.gain * (0.5 + 0.5 * cos(PI * offset / grain.half));
     }
     return sum;
