@@ -4,8 +4,34 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function binaryIdentity(file) {
+function isWindowsPe(binary) {
+  if (path.extname(binary).toLowerCase() !== '.exe') return false;
+  const size = fs.statSync(binary).size;
+  if (size < 64) return false;
+  const fd = fs.openSync(binary, 'r');
+  try {
+    const dos = Buffer.alloc(64);
+    if (fs.readSync(fd, dos, 0, 64, 0) < 64) return false;
+    if (dos[0] !== 0x4d || dos[1] !== 0x5a) return false; // MZ
+    const peOffset = dos.readUInt32LE(0x3c);
+    if (peOffset < 64 || peOffset + 4 > size) return false;
+    const sig = Buffer.alloc(4);
+    if (fs.readSync(fd, sig, 0, 4, peOffset) < 4) return false;
+    return sig[0] === 0x50 && sig[1] === 0x45 && sig[2] === 0x00 && sig[3] === 0x00; // PE\0\0
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+export function binaryIdentity(file, platform = process.platform) {
   const binary = fs.realpathSync(file);
+  if (platform === 'win32') {
+    fs.accessSync(binary, fs.constants.R_OK);
+    if (!isWindowsPe(binary)) {
+      throw new Error(`Expected a Windows PE browser executable (.exe) at ${binary}. A Fawn launcher or wrapper script clears the upload list; set FAWN_REAL_BINARY to chrome.exe.`);
+    }
+    return { binary, sha256: createHash('sha256').update(fs.readFileSync(binary)).digest('hex') };
+  }
   fs.accessSync(binary, fs.constants.X_OK);
   const header = Buffer.alloc(4);
   const fd = fs.openSync(binary, 'r');
@@ -17,17 +43,30 @@ export function binaryIdentity(file) {
   return { binary, sha256: createHash('sha256').update(fs.readFileSync(binary)).digest('hex') };
 }
 
-export function browserIdentities(arms, env) {
+export function browserIdentities(arms, env, platform = process.platform) {
   const identities = {};
   if (arms.some((name) => name !== 'stock-chrome')) {
     const file = env.FAWN_REAL_BINARY || env.FAWN_BINARY;
     if (!file) throw new Error('set FAWN_REAL_BINARY to the patched browser executable');
-    identities.fawn = binaryIdentity(file);
+    identities.fawn = binaryIdentity(file, platform);
   }
   if (!arms.includes('stock-chrome')) return identities;
   if (!env.CHROME_BINARY) throw new Error('set CHROME_BINARY to a dedicated unpatched Chrome for Testing or stock Chromium executable');
-  const stock = binaryIdentity(env.CHROME_BINARY);
+  const stock = binaryIdentity(env.CHROME_BINARY, platform);
   const file = stock.binary;
+  if (platform === 'win32') {
+    const name = path.basename(file).toLowerCase();
+    const sameAsFawn = identities.fawn?.binary.toLowerCase() === file.toLowerCase();
+    const wrapped = ['chrome-real.exe', 'chrome.fawn-doe-wrapped'].some((marker) => fs.existsSync(path.join(path.dirname(file), marker)));
+    if (!['chrome.exe', 'chromium.exe'].includes(name) || wrapped || sameAsFawn) {
+      throw new Error('CHROME_BINARY must be a dedicated unpatched Chrome for Testing or stock Chromium executable, separate from Fawn and everyday Chrome');
+    }
+    if (!/^[a-f0-9]{64}$/i.test(env.STOCK_CHROMIUM_SHA256 || '') || stock.sha256 !== env.STOCK_CHROMIUM_SHA256.toLowerCase()) {
+      throw new Error('STOCK_CHROMIUM_SHA256 must match the executable from the independently obtained unpatched Chromium distribution');
+    }
+    identities.stock = stock;
+    return identities;
+  }
   const app = path.resolve(path.dirname(file), '..', '..');
   const name = path.basename(file);
   if (file !== path.join(app, 'Contents', 'MacOS', name) ||

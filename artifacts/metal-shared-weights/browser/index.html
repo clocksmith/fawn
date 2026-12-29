@@ -8,6 +8,8 @@ import { openDevice, uploadWeights, openSession, wallMs } from './fixture-core.j
 const params = new URLSearchParams(location.search);
 const weightWords = (Number(params.get('mib') || 96) << 20) / 4;
 const seed = Number(params.get('seed') || 1) >>> 0;
+const flipWordParam = params.get('flipWord');
+const flipWord = flipWordParam !== null ? Number(flipWordParam) : undefined;
 const log = (text) => { document.getElementById('log').textContent += text + '\n'; };
 const guarded = async (work) => { try { return await work(); } catch (error) { return { ok: false, reason: String(error?.message || error) }; } };
 
@@ -28,11 +30,14 @@ if (params.get('mode') === 'shared-worker') {
       const marks = { start: wallMs() };
       const opened = await openDevice(); device = opened.device; marks.deviceOpen = wallMs();
       device.lost.then((info) => log(`device lost: ${info.reason}`));
-      const weights = await uploadWeights(device, weightWords, marks);
-      session = openSession(device, weights, weightWords, seed); marks.sessionOpen = wallMs();
-      return { ok: true, adapter: opened.adapter, weightBytes: weightWords * 4, origin: location.origin, uploaded: true, marks };
+      const options = flipWord !== undefined ? { flipWord } : {};
+      const weights = await uploadWeights(device, weightWords, marks, options);
+      session = openSession(device, weights, weightWords, seed, options); marks.sessionOpen = wallMs();
+      return { ok: true, adapter: opened.adapter, weightBytes: weightWords * 4, origin: location.origin, uploaded: true, flipWord: flipWord ?? null, marks };
     }),
     step: (count) => guarded(() => session.step(count)),
+    readWeightWord: (wordIndex) => guarded(() => session.readWeightWord(wordIndex)),
+    mutateWeight: (wordIndex, value) => guarded(() => session.mutateWeight(wordIndex, value)),
     destroyDevice: () => guarded(async () => { device.destroy(); return { ok: true }; }),
   };
 }

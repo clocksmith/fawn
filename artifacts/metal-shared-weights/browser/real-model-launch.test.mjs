@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { browserIdentities, launch, verifyStockProtocol } from './real-model-launch.mjs';
+import { binaryIdentity, browserIdentities, launch, verifyStockProtocol } from './real-model-launch.mjs';
 
 const runner = fileURLToPath(new URL('run-real-model.mjs', import.meta.url));
 function fixture(t) {
@@ -130,4 +130,78 @@ test('single-site CLI uses the selected origin and retains the matching raw repl
   assert.equal(arm.outputs.B1, 'You: Say hi in three words.\n\nAssistant: { "example": 8 }');
   assert.equal(arm.concurrent, undefined);
   assert.equal(arm.sharedUploads.joinedBytes, 0);
+});
+
+function makeMinimalPe() {
+  const buf = Buffer.alloc(128, 0);
+  buf[0] = 0x4d; buf[1] = 0x5a; // MZ
+  buf.writeUInt32LE(0x40, 0x3c); // e_lfanew = 64
+  buf[0x40] = 0x50; buf[0x41] = 0x45; buf[0x42] = 0x00; buf[0x43] = 0x00; // PE\0\0
+  return buf;
+}
+
+test('win32 rejects .bat/.cmd/shell wrappers and malformed .exe files before launch', (t) => {
+  const dir = fixture(t);
+  const bat = path.join(dir, 'chrome.bat');
+  const cmd = path.join(dir, 'chrome.cmd');
+  const sh = path.join(dir, 'chrome.sh');
+  const fakeExe = path.join(dir, 'chrome.exe');
+  fs.writeFileSync(bat, '@echo off\r\nset DOE_SHARED_UPLOAD_LIST=\r\n');
+  fs.writeFileSync(cmd, '@echo off\r\n');
+  fs.writeFileSync(sh, '#!/bin/sh\n');
+  fs.writeFileSync(fakeExe, 'MZ' + 'not-a-pe'.repeat(16));
+  for (const wrapper of [bat, cmd, sh, fakeExe]) {
+    assert.throws(() => browserIdentities(['doe-upload-sharing'], {FAWN_BINARY: wrapper}, 'win32'), /FAWN_REAL_BINARY/);
+  }
+});
+
+test('win32 verifies PE executable identity, STOCK_CHROMIUM_SHA256, and separate-binary policy', (t) => {
+  const dir = fixture(t);
+  const fawnDir = path.join(dir, 'fawn');
+  const stockDir = path.join(dir, 'stock');
+  fs.mkdirSync(fawnDir);
+  fs.mkdirSync(stockDir);
+  const fawnExe = path.join(fawnDir, 'chrome.exe');
+  const stockExe = path.join(stockDir, 'chrome.exe');
+  const wrongNameExe = path.join(stockDir, 'custom.exe');
+  const pe = makeMinimalPe();
+  const stockPe = Buffer.concat([pe, Buffer.from('stock-build')]);
+  fs.writeFileSync(fawnExe, pe);
+  fs.writeFileSync(stockExe, stockPe);
+  fs.writeFileSync(wrongNameExe, stockPe);
+  const stockSha = crypto.createHash('sha256').update(stockPe).digest('hex');
+  const fawnSha = crypto.createHash('sha256').update(pe).digest('hex');
+
+  const ids = browserIdentities(['doe-upload-sharing', 'stock-chrome'], {
+    FAWN_REAL_BINARY: fawnExe, CHROME_BINARY: stockExe, STOCK_CHROMIUM_SHA256: stockSha,
+  }, 'win32');
+  assert.equal(ids.fawn.sha256, fawnSha);
+  assert.equal(ids.stock.sha256, stockSha);
+
+  assert.throws(() => browserIdentities(['stock-chrome'], {
+    CHROME_BINARY: stockExe, STOCK_CHROMIUM_SHA256: 'deadbeef',
+  }, 'win32'), /STOCK_CHROMIUM_SHA256/);
+  assert.throws(() => browserIdentities(['doe-upload-sharing', 'stock-chrome'], {
+    FAWN_REAL_BINARY: stockExe, CHROME_BINARY: stockExe, STOCK_CHROMIUM_SHA256: stockSha,
+  }, 'win32'), /separate/);
+  assert.throws(() => browserIdentities(['stock-chrome'], {
+    CHROME_BINARY: wrongNameExe, STOCK_CHROMIUM_SHA256: stockSha,
+  }, 'win32'), /separate/);
+
+  const marker = path.join(stockDir, 'chrome.fawn-doe-wrapped');
+  fs.writeFileSync(marker, '1');
+  assert.throws(() => browserIdentities(['stock-chrome'], {
+    CHROME_BINARY: stockExe, STOCK_CHROMIUM_SHA256: stockSha,
+  }, 'win32'), /separate/);
+});
+
+test('win32 accepts a real Windows PE executable natively on Windows', {skip: process.platform !== 'win32'}, (t) => {
+  const dir = fixture(t);
+  const stockExe = path.join(dir, 'chrome.exe');
+  fs.copyFileSync(process.execPath, stockExe);
+  const expectedSha = crypto.createHash('sha256').update(fs.readFileSync(stockExe)).digest('hex');
+  const id = binaryIdentity(stockExe);
+  assert.equal(id.sha256, expectedSha);
+  const ids = browserIdentities(['stock-chrome'], {CHROME_BINARY: stockExe, STOCK_CHROMIUM_SHA256: expectedSha});
+  assert.equal(ids.stock.sha256, expectedSha);
 });
