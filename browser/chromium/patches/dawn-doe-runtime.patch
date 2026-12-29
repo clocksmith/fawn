@@ -1053,7 +1053,7 @@ index 03842c139..4dcba683d 100644
      // Shader reflection after the application of overrides is required by the frontend for the
      // workgroup size.
 diff --git a/src/dawn/native/webgpu/DeviceWGPU.cpp b/src/dawn/native/webgpu/DeviceWGPU.cpp
-index 8af48f595..61fddce32 100644
+index 8af48f595..a0bb78bad 100644
 --- a/src/dawn/native/webgpu/DeviceWGPU.cpp
 +++ b/src/dawn/native/webgpu/DeviceWGPU.cpp
 @@ -33,6 +33,8 @@
@@ -1411,7 +1411,15 @@ index 8af48f595..61fddce32 100644
  }
  
  ResultOrError<Ref<BindGroupBase>> Device::CreateBindGroupImpl(
-@@ -309,8 +539,9 @@ ResultOrUnknownError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMe
+@@ -303,14 +533,15 @@ ResultOrUnknownError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMe
+             "SharedTextureMemory in WebGPU backend has "
+             "not been implemented for all platforms.");
+     } else if (unpacked.Get<SharedTextureMemoryDXGISharedHandleDescriptor>()) {
+-        return DAWN_UNIMPLEMENTED_ERROR(
+-            "SharedTextureMemory in WebGPU backend has not been implemented for all platforms.");
++        auto feature = Feature::SharedTextureMemoryDXGISharedHandle;
++        DAWN_INVALID_IF(!HasFeature(feature), "%s is not enabled.", ToCppAPI(feature));
+     } else if (unpacked.Get<SharedTextureMemoryEGLImageDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedTextureMemory in WebGPU backend has not been implemented for all platforms.");
      } else if (unpacked.Get<SharedTextureMemoryOpaqueFDDescriptor>()) {
@@ -1423,7 +1431,15 @@ index 8af48f595..61fddce32 100644
      } else if (unpacked.Get<SharedTextureMemoryVkDedicatedAllocationDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedTextureMemory in WebGPU backend has not been implemented for all platforms.");
-@@ -348,11 +579,11 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
+@@ -342,17 +573,17 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
+         auto feature = Feature::SharedFenceMTLSharedEvent;
+         DAWN_INVALID_IF(!HasFeature(feature), "%s is not enabled.", ToCppAPI(feature));
+     } else if (unpacked.Get<SharedFenceDXGISharedHandleDescriptor>()) {
+-        return DAWN_UNIMPLEMENTED_ERROR(
+-            "SharedFence in WebGPU backend has not been implemented for all platforms.");
++        auto feature = Feature::SharedFenceDXGISharedHandle;
++        DAWN_INVALID_IF(!HasFeature(feature), "%s is not enabled.", ToCppAPI(feature));
+     } else if (unpacked.Get<SharedFenceEGLSyncDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedFence in WebGPU backend has not been implemented for all platforms.");
      } else if (unpacked.Get<SharedFenceSyncFDDescriptor>()) {
@@ -2130,11 +2146,16 @@ index eca5a2f31..b0bbe972b 100644
  
      MaybeError AddReferenced(CaptureContext& captureContext) override;
 diff --git a/src/dawn/native/webgpu/SharedFenceWGPU.cpp b/src/dawn/native/webgpu/SharedFenceWGPU.cpp
-index 7b2817703..2615ab14c 100644
+index 7b2817703..0010839f2 100644
 --- a/src/dawn/native/webgpu/SharedFenceWGPU.cpp
 +++ b/src/dawn/native/webgpu/SharedFenceWGPU.cpp
-@@ -44,10 +44,20 @@ ResultOrUnknownError<Ref<SharedFence>> SharedFence::Create(
-     // For now we only handle Metal.
+@@ -41,13 +41,28 @@ ResultOrUnknownError<Ref<SharedFence>> SharedFence::Create(
+     innerDesc.label = ToOutputStringView(descriptor->label);
+ 
+     // TODO(crbug.com/483147423): Handle all possible chained structures in SharedFenceDescriptor.
+-    // For now we only handle Metal.
++    WGPUSharedFenceDXGISharedHandleDescriptor dxgiDesc =
++        WGPU_SHARED_FENCE_DXGI_SHARED_HANDLE_DESCRIPTOR_INIT;
      WGPUSharedFenceMTLSharedEventDescriptor mtlEventDesc =
          WGPU_SHARED_FENCE_MTL_SHARED_EVENT_DESCRIPTOR_INIT;
 +    // The inner runtime duplicates a borrowed sync file; -1 is already signaled.
@@ -2145,6 +2166,10 @@ index 7b2817703..2615ab14c 100644
          DAWN_INVALID_IF(mtlEventChain->sharedEvent == nullptr, "MTLSharedEvent is missing.");
          mtlEventDesc.sharedEvent = mtlEventChain->sharedEvent;
          innerDesc.nextInChain = &mtlEventDesc.chain;
++    } else if (auto* dxgi = descriptor.Get<SharedFenceDXGISharedHandleDescriptor>()) {
++        DAWN_INVALID_IF(!dxgi->handle, "Missing DXGI fence handle.");
++        dxgiDesc.handle = dxgi->handle;
++        innerDesc.nextInChain = &dxgiDesc.chain;
 +    } else if (auto* syncFDChain = descriptor.Get<SharedFenceSyncFDDescriptor>()) {
 +        syncFDDesc.handle = syncFDChain->handle;
 +        innerDesc.nextInChain = &syncFDDesc.chain;
@@ -2154,7 +2179,7 @@ index 7b2817703..2615ab14c 100644
      } else {
          DAWN_UNREACHABLE();
      }
-@@ -56,8 +66,10 @@ ResultOrUnknownError<Ref<SharedFence>> SharedFence::Create(
+@@ -56,8 +71,10 @@ ResultOrUnknownError<Ref<SharedFence>> SharedFence::Create(
  
      WGPUSharedFence innerHandle =
          wgpu.deviceImportSharedFence(device->GetInnerHandle(), &innerDesc);
@@ -2167,27 +2192,38 @@ index 7b2817703..2615ab14c 100644
  
      Ref<SharedFence> fence = AcquireRef(new SharedFence(device, descriptor->label, innerHandle));
      if (auto* mtlEventChain = descriptor.Get<SharedFenceMTLSharedEventDescriptor>()) {
-@@ -83,11 +95,15 @@ MaybeValError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& in
+@@ -82,12 +99,20 @@ MaybeValError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& in
+     WGPUSharedFenceExportInfo innerInfo = WGPU_SHARED_FENCE_EXPORT_INFO_INIT;
  
      // TODO(crbug.com/483147423): Handle all possible chained structures in SharedFenceExportInfo.
-     // For now we only handle Metal.
+-    // For now we only handle Metal.
 -    DAWN_TRY(info.ValidateSubset<SharedFenceMTLSharedEventExportInfo>());
 +    DAWN_TRY((info.ValidateSubset<SharedFenceMTLSharedEventExportInfo,
++                                  SharedFenceDXGISharedHandleExportInfo,
 +                                  SharedFenceSyncFDExportInfo>()));
++    WGPUSharedFenceDXGISharedHandleExportInfo dxgiInfo =
++        WGPU_SHARED_FENCE_DXGI_SHARED_HANDLE_EXPORT_INFO_INIT;
      WGPUSharedFenceMTLSharedEventExportInfo mtlExportInfo =
          WGPU_SHARED_FENCE_MTL_SHARED_EVENT_EXPORT_INFO_INIT;
 +    WGPUSharedFenceSyncFDExportInfo syncFDExportInfo = WGPU_SHARED_FENCE_SYNC_FD_EXPORT_INFO_INIT;
      if (info.Get<SharedFenceMTLSharedEventExportInfo>()) {
          innerInfo.nextInChain = &mtlExportInfo.chain;
++    } else if (info.Get<SharedFenceDXGISharedHandleExportInfo>()) {
++        innerInfo.nextInChain = &dxgiInfo.chain;
 +    } else if (info.Get<SharedFenceSyncFDExportInfo>()) {
 +        innerInfo.nextInChain = &syncFDExportInfo.chain;
      }
  
      const DawnProcTable& wgpu = ToBackend(GetDevice())->wgpu.get();
-@@ -98,6 +114,12 @@ MaybeValError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& in
+@@ -98,6 +123,17 @@ MaybeValError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& in
      if (auto* mtlExportInfoChain = info.Get<SharedFenceMTLSharedEventExportInfo>()) {
          mtlExportInfoChain->sharedEvent = mtlExportInfo.sharedEvent;
      }
++    if (auto* dxgi = info.Get<SharedFenceDXGISharedHandleExportInfo>()) {
++        DAWN_INVALID_IF(innerInfo.type != WGPUSharedFenceType_DXGISharedHandle || !dxgiInfo.handle,
++                        "The inner runtime did not export a DXGI fence.");
++        dxgi->handle = dxgiInfo.handle;  // Borrowed for the lifetime of the inner fence.
++    }
 +    if (auto* syncFDExportInfoChain = info.Get<SharedFenceSyncFDExportInfo>()) {
 +        // Borrowed: the inner fence keeps the sync file until it is released.
 +        DAWN_INVALID_IF(innerInfo.type != WGPUSharedFenceType_SyncFD,
@@ -2198,7 +2234,7 @@ index 7b2817703..2615ab14c 100644
      return {};
  }
 diff --git a/src/dawn/native/webgpu/SharedTextureMemoryWGPU.cpp b/src/dawn/native/webgpu/SharedTextureMemoryWGPU.cpp
-index 56c645a39..23a751482 100644
+index 56c645a39..06311ed0e 100644
 --- a/src/dawn/native/webgpu/SharedTextureMemoryWGPU.cpp
 +++ b/src/dawn/native/webgpu/SharedTextureMemoryWGPU.cpp
 @@ -30,6 +30,7 @@
@@ -2209,8 +2245,14 @@ index 56c645a39..23a751482 100644
  #include "src/dawn/common/StringViewUtils.h"
  #include "src/dawn/native/ChainUtils.h"
  #include "src/dawn/native/Instance.h"
-@@ -54,10 +55,22 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
-     // SharedTextureMemoryDescriptor. For now we only handle Metal.
+@@ -51,13 +52,32 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
+     innerDesc.label = ToOutputStringView(descriptor->label);
+ 
+     // TODO(crbug.com/483147423): Handle all possible chained structures in
+-    // SharedTextureMemoryDescriptor. For now we only handle Metal.
++    // SharedTextureMemoryDescriptor.
++    WGPUSharedTextureMemoryDXGISharedHandleDescriptor dxgiDesc =
++        WGPU_SHARED_TEXTURE_MEMORY_DXGI_SHARED_HANDLE_DESCRIPTOR_INIT;
      WGPUSharedTextureMemoryIOSurfaceDescriptor ioSurfaceDesc =
          WGPU_SHARED_TEXTURE_MEMORY_IO_SURFACE_DESCRIPTOR_INIT;
 +    WGPUSharedTextureMemoryOpaqueFDDescriptor opaqueFDDesc =
@@ -2219,6 +2261,11 @@ index 56c645a39..23a751482 100644
          ioSurfaceDesc.ioSurface = ioSurfaceChain->ioSurface;
          ioSurfaceDesc.allowStorageBinding = ioSurfaceChain->allowStorageBinding;
          innerDesc.nextInChain = &ioSurfaceDesc.chain;
++    } else if (auto* dxgi = descriptor.Get<SharedTextureMemoryDXGISharedHandleDescriptor>()) {
++        DAWN_INVALID_IF(!dxgi->handle, "Missing DXGI texture handle.");
++        dxgiDesc.handle = dxgi->handle;
++        dxgiDesc.useKeyedMutex = dxgi->useKeyedMutex;
++        innerDesc.nextInChain = &dxgiDesc.chain;
 +    } else if (auto* opaqueFDChain = descriptor.Get<SharedTextureMemoryOpaqueFDDescriptor>()) {
 +        // Borrowed for the call: the inner runtime validates the producer's
 +        // VkImageCreateInfo and imports a duplicate of the memory descriptor.
@@ -2232,7 +2279,7 @@ index 56c645a39..23a751482 100644
      } else {
          DAWN_UNREACHABLE();
      }
-@@ -66,9 +79,10 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
+@@ -66,9 +86,10 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
  
      WGPUSharedTextureMemory innerHandle =
          wgpu.deviceImportSharedTextureMemory(device->GetInnerHandle(), &innerDesc);
@@ -2246,22 +2293,27 @@ index 56c645a39..23a751482 100644
  
      WGPUSharedTextureMemoryProperties innerProperties = WGPU_SHARED_TEXTURE_MEMORY_PROPERTIES_INIT;
      WGPUStatus status = wgpu.sharedTextureMemoryGetProperties(innerHandle, &innerProperties);
-@@ -84,6 +98,7 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
+@@ -84,6 +105,8 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
          stm->mIOSurfaceDesc.ioSurface = ioSurfaceChain->ioSurface;
          stm->mIOSurfaceDesc.allowStorageBinding = ioSurfaceChain->allowStorageBinding;
      }
++    stm->mDXGI = descriptor.Get<SharedTextureMemoryDXGISharedHandleDescriptor>() != nullptr;
 +    stm->mOpaqueFD = descriptor.Get<SharedTextureMemoryOpaqueFDDescriptor>() != nullptr;
  
      stm->Initialize();
      return stm;
-@@ -107,71 +122,138 @@ ResultOrUnknownError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
+@@ -107,71 +130,160 @@ ResultOrUnknownError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
      TextureBase* texture,
      ExecutionSerial lastUsageSerial,
      UnpackedPtr<EndAccessState>& state) {
 +    if (mOpaqueFD) {
 +        return EndAccessOpaqueFD(texture, state);
 +    }
-+    DAWN_TRY(state.ValidateSubset<SharedTextureMemoryMetalEndAccessState>());
++    if (mDXGI) {
++        DAWN_TRY(state.ValidateSubset<>());
++    } else {
++        DAWN_TRY(state.ValidateSubset<SharedTextureMemoryMetalEndAccessState>());
++    }
 +
 +    // The inner runtime's release point covers only work it has received.
 +    DAWN_TRY(ToBackend(GetDevice()->GetQueue())->SubmitPendingCommands());
@@ -2391,23 +2443,41 @@ index 56c645a39..23a751482 100644
      TextureBase* textureBase,
      const UnpackedPtr<BeginAccessDescriptor>& descriptor) {
      Texture* texture = ToBackend(textureBase);
-+    if (mOpaqueFD) {
-+        // Begin the inner access now with the producer's fences and layouts, and
++    if (mOpaqueFD || mDXGI) {
++        // Begin the inner access now with the producer's fences and state, and
 +        // mark the texture used so EndAccess always releases it: an access that
 +        // records no work still ends with one inner release fence, which follows
 +        // the producer fences it waited. Those fences, which the frontend also
 +        // returns for an unused texture, are implied by it.
-+        DAWN_TRY(descriptor.ValidateSubset<SharedTextureMemoryVkImageLayoutBeginState>());
-+        auto* layout = descriptor.Get<SharedTextureMemoryVkImageLayoutBeginState>();
-+        DAWN_INVALID_IF(layout == nullptr,
-+                        "OPAQUE_FD access requires SharedTextureMemoryVkImageLayoutBeginState.");
-+        WGPUSharedTextureMemoryVkImageLayoutBeginState innerLayout =
-+            WGPU_SHARED_TEXTURE_MEMORY_VK_IMAGE_LAYOUT_BEGIN_STATE_INIT;
-+        innerLayout.oldLayout = layout->oldLayout;
-+        innerLayout.newLayout = layout->newLayout;
 +        WGPUSharedTextureMemoryBeginAccessDescriptor innerDesc =
 +            WGPU_SHARED_TEXTURE_MEMORY_BEGIN_ACCESS_DESCRIPTOR_INIT;
-+        innerDesc.nextInChain = &innerLayout.chain;
++        WGPUSharedTextureMemoryVkImageLayoutBeginState innerLayout =
++            WGPU_SHARED_TEXTURE_MEMORY_VK_IMAGE_LAYOUT_BEGIN_STATE_INIT;
++        WGPUSharedTextureMemoryD3DSwapchainBeginState swapchain =
++            WGPU_SHARED_TEXTURE_MEMORY_D3D_SWAPCHAIN_BEGIN_STATE_INIT;
++        WGPUSharedTextureMemoryD3D11BeginState d3d11 =
++            WGPU_SHARED_TEXTURE_MEMORY_D3D11_BEGIN_STATE_INIT;
++        if (mDXGI) {
++            DAWN_TRY((descriptor.ValidateSubset<SharedTextureMemoryD3DSwapchainBeginState,
++                                                SharedTextureMemoryD3D11BeginState>()));
++            if (auto* state = descriptor.Get<SharedTextureMemoryD3D11BeginState>()) {
++                d3d11.requiresEndAccessFence = state->requiresEndAccessFence;
++                innerDesc.nextInChain = &d3d11.chain;
++            }
++            if (auto* state = descriptor.Get<SharedTextureMemoryD3DSwapchainBeginState>()) {
++                swapchain.isSwapchain = state->isSwapchain;
++                swapchain.chain.next = innerDesc.nextInChain;
++                innerDesc.nextInChain = &swapchain.chain;
++            }
++        } else {
++            DAWN_TRY(descriptor.ValidateSubset<SharedTextureMemoryVkImageLayoutBeginState>());
++            auto* layout = descriptor.Get<SharedTextureMemoryVkImageLayoutBeginState>();
++            DAWN_INVALID_IF(layout == nullptr,
++                            "OPAQUE_FD access requires SharedTextureMemoryVkImageLayoutBeginState.");
++            innerLayout.oldLayout = layout->oldLayout;
++            innerLayout.newLayout = layout->newLayout;
++            innerDesc.nextInChain = &innerLayout.chain;
++        }
 +        innerDesc.concurrentRead = descriptor->concurrentRead;
 +        innerDesc.initialized = descriptor->initialized;
 +        // Inner handles in inline storage (an access carries a few fences);
@@ -2426,7 +2496,7 @@ index 56c645a39..23a751482 100644
 +        // native failure detail before rejecting.
 +        DAWN_INVALID_IF(wgpu.sharedTextureMemoryBeginAccess(mInnerHandle, texture->GetInnerHandle(),
 +                                                            &innerDesc) != WGPUStatus_Success,
-+                        "The inner runtime rejected the OPAQUE_FD access.");
++                        "The inner runtime rejected shared texture access.");
 +        texture->MarkSharedTextureMemoryAccessUsed();
 +        return {};
 +    }
@@ -2434,16 +2504,19 @@ index 56c645a39..23a751482 100644
      return {};
  }
 diff --git a/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h b/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h
-index 5de1754db..b2cc72f71 100644
+index 5de1754db..1465698cf 100644
 --- a/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h
 +++ b/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h
-@@ -66,6 +66,12 @@ class SharedTextureMemory final : public SharedTextureMemoryBase,
+@@ -64,8 +64,14 @@ class SharedTextureMemory final : public SharedTextureMemoryBase,
+     void SetLabelImpl() override;
+ 
      // TODO(crbug.com/483147423): Handle all possible chained structures in EndAccessState.
-     // For now we only handle Metal.
+-    // For now we only handle Metal.
      wgpu::SharedTextureMemoryIOSurfaceDescriptor mIOSurfaceDesc = {};
 +    // Vulkan OPAQUE_FD memory: accesses carry VkImageLayout states and the
 +    // inner runtime exports one new SYNC_FD fence per EndAccess.
 +    bool mOpaqueFD = false;
++    bool mDXGI = false;
 +
 +    ResultOrUnknownError<FenceAndSignalValue> EndAccessOpaqueFD(TextureBase* texture,
 +                                                                UnpackedPtr<EndAccessState>& state);

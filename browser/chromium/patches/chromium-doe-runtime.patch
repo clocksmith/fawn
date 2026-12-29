@@ -837,6 +837,61 @@ index 1b77642ce9..4a95501958 100644
  
    std::string_view dawn_search_path_view = dawn_search_path;
    if (!dawn_search_path.empty()) {
+diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
+index c8975e2e17..f9cb44efbd 100644
+--- a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
++++ b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
+@@ -10,6 +10,7 @@
+ 
+ #include <variant>
+ 
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ 
+ // clang-format off
+@@ -39,6 +40,7 @@
+ #include "gpu/command_buffer/service/shared_image/skia_gl_image_representation.h"
+ #include "gpu/command_buffer/service/shared_image/skia_graphite_dawn_image_representation.h"
+ #include "gpu/config/gpu_finch_features.h"
++#include "gpu/config/gpu_util.h"
+ #include "third_party/abseil-cpp/absl/functional/overload.h"
+ #include "third_party/skia/include/gpu/ganesh/GrBackendSemaphore.h"
+ #include "ui/gfx/color_space_win.h"
+@@ -986,8 +988,19 @@ std::unique_ptr<DawnImageRepresentation> D3DImageBacking::ProduceDawn(
+   }
+ #endif
+ 
+-  if (backend_type != wgpu::BackendType::D3D11 &&
+-      backend_type != wgpu::BackendType::D3D12) {
++  // Doe exposes an outer WebGPU device. Only the shared-handle path can
++  // cross that boundary, never a native Dawn D3D object or D3D11On12.
++  const bool external = backend_type == wgpu::BackendType::WebGPU;
++  if (external) {
++    const auto selection =
++        GetDoeWebGPURuntimeSelection(*base::CommandLine::ForCurrentProcess());
++    if (selection.library.empty() ||
++        !device.HasFeature(wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) ||
++        !device.HasFeature(wgpu::FeatureName::SharedFenceDXGISharedHandle)) {
++      return nullptr;
++    }
++  } else if (backend_type != wgpu::BackendType::D3D11 &&
++             backend_type != wgpu::BackendType::D3D12) {
+     LOG(ERROR) << "Unsupported Dawn backend: "
+                << static_cast<WGPUBackendType>(backend_type);
+     return nullptr;
+@@ -995,6 +1008,12 @@ std::unique_ptr<DawnImageRepresentation> D3DImageBacking::ProduceDawn(
+ 
+   {
+     AutoLock auto_lock(this);
++    if (external &&
++        (!dxgi_shared_handle_state_ ||
++         !base::win::HandleTraits::IsHandleValid(
++             dxgi_shared_handle_state_->GetSharedHandle()))) {
++      return nullptr;
++    }
+     auto* dawn_context_provider = context_state->dawn_context_provider();
+     const bool is_graphite_device =
+         dawn_context_provider &&
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc b/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
 index 09e1dc437c..a627dfbb6a 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
@@ -1252,7 +1307,7 @@ index ad8f919806..0dd5d8329c 100644
      {
        AutoLock auto_lock(this);
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 6030a9f57c..44aadff61e 100644
+index 6030a9f57c..7f27887c4e 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -13,6 +13,7 @@
@@ -1375,7 +1430,7 @@ index 6030a9f57c..44aadff61e 100644
                             /*x*/ 0, /*y*/ 0);
  
        // It's ok to pass in empty GrFlushInfo here since SignalSemaphores()
-@@ -1545,6 +1581,32 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
+@@ -1545,6 +1581,23 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
      }
    }
  
@@ -1394,21 +1449,12 @@ index 6030a9f57c..44aadff61e 100644
 +    required_features.push_back(
 +        wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD);
 +  }
-+#elif BUILDFLAG(IS_WIN)
-+  if (use_doe_runtime_ &&
-+      adapter_obj.HasFeature(
-+          wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) &&
-+      adapter_obj.HasFeature(wgpu::FeatureName::SharedFenceDXGISharedHandle)) {
-+    required_features.push_back(
-+        wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle);
-+    required_features.push_back(wgpu::FeatureName::SharedFenceDXGISharedHandle);
-+  }
 +#endif
 +
    // Require platform-specific SharedBufferMemory feature to support
    // importing transfer buffer into Dawn as shared buffer memory in dawn
    // wire.
-@@ -1666,10 +1728,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1666,10 +1719,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      bool force_fallback,
      wgpu::FeatureLevel feature_level,
      bool webgpu_on_vk_gl_interop) const {
@@ -1425,7 +1471,7 @@ index 6030a9f57c..44aadff61e 100644
    if (force_fallback && !allow_fallback_adapter) {
      return nullptr;
    }
-@@ -1732,6 +1799,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1732,6 +1790,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
    dawn_adapter_toggles.disabledToggleCount =
        require_adapter_disabled_toggles.size();
    ChainStruct(adapter_options, &dawn_adapter_toggles);
@@ -1436,7 +1482,7 @@ index 6030a9f57c..44aadff61e 100644
  
  #if BUILDFLAG(IS_WIN)
    // On Windows, query the LUID of ANGLE's adapter.
-@@ -1772,7 +1843,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1772,7 +1834,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      adapter_options_get_gl_proc.display = EGL_NO_DISPLAY;
    }
  
@@ -1444,7 +1490,7 @@ index 6030a9f57c..44aadff61e 100644
  #endif
  
    // Build a list of backend types we will search for, in order of preference.
-@@ -1793,9 +1863,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1793,9 +1854,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
  #elif BUILDFLAG(IS_APPLE)
        backend_types = {wgpu::BackendType::Metal};
  #elif BUILDFLAG(IS_LINUX)
@@ -1461,7 +1507,7 @@ index 6030a9f57c..44aadff61e 100644
          backend_types = {wgpu::BackendType::Vulkan};
        } else {
          // Deliberately disable compat on linux.
-@@ -1808,6 +1882,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1808,6 +1873,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      }
    }
  
@@ -1478,7 +1524,7 @@ index 6030a9f57c..44aadff61e 100644
    // `CanUseAdapter` is a helper to determine if an adapter is not blocklisted,
    // supports all required features, and matches the requested adapter options
    // (some of which may be set by command-line flags).
-@@ -1817,7 +1901,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1817,7 +1892,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      wgpu::AdapterInfo adapter_info = {};
      adapter.GetInfo(&adapter_info);
  
@@ -1497,7 +1543,7 @@ index 6030a9f57c..44aadff61e 100644
        return false;
      }
  
-@@ -1859,7 +1953,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1859,7 +1944,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      // SharedTextureMemory.
      supports_external_textures = native_adapter.SupportsExternalImages();
  #endif
@@ -1506,7 +1552,7 @@ index 6030a9f57c..44aadff61e 100644
        return false;
      }
  
-@@ -1881,6 +1975,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1881,6 +1966,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
    // Enumerate adapters in order of the preferred backend type.
    for (wgpu::BackendType backend_type : backend_types) {
      adapter_options.backendType = backend_type;
@@ -1524,7 +1570,7 @@ index 6030a9f57c..44aadff61e 100644
      for (dawn::native::Adapter& native_adapter :
           dawn_instance_->EnumerateAdapters(&adapter_options)) {
        native_adapter.SetUseTieredLimits(tiered_adapter_limits_);
-@@ -2114,11 +2219,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
+@@ -2114,11 +2210,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
      wgpu::TextureUsage usage,
      wgpu::TextureUsage internal_usage,
      std::vector<wgpu::TextureFormat> view_formats) {
@@ -1567,7 +1613,7 @@ index 6030a9f57c..44aadff61e 100644
 +  }
 +#elif BUILDFLAG(IS_WIN)
 +  const bool interop =
-+      backendType == wgpu::BackendType::D3D12 &&
++      backendType == wgpu::BackendType::WebGPU && !doe_runtime_.library.empty() &&
 +      device.HasFeature(wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) &&
 +      device.HasFeature(wgpu::FeatureName::SharedFenceDXGISharedHandle);
 +#else
@@ -1602,7 +1648,7 @@ index 6030a9f57c..44aadff61e 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2164,6 +2333,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+@@ -2164,6 +2324,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
        shared_image_representation_factory_->ProduceSkia(
            mailbox, shared_context_state_.get());
  
@@ -1617,7 +1663,7 @@ index 6030a9f57c..44aadff61e 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2249,6 +2426,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
+@@ -2249,6 +2417,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
    if (it->second.adapterType == wgpu::AdapterType::CPU) {
      representation_and_access = AssociateMailboxUsingSkiaFallback(
          mailbox, flags, device, usage, internal_usage, std::move(view_formats));
@@ -1628,7 +1674,7 @@ index 6030a9f57c..44aadff61e 100644
    } else {
      representation_and_access =
          AssociateMailboxDawn(mailbox, flags, device, it->second.backendType,
-@@ -2348,6 +2529,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
+@@ -2348,6 +2520,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
                                                const wgpu::Device& device,
                                                wgpu::BackendType backendType,
                                                wgpu::BufferUsage usage) {
