@@ -3,6 +3,7 @@ import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { SubmissionQueue } from './submission-queue.js';
 
 const UPLOAD_BYTES = 1 << 20;
+const UPLOAD_REUSE_WINDOW = 2; // keep the last two completed submissions, e.g. an upload and its readback
 const UPLOAD_ALIGNMENT = 16; // the largest texel block. A caller can ask for more.
 const REASON_BYTES = 512;
 const SPIN_MS = 0.2; // the C runtime's limit. Longer waits are worth a sleep.
@@ -37,6 +38,14 @@ class NativeQueue extends SubmissionQueue {
       this.native.release(this.retired[count++].handle);
     }
     if (count) this.retired.splice(0, count);
+
+    // Keep one spare alongside the current chunk when a burst subsides.
+    const oldest = this.completed - UPLOAD_REUSE_WINDOW;
+    let excess = 0;
+    while (excess + 1 < this.uploads.length && this.uploads[excess].serial <= oldest) {
+      this.native.release(this.uploads[excess++].handle);
+    }
+    if (excess) this.uploads.splice(0, excess);
   }
 
   // === Upload memory ===

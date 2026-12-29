@@ -20,6 +20,41 @@ class FakeQueue extends NativeQueue {
   record() { this.stream.record(1); return this.serial; }
 }
 
+test('an upload burst can repeat after readback, then gives up unused chunks as the queue advances', async () => {
+  const queue = new FakeQueue(), { host } = queue, released = [];
+  let allocated = 0, completed = 0;
+  queue.uploadBuffer = () => ++allocated;
+  queue.native.release = handle => released.push(handle);
+  host.done = () => completed;
+  const chunk = 1 << 20;
+  const submit = count => {
+    for (let i = 0; i < count; i++) queue.reserve(chunk);
+    queue.record();
+    queue.flush();
+  };
+  const finish = serial => { completed = serial; host.wake(); };
+
+  submit(4);
+  finish(1);
+  submit(0); // readback
+  finish(2);
+  submit(4);
+  assert.equal(allocated, 4);
+  submit(2); // the previous burst is still in flight
+  assert.equal(allocated, 6);
+  finish(3);
+  finish(4);
+  assert.deepEqual(released, []);
+  submit(0);
+  finish(5);
+  assert.deepEqual(released.sort(), [1, 2, 3, 4]);
+  submit(2);
+  assert.equal(allocated, 6);
+  finish(6);
+  await queue.close();
+  assert.equal(released.length, 4);
+});
+
 test('an urgent wait watches short work and does not sleep, but still settles later', async () => {
   const queue = new FakeQueue(), { host } = queue, { now } = performance, order = [];
   host.done = () => (host.polls >= 5 ? 1 : 0);
