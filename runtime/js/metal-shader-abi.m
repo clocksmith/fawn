@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: MIT */
+// On systems before macOS 15 the SDK's replacement mathMode is unavailable.
+// The original setter takes a BOOL on every supported Metal runtime.
+@protocol DoeLegacyMetalMath
+- (void)setFastMathEnabled:(BOOL)enabled;
+@end
+
 // Shader libraries and compute pipelines.
 
 // Without flags the library uses Metal's own defaults, as the C runtime does.
@@ -10,12 +17,7 @@ uint32_t doe_js_mtl_library(DoeMetal *metal, uint32_t handle, const uint8_t *sou
         MTLCompileOptions *compile = options ? [[[MTLCompileOptions alloc] init] autorelease] : nil;
         if (options & LIBRARY_STRICT_MATH) {
             if (@available(macOS 15.0, *)) compile.mathMode = MTLMathModeSafe;
-            else {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-                compile.fastMathEnabled = NO;
-#pragma clang diagnostic pop
-            }
+            else [(id<DoeLegacyMetalMath>)compile setFastMathEnabled:NO];
         }
         if (options & LIBRARY_INVARIANT) compile.preserveInvariance = YES;
         NSError *error = nil;

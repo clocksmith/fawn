@@ -1,5 +1,8 @@
 # Fawn browser resource style
 
+Authored browser C and C++ bridges and controls follow the [native adapter rules](../../../runtime/c/STYLE.md#native-adapter-subset).
+Run `make -C runtime/c check-style` from the repository root after changes.
+
 Follow the [Doe JavaScript style guide](../../../packages/doe-gpu/STYLE.md) for
 authored JavaScript. Use local ES modules for the Cycle, which the native
 packager links for offline launch. Dreamvision's classic-script entry loads the

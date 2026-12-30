@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // One Objective-C call per function. JavaScript decides what to create, when to encode it and when to release it.
 #include "metal-internal-abi.h"
 

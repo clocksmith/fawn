@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Loader, adapters, device, memory and queue of the transport in vulkan-abi.h. */
 #include "vulkan-internal-abi.h"
 #include "vulkan-features-abi.h"

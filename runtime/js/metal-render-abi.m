@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Render pipelines, depth-stencil states and timestamp counter buffers.
 
 // words: vertex function, fragment function or 0, samples, alpha to coverage, topology class, depth format,

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_formats.h — WebGPU name/value converters (doe_napi_formats.c and the
  * pipeline/binding tables). Values are the pinned webgpu.h values; see AGENTS.md.

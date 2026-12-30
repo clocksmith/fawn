@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Textures, texture views and samplers. JavaScript supplies every Metal enumerant.
 
 enum { TEXTURE_TYPE, TEXTURE_FORMAT, TEXTURE_WIDTH, TEXTURE_HEIGHT, TEXTURE_DEPTH, TEXTURE_MIPS, TEXTURE_SAMPLES,

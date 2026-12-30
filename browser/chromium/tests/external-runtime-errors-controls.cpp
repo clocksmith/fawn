@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // CPU-only controls with Dawn's actual ErrorSink, ErrorAdapter and error scopes.
 #include "src/utils/assert.h"
 #include <optional>

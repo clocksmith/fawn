@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Shader modules and pipelines from words. Included by vulkan-abi.c. */
 #include "vulkan-internal-abi.h"
 

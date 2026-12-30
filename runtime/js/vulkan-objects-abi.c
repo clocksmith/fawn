@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Creates and destroys table objects from words. Included by vulkan-abi.c. */
 #include "vulkan-internal-abi.h"
 

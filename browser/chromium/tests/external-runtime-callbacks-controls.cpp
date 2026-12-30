@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // CPU-only lifetime controls using Dawn's real internal/external reference counts.
 #include <atomic>
 #include <barrier>

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Relocatable Linux product entry point. execv preserves the owned browser PID
  * and private CDP descriptors; the browser retains its normal sandbox policy. */
 #define _POSIX_C_SOURCE 200809L

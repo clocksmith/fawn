@@ -218,6 +218,7 @@ function compileProbeBinary(stage) {
     '-I', join(REPO_ROOT, 'browser/chromium/bridge'),
     probeSource,
     join(REPO_ROOT, 'runtime/js/native-abi.c'),
+    join(REPO_ROOT, 'runtime/js/native-resources-abi.c'),
     join(REPO_ROOT, 'browser/chromium/bridge/js-webgpu-shim.c'),
     '-o', probeBin,
   ], { stdio: 'inherit' });

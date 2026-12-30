@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Replays command records: one Vulkan command each, in order. Included by vulkan-abi.c.
  * A record is its opcode, its operands, then for some opcodes a counted tail. vulkan-stream.js writes them. */
 #include "vulkan-internal-abi.h"

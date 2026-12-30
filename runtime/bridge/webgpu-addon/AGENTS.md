@@ -82,8 +82,9 @@ apply to this C code; this file adds the addon's own invariants.
 - `npm run test:contracts` in `packages/doe-gpu` runs these:
   - `addon-enum-values.test.js`: every numeric table matches webgpu.h, and a
     new table must be registered.
-  - `addon-source-size.test.js`: at most 999 lines per file. The two files
-    already over it are capped and may only shrink.
+  - `addon-source-size.test.js` checks the 999-line cap for every addon file.
+- Run `make -C runtime/c check-style` from the repository root for the
+  shared license, header, diagnostic and conditional compilation rules.
 - Run behavior changes on the C runtime:
   - `node test/integration/<file>` on `libwebgpu_doe_c.*`, resolved from
     `DOE_C_STAGE`, `.cache/doe-c-packages/<HEAD>`, or the staged platform

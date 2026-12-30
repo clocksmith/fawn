@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // CAMetalLayer presentation. The stream presents a drawable in the command buffer that rendered it.
 
 uint32_t doe_js_mtl_layer(DoeMetal *metal, uint32_t handle) {

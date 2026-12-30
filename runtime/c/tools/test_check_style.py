@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from check_style import run
+from check_style import MAX_GUARDS, run, tracked
 
 SPDX = b"/* SPDX-License-Identifier: MIT */\n"
 GUARDED = SPDX + b"#ifndef UNIT_H\n#define UNIT_H\nint unit;\n#endif\n"
@@ -68,6 +68,59 @@ class StyleTests(unittest.TestCase):
 
     def rules(self, files: dict[str, bytes]) -> list[str]:
         return [failure.split(":", 1)[0] for failure in self.check(files)]
+
+    def test_adapter_inventory_includes_tracked_and_new_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            files = {
+                "runtime/c/unit.c": SPDX,
+                "runtime/bridge/ep/src/adapter.cc": SPDX,
+                "runtime/js/transport.m": SPDX,
+                "browser/chromium/bridge/view.h": GUARDED,
+                "browser/chromium/tests/probe.inc": SPDX,
+                "runtime/bridge/onnxruntime-ep/vendor/ort.h": b"vendor",
+                "runtime/vendor/webgpu-headers/webgpu.h": b"vendor",
+            }
+            for name, data in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            subprocess.run(["git", "-c", "core.autocrlf=false", "add", "runtime/bridge"], cwd=root, check=True)
+            paths = tracked(root)
+            self.assertEqual(paths, sorted(name for name in files if "/vendor/" not in name))
+            self.assertEqual(run(root, paths), (5, []))
+
+    def test_adapter_source_rules(self):
+        for folder in ("runtime/bridge/webgpu-addon", "runtime/js", "browser/chromium/tests"):
+            with self.subTest(folder=folder):
+                self.assertEqual(self.rules({folder + "/a.cc": b"\n\n\n" + SPDX}), ["license"])
+                self.assertEqual(self.rules({folder + "/a.h": SPDX}), ["guard"])
+                self.assertEqual(self.rules({folder + "/a.cpp": SPDX + b"\n" * 999}), ["size"])
+                for suppression in (b'#pragma clang diagnostic ignored "-Wx"',
+                                    b'_Pragma("GCC diagnostic ignored \\"-Wx\\"")',
+                                    b'__pragma(warning(disable: 4100))'):
+                    self.assertEqual(self.rules({folder + "/a.m": SPDX + suppression}), ["pragma"])
+                self.assertEqual(self.rules({folder + "/independent_tests/a.c": b""}), ["license"])
+
+    def test_pragma_once_does_not_hide_nested_default(self):
+        header = SPDX + b"#pragma once\n#ifndef SELECT_KERNEL\n#define SELECT_KERNEL 1\n#endif\n"
+        self.assertEqual(self.rules({"runtime/bridge/unit.h": header}), ["condition"])
+
+    def test_guard_classification_and_repetition(self):
+        for path in ("runtime/c/native/src/unit.c", "runtime/bridge/unit.cc",
+                     "browser/chromium/tests/unit.cpp", "runtime/js/adapter.m"):
+            with self.subTest(path=path):
+                known = SPDX + b"#if defined(_WIN32)\n#elif defined(__APPLE__)\n#endif\n"
+                self.assertEqual(self.rules({path: known + b"/*\n#if FAKE\n*/\n"}), [])
+                self.assertEqual(self.rules({path: known + b"#ifdef SELECT_KERNEL\n#endif\n"}), ["condition"])
+                self.assertEqual(self.rules({path: known + b"#if defined(_WIN32) && \\\n"
+                                             b"defined(OTHER_ALGO)\n#endif\n"}), ["condition"])
+                repeated = SPDX + b"#ifdef _WIN32\n#endif\n" * MAX_GUARDS
+                self.assertEqual(self.rules({path: repeated}), [])
+                self.assertEqual(self.rules({path: repeated + b"#if !defined(_WIN32)\n#endif\n"}), ["condition"])
+        self.assertEqual(self.rules({"runtime/js/u.h": GUARDED}), [])
+        self.assertEqual(self.rules({"runtime/js/u.h": GUARDED + b"#ifdef ALGO\n#endif\n"}), ["condition"])
 
     def test_compliant_sources_pass(self):
         self.assertEqual(self.rules({"o/a.c": SPDX + b"int a;\n", "o/a.h": GUARDED,

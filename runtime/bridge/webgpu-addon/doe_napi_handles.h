@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef DOE_NAPI_HANDLES_H
 #define DOE_NAPI_HANDLES_H
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "doe_napi_internal.h"
 
 /* Forward declaration for render bundle encoder setImmediates (defined in doe_napi_nd_encoder.c) */

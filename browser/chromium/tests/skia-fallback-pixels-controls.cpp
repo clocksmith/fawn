@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // CPU-only controls using the production staging helper and real Skia raster images.
 #include <array>
 #include <cstdint>

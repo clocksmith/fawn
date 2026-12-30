@@ -835,7 +835,7 @@ function captureDeferredValidationCommand(queue, commands, commandBuffers) {
 
 // How one deferred command looks to addon.createRecordedCommandBuffer: four
 // numbers (what it is, then its workgroups, or the offsets and size of a copy)
-// and its objects. RECORDED_* match the addon's doe_napi_queue.c.
+// and its objects. RECORDED_* match the addon's doe_napi_commands.c.
 const RECORDED_NUMBERS = 4;
 const RECORDED_COPY = 1 << 0;
 const RECORDED_NEW_PASS = 1 << 1;

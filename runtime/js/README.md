@@ -1,5 +1,9 @@
 # Doe's JavaScript WebGPU runtime
 
+Native transports and ABI sources follow the [shared C style rules](../c/STYLE.md#mechanically-enforced-rules).
+Run `make -C runtime/c check-style` from the repository root. Link
+`native-abi.c` and `native-resources-abi.c` together for the POSIX host bridge.
+
 WebGPU written in JavaScript: validation, the WGSL compiler, command recording and the drivers for Metal, Vulkan and D3D12. Only a
 thin layer of C, C++ and Objective-C calls the graphics API. It shares no code with the C runtime, which stays the default of
 `doe-gpu`.
@@ -16,7 +20,7 @@ To use it in an app, read [C or JavaScript](../../packages/doe-gpu/RUNTIMES.md).
 | Shader cache | `shader-store*.js` | Keeps the compiler's results on disk for the next start |
 | Drivers | `metal-*.js`, `vulkan-*.js`, `d3d12-*.js` | One native device each: memory, barriers, command encoding and completion. [Contract](DRIVER.md) |
 | Native layer | `*-abi.*` | A Node-API addon per backend, which Node, Bun and Deno all load |
-| C callers | `native-abi*` | Lets a C program that uses `webgpu.h` run on this runtime: buffers and compute only |
+| C callers | `native-abi*`, `native-*-abi.*` | Lets a C program that uses `webgpu.h` run on this runtime: buffers and compute only |
 
 Two rules hold it together. Nothing invalid reaches a driver, and nothing unsupported is hidden: it is a typed error that names
 the thing.

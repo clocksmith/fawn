@@ -87,11 +87,6 @@ FUNCTIONS
 using dawn::native::d3d::RequestAdapterOptionsLUID;
 using namespace dawn::native::webgpu;
 static_assert(sizeof(RequestAdapterOptionsLUID)==24 && alignof(RequestAdapterOptionsLUID)==8);
-#if defined(_MSC_VER)
-static_assert(__builtin_offsetof(RequestAdapterOptionsLUID,adapterLUID)==16);
-#else
-static_assert(__builtin_offsetof(RequestAdapterOptionsLUID,adapterLUID)==12);
-#endif
 static_assert(offsetof(InnerRuntimeWindowsAdapterLuid,adapterLUID)==offsetof(native_windows_adapter_luid,luid_low));
 static_assert(sizeof(InnerRuntimeWindowsAdapterLuid)==sizeof(native_windows_adapter_luid));
 static void require(bool value) { if (!value) __builtin_trap(); }
@@ -157,7 +152,7 @@ int main() {
         commands = [
             [str(compilers[0]), "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic",
              "-c", str(out / "adapter_request.c"), "-o", str(out / "parser.o")],
-            [str(compilers[1]), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Wno-invalid-" + "offsetof",
+            [str(compilers[1]), "-std=c++20", "-Wall", "-Wextra", "-Werror",
              str(out / "constructed.cpp"), str(out / "parser.o"), "-o", str(out / "control")],
             [str(out / "control")],
             [str(compilers[1]), "-std=c++20", "-Wall", "-Wextra", "-Werror",

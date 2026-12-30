@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "doe_napi_internal.h"
 #include "doe_napi_timeout.h"
 #include <stdatomic.h>

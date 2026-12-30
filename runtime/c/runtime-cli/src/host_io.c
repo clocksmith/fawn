@@ -128,58 +128,64 @@ uint64_t doe_host_monotonic_ns(void)
     return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
 }
 
+#if defined(_WIN32)
 uint64_t doe_host_realtime_ns(void)
 {
-#ifdef _WIN32
     FILETIME now;
     GetSystemTimePreciseAsFileTime(&now);
     uint64_t ticks = (uint64_t)now.dwHighDateTime << 32 | now.dwLowDateTime;
     return (ticks - UINT64_C(116444736000000000)) * 100;
-#else
-    struct timespec now;
-    if (clock_gettime(CLOCK_REALTIME, &now)) return 0;
-    return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
-#endif
 }
 
 void doe_host_pause_ns(uint64_t duration)
 {
-#ifdef _WIN32
     uint64_t ms = duration / 1000000 + (duration % 1000000 != 0);
     while (ms > UINT32_MAX - 1) {
         Sleep(UINT32_MAX - 1);
         ms -= UINT32_MAX - 1;
     }
     Sleep((DWORD)ms);
-#else
-    struct timespec pause = {.tv_sec = (time_t)(duration / 1000000000), .tv_nsec = (long)(duration % 1000000000)};
-    nanosleep(&pause, NULL);
-#endif
 }
 
 bool doe_host_regular_file(const char *path)
 {
-#ifdef _WIN32
     wchar_t *wide = wide_path(path);
     if (!wide) return false;
     struct _stat64 status;
     bool regular = !_wstat64(wide, &status) && (status.st_mode & _S_IFMT) == _S_IFREG;
     free(wide);
     return regular;
-#else
-    struct stat status;
-    return !stat(path, &status) && S_ISREG(status.st_mode);
-#endif
 }
 
 bool doe_host_path_separator(char value)
 {
-#ifdef _WIN32
     return value == '/' || value == '\\';
-#else
-    return value == '/';
-#endif
 }
+#else
+uint64_t doe_host_realtime_ns(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_REALTIME, &now)) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
+}
+
+void doe_host_pause_ns(uint64_t duration)
+{
+    struct timespec pause = {.tv_sec = (time_t)(duration / 1000000000), .tv_nsec = (long)(duration % 1000000000)};
+    nanosleep(&pause, NULL);
+}
+
+bool doe_host_regular_file(const char *path)
+{
+    struct stat status;
+    return !stat(path, &status) && S_ISREG(status.st_mode);
+}
+
+bool doe_host_path_separator(char value)
+{
+    return value == '/';
+}
+#endif
 
 bool doe_host_make_parent_directories(const char *path)
 {

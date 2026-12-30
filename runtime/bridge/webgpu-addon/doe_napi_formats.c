@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_formats.c — Texture format, primitive topology, vertex format,
  * and other WebGPU enum string↔uint32 converters.

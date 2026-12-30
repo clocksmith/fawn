@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Compile against the patched Chromium checkout. Uses the production gate in a
 // real shared mapping across two processes, without a renderer or a GPU.
 #include "components/viz/common/surfaces/fawn_visual_review.h"

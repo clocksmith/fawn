@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_render.c — Render pass, debug markers, and render bundle N-API
  * bindings. Render pipelines are in doe_napi_render_pipeline.c.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Device features the JavaScript driver can ask for. Bit n of the feature words is entry n of this list, and
  * vulkan-adapter.js names the bits in the same order. */
 #ifndef DOE_JS_VULKAN_FEATURES_ABI_H

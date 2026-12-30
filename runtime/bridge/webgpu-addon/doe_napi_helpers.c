@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_helpers.c — N-API utility helpers, callback infrastructure, and
  * string/error helpers extracted from doe_napi.c.

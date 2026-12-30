@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_queue_texture.c — GPUQueue.writeTexture through the Doe entry or
  * the standard wgpuQueueWriteTexture.

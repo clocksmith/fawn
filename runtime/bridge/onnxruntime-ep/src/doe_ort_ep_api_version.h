@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #pragma once
 
 #include "../vendor/onnxruntime/include/onnxruntime_c_api.h"

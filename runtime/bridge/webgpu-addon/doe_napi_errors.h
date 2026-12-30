@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_errors.h — formats native library error text with its stage and
  * kind for JavaScript errors. Header-only; included by doe_napi_internal.h.

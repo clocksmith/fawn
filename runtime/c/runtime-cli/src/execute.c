@@ -1,17 +1,47 @@
 /* SPDX-License-Identifier: MIT */
 #include "runtime_internal.h"
-#include "doe_native_adapter.h" /* doeNativeAdapterGetPciIdentity: the driver version webgpu.h does not report. */
-/* Weak: another webgpu.h provider (Dawn) has no Doe extension; the driver
- * version is then 0, unreported. */
-#ifndef _WIN32
-#pragma weak doeNativeAdapterGetPciIdentity
-#endif
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "host_io.h"
+
+/* Provider extensions belong here. Dawn links only the standard entry points. */
+#ifdef DOE_RUNTIME_DAWN
+static void read_driver_version(doe_runtime *runtime) { (void)runtime; }
+static void read_queue_sync(doe_runtime *runtime) { (void)runtime; }
+static WGPUFuture request_device(doe_runtime *runtime, const WGPUDeviceDescriptor *descriptor,
+    WGPURequestDeviceCallbackInfo callback, const DoeNativeDevicePolicy *policy)
+{
+    (void)policy;
+    return wgpuAdapterRequestDevice(runtime->adapter, descriptor, callback);
+}
+#else
+#include "doe_native_adapter.h"
+#ifndef _WIN32
+#pragma weak doeNativeAdapterGetPciIdentity
+#endif
+static void read_driver_version(doe_runtime *runtime)
+{
+#ifndef _WIN32
+    if (!doeNativeAdapterGetPciIdentity) return;
+#endif
+    doeNativeAdapterGetPciIdentity(runtime->adapter, NULL, NULL, &runtime->info.driver_version);
+}
+static void read_queue_sync(doe_runtime *runtime)
+{
+    runtime->observed_sync_bits = doeNativeQueueSyncInfo(runtime->queue);
+}
+static WGPUFuture request_device(doe_runtime *runtime, const WGPUDeviceDescriptor *descriptor,
+    WGPURequestDeviceCallbackInfo callback, const DoeNativeDevicePolicy *policy)
+{
+    return runtime->options.backend_lane ?
+        doeNativeAdapterRequestDeviceWithPolicy(runtime->adapter, descriptor, callback,
+            DOE_NATIVE_DEVICE_POLICY_ABI_VERSION, policy, sizeof(*policy)) :
+        wgpuAdapterRequestDevice(runtime->adapter, descriptor, callback);
+}
+#endif
 
 uint64_t doe_runtime_monotonic_ns(void)
 {
@@ -240,12 +270,7 @@ static void record_adapter(doe_runtime *runtime)
     runtime_copy_view(runtime->info.description, sizeof(runtime->info.description), info.description);
     runtime->info.vendor_id = info.vendorID;
     runtime->info.device_id = info.deviceID;
-#if defined(_WIN32) && !defined(DOE_RUNTIME_DAWN)
-    doeNativeAdapterGetPciIdentity(runtime->adapter, NULL, NULL, &runtime->info.driver_version);
-#elif !defined(_WIN32) && !defined(DOE_RUNTIME_DAWN)
-    /* Dawn has no Doe extension; Mach-O ld rejects the undefined weak reference. */
-    if (doeNativeAdapterGetPciIdentity) doeNativeAdapterGetPciIdentity(runtime->adapter, NULL, NULL, &runtime->info.driver_version);
-#endif
+    read_driver_version(runtime);
     switch (info.adapterType) {
     case WGPUAdapterType_DiscreteGPU: runtime->info.adapter_type = "discrete_gpu"; break;
     case WGPUAdapterType_IntegratedGPU: runtime->info.adapter_type = "integrated_gpu"; break;
@@ -328,14 +353,7 @@ doe_runtime *doe_runtime_open(const doe_runtime_options *options, char *message,
     }
     WGPURequestDeviceCallbackInfo callback = {.mode = WGPUCallbackMode_WaitAnyOnly, .callback = device_reply,
         .userdata1 = reply};
-#ifdef DOE_RUNTIME_DAWN
-    WGPUFuture device_future = wgpuAdapterRequestDevice(runtime->adapter, &descriptor, callback);
-#else
-    WGPUFuture device_future = options->backend_lane ?
-        doeNativeAdapterRequestDeviceWithPolicy(runtime->adapter, &descriptor, callback,
-            DOE_NATIVE_DEVICE_POLICY_ABI_VERSION, &policy, sizeof(policy)) :
-        wgpuAdapterRequestDevice(runtime->adapter, &descriptor, callback);
-#endif
+    WGPUFuture device_future = request_device(runtime, &descriptor, callback, &policy);
     if (!runtime_wait_future(runtime, device_future) ||
         !reply_done(reply) || reply->status != (int)WGPURequestDeviceStatus_Success ||
         !atomic_load_explicit(&reply->object, memory_order_acquire)) {
@@ -351,9 +369,7 @@ doe_runtime *doe_runtime_open(const doe_runtime_options *options, char *message,
     runtime->device = reply_take(reply);
     reply_release(reply);
     runtime->queue = wgpuDeviceGetQueue(runtime->device);
-#ifndef DOE_RUNTIME_DAWN
-    runtime->observed_sync_bits = doeNativeQueueSyncInfo(runtime->queue);
-#endif
+    read_queue_sync(runtime);
     runtime_pipeline_cache_open(runtime);
     return runtime;
 }

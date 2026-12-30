@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_error_log.h — the per-device log of provider errors. The provider
  * reports every error to the device's uncaptured-error callback (the package

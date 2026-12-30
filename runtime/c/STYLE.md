@@ -107,16 +107,39 @@ than a fixed label, and keep developer runs on one device distinct from
 qualification. Later
 refactors need separate checks; earlier receipts never qualify changed bytes.
 
+## Conditional compilation
+
+Put distinct platform readers in separate translation units with a shared
+private contract. When one file needs a portable fallback, use a single
+platform boundary around the implementations. Group provider extensions at the
+CLI boundary so a Dawn build references only the standard ABI. Keep OS, ISA,
+compiler, ABI, instrumentation and build selection local to the owning adapter.
+Shader algorithms belong in typed code.
+
+The checker classifies every identifier in an opening or alternate conditional,
+including continued expressions. A matching header guard is structural. Each
+other symbol may occur in at most eight such directives per file, counting
+positive and negative forms together. Review still checks whether a branch
+belongs at that boundary. Introduce a new platform or build symbol with its
+classification and a focused test.
+
 ## Mechanically enforced rules
 
 `python3 runtime/c/tools/check_style.py` (also run by `make -C runtime/c check`)
-fails on each of these; fix the source rather than adding an exemption:
+checks tracked and new non-ignored C, C++, Objective-C and Objective-C++ files,
+headers and include fragments in `runtime/c`, `runtime/bridge`, `runtime/js` and
+`browser`. The ONNX Runtime SDK under `runtime/bridge/onnxruntime-ep/vendor/`
+belongs to upstream. All authored adapters, including the ONNX plugin and
+Chromium controls, follow the size, license, guard, pragma and condition rules.
+The build, test registration and typed status rules below apply to `runtime/c`.
+Run `make -C runtime/c check-tools` to test the checker itself.
 
 - **size**: at most 999 physical lines per C/C++/Objective-C source or header.
 - **license**: an `SPDX-License-Identifier` within the first three lines. Doe-authored
   code is `MIT`; translated ABI declarations keep their provenance comment too.
 - **guard**: every header has an `#ifndef NAME` / `#define NAME` guard or `#pragma once`.
 - **pragma**: no `#pragma GCC|clang diagnostic ignored|warning`; fix the warning.
+- **condition** follows the conditional compilation rules above.
 - **flags**: an owner Makefile that defines `CFLAGS` compiles with
   `-std=c11 -Wall -Wextra -Wpedantic -Werror`.
 - **test**: every test source (`tests/*.c`, `*.cpp`, `*.m`) is named by a Makefile,
@@ -134,7 +157,7 @@ process-lifetime state, and every listed entry must still exist. Prefer state ow
 by an instance, device or caller-supplied storage; a new line there is reviewed like
 the state itself.
 
-Frozen evidence is exempt from license and guard only: `independent_tests*` trees and
+Within `runtime/c`, frozen evidence is exempt from license and guard only: `independent_tests*` trees and
 files whose bytes still match a committed `*.sha256` seal. Editing a sealed file makes
 it live source, subject to every rule. `make -C runtime/c check-build` builds every
 owner so a changed shared header, enum or status set cannot pass while breaking a

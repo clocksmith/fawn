@@ -19,6 +19,8 @@ static void *image_test_malloc(size_t size)
 }
 #define malloc image_test_malloc
 #include "../src/shader_cache_identity.c"
+#include "../src/shader_image_elf.c"
+#include "../src/shader_image_macho.c"
 #undef malloc
 #if defined(NATIVE_IMAGE_ASAN)
 #include <sanitizer/asan_interface.h>
@@ -28,7 +30,7 @@ static void unchanged_rejection(image_hash initial, uintptr_t base, uintptr_t ad
 {
     image_hash result=initial;
     size_t allocations=allocation_calls;
-    assert(!span(&result,base,address,size));
+    assert(!native_image_span(&result,base,address,size));
     assert(!memcmp(&result,&initial,sizeof(result)) && allocation_calls==allocations);
 }
 
@@ -55,9 +57,9 @@ static void readonly_mapping(void)
     for (size_t i=0;i<sizeof(lengths)/sizeof(lengths[0]);++i) {
         assert(lengths[i]<=size);
         image_hash expected=seed, actual=seed;
-        assert(span_bytes(&expected,(uintptr_t)mapping,(uintptr_t)bytes,reference,lengths[i]));
+        assert(native_image_span_bytes(&expected,(uintptr_t)mapping,(uintptr_t)bytes,reference,lengths[i]));
         size_t allocations=allocation_calls;
-        assert(span(&actual,(uintptr_t)mapping,(uintptr_t)bytes,lengths[i]));
+        assert(native_image_span(&actual,(uintptr_t)mapping,(uintptr_t)bytes,lengths[i]));
         assert(!memcmp(&actual,&expected,sizeof(actual)));
 #if defined(NATIVE_IMAGE_ASAN)
         assert(allocation_calls==allocations+(lengths[i] ? 1u : 0u));
@@ -81,7 +83,7 @@ static void readonly_mapping(void)
 #if defined(NATIVE_IMAGE_ASAN)
     reject_allocation=true;
     image_hash failed=seed;
-    assert(!span(&failed,(uintptr_t)mapping,(uintptr_t)bytes,size));
+    assert(!native_image_span(&failed,(uintptr_t)mapping,(uintptr_t)bytes,size));
     assert(!memcmp(&failed,&seed,sizeof(seed)) && allocation_size==size);
     assert(__asan_address_is_poisoned(bytes+32));
     reject_allocation=false;
@@ -104,7 +106,7 @@ static void elf_note_controls(void)
     struct dl_phdr_info info={.dlpi_addr=0,.dlpi_phdr=entries,.dlpi_phnum=2};
     image_hash actual={0}, expected={0};
     assert(elf_build_id(&info,&actual));
-    assert(span_bytes(&expected,0,(uintptr_t)(notes+16),notes+16,16));
+    assert(native_image_span_bytes(&expected,0,(uintptr_t)(notes+16),notes+16,16));
     assert(!memcmp(&actual,&expected,sizeof(actual)));
     const image_hash empty={0};
     size_t allocations=allocation_calls;

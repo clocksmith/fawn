@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "doe_napi_internal.h"
 
 napi_value doe_compute_program_timestamp_info(napi_env env, napi_callback_info info) {

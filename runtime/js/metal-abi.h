@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // C entry points of the Metal transport. Node and Bun call the same functions.
 //
 // JavaScript sees each native object as a 32-bit handle: a table index plus a generation, checked for

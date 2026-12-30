@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_handles.c — The native objects that JavaScript holds.
  *

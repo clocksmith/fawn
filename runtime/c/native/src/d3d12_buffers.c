@@ -4,6 +4,11 @@
 #include "queue_bundle.h"
 #include <stdlib.h>
 
+bool native_d3d12_buffer_write_lendable(const native_buffer *buffer)
+{
+    return buffer->handle.d3d12 && buffer->handle.d3d12->memory==DOE_DX_UPLOAD;
+}
+
 #if defined(_WIN32)
 /* Every temporary native buffer is retained by the existing private command
  * before submission. The same pending owner keeps the device alive if a wait
@@ -60,9 +65,7 @@ static native_failure upload(native_buffer *buffer, uint64_t offset,
     doe_dx_buffer_release(slice.buffer);
     return failure;
 }
-#endif
 
-#if defined(_WIN32)
 static native_failure fill(native_device *device, doe_dx_commands *commands, const native_d3d12_buffer *payload)
 {
     doe_dx_buffer *zero = NULL;
@@ -74,11 +77,9 @@ static native_failure fill(native_device *device, doe_dx_commands *commands, con
     doe_dx_buffer_release(zero);
     return native_failure_d3d12(status, &error);
 }
-#endif
 
 native_failure native_d3d12_materialize_zero(native_device *device)
 {
-#if defined(_WIN32)
     if (device->backend.kind != WGPUBackendType_D3D12 || !device->backend.value.d3d12.deferred_zero)
         return native_failure_status(NATIVE_OK);
     /* No recording has used these buffers yet, so the open one can fill them at any point. */
@@ -109,16 +110,11 @@ native_failure native_d3d12_materialize_zero(native_device *device)
             unlink_deferred(device, device->backend.value.d3d12.deferred_zero);
     }
     return failure;
-#else
-    (void)device;
-    return native_failure_status(NATIVE_OK);
-#endif
 }
 
 native_failure native_d3d12_buffer_create(native_buffer *buffer, uint64_t size, WGPUBufferUsage usage,
     native_buffer_memory_intent intent)
 {
-#if defined(_WIN32)
     bool direct_readback = intent == NATIVE_BUFFER_MAP_READ;
     bool direct_upload = intent == NATIVE_BUFFER_MAP_WRITE;
     if (intent < NATIVE_BUFFER_GENERAL || intent > NATIVE_BUFFER_MAP_WRITE ||
@@ -167,42 +163,28 @@ native_failure native_d3d12_buffer_create(native_buffer *buffer, uint64_t size, 
         buffer->device->backend.value.d3d12.deferred_zero = payload;
     }
     return native_failure_status(NATIVE_OK);
-#else
-    (void)buffer;
-    (void)size;
-    (void)usage;
-    (void)intent;
-    return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
 
 void native_d3d12_buffer_close(native_buffer *buffer)
 {
     native_d3d12_buffer *payload = buffer->handle.d3d12;
     if (!payload) return;
-#if defined(_WIN32)
     /* Never observed: nothing can read the bytes it no longer needs zeroed. */
     if (payload->zero_deferred) unlink_deferred(buffer->device, payload);
-#endif
-#if defined(_WIN32)
     doe_dx_buffer_release(payload->allocation);
-#endif
     free(payload);
     buffer->handle.d3d12 = NULL;
 }
 
-#if defined(_WIN32)
 void native_d3d12_release_soon(native_device *device, const doe_dx_commands *user, uint64_t bytes)
 {
     const native_pending *shared = native_bundle_open(device);
     if (shared && user == shared->native.value.d3d12.commands && bytes >= NATIVE_RELEASE_SOON_BYTES)
         native_hand_over_quietly(device);
 }
-#endif
 
 native_failure native_d3d12_buffer_evict(native_buffer *buffer)
 {
-#if defined(_WIN32)
     native_d3d12_buffer *payload = buffer->handle.d3d12;
     if (!payload) return native_failure_status(NATIVE_OK);
     if (payload->zero_deferred) unlink_deferred(buffer->device, payload);
@@ -213,30 +195,20 @@ native_failure native_d3d12_buffer_evict(native_buffer *buffer)
     native_progress_pending(buffer->device);
     doe_dx_status evicted = doe_dx_buffer_evict(payload->allocation);
     return failure.status != NATIVE_OK ? failure : native_failure_d3d12(evicted, NULL);
-#else
-    (void)buffer;
-    return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
 
 void native_d3d12_buffer_swap_shared(native_buffer *buffer, doe_dx_buffer *shared_alloc)
 {
-#if defined(_WIN32)
     native_d3d12_buffer *payload = buffer->handle.d3d12;
     if (payload->zero_deferred) unlink_deferred(buffer->device, payload);
     doe_dx_buffer *own = payload->allocation;
     payload->allocation = shared_alloc;
     doe_dx_buffer_release(own);
-#else
-    (void)buffer;
-    (void)shared_alloc;
-#endif
 }
 
 native_failure native_d3d12_buffer_create_shared_upload(native_device *device,
     const void *bytes, size_t size, doe_dx_buffer **out_buffer, bool *submitted)
 {
-#if defined(_WIN32)
     *out_buffer = NULL;
     *submitted = false;
     native_failure failure = native_d3d12_prepare_recording(device);
@@ -274,15 +246,10 @@ native_failure native_d3d12_buffer_create_shared_upload(native_device *device,
     }
     *out_buffer = shared_buf;
     return native_failure_status(NATIVE_OK);
-#else
-    (void)device; (void)bytes; (void)size; (void)out_buffer; (void)submitted;
-    return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
 
 doe_resource_status native_d3d12_buffer_private_copy(native_buffer *payload)
 {
-#if defined(_WIN32)
     if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_D3D12 ||
         !payload->handle.d3d12 || !payload->handle.d3d12->allocation) return DOE_RESOURCE_USAGE;
     native_device *device = payload->device;
@@ -324,15 +291,10 @@ doe_resource_status native_d3d12_buffer_private_copy(native_buffer *payload)
     d3d->allocation = copy;
     doe_dx_buffer_release(shared);
     return DOE_RESOURCE_OK;
-#else
-    (void)payload;
-    return DOE_RESOURCE_USAGE;
-#endif
 }
 
 native_failure native_d3d12_buffer_read(native_buffer *buffer, uint64_t offset, void *bytes, size_t size)
 {
-#if defined(_WIN32)
     if (!size) return native_failure_status(NATIVE_OK);
     if (!bytes || !buffer->handle.d3d12) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     native_d3d12_buffer *payload = buffer->handle.d3d12;
@@ -357,18 +319,10 @@ native_failure native_d3d12_buffer_read(native_buffer *buffer, uint64_t offset, 
     }
     doe_dx_buffer_release(staging);
     return failure;
-#else
-    (void)buffer;
-    (void)offset;
-    (void)bytes;
-    (void)size;
-    return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
 
 native_failure native_d3d12_buffer_write(native_buffer *buffer, uint64_t offset, const void *bytes, size_t size)
 {
-#if defined(_WIN32)
     if (!size) return native_failure_status(NATIVE_OK);
     if (!bytes || !buffer->handle.d3d12) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     if (buffer->handle.d3d12->memory==DOE_DX_UPLOAD) {
@@ -377,19 +331,11 @@ native_failure native_d3d12_buffer_write(native_buffer *buffer, uint64_t offset,
         return native_failure_d3d12(status,&error);
     }
     return upload(buffer, offset, bytes, size);
-#else
-    (void)buffer;
-    (void)offset;
-    (void)bytes;
-    (void)size;
-    return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
 
 native_failure native_d3d12_buffer_lend(native_buffer *buffer, uint64_t offset, size_t size,
     const unsigned char **out)
 {
-#if defined(_WIN32)
     native_d3d12_buffer *payload = buffer->handle.d3d12;
     if (!payload || payload->memory != DOE_DX_READBACK || !out) return native_failure_status(NATIVE_UNSUPPORTED);
     const void *bytes = NULL;
@@ -397,35 +343,105 @@ native_failure native_d3d12_buffer_lend(native_buffer *buffer, uint64_t offset, 
     doe_dx_status status = doe_dx_buffer_lend_read(payload->allocation, offset, size, &bytes, &error);
     if (status == DOE_DX_OK) *out = bytes;
     return native_failure_d3d12(status, &error);
-#else
-    (void)buffer; (void)offset; (void)size; (void)out;
-    return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
 
 void native_d3d12_buffer_return(native_buffer *buffer)
 {
-#if defined(_WIN32)
     if (buffer->handle.d3d12) doe_dx_buffer_return_read(buffer->handle.d3d12->allocation);
-#else
-    (void)buffer;
-#endif
 }
 
-bool native_d3d12_buffer_write_lendable(const native_buffer *buffer)
-{
-    return buffer->handle.d3d12 && buffer->handle.d3d12->memory==DOE_DX_UPLOAD;
-}
 native_failure native_d3d12_buffer_lend_write(native_buffer *buffer,uint64_t offset,size_t size,unsigned char **out)
 {
-#if defined(_WIN32)
     if (!native_d3d12_buffer_write_lendable(buffer) || !out) return native_failure_status(NATIVE_UNSUPPORTED);
     void *bytes=NULL; doe_dx_error error={0};
     doe_dx_status status=doe_dx_buffer_lend_write(buffer->handle.d3d12->allocation,offset,size,&bytes,&error);
     if (status==DOE_DX_OK) *out=bytes;
     return native_failure_d3d12(status,&error);
+}
 #else
+/* Keep the portable frontend linkable without a D3D12 provider. */
+native_failure native_d3d12_materialize_zero(native_device *device)
+{
+    (void)device;
+    return native_failure_status(NATIVE_OK);
+}
+
+native_failure native_d3d12_buffer_create(native_buffer *buffer, uint64_t size, WGPUBufferUsage usage,
+    native_buffer_memory_intent intent)
+{
+    (void)buffer;
+    (void)size;
+    (void)usage;
+    (void)intent;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+}
+
+void native_d3d12_buffer_close(native_buffer *buffer)
+{
+    native_d3d12_buffer *payload = buffer->handle.d3d12;
+    if (!payload) return;
+    free(payload);
+    buffer->handle.d3d12 = NULL;
+}
+
+native_failure native_d3d12_buffer_evict(native_buffer *buffer)
+{
+    (void)buffer;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+}
+
+void native_d3d12_buffer_swap_shared(native_buffer *buffer, doe_dx_buffer *shared_alloc)
+{
+    (void)buffer;
+    (void)shared_alloc;
+}
+
+native_failure native_d3d12_buffer_create_shared_upload(native_device *device,
+    const void *bytes, size_t size, doe_dx_buffer **out_buffer, bool *submitted)
+{
+    (void)device; (void)bytes; (void)size; (void)out_buffer; (void)submitted;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+}
+
+doe_resource_status native_d3d12_buffer_private_copy(native_buffer *payload)
+{
+    (void)payload;
+    return DOE_RESOURCE_USAGE;
+}
+
+native_failure native_d3d12_buffer_read(native_buffer *buffer, uint64_t offset, void *bytes, size_t size)
+{
+    (void)buffer;
+    (void)offset;
+    (void)bytes;
+    (void)size;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+}
+
+native_failure native_d3d12_buffer_write(native_buffer *buffer, uint64_t offset, const void *bytes, size_t size)
+{
+    (void)buffer;
+    (void)offset;
+    (void)bytes;
+    (void)size;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+}
+
+native_failure native_d3d12_buffer_lend(native_buffer *buffer, uint64_t offset, size_t size,
+    const unsigned char **out)
+{
     (void)buffer; (void)offset; (void)size; (void)out;
     return native_failure_status(NATIVE_UNAVAILABLE);
-#endif
 }
+
+void native_d3d12_buffer_return(native_buffer *buffer)
+{
+    (void)buffer;
+}
+
+native_failure native_d3d12_buffer_lend_write(native_buffer *buffer,uint64_t offset,size_t size,unsigned char **out)
+{
+    (void)buffer; (void)offset; (void)size; (void)out;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+}
+#endif

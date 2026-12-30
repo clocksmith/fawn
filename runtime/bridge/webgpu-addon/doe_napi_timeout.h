@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_timeout.h — Deadline for waits on submitted GPU work.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Focused real X11 metadata connections across a process-local socket barrier.
  * This does not load GL, execute GPU work, or model Chromium's full policy. */
 #define _POSIX_C_SOURCE 200809L

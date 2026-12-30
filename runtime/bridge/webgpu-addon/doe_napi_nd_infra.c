@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "doe_napi_internal.h"
 
 /* String values match WGPUPowerPreference enums in the local addon ABI. */

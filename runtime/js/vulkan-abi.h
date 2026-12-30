@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Thin Vulkan 1.3 transport for the JavaScript driver. Each function forwards to one Vulkan call, or replays one
  * command per record. All decisions are made in JavaScript.
  *

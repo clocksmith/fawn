@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Shared by the parts of vulkan-abi.c, which includes them as one translation unit. */
 #ifndef DOE_JS_VULKAN_INTERNAL_ABI_H
 #define DOE_JS_VULKAN_INTERNAL_ABI_H

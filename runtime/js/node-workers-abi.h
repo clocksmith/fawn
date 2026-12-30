@@ -65,86 +65,97 @@ void *doe_workers_take(DoeWorkerPool *pool, uint32_t id);
 void doe_workers_stop(DoeWorkerPool *pool);
 
 /* Thin mutex/cond/thread helpers also usable by Waiter in node-vulkan-abi.c. */
+#if defined(_WIN32)
 static inline void doe_mutex_init(DoeMutex *m)
 {
-#if defined(_WIN32)
     InitializeSRWLock(m);
-#else
-    pthread_mutex_init(m, NULL);
-#endif
 }
 
 static inline void doe_mutex_destroy(DoeMutex *m)
 {
-#if defined(_WIN32)
     (void)m;
-#else
-    pthread_mutex_destroy(m);
-#endif
 }
 
 static inline void doe_mutex_lock(DoeMutex *m)
 {
-#if defined(_WIN32)
     AcquireSRWLockExclusive(m);
-#else
-    pthread_mutex_lock(m);
-#endif
 }
 
 static inline void doe_mutex_unlock(DoeMutex *m)
 {
-#if defined(_WIN32)
     ReleaseSRWLockExclusive(m);
-#else
-    pthread_mutex_unlock(m);
-#endif
 }
 
 static inline void doe_cond_init(DoeCond *c)
 {
-#if defined(_WIN32)
     InitializeConditionVariable(c);
-#else
-    pthread_cond_init(c, NULL);
-#endif
 }
 
 static inline void doe_cond_destroy(DoeCond *c)
 {
-#if defined(_WIN32)
     (void)c;
-#else
-    pthread_cond_destroy(c);
-#endif
 }
 
 static inline void doe_cond_wait(DoeCond *c, DoeMutex *m)
 {
-#if defined(_WIN32)
     SleepConditionVariableSRW(c, m, INFINITE, 0);
-#else
-    pthread_cond_wait(c, m);
-#endif
 }
 
 static inline void doe_cond_signal(DoeCond *c)
 {
-#if defined(_WIN32)
     WakeConditionVariable(c);
-#else
-    pthread_cond_signal(c);
-#endif
 }
 
 static inline void doe_cond_broadcast(DoeCond *c)
 {
-#if defined(_WIN32)
     WakeAllConditionVariable(c);
-#else
-    pthread_cond_broadcast(c);
-#endif
 }
+#else
+static inline void doe_mutex_init(DoeMutex *m)
+{
+    pthread_mutex_init(m, NULL);
+}
+
+static inline void doe_mutex_destroy(DoeMutex *m)
+{
+    pthread_mutex_destroy(m);
+}
+
+static inline void doe_mutex_lock(DoeMutex *m)
+{
+    pthread_mutex_lock(m);
+}
+
+static inline void doe_mutex_unlock(DoeMutex *m)
+{
+    pthread_mutex_unlock(m);
+}
+
+static inline void doe_cond_init(DoeCond *c)
+{
+    pthread_cond_init(c, NULL);
+}
+
+static inline void doe_cond_destroy(DoeCond *c)
+{
+    pthread_cond_destroy(c);
+}
+
+static inline void doe_cond_wait(DoeCond *c, DoeMutex *m)
+{
+    pthread_cond_wait(c, m);
+}
+
+static inline void doe_cond_signal(DoeCond *c)
+{
+    pthread_cond_signal(c);
+}
+
+static inline void doe_cond_broadcast(DoeCond *c)
+{
+    pthread_cond_broadcast(c);
+}
+#endif
 
 #ifdef DOE_WORKERS_IMPLEMENTATION
 #include <stdlib.h>

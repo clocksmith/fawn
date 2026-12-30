@@ -45,16 +45,17 @@ FLAGS_CHANGED := $(shell printf '%s\n' $(NATIVE_FLAGS) | cmp -s - "$(BUILD)/nati
 .PHONY: flags-changed
 $(BUILD)/native.flags: $(FLAGS_CHANGED) | $(BUILD)
 	@printf '%s\n' $(NATIVE_FLAGS) > "$@.$$$$.tmp" && mv "$@.$$$$.tmp" "$@"
-SHADER_IDENTITY_HEADERS = src/shader_cache_identity.h ../common/include/doe_sha256.h
-$(BUILD)/shader-cache: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) src/shader_cache.h src/shader_disk_cache.h ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c ../shader/src/*.h) ../shader/include/doe_shader.h $(COMPILER_LIBRARY) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
-$(BUILD)/shader-image-reuse: tests/shader_image_reuse.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+SHADER_IDENTITY_SOURCES = src/shader_cache_identity.c $(wildcard src/shader_image_*.c)
+SHADER_IDENTITY_HEADERS = src/shader_image.h src/shader_cache_identity.h ../common/include/doe_sha256.h
+$(BUILD)/shader-cache: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c $(SHADER_IDENTITY_SOURCES) $(SHADER_IDENTITY_HEADERS) src/shader_cache.h src/shader_disk_cache.h ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c ../shader/src/*.h) ../shader/include/doe_shader.h $(COMPILER_LIBRARY) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c $(SHADER_IDENTITY_SOURCES) ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
+$(BUILD)/shader-image-reuse: tests/shader_image_reuse.c $(SHADER_IDENTITY_SOURCES) $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_image_reuse.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
 .PHONY: check-shader-image-reuse
 check-shader-image-reuse: $(BUILD)/shader-image-reuse
 	$(BUILD)/shader-image-reuse
 check: check-shader-image-reuse
-$(BUILD)/shader-image-memory: tests/shader_image_memory.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/shader-image-memory: tests/shader_image_memory.c $(SHADER_IDENTITY_SOURCES) $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_image_memory.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
 .PHONY: check-shader-image-memory
 check-shader-image-memory: $(BUILD)/shader-image-memory
@@ -68,8 +69,8 @@ check: check-shader-cache
 check-shader-cache-reload: $(BUILD)/shader-cache
 	@directory=$$(mktemp -d); trap 'rm -f "$$directory"/*.bin; rmdir "$$directory"' 0; \
 	DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-cache warm && DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-cache reload
-$(BUILD)/shader-cache-changed-image: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -DDOE_CACHE_IDENTITY_VARIANT=1 tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
+$(BUILD)/shader-cache-changed-image: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c $(SHADER_IDENTITY_SOURCES) $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DDOE_CACHE_IDENTITY_VARIANT=1 tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c $(SHADER_IDENTITY_SOURCES) ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
 SHADER_DISK_LIMIT_SOURCES = tests/shader_disk_limit.c src/shader_disk_limit.c src/shader_disk_cache.c src/disk_entry.c src/jobs.c src/provider_pin.c ../backends/vulkan/src/cache_file.c ../backends/vulkan/src/cache_trim.c $(wildcard ../shader/src/*.c)
 $(BUILD)/shader-disk-limit: $(SHADER_DISK_LIMIT_SOURCES) tests/disk_write_now.h src/disk_writer.h src/jobs.h src/shader_disk_cache.h src/disk_entry.h src/provider_pin.h ../backends/vulkan/src/cache_file.h ../backends/vulkan/src/cache_trim.h $(wildcard ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SHADER_DISK_LIMIT_SOURCES) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
@@ -92,8 +93,8 @@ check-shader-cache-macho: $(BUILD)/shader-cache $(BUILD)/shader-cache-changed-im
 check: check-shader-cache-macho
 endif
 ifeq ($(SHARED_PLATFORM),Linux)
-$(BUILD)/shader-cache-no-build-id: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -Wl,--build-id=none -o $@
+$(BUILD)/shader-cache-no-build-id: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c $(SHADER_IDENTITY_SOURCES) $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c $(SHADER_IDENTITY_SOURCES) ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -Wl,--build-id=none -o $@
 .PHONY: check-shader-cache-no-build-id
 check-shader-cache-no-build-id: $(BUILD)/shader-cache-no-build-id
 	$(BUILD)/shader-cache-no-build-id identity-absent

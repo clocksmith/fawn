@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_init.c — N-API module entry point for the Doe WebGPU addon.
  *

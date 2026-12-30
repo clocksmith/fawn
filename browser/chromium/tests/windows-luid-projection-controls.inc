@@ -1,5 +1,12 @@
+/* SPDX-License-Identifier: MIT */
 int main() {
     RequestAdapterOptionsLUID luid;
+    const auto offset = reinterpret_cast<uintptr_t>(&luid.adapterLUID) - reinterpret_cast<uintptr_t>(&luid);
+#if defined(_MSC_VER)
+    require(offset == 16);
+#else
+    require(offset == 12);
+#endif
     luid.adapterLUID.LowPart=0x90abcdefu; luid.adapterLUID.HighPart=-0x1234567;
     // Address comparison is the only conversion of the input chain address;
     // no native C++ payload is read through an API-layout cast.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Handle table shared by the Metal transport's Objective-C files.
 #pragma once
 #include <stdbool.h>

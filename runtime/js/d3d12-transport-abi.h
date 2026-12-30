@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // The D3D12 calls that the JavaScript driver makes. JavaScript owns every decision; each function here is one step of
 // the native API. Handles are 32-bit numbers, and 0 means failure with the reason in error().
 #ifndef DOE_JS_D3D12_TRANSPORT_ABI_H

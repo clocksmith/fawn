@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Actual GPU broker/GLX resource control. No GL context, device, draw or dispatch.
 // Compiled with the pinned owning TU flags; checks stay enabled in release builds.
 #include "content/common/gpu_pre_sandbox_hook_linux.cc"

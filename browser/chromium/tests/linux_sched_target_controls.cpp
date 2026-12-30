@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Real GPU BPF policy controls. No display, context, provider or GPU work.
 #include "content/common/gpu_pre_sandbox_hook_linux.h"
 

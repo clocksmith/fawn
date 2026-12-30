@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Command stream. Each record is one Metal call: an opcode word followed by that call's arguments.
 //
 // JavaScript chooses every record and its order. The records exist because a host call into native code costs

@@ -15,6 +15,8 @@ static void measured_sha256(const void *bytes, size_t size, uint8_t out[32])
 }
 #define doe_common_sha256 measured_sha256
 #include "../src/shader_cache_identity.c"
+#include "../src/shader_image_elf.c"
+#include "../src/shader_image_macho.c"
 #undef doe_common_sha256
 
 static uint64_t now_ns(void)
@@ -32,23 +34,23 @@ int main(void)
     memcpy(&anchor, &function, sizeof(anchor));
     image_hash original = {0}, cached = {0}, uncached = {0};
     uint64_t start = now_ns();
-    assert(loaded_image(anchor, NULL, 0, &original));
+    assert(native_image_load(anchor, NULL, 0, &original));
     uint64_t full_ns = now_ns() - start;
     const size_t original_bytes = hashed_bytes;
     assert(original.spans && original_bytes);
     start = now_ns();
-    assert(loaded_image(anchor, &original, 1, &cached));
+    assert(native_image_load(anchor, &original, 1, &cached));
     uint64_t reuse_ns = now_ns() - start;
     assert(hashed_bytes == original_bytes);
     assert(!memcmp(&original, &cached, sizeof(original)));
     image_hash wrong_owner = original;
     wrong_owner.owner ^= UINTPTR_MAX;
-    assert(loaded_image(anchor, &wrong_owner, 1, &uncached));
+    assert(native_image_load(anchor, &wrong_owner, 1, &uncached));
     assert(hashed_bytes == original_bytes * 2);
     assert(!memcmp(original.digest, uncached.digest, sizeof(original.digest)));
     image_hash incomplete = {.owner=original.owner};
     uncached = (image_hash){0};
-    assert(loaded_image(anchor, &incomplete, 1, &uncached));
+    assert(native_image_load(anchor, &incomplete, 1, &uncached));
     assert(hashed_bytes == original_bytes * 3);
     assert(!memcmp(original.digest, uncached.digest, sizeof(original.digest)));
     uint8_t public_identity[32];

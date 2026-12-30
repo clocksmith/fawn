@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "doe_napi_internal.h"
 
 static napi_value nd_enc_undefined(napi_env env) {

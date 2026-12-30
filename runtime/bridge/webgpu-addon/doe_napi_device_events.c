@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * doe_napi_device_events.c — uncaptured-error and device-lost delivery for
  * providers without the Doe setters.

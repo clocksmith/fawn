@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "doe_ort_ep.h"
 
 #include <new>

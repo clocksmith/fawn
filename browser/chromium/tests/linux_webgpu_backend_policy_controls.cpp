@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 // Always-on default-selection controls. No adapter, device or GPU work.
 #include "gpu/command_buffer/service/webgpu_linux_backend_policy.h"
 

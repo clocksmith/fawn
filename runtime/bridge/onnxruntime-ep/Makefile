@@ -14,7 +14,7 @@ CXXFLAGS ?= -O2 -g
 # Compile with C++20 and PIC; the plugin sources are not warning-clean under -Wall.
 CXXFLAGS += -std=c++20 -fPIC -fno-exceptions -fno-rtti
 EP_SOURCES = src/doe_ort_ep_factory.cc src/doe_ort_ep.cc src/doe_ort_ep_exports.cc
-HEADERS = src/doe_ort_ep.h src/doe_ort_ep_factory.h src/doe_ort_ep_api_version.h \
+HEADERS = $(wildcard src/*.h) \
   vendor/onnxruntime/include/onnxruntime_c_api.h vendor/onnxruntime/include/onnxruntime_ep_c_api.h
 .PHONY: all check smoke
 all: $(BUILD)/libonnxruntime_doe_ep.so $(BUILD)/doe-ort-ep-smoke $(BUILD)/doe-ort-ep-session-smoke \

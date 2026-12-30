@@ -6,6 +6,7 @@ Each failure names its rule:
   license  The first three lines carry an SPDX-License-Identifier.
   guard    Headers have an #ifndef/#define include guard or #pragma once.
   pragma   No compiler diagnostic suppression, by #pragma or _Pragma.
+  condition  Classify conditional macros and cap repeated guards per file.
   flags    Owner Makefiles that define CFLAGS compile strict C11 with -Werror
            and -Wconversion (narrowing and signedness), and no CFLAGS, CXXFLAGS or CPPFLAGS line turns a warning off.
   test     Every test source (tests/*.c, *.cpp, *.m) is named by a Makefile, .mk,
@@ -33,6 +34,7 @@ publication, lifetimes) stay in STYLE.md and review; this is not a quality score
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 from pathlib import Path
 import re
@@ -42,13 +44,15 @@ import sys
 from check_source_size import MAX_LINES, check as check_size
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCE_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".m", ".mm"}
-HEADER_SUFFIXES = {".h", ".hpp"}
+ADAPTER_ROOTS = ("runtime/bridge/", "runtime/js/", "browser/")
+VENDORED = ("runtime/bridge/onnxruntime-ep/vendor/",)
+HEADER_SUFFIXES = {".h", ".hpp", ".hh", ".hxx"}
+SOURCE_SUFFIXES = HEADER_SUFFIXES | {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".inc"}
 STRICT_FLAGS = ("-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Werror")
 SEAL_LINE = re.compile(r"([0-9a-f]{64})\s+\*?(\S.*)")
 GUARD = re.compile(rb"^\s*#\s*ifndef\s+(\w+)\s*\n\s*#\s*define\s+\1\b", re.MULTILINE)
 PRAGMA_ONCE = re.compile(rb"^\s*#\s*pragma\s+once\b", re.MULTILINE)
-SUPPRESSION = re.compile(rb'(?:#\s*pragma\s+|\b_Pragma\s*\(\s*")(?:(?:GCC|clang)\s+diagnostic\s+(?:ignored|warning)|warning\s*\()')
+SUPPRESSION = re.compile(rb'(?:#\s*pragma\s+|\b_Pragma\s*\(\s*"|\b__pragma\s*\(\s*)(?:(?:GCC|clang)\s+diagnostic\s+(?:ignored|warning)|warning\s*\()')
 WARNING_OFF = re.compile(r"^\s*(?:C|CXX|CPP)FLAGS\s*[:+?]?=.*?(\s-Wno-(?!error=)[\w-]+|\s-w\b)", re.MULTILINE)
 CFLAGS = re.compile(r"^\s*CFLAGS\s*[:+?]?=", re.MULTILINE)
 # Owner-scoped source patterns: (path prefix, pattern, exempt paths, rule, message).
@@ -62,6 +66,64 @@ STATUS_SWITCH = re.compile(r"\bswitch\s*\(\s*(?:\w+(?:->|\.))*(?:\w+_)?status\s*
 COMMENT_OR_LITERAL = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.DOTALL)
 # DoeDropinStatus is a uint32_t in the public ABI, so the compiler cannot check its cases.
 INTEGER_STATUS = {"runtime/c/dropin-policy/src/policy.c"}
+
+
+# Only the files in the named vendor roots are foreign. An authored adapter
+# cannot opt out by putting "vendor" or "independent_tests" in its name.
+def adapter_source(path: str) -> bool:
+    return path.startswith(ADAPTER_ROOTS) and not path.startswith(VENDORED)
+
+
+PLATFORM = frozenset("""
+    _WIN32 _WIN64 _WIN32_WINNT WIN32_LEAN_AND_MEAN NOMINMAX COBJMACROS _MSC_VER
+    __APPLE__ __MACH__ __linux__ __GLIBC__ _GNU_SOURCE _DEFAULT_SOURCE _DARWIN_C_SOURCE
+    __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ _POSIX_C_SOURCE _SC_NPROCESSORS_ONLN
+    _M_IX86 _M_X64 __i386__ __x86_64__ __arm64__ __aarch64__ __wasm__ DOE_SHA256_X86
+    __GNUC__ __clang__ __cplusplus __BLOCKS__ __FAST_MATH__ __FINITE_MATH_ONLY__
+    UINT32_MAX UINT64_MAX SIZE_MAX UINTPTR_MAX VK_KHR_maintenance5
+    DOE_DX_REQUIRE_WINDOWS DOE_HOST_RELATIVE_CONDITION DOE_SURFACE_XLIB
+""".split())
+INSTRUMENTATION = frozenset("""
+    __SANITIZE_ADDRESS__ __has_feature address_sanitizer NATIVE_IMAGE_ASAN NDEBUG EXTENDED_ENV
+    DOE_ADAPTER_REQUEST_API_CONTROL DOE_ADAPTER_REQUEST_UNIT_ONLY DOE_CACHE_IDENTITY_VARIANT
+    DOE_CACHE_TEST_WRAP DOE_FUTURES_TESTING DOE_FUTURES_TEST_INSTANCE_LIMIT DOE_FUTURES_TEST_DARWIN
+    DOE_FUTURES_TEST_LEGACY_LIMIT DOE_FUTURES_TEST_SEQUENCE_LIMIT DOE_LABELS_TESTING
+    DOE_LABELS_TEST_CAPACITY_LIMIT DOE_INSTANCE_TESTING DOE_INSTANCE_TEST_REFERENCE_LIMIT
+    DOE_PLATFORM_TEST_DARWIN_RELATIVE DOE_NATIVE_VK_PROFILE_ADD DOE_NATIVE_VK_PROFILE_CLEAR
+    DOE_PASS_TIMESTAMP_ALLOC_WRAP DOE_PREPARED_COUNT_ANALYSES DOE_SHA_TEST_PLATFORM_FAILURE
+    DOE_TEST_BASELINE DOE_TEST_DISK_WRAPPERS DOE_TEST_SIGNAL_FAULT DOE_VK_TEST_PROFILE_AMD
+    DOE_VK_TEST_PROFILE_CANDIDATE FAWN_TEST_CHECKPOINT_TRANSPORT JOB_WRAP_ALLOCATORS WRAP_ALLOCATORS
+""".split())
+BUILD = frozenset("""
+    DOE_COMPUTE_PROGRAM_CONTRACT DOE_HOST_FILE_OUTPUT DOE_NAPI_EXPLICIT_HOST_HOOK
+    DOE_RUNTIME_DAWN DOE_RUNTIME_BACKEND_ID DOE_RUNTIME_MODULE DOE_JSON_IMPLEMENTATION
+    DOE_WORKERS_IMPLEMENTATION FAWN_IN_DAWN_WIRE
+""".split())
+CONDITIONAL = re.compile(r"^[ \t]*#[ \t]*(?:if|elif)(?:n?def)?\b(.*)$", re.MULTILINE)
+MAX_GUARDS = 8
+
+
+def condition_failures(path: str, data: bytes) -> list[str]:
+    """Count each symbol once per logical directive, regardless of spelling or polarity."""
+    source = data.decode("utf-8", "replace").replace("\r\n", "\n")
+    source = re.sub(r"\\\n", "", source)
+    code = COMMENT_OR_LITERAL.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), source)
+    guard = re.match(GUARD.pattern.decode(), code) if Path(path).suffix in HEADER_SUFFIXES else None
+    counts: Counter[str] = Counter()
+    failures = []
+    for directive in CONDITIONAL.finditer(code):
+        if guard and guard.start() <= directive.start() < guard.end():
+            continue
+        names = set(re.findall(r"\b[A-Za-z_]\w*", directive[1])) - {"defined"}
+        unknown = names - PLATFORM - INSTRUMENTATION - BUILD
+        if unknown or not names:
+            labels = ", ".join(sorted(unknown)) or directive[1].strip()
+            failures.append(f"condition: {path}: unclassified condition {labels}")
+        counts.update(names)
+    for name, count in sorted(counts.items()):
+        if count > MAX_GUARDS:
+            failures.append(f"condition: {path}: {count} guards on {name}, limit {MAX_GUARDS}; group platform code")
+    return failures
 
 
 def status_default_lines(source: str) -> list[int]:
@@ -128,9 +190,10 @@ def tracked(root: Path) -> list[str]:
         raise ValueError(f"Git toplevel {toplevel} does not match source root {declared}")
     output = subprocess.check_output(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z",
-         "--", "runtime/c"], cwd=root)
+         "--", "runtime/c", *ADAPTER_ROOTS], cwd=root)
     paths = sorted({p.decode() for p in output.split(b"\0") if p})
-    if not any(Path(path).suffix in SOURCE_SUFFIXES for path in paths):
+    paths = [p for p in paths if p.startswith("runtime/c/") or adapter_source(p)]
+    if not any(path.startswith("runtime/c/") and Path(path).suffix in SOURCE_SUFFIXES for path in paths):
         raise ValueError("empty C source inventory; no style acceptance established")
     return paths
 
@@ -173,7 +236,9 @@ def source_failures(root: Path, path: str, is_frozen: bool) -> list[str]:
             failures.append(f"{rule}: {path}: {message}")
     if is_frozen:
         return failures
-    if path not in INTEGER_STATUS:
+    if path.startswith("runtime/c/") or adapter_source(path):
+        failures.extend(condition_failures(path, data))
+    if not adapter_source(path) and path not in INTEGER_STATUS:
         failures += [f"status: {path}:{line}: list every status instead of using default"
                      for line in status_default_lines(data.decode("utf-8", "replace"))]
     if b"SPDX-License-Identifier:" not in b"\n".join(data.splitlines()[:3]):
@@ -222,15 +287,16 @@ def orphan_tests(root: Path, paths: list[str]) -> list[str]:
 
 
 def run(root: Path, paths: list[str]) -> tuple[int, list[str]]:
-    sealed = sealed_files(root, paths)
-    sources = [p for p in paths if Path(p).suffix in SOURCE_SUFFIXES]
+    core = [p for p in paths if not p.startswith(ADAPTER_ROOTS)]
+    sealed = sealed_files(root, core)
+    sources = [p for p in paths if Path(p).suffix in SOURCE_SUFFIXES and not p.startswith(VENDORED)]
     failures = []
     for path in sources:
-        failures.extend(source_failures(root, path, frozen(path, sealed)))
-    failures.extend(orphan_tests(root, paths))
+        failures.extend(source_failures(root, path, not adapter_source(path) and frozen(path, sealed)))
+    failures.extend(orphan_tests(root, core))
     failures.extend(dropped_statuses({path: (root / path).read_text(errors="replace")
-                                      for path in sources if not NOT_PRODUCT.search("/" + path)}))
-    for path in (p for p in paths if Path(p).name == "Makefile" or Path(p).suffix == ".mk"):
+                                      for path in sources if not adapter_source(path) and not NOT_PRODUCT.search("/" + path)}))
+    for path in (p for p in core if Path(p).name == "Makefile" or Path(p).suffix == ".mk"):
         failures.extend(makefile_failures(root, path))
     return len(sources), failures
 
