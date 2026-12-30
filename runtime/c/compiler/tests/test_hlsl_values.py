@@ -43,6 +43,20 @@ class HlslValues(unittest.TestCase):
                          'continuing { let far = old * 2; i += far; break if i > 4; } }\n')
         self.assertEqual(len(ZERO.findall(text)), 1)
 
+    def test_only_variables_are_declared(self):
+        # `m[1]`, `s.b[i]` and `pack().b[2]` read parts of values. The five variables are the only locals.
+        text = self.emit('var idle: mat4x4f; var kept = data[0]; kept = data[1]; var used: array<i32, 3>; bump(&used[1]);\n'
+                         'var next: vec2i; next.y = 5; var count = 0; loop { count += 1; if (count > 3) { break; } }\n'
+                         'let m = make(); let s = pack(); let i = data[2];\n'
+                         'data[3] = i32(m[1].x) + s.b[i] + pack().b[2] + used[1] + next.y + count;\n'
+                         '}\nstruct S { a: i32, b: array<i32, 4> }\nfn pack() -> S { return S(1, array(1, 2, 3, data[4])); }\n'
+                         'fn make() -> mat2x2f { return mat2x2f(1, 2, 3, f32(data[5])); }\nfn bump(p: ptr<function, i32>) { *p += 1;\n')
+        declaration = re.compile(r'^    \w+ (l\d+) = \(\w+\)0;$', re.MULTILINE)
+        self.assertEqual(len(declaration.findall(text)), 5)
+        for function in text.split('\n}\n'):
+            self.assertEqual(set(declaration.findall(function)),
+                             set(re.findall(r'\bl\d+\b', declaration.sub('', function))))
+
     def test_division_does_not_branch(self):
         text = self.emit('data[0] = data[1] / data[2] + data[3] % data[4]; data[5] = i32(u32(data[6]) % u32(data[7]));\n')
         self.assertIn('int doe_rem(', text)

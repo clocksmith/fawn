@@ -62,6 +62,8 @@ static void function_body(HlslEmitter *e, uint32_t index) {
     hlsl_text(e, " {\n");
     e->indent = 1u;
     for (uint32_t i = f->local_start; i < f->local_start + f->local_count; ++i) {
+        /* A read of one part of a value reserves a local that is no variable. Only SPIR-V names it. */
+        if ((c->locals[i].flags & LOCAL_MUTABLE) == 0u) continue;
         hlsl_indent(e);
         hlsl_type(e, c->locals[i].type);
         hlsl_format(e, " l%u = ", i);
