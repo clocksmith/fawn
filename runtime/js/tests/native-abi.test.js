@@ -1,7 +1,7 @@
 // Compile and execute unchanged and extended C11 WebGPU consumers against
 // runtime/js/native-abi.c + Node JS host without calling Doe C or Dawn.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Socket } from 'node:net';
@@ -22,8 +22,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../../..');
 const FAILING_BUFFER_SIZE = 4096; // as in native-abi-errors.c
 
+const cc = process.env.CC || 'cc';
+
 function compileConsumerAddon(stage, consumerSource) {
-  const cc = process.env.CC || 'cc';
   const nodeHeaders = process.env.NODE_HEADERS
     || resolve(dirname(process.execPath), '../include/node');
   const flags = ['-std=c11', '-O2', '-fPIC', '-Wall', '-Wextra', '-Werror', '-D_POSIX_C_SOURCE=200809L'];
@@ -100,7 +101,9 @@ async function runConsumer(source, gpu = createGPU()) {
   }
 }
 
-const missing = skipReason();
+// A machine may have no compiler. One that CC names must be there.
+const hasNoCompiler = !process.env.CC && spawnSync(cc, ['--version'], { stdio: 'ignore' }).error?.code === 'ENOENT';
+const missing = skipReason() || (hasNoCompiler && 'no C compiler');
 const test = testUnless(missing);
 // The C programs require a software adapter unless told otherwise.
 if (!missing && resolveHost().adapterType === 'hardware') process.env.DOE_C_TEST_ADAPTER = 'physical';

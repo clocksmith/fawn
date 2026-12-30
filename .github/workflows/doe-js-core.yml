@@ -30,6 +30,7 @@ jobs:
           test -f "$icd"
           echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
           echo 'DOE_JS_ADAPTER_TYPE=software' >> "$GITHUB_ENV"
+          echo 'CC=cc' >> "$GITHUB_ENV" # named, so that the C tests fail rather than skip without a compiler
       - name: Run contracts and completed Vulkan workloads
         working-directory: runtime/js
         run: |
