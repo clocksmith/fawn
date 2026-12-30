@@ -14,7 +14,7 @@ on one recorder:
 - Channel 1: the app's headphone output
 
 Record through analog inputs. Exact digital silence of 10 ms or more on either channel counts as a
-dropout and fails. Start recording before playback. The checks find the signal in channel 0 and allow
+dropout and fails, unless it is padding at the very start. Start recording before playback. The checks find the signal in channel 0 and allow
 for clock drift between the player and the recorder. Use `--reference` and `--return` for other
 channel numbers.
 
@@ -34,9 +34,12 @@ node check.mjs recording consent.json                # room recording of at leas
 Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a usage or file error.
 
 - **Chirps:** `ts.json` is an array of `AudioContext.getOutputTimestamp()` results from the app,
-  from before the first chirp to after the last. The check fails without them. It also fails when the
-  return arrives within 128 samples, which means crosstalk or a copied channel. An interrupted
-  playback is skipped if a complete one follows.
+  from just before the first chirp to just after the last. Leave out the rest of a longer log, because
+  clock drift is judged over the whole array. The check fails without timestamps. It also fails when
+  the return arrives within 128 samples, which means crosstalk or a copied channel, or when a louder
+  return follows the measured one. An interrupted playback is skipped if a complete one follows.
+  Read `returnLevelDb`, the return level relative to the reference. A very low value suggests a leak
+  between channels, which the check cannot tell from a quiet app when nothing louder follows.
 - **Stop:** the app must be playing the 440 Hz tone and must stop it itself. Start both files together.
   `stop-tone.wav` continues for 30 seconds after the marker, so replaying the pair fails. Keep recording
   for at least 0.9 seconds after the marker. The marker only records the time of abandonment. It does

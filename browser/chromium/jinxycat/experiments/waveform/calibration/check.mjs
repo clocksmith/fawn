@@ -19,6 +19,7 @@ const DRIFT_SAMPLES = 240;        // 5 ms between the player's clock and the rec
 const MIN_APP_LAG = 128;          // one audio render quantum. Anything faster is crosstalk or a copy
 const MIN_AFTER_MARKER_S = 0.9;   // enough to catch a tone that comes back
 const TONE_AFTER_MARKER_S = 30;
+const LEAD_SAMPLES = 2400;        // 50 ms of live input before the first chirp or the marker
 const SCOPE = 'Checks the supplied files only. The wiring and the system under test are not verified.';
 
 export function encodePcm24(channels, sampleRate = RATE) {
@@ -83,10 +84,18 @@ function locate(signal, chirp, from, to, first = false) {
   return best;
 }
 
-// Analog inputs always carry some noise, so a run of exact zeros is a dropout.
+const leadingZeros = x => { const i = x.findIndex(v => v !== 0); return i < 0 ? x.length : i; };
+
+// Analog inputs always carry some noise, so a run of exact zeros is a dropout. A recorder
+// may pad its start, so zeros there are allowed if they end before the signal (checkLead).
 function recordingErrors(reference, returned) {
-  return inspectWavContinuity([reference, returned], RATE).errors
-    .map(e => e.replace(/^ch0/, 'reference').replace(/^ch1/, 'return'));
+  return [['reference', reference], ['return', returned]].flatMap(([name, x]) =>
+    inspectWavContinuity([x.subarray(leadingZeros(x))], RATE).errors.map(e => e.replace(/^ch0/, name)));
+}
+
+function checkLead(reference, returned, signalAt) {
+  const zeros = Math.max(leadingZeros(reference), leadingZeros(returned));
+  return zeros > signalAt - LEAD_SAMPLES ? ['digital silence at the start runs into the signal'] : [];
 }
 
 function withErrors(result, errors) {
@@ -118,6 +127,36 @@ function findTrain(reference, train) {
   }
 }
 
+// Level of the chirp in x at each sample of [from, to).
+function levels(x, chirp, from, to) {
+  const out = new Float64Array(Math.max(0, Math.min(to, x.length - chirp.length + 1) - from));
+  for (let i = 0; i < out.length; i++) {
+    let dot = 0;
+    for (let j = 0; j < chirp.length; j++) dot += x[from + i + j] * chirp[j];
+    out[i] = Math.abs(dot);
+  }
+  return out;
+}
+
+// The analyzer searches a limited range of delays. Look at every delay up to the next
+// chirp, so that a faint early leak cannot hide the app's later and louder output.
+function compareReturn(reference, returned, chirp, emitSamples, perChirp, intervalSamples) {
+  const gains = [];
+  let hidden = null;
+  for (const [k, emit] of emitSamples.entries()) {
+    const { valid, lagSamples: lag } = perChirp[k];
+    if (!valid) continue; // already an error
+    const heard = levels(returned, chirp, emit, emit + intervalSamples);
+    const accepted = heard[Math.round(lag)];
+    gains.push(accepted / levels(reference, chirp, emit, emit + 1)[0]);
+    const loudest = heard.reduce((best, v, i) => v > heard[best] ? i : best, 0);
+    if (Math.abs(loudest - lag) > 48 && heard[loudest] > accepted) hidden ??= loudest;
+  }
+  gains.sort((a, b) => a - b);
+  const gain = gains[gains.length >> 1];
+  return { hidden, returnLevelDb: gain > 0 ? Number((20 * Math.log10(gain)).toFixed(1)) : null };
+}
+
 export function checkChirps(reference, returned, outputTimestamps) {
   const errors = recordingErrors(reference, returned);
   if (errors.length) return { ok: false, errors };
@@ -128,15 +167,22 @@ export function checkChirps(reference, returned, outputTimestamps) {
   if (result.lSysSamples.min < MIN_APP_LAG) {
     errors.push(`return arrives after ${result.lSysSamples.min} samples, faster than the app can respond (${MIN_APP_LAG}). Check for crosstalk or a copied channel`);
   }
+  errors.push(...checkLead(reference, returned, emitSamples[0]));
+  const { hidden, returnLevelDb } = compareReturn(reference, returned, train.chirp, emitSamples, result.perChirp,
+    train.emitSamples[1] - train.emitSamples[0]);
+  if (hidden !== null) {
+    errors.push(`a louder return follows ${(hidden * 1000 / RATE).toFixed(1)} ms after a chirp, so the measured delay may be a leak`);
+  }
   const playedS = (emitSamples.at(-1) - emitSamples[0]) / RATE;
   const spanS = outputTimestamps?.length ? outputTimestamps.at(-1)?.contextTime - outputTimestamps[0]?.contextTime : 0;
   if (!(spanS >= playedS)) errors.push(`output timestamps must span the ${playedS.toFixed(2)} s from first to last chirp`);
-  return withErrors(result, errors);
+  return withErrors({ returnLevelDb, ...result }, errors);
 }
 
 export function checkStop(marker, output) {
   const errors = recordingErrors(marker, output);
   const result = analyzeAbandonDecay(output, { markerSignal: marker, pulseRef: generateAbandonStimulus().pulseRef });
+  if (result.abandonSample !== undefined) errors.push(...checkLead(marker, output, result.abandonSample));
   const afterS = (output.length - result.abandonSample) / RATE;
   if (afterS < MIN_AFTER_MARKER_S) {
     errors.push(`recording ends ${afterS.toFixed(3)} s after the marker. Keep at least ${MIN_AFTER_MARKER_S} s`);

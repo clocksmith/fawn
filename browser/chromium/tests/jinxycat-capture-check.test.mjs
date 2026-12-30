@@ -24,8 +24,8 @@ function noise(n, amp, seed) {
   return Float32Array.from({ length: n }, () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 31 - 1) * amp);
 }
 // Place a signal in a longer noisy recording that began before playback did.
-function record(signal, offset, gain, seed, stretch = 1) {
-  const out = noise(signal.length + 60000, 0.0005, seed);
+function record(signal, offset, gain, seed, stretch = 1, floor = 0.0005) {
+  const out = noise(signal.length + 60000, floor, seed);
   for (let i = 0; i < signal.length * stretch - 1; i++) {
     const x = i / stretch, j = Math.floor(x);
     out[i + offset] += gain * (signal[j] + (x - j) * ((signal[j + 1] ?? 0) - signal[j]));
@@ -71,6 +71,34 @@ test('chirps rejects a return that did not come through the app', () => {
     assert.equal(r.ok, false);
     assert.ok(r.errors.some(e => e.includes('faster than the app')), r.errors.join('; '));
   }
+});
+
+test('chirps rejects a delayed leak that hides later output, and reports the return level', () => {
+  const chirps = read('chirps.wav'), FLOOR = 0.00005; // quiet enough for the leak to be measurable
+  const reference = record(chirps, 9000, 0.1, 31, 1, FLOOR);
+  const leak = lag => record(chirps, 9000 + lag, 0.0001, 32, 1, FLOOR / 10);
+  for (const lag of [150, 240]) for (const ms of [200, 450]) {
+    const r = checkChirps(reference, mix(leak(lag), record(chirps, 9000 + ms * 48, 0.1, 33, 1, FLOOR)), STAMPS);
+    assert.equal(r.chirpsValid, 25);
+    assert.match(r.errors.join(), /louder return follows/, `${lag} ${ms}`);
+  }
+  const quiet = checkChirps(reference, record(chirps, 9000 + 1056, 0.01, 34, 1, FLOOR), STAMPS);
+  assert.equal(quiet.ok, true, quiet.errors.join('; '));
+  assert.ok(Math.abs(quiet.returnLevelDb + 20) < 0.5, `${quiet.returnLevelDb}`);
+});
+
+test('leading digital silence is allowed only before the signal', () => {
+  const pad = (x, n) => x.map((v, i) => i < n ? 0 : v);
+  const chirps = read('chirps.wav'), start = 20000 + 4800;
+  const reference = record(chirps, 20000, 1, 35), returned = record(chirps, 21056, 0.5, 36);
+  assert.equal(checkChirps(pad(reference, 9600), pad(returned, 9600), STAMPS).ok, true);
+  assert.match(checkChirps(reference, pad(returned, start), STAMPS).errors.join(), /runs into the signal/);
+  const marker = record(read('stop-marker.wav'), 20000, 1, 37);
+  const tone = record(read('stop-tone.wav').subarray(0, 96000 + 960), 20000, 1, 38);
+  const output = noise(marker.length, 0.0005, 39);
+  output.set(tone.subarray(0, 116960));
+  assert.equal(checkStop(pad(marker, 9600), pad(output, 9600)).ok, true);
+  assert.equal(checkStop(pad(marker, 115000), output).ok, false);
 });
 
 test('chirps needs timestamps from the whole playback and finite samples', () => {
