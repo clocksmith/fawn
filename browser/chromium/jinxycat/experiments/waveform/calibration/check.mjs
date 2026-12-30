@@ -26,6 +26,8 @@ const RUN_SCHEMA = 'jinxycat.calibration-run/v1';
 const STOP_REASONS = Object.freeze({ silence: ['silence', 'mismatch'], off: ['off'] });
 const LOG_SLACK_FRAMES = 96;      // the app may stop up to 2 ms before the rig has recognized the marker
 const ONSET_SHARE = 0.25;         // of the tone's RMS level, reached within 0.1 ms of its start
+const TONE_WINDOW = 240;          // 5 ms, about two cycles
+const TONE_STEP = 48;
 const FADE_END_MS = 1.33;         // the 10 ms fade passes -40 dB this long before it is silent (1.15 to 1.52 over all alignments)
 const MAX_LENGTH_ERROR_MS = 1;
 const MAX_STOP_MS = 30;
@@ -206,6 +208,20 @@ function readRun(run) {
   return { route: run.route, reason: stop.reason, toneFrames: stop.silentFrame - tone.frame };
 }
 
+// Walk back from the marker while the tone is unbroken, so that a click before it cannot pass as its
+// start. The first window below half level holds at most a quarter of a window of tone, at its end.
+function toneStart(output, marker, toneRms) {
+  let at = marker - TONE_WINDOW;
+  while (at >= 0) {
+    let energy = 0;
+    for (let i = at; i < at + TONE_WINDOW; i++) energy += output[i] ** 2;
+    if (energy < TONE_WINDOW * (toneRms / 2) ** 2) break;
+    at -= TONE_STEP;
+  }
+  const from = Math.max(0, at + TONE_WINDOW - TONE_WINDOW / 4 - TONE_STEP / 4);
+  return from + output.subarray(from).findIndex(v => Math.abs(v) >= toneRms * ONSET_SHARE);
+}
+
 // Time the stop to -40 dB from where the tone starts in the recording plus how long the app says it played.
 // Cutting the output early cannot shorten that. The heard length must agree with the log, which
 // exposes a pulled cable, a log from another run and sound that outlasts the app.
@@ -213,12 +229,12 @@ function checkRun(run, output, { abandonSample, preRms, decay }) {
   const { error, route, reason, toneFrames } = readRun(run);
   if (error) return { errors: [error] };
   if (!decay) return { errors: [] }; // already failed
-  const onset = output.findIndex(v => Math.abs(v) >= preRms * ONSET_SHARE);
+  const onset = toneStart(output, abandonSample, preRms);
   const stopMs = ms(onset + toneFrames - abandonSample) - FADE_END_MS, lostMs = stopMs - decay.minus40dB.ms;
   const errors = [];
   if (onset < LEAD_SAMPLES) errors.push('the recording must begin before the tone does');
   if (Math.abs(lostMs) > MAX_LENGTH_ERROR_MS) {
-    errors.push(`the recorded tone is ${Math.abs(lostMs).toFixed(1)} ms ${lostMs > 0 ? 'shorter' : 'longer'} than the app played. Check the cable, and that the log is from this run`);
+    errors.push(`the recorded tone is ${Math.abs(lostMs).toFixed(1)} ms ${lostMs > 0 ? 'shorter' : 'longer'} than the app played. Check the cable, for dropouts, the recorder's clock, and that the log is from this run`);
   }
   if (!(stopMs <= MAX_STOP_MS)) errors.push(`the app's output stopped ${stopMs.toFixed(1)} ms after the marker, over ${MAX_STOP_MS} ms`);
   return { errors, appStop: { route, reason, stopMs: Number(stopMs.toFixed(2)), lengthErrorMs: Number(lostMs.toFixed(2)) } };

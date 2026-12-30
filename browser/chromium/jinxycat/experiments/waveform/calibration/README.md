@@ -57,7 +57,8 @@ Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a us
 
   The tone starts at a random moment, which `run.json` records with the time and reason of the stop. The
   check requires the recorded tone to be as long as the app says, within 1 ms, and times the stop from
-  where the tone starts. A pulled cable or another run's log therefore fails. Keep each log with its
+  where the tone starts. The tone must be unbroken
+  from its start to the marker. A pulled cable or another run's log therefore fails. Keep each log with its
   recording: two runs can still match by chance, about once in 350. A pass means the output fell by
   40 dB within 30 ms, not that it is silent. It covers the electrical headphone output, not sound at the
   ear, and the forecast route, not the live companion.

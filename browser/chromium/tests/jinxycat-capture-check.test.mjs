@@ -183,6 +183,14 @@ test('pulling the cable cannot make a slow path pass', () => {
       const heard = tonePlay(20 + pathMs).map((v, i) => i < TONE_AT + pathMs * 48 || i >= 96000 + pullMs * 48 ? 0 : v);
       const result = checkStop(marker, record(heard, 20000, 1, 46), runLog(20));
       assert.equal(result.ok, false, `${pathMs} ${pullMs}`);
+      // A click or burst before the tone must not pass as its start and hide the early end.
+      const lost = 20 + pathMs - pullMs;
+      for (const burstMs of [1, 4]) {
+        const from = 20000 + TONE_AT + Math.round((pathMs - lost) * 48), clicked = record(heard, 20000, 1, 47);
+        if (lost < burstMs + 3) continue;
+        for (let i = 0; i < burstMs * 48; i++) clicked[from + i] = i % 8 < 4 ? 0.5 : -0.5;
+        assert.equal(checkStop(marker, clicked, runLog(20)).ok, false, `${pathMs} ${pullMs} ${burstMs}`);
+      }
       assert.match(result.errors.join(), /shorter than the app played/);
       assert.ok(Math.abs(result.appStop.stopMs - 20 - pathMs) < 0.2, `${result.appStop.stopMs}`);
     }
