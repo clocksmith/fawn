@@ -3,7 +3,6 @@
 // is finished, so a recording can be submitted again as is.
 import { COMMAND, DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { GPUBufferUsage, GPUShaderStage } from './gpu-constants.js';
-import { createWGSLModule, reflectWGSL } from './wgsl-module.js';
 
 const BYTES_PER_WORD = 4;
 const RECORD_WORDS = 16;
@@ -166,8 +165,8 @@ class InternalPasses {
   // === Pipelines, made on first use ===
 
   createPipeline(code, entryPoint, types) {
-    const { driver, features, shaderStore } = this.core;
-    const module = createWGSLModule(code, { features, target: driver.wgslTarget, store: shaderStore });
+    const { driver, features, shaderStore, wgslCompiler } = this.core;
+    const module = wgslCompiler.createModule(code, { features, target: driver.wgslTarget, store: shaderStore });
     if (!module.valid) {
       throw new DriverError(
         DRIVER_ERROR.UNSUPPORTED,
@@ -188,8 +187,8 @@ class InternalPasses {
       bindGroupLayouts: [groupLayout],
       immediateSize: 0,
     });
-    const stage = { stage: 'compute', module, entryPoint, constants: Object.create(null), reflection: null };
-    stage.reflection = reflectWGSL(module, stage);
+    const stage = { stage: 'compute', module, entryPoint, constants: Object.create(null), reflection: null, wgslCompiler };
+    stage.reflection = wgslCompiler.reflect(module, stage);
     return { groupLayout, native: driver.createComputePipeline({ label: '', layout, compute: stage }) };
   }
 

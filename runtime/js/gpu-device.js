@@ -183,7 +183,8 @@ async function openDevice(adapter, { features, limits, adapterInfo, label = '', 
   const receiver = createLossReceiver();
   const driver = checkDriver(await adapter.openDevice({ features, limits, onLost: receiver.onLost }));
   const isSoftware = adapter.info.adapterType === 'software';
-  const core = new DeviceCore({ driver, features, limits, isSoftware, shaderStore: adapter.shaderStore });
+  const core = new DeviceCore({ driver, features, limits, isSoftware, shaderStore: adapter.shaderStore,
+    wgslCompiler: adapter.wgslCompiler });
   receiver.core = new WeakRef(core);
   core.internal = new InternalPasses(core);
   core.target = new GPUDevice(CREATE, core, adapterInfo, label, queueLabel);

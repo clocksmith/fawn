@@ -1,5 +1,6 @@
 // The device-side record behind a GPUDevice: driver, limits, error scopes, loss, and native object lifetime.
 // Every frontend state record points to one of these.
+import { LOCAL_COMPILER } from './compiler-local.js';
 import { DRIVER_ERROR } from './driver-contract.js';
 import {
   ERROR_CLASSES, GPUUncapturedErrorEvent, ValidationFailure, createLostInfo, errorKind, failValidation, operationError,
@@ -14,12 +15,13 @@ const INTERFACE_LABELS = Object.freeze({
 });
 
 class DeviceCore {
-  constructor({ driver, features, limits, isSoftware, shaderStore = null }) {
+  constructor({ driver, features, limits, isSoftware, shaderStore = null, wgslCompiler = LOCAL_COMPILER }) {
     this.driver = driver;
     this.features = features;
     this.limits = limits;
     this.isSoftware = isSoftware;
     this.shaderStore = shaderStore;
+    this.wgslCompiler = wgslCompiler; // of new shader modules
     this.target = null; // the public GPUDevice, set once
     this.lostInfo = null;
     this.lost = new Promise(resolve => { this.resolveLost = resolve; });

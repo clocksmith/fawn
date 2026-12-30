@@ -71,9 +71,14 @@ async function openStore() {
   return openShaderStore();
 }
 
-/** A GPU for this machine. Options: backend, adapterType ("hardware" or "software") and abiPath. */
+/**
+ * A GPU for this machine. Options: backend, adapterType ("hardware" or "software") and abiPath. `wgslCompiler` is a compiler
+ * of compiler-worker.js for the devices of this GPU, on Direct3D 12 only. The caller closes it after them.
+ */
 function createGPU(options) {
-  const { module, libraryPath, adapterType } = resolveHost(options);
+  const { backend, module, libraryPath, adapterType } = resolveHost(options);
+  const wgslCompiler = options?.wgslCompiler ?? undefined; // null means none too
+  if (wgslCompiler && backend !== 'd3d12') throw new TypeError(`Doe JS has no compiler in a thread on ${backend}`);
   return adapters.createGPUObject(async ({ forceFallbackAdapter, powerPreference }) => {
     const { openAdapter } = await import(`./${module}`);
     const adapter = await openAdapter({
@@ -81,7 +86,7 @@ function createGPU(options) {
       powerPreference,
       adapterType: forceFallbackAdapter ? 'software' : adapterType,
     });
-    if (adapter) adapter.shaderStore = await openStore();
+    if (adapter) Object.assign(adapter, { shaderStore: await openStore(), wgslCompiler });
     return adapter;
   }, languageFeatures);
 }

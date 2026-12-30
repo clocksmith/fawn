@@ -1,10 +1,8 @@
 // GPUShaderModule, compilation messages, and the checks that tie one shader stage to a pipeline layout.
-// This is the only frontend module that calls the WGSL compiler.
+// Each shader module keeps the compiler that parsed it, and so does each stage made from it.
 import { failValidation } from './gpu-errors.js';
 import { requireUsable } from './gpu-core.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, requireState, stateOf } from './gpu-object.js';
-import { WGSLError } from './wgsl-error.js';
-import { createWGSLModule, reflectWGSL } from './wgsl-module.js';
 import { required, toDictionary, toDouble, toLabel, toRecord, toUSVString } from './webidl.js';
 
 const STAGE_BIT = Object.freeze({ vertex: 1, fragment: 2, compute: 4 });
@@ -55,11 +53,17 @@ function createShaderModule(core, rawDescriptor) {
   const raw = toDictionary(rawDescriptor, 'descriptor');
   const label = toLabel(raw);
   const code = toUSVString(required(raw.code, 'descriptor.code'));
-  const state = { kind: KIND.SHADER_MODULE, label, device: core, valid: false, module: null };
+  const { wgslCompiler } = core;
+  const state = { kind: KIND.SHADER_MODULE, label, device: core, valid: false, module: null, wgslCompiler };
   if (!core.isLost) {
-    state.module = createWGSLModule(code, { features: core.features, target: core.driver.wgslTarget, store: core.shaderStore });
-    state.valid = state.module.valid;
-    if (!state.valid) {
+    try {
+      state.module = wgslCompiler.createModule(code,
+        { features: core.features, target: core.driver.wgslTarget, store: core.shaderStore });
+      state.valid = state.module.valid;
+    } catch (error) {
+      core.capture(error); // the compiler itself failed
+    }
+    if (state.module?.valid === false) {
       const first = state.module.messages.find(({ type }) => type === 'error');
       core.report('validation', `descriptor.code: ${first?.message ?? 'the shader is invalid'}`);
     }
@@ -102,13 +106,13 @@ function resolveEntryPoint(module, stage, requested, path) {
 /** Resolve and reflect one stage. Returns the `stage` object of the driver contract. */
 function resolveStage(core, stage, { path, module: moduleState, entryPoint: requested, constants }) {
   requireUsable(moduleState, core, `${path}.module`);
-  const { module } = moduleState;
+  const { module, wgslCompiler } = moduleState;
   const entryPoint = resolveEntryPoint(module, stage, requested, path);
-  const resolved = { stage, module, entryPoint, constants, reflection: null };
+  const resolved = { stage, module, entryPoint, constants, reflection: null, wgslCompiler };
   try {
-    resolved.reflection = reflectWGSL(module, resolved);
+    resolved.reflection = wgslCompiler.reflect(module, resolved);
   } catch (error) {
-    if (error instanceof WGSLError) failValidation(path, error.message);
+    if (wgslCompiler.isShaderError(error)) failValidation(path, error.message);
     throw error;
   }
   return resolved;

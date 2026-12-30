@@ -45,7 +45,9 @@ class D3D12Shaders {
   }
 
   translate(stage, options) {
-    const text = generateHLSL(stage.module, stage, options);
+    const { module, wgslCompiler } = stage;
+    const text = wgslCompiler?.generateHLSL
+      ? wgslCompiler.generateHLSL(module, stage, options) : generateHLSL(module, stage, options);
     return { ...text, key: `${text.targetProfile} ${text.entryPoint}\n${text.hlsl}` };
   }
 

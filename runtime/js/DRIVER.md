@@ -163,12 +163,14 @@ They must never reach other memory. Use the compiler's bounds checks unless the 
 
 ## Shader stages and pipelines
 
-A stage is `{ stage, module, entryPoint, constants, reflection }`. [`WGSL.md`](WGSL.md) describes the compiler.
+A stage is `{ stage, module, entryPoint, constants, reflection, wgslCompiler }`. [`WGSL.md`](WGSL.md) describes the compiler.
 
 * `stage` is `vertex`, `fragment` or `compute`.
 * `module` is what `createWGSLModule` returned. It is always valid. Hand the whole stage to the backend's generator:
   `generateSPIRV(module, stage)`, `generateMSL(module, stage, { slot })` or `generateHLSL(module, stage)`. A driver may
   cache by the identity of `module`.
+* `wgslCompiler` is the compiler that made `module`, and the only one that can use it. It is optional. The D3D12 driver calls its
+  `generateHLSL(module, stage, options)` if it has one. The other drivers support only the compiler of the process.
 * `entryPoint` is always a resolved name.
 * `constants` is an object without a prototype, keyed by override name or by the decimal override id.
 * `reflection` is what `reflectWGSL` returned: workgroup size, bindings, inputs and outputs after override
