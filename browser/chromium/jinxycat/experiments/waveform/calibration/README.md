@@ -44,10 +44,15 @@ Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a us
   `stop-tone.wav` continues for 30 seconds after the marker, so replaying the pair fails. Keep recording
   for at least 0.9 seconds after the marker. The marker only records the time of abandonment. It does
   not tell the app to stop. The check cannot tell an app that stopped from a cable that was pulled.
+  Also record a control with the same wiring, in which the app is never told to stop. The control must fail
+  this check. Log the app's stop time and reason, and label an explicit off separately from a detected
+  abandonment. The result covers the electrical headphone output, not sound at the ear.
 - **Room recording:** the template fills in the file's hash and format. The speaker and operator supply
   every `null` field. Keep the WAV beside `consent.json`, and keep both out of the repository.
 
 ## Still needed for a physical run
 
-- The app has no way to play the tone as its forecast or to stop it when the marker sounds.
+- The app has no way to play the tone as its forecast or to stop it when the marker sounds. The tone must go
+  through the real forecast queue and fade, and stop by the route being measured.
+- The app does not log when or why it stopped.
 - The app does not save `getOutputTimestamp()` results or track settings.
