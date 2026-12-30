@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { createAdapter, findDXC } from './d3d12-adapter.js';
 import { describe } from './d3d12-bindings.js';
 import { FEATURE } from './d3d12-features.js';
+import { HEAP } from './d3d12-queue.js';
 import { COPY_CASES } from './tests/d3d12-copy-cases.js';
 import { FakeD3D12 } from './tests/d3d12-fake.js';
 import { C, GENERAL, USAGE, bufferOf, computeSetup, createBuffer, createTexture, dispatch, inPass, readBytes, readWords, submit,
@@ -75,6 +76,15 @@ test('memory that nothing has written is zeroed before its first use, and only t
     const partly = createBuffer(driver, 16, USAGE.MAP_WRITE | USAGE.COPY_SRC);
     driver.writeMapped(partly, 4, Uint8Array.of(7, 7, 7, 7));
     assert.deepEqual([...await readBytes(driver, partly, 16)], [0, 0, 0, 0, 7, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+test('the app maps only memory that the processor reads fast, because every mapping is copied out first', async () => {
+  await withFake(async (driver, fake) => {
+    const heapOf = (usage) => fake.objects.get(createBuffer(driver, 16, usage).handle).heap;
+    assert.equal(heapOf(USAGE.MAP_WRITE | USAGE.COPY_SRC), HEAP.CACHED);
+    assert.equal(heapOf(USAGE.MAP_READ | USAGE.COPY_DST), HEAP.READBACK);
+    assert.equal(heapOf(USAGE.COPY_SRC | USAGE.COPY_DST), HEAP.DEFAULT);
   });
 });
 

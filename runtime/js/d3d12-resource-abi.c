@@ -261,6 +261,11 @@ uint32_t doe_js_d3d12_buffer(DoeD3D12 *dx, uint32_t handle, double size, uint32_
     if (!device) return 0;
     D3D12_HEAP_PROPERTIES properties = {0};
     properties.Type = (D3D12_HEAP_TYPE)heap;
+    if (heap == D3D12_HEAP_TYPE_CUSTOM) {
+        /* Upload memory is often not cached by the processor, which then reads it back very slowly. */
+        properties.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_WRITE_BACK;
+        properties.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
+    }
     D3D12_RESOURCE_DESC desc = {0};
     desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
     desc.Width = (UINT64)size;

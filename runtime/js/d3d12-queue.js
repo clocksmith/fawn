@@ -3,7 +3,8 @@ import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { D3D12Stream } from './d3d12-stream.js';
 import { NativeQueue } from './native-queue.js';
 
-const HEAP = Object.freeze({ DEFAULT: 1, UPLOAD: 2, READBACK: 3 });
+// CACHED is system memory that the processor can also read fast.
+const HEAP = Object.freeze({ DEFAULT: 1, UPLOAD: 2, READBACK: 3, CACHED: 4 });
 const RESOURCE_FLAG = Object.freeze({ NONE: 0, RENDER_TARGET: 1, DEPTH_STENCIL: 2, UNORDERED_ACCESS: 4 });
 const BUNDLE_ITEMS = 16; // more gain nothing on AMD's driver
 

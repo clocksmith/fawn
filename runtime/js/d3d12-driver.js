@@ -23,7 +23,8 @@ const NANOSECONDS = 1e9;
 
 function heapOf(usage) {
   if (usage & BUFFER_USAGE.MAP_READ) return HEAP.READBACK;
-  return usage & BUFFER_USAGE.MAP_WRITE ? HEAP.UPLOAD : HEAP.DEFAULT;
+  // getMappedRange() copies what the buffer holds, so memory for writing is read as well.
+  return usage & BUFFER_USAGE.MAP_WRITE ? HEAP.CACHED : HEAP.DEFAULT;
 }
 
 class D3D12Driver extends NativeDriver {

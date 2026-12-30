@@ -110,7 +110,7 @@ class FakeD3D12 {
   buffer(device, size, heap, flags) {
     assert.ok(size > 0 && Number.isInteger(size));
     const fixed = heap === HEAP_UPLOAD ? GENERIC_READ : heap === HEAP_READBACK ? COPY_TARGET : 0;
-    return this.add({ kind: 'resource', isBuffer: true, bytes: new Uint8Array(size).fill(GARBAGE), flags, fixed, states: [fixed], isMapped: heap !== 1, unordered: false });
+    return this.add({ kind: 'resource', isBuffer: true, bytes: new Uint8Array(size).fill(GARBAGE), heap, flags, fixed, states: [fixed], isMapped: heap !== 1, unordered: false });
   }
   write(handle, offset, bytes, count) {
     const { bytes: memory, isMapped } = this.get(handle, 'resource');

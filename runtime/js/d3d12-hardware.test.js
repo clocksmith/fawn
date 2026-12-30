@@ -76,6 +76,22 @@ const CASES = [
     driver.writeBuffer(target, 0, large);
     assert.equal(Buffer.compare(await readBytes(driver, target, large.length), large), 0);
   }],
+  ['a buffer mapped again for writing keeps its bytes, and the GPU sees each new one', async (driver) => {
+    for (const size of [1024, 3 << 20]) { // in a shared block, and with memory of its own
+      const upload = createBuffer(driver, size, USAGE.MAP_WRITE | USAGE.COPY_SRC), target = createBuffer(driver, size), expected = new Uint8Array(size);
+      for (let round = 1; round <= 5; round++) {
+        await driver.mapBuffer(upload, USAGE.MAP_WRITE, 0, size);
+        const seen = new Uint8Array(size), offset = round * 64, part = new Uint8Array(size / 2).fill(round);
+        driver.readMapped(upload, 0, seen);
+        assert.equal(Buffer.compare(seen, expected), 0, `${size} bytes, mapping ${round}`);
+        driver.writeMapped(upload, offset, part);
+        driver.unmapBuffer(upload);
+        expected.set(part, offset);
+        submit(driver, C.COPY_BUFFER_TO_BUFFER, upload, 0, target, 0, size);
+        assert.equal(Buffer.compare(await readBytes(driver, target, size), expected), 0, `${size} bytes, copy ${round}`);
+      }
+    }
+  }],
   ['one dispatch doubles its input, and later ones see earlier results', async (driver) => {
     const source = bufferOf(driver, [1, 2, 3, 4]), target = createBuffer(driver, 16);
     const { pipeline, createGroup, group } = computeSetup(driver, DOUBLE, [{ buffer: source, type: 'read-only-storage' }, { buffer: target }]);
