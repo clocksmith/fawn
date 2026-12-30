@@ -343,6 +343,54 @@ static void atomic_operation(HlslEmitter *e, const IrInstruction *ir, const Hlsl
         }
     }
 }
+/* The first root-constant word of a 32-bit scalar or vector read whose offset is
+ * known here. False when an index is computed or a word lies outside the block:
+ * the load helper then selects the word and reads zero past the end. */
+static bool immediate_word(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path, uint32_t *first) {
+    const CompilerWorkspace *c = e->module;
+    if (!hlsl_inline_scalar(c, type_leaf(c, ir->type)) || path_computed(e, path)) return false;
+    uint64_t bytes = 0u;
+    for (uint32_t i = path->count; i != 0u; --i) {
+        const AccessStep *step = &c->accesses[path->steps[i - 1u]];
+        const TypeRecord *input = path_input(e, step);
+        if (input == NULL) return false;
+        if (step->kind == ACCESS_MEMBER) {
+            if (input->kind != TYPE_STRUCT || step->index >= input->count ||
+                input->element >= c->member_count || step->index >= c->member_count - input->element) return false;
+            bytes += c->members[input->element + step->index].offset;
+        } else if (step->kind == ACCESS_COMPONENT) bytes += step->index * type_size(c, input->element);
+        else {
+            uint32_t extent;
+            bool runtime;
+            if (!target_index_extent(c, step->input_type, &extent, &runtime) || runtime || extent == 0u) return false;
+            /* The same bound as clamped_index. */
+            const uint64_t index = c->instructions[step->index - 1u].operands.scalar.literal;
+            bytes += (index < extent ? index : extent - 1u) *
+                (input->kind == TYPE_VECTOR ? type_size(c, input->element) : input->state.layout.stride);
+        }
+    }
+    const uint64_t words = (type_size(c, c->workgroups[ir->operands.access.root].type) + 3u) / 4u;
+    const uint32_t width = type_vector_width(c, ir->type);
+    if (bytes % 4u != 0u || width > words || bytes / 4u > words - width) return false;
+    *first = (uint32_t)(bytes / 4u);
+    return true;
+}
+/* Names the words directly. Through the helper, DXC inlines one selection over
+ * the whole block for each lane, and removes it again. */
+static void immediate_read(HlslEmitter *e, const IrInstruction *ir, uint32_t first) {
+    const TypeId leaf = type_leaf(e->module, ir->type);
+    const uint32_t width = type_vector_width(e->module, ir->type);
+    if (width != 1u) {
+        hlsl_type(e, ir->type);
+        hlsl_text(e, "(");
+    }
+    for (uint32_t lane = 0u; lane < width; ++lane) {
+        if (lane != 0u) hlsl_text(e, ", ");
+        hlsl_text(e, leaf == IR_F32 ? "asfloat(" : leaf == IR_I32 ? "asint(" : "uint(");
+        hlsl_format(e, "r%u_word%u)", e->module->resource_count + ir->operands.access.root, first + lane);
+    }
+    if (width != 1u) hlsl_text(e, ")");
+}
 /* Workgroup, private, function, pointer and value roots, and immediate data. */
 static void object_access(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path, bool store) {
     const uint32_t root = ir->operands.access.root;
@@ -356,7 +404,9 @@ static void object_access(HlslEmitter *e, const IrInstruction *ir, const HlslPat
         hlsl_value(e, ir->result);
     }
     hlsl_text(e, " = ");
-    if (immediate) {
+    uint32_t first;
+    if (immediate && immediate_word(e, ir, path, &first)) immediate_read(e, ir, first);
+    else if (immediate) {
         hlsl_format(e, "doe_r%u_load%u(", e->module->resource_count + root, ir->type);
         byte_offset(e, path, ir);
         hlsl_text(e, ")");

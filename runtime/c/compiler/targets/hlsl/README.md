@@ -153,6 +153,10 @@ This target emits HLSL text, not DXIL containers; the separate
 `num_workgroups` is a uint3 plus uint padding at b0, space7. A uniform buffer at
 that register rejects, here and in `backends/d3d12/src/pipeline.c`, which also
 keeps b1 and b2 of space7 for immediate data and the logical size table.
+Immediate data arrives as root constants, which HLSL cannot index as an array, so
+each word has a name (`rN_wordK`). A read of 32-bit scalars or vectors at a known
+offset uses the names. Any other read selects the word through `doe_rN_word`, which
+returns zero past the end.
 Broader HLSL here does not broaden what the native backend admits.
 
 Consumers must compile the chosen entry, honor its reflected resource layout,
