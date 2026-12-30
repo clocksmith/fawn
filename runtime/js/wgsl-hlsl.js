@@ -4,7 +4,7 @@ import { HLSL_TARGET } from './wgsl-hlsl-target.js';
 import { HlslTextures, LANES, isWritable } from './wgsl-hlsl-textures.js';
 import { entryProgram, generatedCode, stageOption } from './wgsl-module.js';
 import { buildProgram } from './wgsl-program.js';
-import { entryMetadata } from './wgsl-reflect.js';
+import { entryMetadata, workgroupMemorySize } from './wgsl-reflect.js';
 import { BOOL, F16, F32, I32, elementOf, withElement } from './wgsl-type-system.js';
 
 const ENTRY_NAME = 'doe_main';
@@ -30,17 +30,43 @@ const COMPUTED_INPUTS = Object.freeze({
   subgroup_id: 'doe_subgroup_id',
   num_subgroups: 'doe_num_subgroups',
 });
-// HLSL does not number the subgroups of a workgroup, so the first lane of each takes the next number of a counter.
-const SUBGROUP_COUNTER = 'groupshared uint doe_subgroup_counter;';
-const NUMBER_SUBGROUPS = Object.freeze([
-  'if (WaveIsFirstLane()) doe_subgroup_counter = 0u;',
+// HLSL does not number the subgroups of a workgroup. They are numbered by their lowest invocation, never by who comes first:
+// programs add up what the subgroups found in this order, and sums of floats would change from run to run. One bit for
+// each invocation says whether a subgroup starts there.
+const STARTS_BITS = 32;
+const GROUPSHARED_BYTES = 32768; // the most that DXC lets a shader declare
+const subgroupStarts = (words) => `groupshared uint doe_subgroup_starts[${words}];`;
+const numberSubgroups = (words, index) => [
+  `const uint doe_start = WaveActiveMin(${index});`,
+  `if (${index} % 32u == 0u) doe_subgroup_starts[${index} / 32u] = 0u;`,
   'GroupMemoryBarrierWithGroupSync();',
+  'if (WaveIsFirstLane()) InterlockedOr(doe_subgroup_starts[doe_start / 32u], 1u << (doe_start % 32u));',
+  'GroupMemoryBarrierWithGroupSync();',
+  'uint doe_subgroup_id = countbits(doe_subgroup_starts[doe_start / 32u] & ((1u << (doe_start % 32u)) - 1u));',
+  'uint doe_num_subgroups = 0u;',
+  `for (uint doe_word = 0u; doe_word < ${words}u; doe_word++) {`,
+  '  const uint doe_count = countbits(doe_subgroup_starts[doe_word]);',
+  '  if (doe_word < doe_start / 32u) doe_subgroup_id += doe_count;',
+  '  doe_num_subgroups += doe_count;',
+  '}',
+];
+// The same for a shader that leaves no room for all the bits: they take turns in one word, which costs more barriers.
+const numberSubgroupsInOneWord = (words, index) => [
+  `const uint doe_start = WaveActiveMin(${index});`,
   'uint doe_subgroup_id = 0u;',
-  'if (WaveIsFirstLane()) InterlockedAdd(doe_subgroup_counter, 1u, doe_subgroup_id);',
-  'doe_subgroup_id = WaveReadLaneFirst(doe_subgroup_id);',
-  'GroupMemoryBarrierWithGroupSync();',
-  'const uint doe_num_subgroups = doe_subgroup_counter;',
-]);
+  'uint doe_num_subgroups = 0u;',
+  `for (uint doe_word = 0u; doe_word < ${words}u; doe_word++) {`,
+  `  if (${index} == 0u) doe_subgroup_starts[0] = 0u;`,
+  '  GroupMemoryBarrierWithGroupSync();',
+  '  if (WaveIsFirstLane() && doe_start / 32u == doe_word) InterlockedOr(doe_subgroup_starts[0], 1u << (doe_start % 32u));',
+  '  GroupMemoryBarrierWithGroupSync();',
+  '  const uint doe_starts = doe_subgroup_starts[0];',
+  '  if (doe_word < doe_start / 32u) doe_subgroup_id += countbits(doe_starts);',
+  '  if (doe_word == doe_start / 32u) doe_subgroup_id += countbits(doe_starts & ((1u << (doe_start % 32u)) - 1u));',
+  '  doe_num_subgroups += countbits(doe_starts);',
+  '  GroupMemoryBarrierWithGroupSync();',
+  '}',
+];
 // Constants the driver supplies for values Direct3D does not give a shader.
 const HIDDEN_SPACE = 7;
 const HIDDEN = Object.freeze({
@@ -104,7 +130,7 @@ class HlslGenerator extends HlslTextures {
     }
     const resources = program.variables.map(root => this.variable(root));
     this.numbersSubgroups = program.interface.some(({ builtin }) => builtin === 'subgroup_id' || builtin === 'num_subgroups');
-    if (this.numbersSubgroups) resources.push(SUBGROUP_COUNTER);
+    if (this.numbersSubgroups) resources.push(subgroupStarts(this.hasRoomForStarts ? this.startsWords : 1));
     for (const fn of program.functions) this.function(fn);
     this.entry();
     const hidden = [...this.hidden].map(name => {
@@ -114,6 +140,13 @@ class HlslGenerator extends HlslTextures {
     const helpers = [...this.helpers.values()].flat();
     return [...this.definitions, ...resources, ...hidden, ...helpers].concat(this.lines, '').join('\n');
   }
+  /** How many words hold a bit for each invocation of the workgroup. */
+  get startsWords() { return Math.ceil(this.program.workgroupSize.reduce((all, size) => all * size) / STARTS_BITS); }
+
+  get hasRoomForStarts() {
+    return workgroupMemorySize(this.program.variables) + this.startsWords * Uint32Array.BYTES_PER_ELEMENT <= GROUPSHARED_BYTES;
+  }
+
   get profile() {
     const model = this.program.subgroupSize ? MODEL.waveSize : this.usesHalf ? MODEL.half : MODEL.base;
     return `${PROFILES[this.stage]}_${model}`;
@@ -192,17 +225,21 @@ class HlslGenerator extends HlslTextures {
       this.write(`[numthreads(${program.workgroupSize.join(', ')})]`);
       if (program.subgroupSize) this.write(`[WaveSize(${program.subgroupSize})]`);
     }
-    this.open(
-      `${program.outputs.length ? 'DoeOutputs' : 'void'} ${ENTRY_NAME}(${
-        inputs.length ? 'DoeInputs doe_in' : ''
-      })`
-    );
+    const parameters = inputs.length ? ['DoeInputs doe_in'] : [];
+    // An input may be declared only once.
+    const hasIndex = inputs.some(({ builtin }) => builtin === 'local_invocation_index');
+    if (this.numbersSubgroups && !hasIndex) parameters.push('uint doe_index : SV_GroupIndex');
+    this.open(`${program.outputs.length ? 'DoeOutputs' : 'void'} ${ENTRY_NAME}(${parameters.join(', ')})`);
     if (program.outputs.length) {
       this.write('DoeOutputs doe_out = (DoeOutputs)0;');
       this.returnText = 'return doe_out;';
     }
     for (const start of this.starts) this.write(`${start};`);
-    if (this.numbersSubgroups) for (const line of NUMBER_SUBGROUPS) this.write(line);
+    if (this.numbersSubgroups) {
+      const index = hasIndex ? 'doe_in.local_invocation_index' : 'doe_index';
+      const lines = this.hasRoomForStarts ? numberSubgroups : numberSubgroupsInOneWord;
+      for (const line of lines(this.startsWords, index)) this.write(line);
+    }
     this.statements(program.body);
     this.close();
   }

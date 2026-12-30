@@ -21,6 +21,35 @@ test('the first vertex and instance come from hidden constants, only when a shad
   assert.doesNotMatch(hlslOf(VERTEX, 'vertex'), /space7/);
 });
 
+test('subgroup numbers come from the lowest invocation, with one input and one bit for each invocation', () => {
+  const text = (size, inputs) => hlslOf(`enable subgroups; @group(0) @binding(0) var<storage, read_write> o: array<u32>;
+    @compute @workgroup_size(${size}) fn main(${inputs}) { o[0] = n; }`, 'compute', undefined, ['subgroups']);
+  const alone = text('8, 4, 2', '@builtin(subgroup_id) n: u32');
+  assert.match(alone, /groupshared uint doe_subgroup_starts\[2\];/);
+  assert.match(alone, /WaveActiveMin\(doe_index\)/);
+  const indexed = text('33', '@builtin(num_subgroups) n: u32, @builtin(local_invocation_index) i: u32');
+  assert.match(indexed, /groupshared uint doe_subgroup_starts\[2\];/);
+  assert.match(indexed, /WaveActiveMin\(doe_in\.local_invocation_index\)/);
+  for (const hlsl of [alone, indexed]) {
+    assert.equal(hlsl.match(/SV_GroupIndex/g).length, 1);
+    assert.doesNotMatch(hlsl, /InterlockedAdd/, 'the order of arrival changes from run to run');
+  }
+  assert.doesNotMatch(text('8', '@builtin(subgroup_size) n: u32'), /doe_subgroup_starts|SV_GroupIndex/);
+});
+
+test('subgroup numbers take one word when the bits for all invocations do not fit beside the shader\'s own workgroup memory', () => {
+  const words = (size, count) => {
+    const hlsl = hlslOf(`enable subgroups; requires subgroup_id; var<workgroup> scratch: array<u32, ${count}>;
+      @group(0) @binding(0) var<storage, read_write> o: array<u32>;
+      @compute @workgroup_size(${size}) fn main(@builtin(subgroup_id) n: u32) { scratch[n] = n; workgroupBarrier(); o[n] = scratch[n]; }`,
+    'compute', undefined, ['subgroups']);
+    return Number(/groupshared uint doe_subgroup_starts\[(\d+)\];/.exec(hlsl)[1]);
+  };
+  // 32768 bytes in all, and the shader's own variable counts in steps of 16.
+  for (const [size, count, expected] of [[256, 8184, 8], [256, 8185, 1], [256, 8188, 1], [256, 8191, 1], [128, 8188, 4], [1024, 8160, 32], [1024, 8161, 1]])
+    assert.equal(words(size, count), expected, `${size} invocations, ${count} words of its own`);
+});
+
 test('interstageMask leaves out the outputs that the fragment stage skips', () => {
   const all = hlslOf(VERTEX, 'vertex');
   for (const location of [0, 1, 3]) assert.match(all, new RegExp(`: TEXCOORD${location};`));

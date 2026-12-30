@@ -167,7 +167,10 @@ it.
 | `b1` | first vertex (the base vertex of an indexed draw), then first instance |
 | `b3` | immediates |
 
-`subgroup_id` and `num_subgroups` have no HLSL equivalent and throw `WGSLError`.
+HLSL has no `subgroup_id` and `num_subgroups`. The shader works them out at its start, with two group barriers, and numbers the
+subgroups by their lowest `local_invocation_index`, so the numbers are the same in every run. This takes one bit of
+workgroup memory for each invocation. Where the shader's own variables leave no room for that, it takes 4 bytes and three
+barriers for every 32 invocations. A shader that leaves less than 4 bytes does not compile.
 
 Bit `n` of `snorm10Mask` is set when the attribute at `@location(n)` has the format `snorm10-10-10-2`, which DXGI does
 not have. The shader then takes the bits as `uint4`, so bind the attribute as `R10G10B10A2_UINT`.

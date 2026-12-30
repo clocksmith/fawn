@@ -68,6 +68,12 @@ function wordMask(type, offset = 0) {
   return mask;
 }
 
+/** Bytes of `var<workgroup>` among the variables. HLSL needs no more than this for them. */
+function workgroupMemorySize(variables) {
+  return variables.filter(({ space }) => space === 'workgroup')
+    .reduce((sum, { type }) => sum + align(type.size, WORKGROUP_ALIGNMENT), 0);
+}
+
 function reflectProgram(program) {
   const { variables, bindings } = program;
   const pairs = [...program.samplingPairs.values()];
@@ -77,8 +83,7 @@ function reflectProgram(program) {
     name: program.name,
     stage: program.stage,
     workgroupSize: program.workgroupSize ?? null,
-    workgroupMemorySize: variables.filter(({ space }) => space === 'workgroup')
-      .reduce((sum, { type }) => sum + align(type.size, WORKGROUP_ALIGNMENT), 0),
+    workgroupMemorySize: workgroupMemorySize(variables),
     bindings: bindings.map(root => bindingOf(root, sampled)),
     samplingPairs: pairs.map(pair => pair.map(root => bindings.indexOf(root))),
     inputs: program.inputs.map(interfaceOf),
@@ -107,4 +112,4 @@ function entryMetadata(program) {
   };
 }
 
-export { entryMetadata, reflectProgram };
+export { entryMetadata, reflectProgram, workgroupMemorySize };

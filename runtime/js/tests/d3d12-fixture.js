@@ -91,8 +91,8 @@ function wgslStage(module, stage, entryPoint, constants = Object.create(null)) {
 }
 
 /** Layouts, group and pipeline for one compute entry point. Entries are `{ buffer, type, offset, size, isDynamic }`. */
-function computeSetup(driver, code, entries, constants) {
-  const module = createWGSLModule(code);
+function computeSetup(driver, code, entries, constants, features) {
+  const module = createWGSLModule(code, { features });
   const layout = driver.createBindGroupLayout({ label: '', entries: entries.map(({ type = 'storage', isDynamic = false }, binding) =>
     ({ binding, visibility: 4, kind: 'buffer', type, hasDynamicOffset: isDynamic, minBindingSize: 0 })) });
   const pipelineLayout = driver.createPipelineLayout({ label: '', bindGroupLayouts: [layout], immediateSize: 0 });

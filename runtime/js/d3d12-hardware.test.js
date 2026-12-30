@@ -34,7 +34,40 @@ function triangle(driver) {
     multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false }, fragment: { stage: wgslStage(module, 'fragment', 'fs'), targets: [NO_BLEND] } });
 }
 
+/**
+ * The numbers of the subgroups must not depend on which one runs first. D3D12 has none, so the shader makes them, also when
+ * its own workgroup memory leaves 4 bytes for that.
+ */
+async function numbersSubgroups(driver, { isFull = false } = {}) {
+  for (const [shape, takesIndex] of [[[8], true], [[45], false], [[5, 5, 5], true], [[256], false], [[1024], true]]) {
+    const size = shape.reduce((all, count) => all * count), groups = 32, target = createBuffer(driver, size * groups * 16), seen = [];
+    const { pipeline, group } = computeSetup(driver, `enable subgroups; requires subgroup_id;
+      @group(0) @binding(0) var<storage, read_write> rows: array<vec4u>;
+      ${takesIndex ? '' : `var<private> index: u32;`}
+      ${isFull ? 'var<workgroup> scratch: array<u32, 8191>;' : ''}
+      @compute @workgroup_size(${shape}) fn main(@builtin(workgroup_id) w: vec3u, @builtin(local_invocation_id) at: vec3u, ${takesIndex ? '@builtin(local_invocation_index) index: u32, ' : ''}
+        @builtin(subgroup_id) id: u32, @builtin(num_subgroups) count: u32) {
+        ${takesIndex ? '' : `index = at.x;`}
+        ${isFull ? 'scratch[8190 - index] = index; workgroupBarrier();' : ''}
+        rows[w.x * ${size} + index] = vec4u(id, count, subgroupMin(index), ${isFull ? 'scratch[8190 - index]' : 'index'});
+      }`, [{ buffer: target }], undefined, ['subgroups']);
+    for (let round = 0; round < 20; round++) {
+      submit(driver, ...inPass(...dispatch(pipeline, group, [groups])));
+      seen.push(readWords(driver, target, size * groups * 4));
+    }
+    for (const words of await Promise.all(seen)) {
+      for (let first = 0; first < words.length; first += size * 4) {
+        const rows = Array.from({ length: size }, (_, i) => words.slice(first + i * 4, first + i * 4 + 4));
+        const starts = [...new Set(rows.map(([, , lowest]) => lowest))].sort((a, b) => a - b);
+        assert.deepEqual(rows, rows.map(([, , lowest], i) => [starts.indexOf(lowest), starts.length, lowest, i]), `workgroup of ${shape}`);
+      }
+    }
+  }
+}
+
 const CASES = [
+  ['subgroups are numbered by their lowest invocation, in every run', (driver) => numbersSubgroups(driver), { features: ['subgroups'] }],
+  ['subgroups are numbered the same way when 4 bytes of workgroup memory are left', (driver) => numbersSubgroups(driver, { isFull: true }), { features: ['subgroups'] }],
   // The addon reads typed arrays through a pointer. Small ones, and views with an offset, have gone wrong in a host before.
   ['typed array views reach the addon at the right offset', async (driver) => {
     const { native } = driver, upload = createBuffer(driver, 4096, USAGE.MAP_WRITE | USAGE.COPY_SRC), large = Uint8Array.from({ length: 3000 }, (_, i) => i * 3 + 1);
