@@ -18,7 +18,12 @@ const LOCATE_CORR = 0.9;          // the reference is a direct feed, so it must 
 const DRIFT_SAMPLES = 240;        // 5 ms between the player's clock and the recorder's
 const MIN_APP_LAG = 128;          // one audio render quantum. Anything faster is crosstalk or a copy
 const MIN_AFTER_MARKER_S = 0.9;   // enough to catch a tone that comes back
-const TONE_AFTER_MARKER_S = 30;
+const CARRIER_HZ = 360;           // not the app's 440 Hz, so a leak from input to output cannot pass as the app
+const CARRIER_FADE_S = 0.02;
+const BEFORE_MARKER_S = 2;
+const AFTER_MARKER_S = 1;
+const RUN_SCHEMA = 'jinxycat.calibration-run/v1';
+const LOG_SLACK_MS = 3;           // the cue is found within 2 ms, and -40 dB comes just before silence
 const LEAD_SAMPLES = 2400;        // 50 ms of live input before the first chirp or the marker
 const SCOPE = 'Checks the supplied files only. The wiring and the system under test are not verified.';
 
@@ -179,7 +184,23 @@ export function checkChirps(reference, returned, outputTimestamps) {
   return withErrors({ returnLevelDb, ...result }, errors);
 }
 
-export function checkStop(marker, output) {
+// Compare the app's own log with the recording. The app knows why it stopped; the recording
+// knows when the sound ended. Output that ends before the app silenced it was cut by something else.
+function checkRun(run, measuredMs) {
+  if (run?.schema !== RUN_SCHEMA || !Array.isArray(run.events)) return { errors: ['the run log is not from the rig page'] };
+  if (run.route === 'control') return { errors: ['this was the control run, in which the app is never told to stop'] };
+  const cues = run.events.filter(e => e.type === 'cue'), stops = run.events.filter(e => e.type === 'stop');
+  const after = stops.filter(e => e.frame > cues[0]?.frame);
+  if (cues.length !== 1 || !after.length) return { errors: ['the run log has no stop after the marker'] };
+  const errors = [], [stop] = after;
+  if (stops.length > after.length) errors.push('the app also stopped before the marker');
+  if ((stop.reason === 'off') !== (run.route === 'off')) errors.push(`the app stopped for '${stop.reason}' on the '${run.route}' route`);
+  const appMs = (stop.silentFrame - cues[0].frame) * 1000 / RATE;
+  if (!(measuredMs >= appMs - LOG_SLACK_MS)) errors.push(`the output ended before the app silenced it (${appMs.toFixed(1)} ms after the marker). Check for a pulled cable`);
+  return { errors, appStop: { route: run.route, reason: stop.reason, ms: Number(appMs.toFixed(2)) } };
+}
+
+export function checkStop(marker, output, run) {
   const errors = recordingErrors(marker, output);
   const result = analyzeAbandonDecay(output, { markerSignal: marker, pulseRef: generateAbandonStimulus().pulseRef });
   if (result.abandonSample !== undefined) errors.push(...checkLead(marker, output, result.abandonSample));
@@ -187,19 +208,24 @@ export function checkStop(marker, output) {
   if (afterS < MIN_AFTER_MARKER_S) {
     errors.push(`recording ends ${afterS.toFixed(3)} s after the marker. Keep at least ${MIN_AFTER_MARKER_S} s`);
   }
-  return withErrors(result, errors);
+  if (!run) return withErrors({ appStop: null, ...result }, errors);
+  const { errors: runErrors, appStop = null } = checkRun(run, result.decay?.minus40dB.ms);
+  return withErrors({ appStop, ...result }, [...errors, ...runErrors]);
+}
+
+// A steady carrier stands in for speech. It ends where the marker begins.
+export function stopInput() {
+  const { abandonSample, pulseChannel, config } = generateAbandonStimulus({ preDurationS: BEFORE_MARKER_S, postDurationS: AFTER_MARKER_S });
+  const signal = pulseChannel.slice();
+  for (let i = 0; i < abandonSample; i++) {
+    signal[i] = config.toneAmplitude * Math.min(1, i / (CARRIER_FADE_S * RATE)) * Math.sin(2 * Math.PI * CARRIER_HZ * i / RATE);
+  }
+  return signal;
 }
 
 function writeStimulus(dir) {
-  // The tone runs far past the marker. If it ended near the marker, replaying the files
-  // could pass the stop check without the system under test doing anything.
-  const stop = generateAbandonStimulus({ preDurationS: 2, postDurationS: TONE_AFTER_MARKER_S, cutToneAtAbandon: false });
   fs.mkdirSync(dir, { recursive: true });
-  return Object.entries({
-    'chirps.wav': generateChirpTrain().signal,
-    'stop-marker.wav': stop.pulseChannel.subarray(0, 3 * RATE),
-    'stop-tone.wav': stop.toneChannel,
-  }).map(([name, signal]) => {
+  return Object.entries({ 'chirps.wav': generateChirpTrain().signal, 'stop-input.wav': stopInput() }).map(([name, signal]) => {
     const buf = encodePcm24([signal]);
     fs.writeFileSync(path.join(dir, name), buf, { flag: 'wx' });
     return { file: name, sha256: sha256(buf), durationS: signal.length / RATE };
@@ -226,7 +252,7 @@ function consentTemplate(file) {
 
 const USAGE = `node check.mjs stimulus DIR
 node check.mjs chirps WAV --timestamps JSON [--reference 0] [--return 1]
-node check.mjs stop WAV [--reference 0] [--return 1]
+node check.mjs stop WAV --run JSON [--reference 0] [--return 1]
 node check.mjs settings JSON
 node check.mjs consent-template WAV
 node check.mjs recording CONSENT_JSON`;
@@ -236,16 +262,17 @@ const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 function run(argv) {
   const { values, positionals: [command, target, ...rest] } = parseArgs({
     args: argv, allowPositionals: true,
-    options: { reference: { type: 'string', default: '0' }, return: { type: 'string', default: '1' }, timestamps: { type: 'string' } },
+    options: { reference: { type: 'string', default: '0' }, return: { type: 'string', default: '1' }, timestamps: { type: 'string' }, run: { type: 'string' } },
   });
   if (!target || rest.length) throw Error(USAGE);
   if (command === 'stimulus') return { ok: true, files: writeStimulus(target) };
   if (command === 'consent-template') return consentTemplate(target);
+  if (command === 'stop' && !values.run) throw Error('Pass --run with the log saved by the rig page. Without it a pulled cable looks like a stop.\n' + USAGE);
   let result, input;
   if (command === 'chirps' || command === 'stop') {
     const pair = readPair(target, Number(values.reference), Number(values.return));
     input = pair.input;
-    result = command === 'stop' ? checkStop(pair.a, pair.b)
+    result = command === 'stop' ? checkStop(pair.a, pair.b, values.run && json(values.run))
       : checkChirps(pair.a, pair.b, values.timestamps && json(values.timestamps));
   } else if (command === 'settings') {
     result = validateRawTrackSettings(json(target));

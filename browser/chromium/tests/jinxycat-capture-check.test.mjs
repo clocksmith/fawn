@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkChirps, checkStop, encodePcm24 } from '../jinxycat/experiments/waveform/calibration/check.mjs';
+import { checkChirps, checkStop, encodePcm24, stopInput } from '../jinxycat/experiments/waveform/calibration/check.mjs';
+import { generateAbandonStimulus } from '../jinxycat/experiments/waveform/calibration/abandon_pulse.mjs';
 import { parseWavBuffer } from '../jinxycat/experiments/waveform/calibration/consent_validator.mjs';
 
 const CHECK = fileURLToPath(new URL('../jinxycat/experiments/waveform/calibration/check.mjs', import.meta.url));
@@ -33,12 +34,15 @@ function record(signal, offset, gain, seed, stretch = 1, floor = 0.0005) {
   return out;
 }
 
-test('stimulus files are 48 kHz, and the stop tone continues past its marker', () => {
+// What an app would play if it never stopped: 440 Hz, two seconds before the marker and long after.
+const TONE = generateAbandonStimulus({ preDurationS: 2, postDurationS: 4, cutToneAtAbandon: false }).toneChannel;
+
+test('stimulus files are 48 kHz, and the stop input goes quiet after its marker', () => {
   const made = check('stimulus', at('.'));
   assert.equal(made.code, 0, made.err);
-  assert.deepEqual(made.out.files.map(f => f.file), ['chirps.wav', 'stop-marker.wav', 'stop-tone.wav']);
-  const tone = read('stop-tone.wav');
-  assert.ok(tone.length >= 30 * 48000 && tone.subarray(-480).some(v => Math.abs(v) > 0.2));
+  assert.deepEqual(made.out.files.map(f => f.file), ['chirps.wav', 'stop-input.wav']);
+  const input = read('stop-input.wav');
+  assert.ok(input.subarray(95000, 96000).some(v => Math.abs(v) > 0.2) && input.subarray(96096).every(v => v === 0));
   const odd = parseWavBuffer(encodePcm24([Float32Array.of(0.5, -0.5, 0.25)])); // 9 data bytes and a pad
   assert.deepEqual([odd.ok, odd.frameCount], [true, 3]);
   assert.equal(check('stimulus', at('.')).code, 2); // never overwrites
@@ -93,8 +97,8 @@ test('leading digital silence is allowed only before the signal', () => {
   const reference = record(chirps, 20000, 1, 35), returned = record(chirps, 21056, 0.5, 36);
   assert.equal(checkChirps(pad(reference, 9600), pad(returned, 9600), STAMPS).ok, true);
   assert.match(checkChirps(reference, pad(returned, start), STAMPS).errors.join(), /runs into the signal/);
-  const marker = record(read('stop-marker.wav'), 20000, 1, 37);
-  const tone = record(read('stop-tone.wav').subarray(0, 96000 + 960), 20000, 1, 38);
+  const marker = record(read('stop-input.wav'), 20000, 1, 37);
+  const tone = record(TONE.subarray(0, 96000 + 960), 20000, 1, 38);
   const output = noise(marker.length, 0.0005, 39);
   output.set(tone.subarray(0, 116960));
   assert.equal(checkStop(pad(marker, 9600), pad(output, 9600)).ok, true);
@@ -127,27 +131,50 @@ test('chirps accepts an interrupted first playback and a quiet reference with DC
 });
 
 test('stop rejects dropouts, trimmed files and a replayed pair', () => {
-  const marker = record(read('stop-marker.wav'), 20000, 1, 21), at0 = 20000 + 96000;
-  const file = read('stop-tone.wav').subarray(0, 3 * 48000), tone = record(file, 20000, 1, 22);
+  const marker = record(read('stop-input.wav'), 20000, 1, 21), at0 = 20000 + 96000;
+  const file = TONE.subarray(0, 3 * 48000), tone = record(file, 20000, 1, 22);
   const zeroed = x => x.map((v, i) => i < at0 + 480 ? v : 0);
   assert.match(checkStop(zeroed(marker), zeroed(tone)).errors.join(), /digital-zero gap/);
   const resumes = record(file.map((v, i) => i >= 96000 + 240 && i < 96000 + 2160 ? 0 : v), 20000, 1, 23);
   const cut = at0 + 42 * 48;
   assert.match(checkStop(marker.subarray(0, cut), resumes.subarray(0, cut)).errors.join(), /after the marker/);
   for (const earlyMs of [0, 975, 985, 995]) {
-    const replay = record(read('stop-tone.wav').subarray(earlyMs * 48, earlyMs * 48 + 3 * 48000), 20000, 1, 24);
+    const replay = record(TONE.subarray(earlyMs * 48, earlyMs * 48 + 3 * 48000), 20000, 1, 24);
     assert.equal(checkStop(marker, replay).ok, false, `${earlyMs}`);
   }
 });
 
+// The rig page's log of a stop that silenced the app 15 ms after the marker.
+const runLog = (route = 'silence', reason = 'silence', silentMs = 15) => ({
+  schema: 'jinxycat.calibration-run/v1', route,
+  events: [{ type: 'cue', frame: 200000 }, { type: 'stop', reason, frame: 200240, silentFrame: 200000 + silentMs * 48 }],
+});
+
+test('stop needs a log that explains the recording, and a leaked input cannot pass', () => {
+  const input = read('stop-input.wav'), marker = record(input, 20000, 1, 41);
+  const output = record(TONE.subarray(0, 3 * 48000).map((v, i) => i < 96000 + 22 * 48 ? v : 0), 20000, 1, 42);
+  const errors = run => checkStop(marker, output, run).errors.join();
+  assert.equal(errors(runLog()), '');
+  assert.equal(errors(runLog('off', 'off')), '');
+  assert.match(errors(runLog('control')), /control run/);
+  assert.match(errors(runLog('off', 'silence')), /on the 'off' route/);
+  assert.match(errors(runLog('silence', 'silence', 40)), /pulled cable/);
+  assert.match(errors({ ...runLog(), events: [] }), /no stop after the marker/);
+  assert.match(errors({ ...runLog(), events: [{ type: 'stop', reason: 'silence', frame: 9 }, ...runLog().events] }), /also stopped before/);
+  assert.match(errors({}), /not from the rig/);
+  assert.equal(checkStop(marker, record(input, 20000, 1, 43), runLog()).ok, false);
+});
+
 test('stop times the output against the recorded marker', () => {
-  const marker = record(read('stop-marker.wav'), 20000, 1, 5), tone = read('stop-tone.wav').subarray(0, 3 * 48000);
+  const marker = record(read('stop-input.wav'), 20000, 1, 5), tone = TONE.subarray(0, 3 * 48000);
   const cut = ms => record(tone.map((v, i) => i < 96000 + ms * 48 ? v : 0), 20000, 1, 6);
-  const pass = check('stop', save('stop.wav', marker, cut(22)));
+  const log = () => (fs.writeFileSync(at('run.json'), JSON.stringify(runLog())), at('run.json'));
+  assert.equal(check('stop', save('stop.wav', marker, cut(22))).code, 2); // the run log is mandatory
+  const pass = check('stop', save('stop.wav', marker, cut(22)), '--run', log());
   assert.equal(pass.code, 0, JSON.stringify(pass.out?.errors ?? pass.err));
   assert.ok(Math.abs(pass.out.decay.minus40dB.ms - 22) < 0.5, `${pass.out.decay.minus40dB.ms}`);
-  assert.equal(check('stop', save('late.wav', marker, cut(36))).code, 1);
-  assert.equal(check('stop', save('never.wav', marker, record(tone, 20000, 1, 7))).code, 1);
+  assert.equal(check('stop', save('late.wav', marker, cut(36)), '--run', log()).code, 1);
+  assert.equal(check('stop', save('never.wav', marker, record(tone, 20000, 1, 7)), '--run', log()).code, 1);
 });
 
 test('recording needs a completed consent file and at least 15 minutes', () => {

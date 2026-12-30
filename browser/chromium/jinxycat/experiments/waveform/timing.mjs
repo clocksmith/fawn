@@ -1,3 +1,5 @@
+import { BLOCK, PAST, RATE } from './samples.mjs';
+
 // Native 48 kHz input, continuous 3:1 decimation. State persists across render quanta.
 // scipy.signal.minimum_phase(firwin(121, 7000, fs=48000, window=('kaiser', 8)))
 const taps = Float32Array.of(0.0172080487, 0.058211619, 0.125336882, 0.202419674, 0.258027284, 0.259589448, 0.19351609, 0.0783437141, -0.0399947554, -0.111118846, -0.108630078, -0.0459130588, 0.0321049441, 0.0768423106, 0.0656774882, 0.0137715002, -0.0392943183, -0.05800662, -0.0343024526, 0.00985263035, 0.0409544317, 0.0387447133, 0.00911714607, -0.0230740492, -0.0341716883, -0.0188143809, 0.00827216923, 0.0255661731, 0.0215412835, 0.00205417576, -0.0162264981, -0.0197574488, -0.00794498807, 0.00811144316, 0.015648139, 0.0102017534, -0.00213285483, -0.0108901169, -0.00993906754, -0.00156759287, 0.00658210615, 0.00827914672, 0.00332128565, -0.00328886564, -0.00612633246, -0.00368495326, 0.00113248394, 0.00409586529, 0.00324692281, 3.41705822e-05, -0.00250294421, -0.00248652525, -0.000492437878, 0.00142507648, 0.00172287523, 0.000538155697, -0.000793152833, -0.00111842829, -0.000403097829, 0.000477518192, 0.000706884069);
@@ -45,6 +47,7 @@ export class StopGate {
   gainIndex = 0;
   held = false;
   stops = 0;
+  reason = null; // why the last stop happened
   // Only pred[0..written) exists. A positive lag must also have been forecast already.
   inspect(block, pred, at, first, written, abandon = 0) {
     const energy = bands(block, 0, this.live);
@@ -57,14 +60,97 @@ export class StopGate {
       for (let k = 0; k < BANDS; k++) distance += Math.abs(this.live[k] - this.prior[k]);
       best = Math.min(best, distance);
     }
-    const stop = abandon >= 0.8 || energy < 1e-6 || (expected > 1e-5 && best > 1.35);
-    if (stop && !this.held && this.gainIndex > 0) this.stops++;
+    return this.hold(abandon >= 0.8 ? 'off' : energy < 1e-6 ? 'silence' :
+      expected > 1e-5 && best > 1.35 ? 'mismatch' : null);
+  }
+  // Fade out for a reason, or fade back in when there is none.
+  hold(reason) {
+    const stop = reason !== null;
+    if (stop && !this.held && this.gainIndex > 0) { this.stops++; this.reason = reason; }
     this.held = stop;
     return stop;
   }
   sample(value) {
     this.gainIndex = Math.min(FADE, Math.max(0, this.gainIndex + (this.held ? -1 : 1)));
     return value * (0.5 - 0.5*Math.cos(Math.PI * this.gainIndex / FADE));
+  }
+}
+
+const WARM = Math.ceil(PAST / BLOCK) * BLOCK; // 65 ms predictor context warmup at 16 kHz
+
+// Queue each 5 ms forecast for its target time on one 16 kHz sample clock. Raw `predicted`
+// stays unmuted for scoring; `gated` commits at most one 5 ms block (<= 15 ms cap) ahead of
+// the live cursor, flushes/fades at `cursor` on abandonment, and invalidates pre-stop/held
+// queued predictions until a fresh post-stop predictor context re-arms `eligibleFrom`.
+export class ForecastQueue {
+  constructor(predictor, delay, { seconds = 8, detect = true, onStop = null } = {}) {
+    this.gate = new StopGate();
+    this.predictor = predictor;
+    this.offset = delay * RATE / 1000;
+    this.detect = detect;
+    this.onStop = onStop;
+    this.isOff = false;
+    this.block = new Float32Array(BLOCK);
+    this.actual = new Float32Array(seconds * RATE);
+    this.predicted = new Float32Array(this.actual.length);
+    this.gated = new Float32Array(this.actual.length);
+    this.cursor = 0;
+    this.first = null;
+    this.written = 0;
+    this.eligibleFrom = 0;
+  }
+
+  // An explicit stop. It takes effect at the next 5 ms block and is final.
+  off() { this.isOff = true; }
+
+  // Take one 16 kHz sample. Returns false once the queue is full.
+  push(x) {
+    this.block[this.cursor % BLOCK] = x;
+    this.actual[this.cursor++] = x;
+    if (this.cursor === this.actual.length) return false;
+    if (this.cursor % BLOCK !== 0) return true;
+    const frame = this.predictor.push(this.block);
+    const target = this.cursor + this.offset;
+    if (frame && target + BLOCK <= this.predicted.length) {
+      this.first ??= target;
+      this.predicted.set(frame, target);
+      this.written = target + BLOCK;
+    }
+    const lookupFirst = Math.max(this.first ?? Infinity, this.eligibleFrom);
+    const stops = this.gate.stops;
+    const stopped = this.detect
+      ? this.gate.inspect(this.block, this.predicted, this.cursor - BLOCK, lookupFirst, this.written, this.isOff ? 1 : 0)
+      : this.gate.hold(this.isOff ? 'off' : null);
+    if (this.gate.stops > stops) this.onStop?.(this.gate.reason, this.cursor, this.cursor + this.gate.gainIndex);
+    if (stopped) {
+      // Invalidate pre-stop and during-stop queued predictions (including during startup
+      // before `this.first`) plus any forecast whose 64 ms context overlaps abandoned audio.
+      this.eligibleFrom = Math.max(this.eligibleFrom, this.cursor + WARM + this.offset);
+    }
+    if (this.first !== null && this.cursor >= this.first) {
+      const end = Math.min(this.gated.length, this.cursor + BLOCK);
+      if (stopped || (this.cursor < this.eligibleFrom && this.gate.gainIndex > 0)) {
+        this.gate.held = true;
+        for (let i = this.cursor; i < end; i++) {
+          this.gated[i] = this.gate.gainIndex > 0 ? this.gate.sample(this.predicted[i]) : 0;
+        }
+      } else if (this.cursor >= this.eligibleFrom) {
+        for (let i = this.cursor; i < end; i++) {
+          this.gated[i] = this.gate.sample(this.predicted[i]);
+        }
+      }
+    }
+    return true;
+  }
+
+  review() {
+    const first = this.first ?? this.cursor;
+    return {
+      actual: this.actual.slice(first, this.cursor),
+      predicted: this.predicted.slice(first, this.cursor),
+      gated: this.gated.slice(first, this.cursor),
+      stops: this.gate.stops,
+    };
   }
 }
 
