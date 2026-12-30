@@ -191,8 +191,11 @@ function submitProblem(core, buffers) {
   return null;
 }
 
-/** Check and submit. True when the driver took the work. */
-function submit(core, buffers) {
+/**
+ * Check and submit. True when the driver took the work. `isPromised` when the caller passes that on: a driver behind a fence
+ * may then no longer refuse the work.
+ */
+function submit(core, buffers, isPromised = false) {
   if (core.isLost) return false;
   const problem = submitProblem(core, buffers);
   if (problem !== null) {
@@ -200,7 +203,7 @@ function submit(core, buffers) {
     return false;
   }
   try {
-    core.driver.submit(buffers);
+    core.driver.submit(buffers, isPromised);
     return true;
   } catch (error) {
     core.capture(error);
@@ -233,7 +236,7 @@ function isValidCommandBuffer(commandBuffer) {
  */
 function submitRecorded(queue, commandBuffers) {
   const { device: core } = requireState(queue, KIND.QUEUE, 'queue');
-  return submit(core, toSequence(commandBuffers, 'commandBuffers', toCommandBuffer));
+  return submit(core, toSequence(commandBuffers, 'commandBuffers', toCommandBuffer), true);
 }
 
 /** Whether this device's driver can compile commands once and run them many times. */

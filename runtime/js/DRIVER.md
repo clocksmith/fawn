@@ -248,6 +248,21 @@ A query that was never written resolves to zero. Occlusion results are zero or a
 Completion promises (`mapBuffer`, `onSubmittedWorkDone`) resolve in the order their work completes. Those that wait
 for the same work resolve in the order they were requested.
 
+### Behind a fence
+
+A device whose adapter has `isSwitchable: true` calls its driver through `driver-fence.js`. No adapter sets it yet. While the
+fence is up, `submit*`, `writeBuffer`, `writeTexture`, `unmapBuffer`, `destroy*`, `release*`, `mapBuffer`,
+`onSubmittedWorkDone` and the asynchronous pipelines wait in the fence. All other calls still arrive at once. A driver needs
+no code for this, but it sees these differences:
+
+* Objects can arrive that belong to queue work which comes later.
+* The held calls arrive together, in the order of the application. An error goes to the error scopes that were open at the
+  application's call.
+* When the application was told that a submission is taken (`submitRecorded`, `submitRecording`), the driver can no longer refuse
+  it: any error then loses the device. A scope that the application popped before gets the error first. A scope that is still
+  open gives `null`, like all scopes after a loss. The message of the loss has the reason in both cases.
+* After a loss the held calls never arrive, `destroy*` and `release*` included. `close()` frees those objects.
+
 ## Commands
 
 `commands` is one flat array: an opcode from `COMMAND`, its operands, the next opcode. There is no object per command.

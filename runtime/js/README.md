@@ -18,6 +18,7 @@ To use it in an app, read [C or JavaScript](../../packages/doe-gpu/RUNTIMES.md).
 | Frontend | `gpu-*.js`, `webidl.js` | The WebGPU API: argument conversion, every validation rule, error scopes, object state and the order of work |
 | Compiler | `wgsl*.js` | Reads and checks WGSL, and writes MSL, SPIR-V or HLSL. [Interface](WGSL.md) |
 | Compiler thread | `compiler-*.js` | Runs a compiler from another folder in a thread, for one GPU object on Direct3D 12. Experimental: no package option reaches it, and it does not use the shader cache on disk for WGSL |
+| Fence | `driver-fence.js` | Holds back the queue work of a device for a moment and then runs it in order. For replacing the compiler of a running device, which is not possible yet: nothing raises a fence outside the tests |
 | Shader cache | `shader-store*.js` | Keeps the compiler's results on disk for the next start |
 | Drivers | `metal-*.js`, `vulkan-*.js`, `d3d12-*.js` | One native device each: memory, barriers, command encoding and completion. [Contract](DRIVER.md) |
 | Native layer | `*-abi.*` | A Node-API addon per backend, which Node, Bun and Deno all load |

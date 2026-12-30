@@ -147,8 +147,13 @@ class GPUDevice extends EventTarget {
     this.#core.pushScope(toEnum(filter, ERROR_FILTERS, 'filter'));
   }
 
-  async popErrorScope() {
-    return this.#core.popScope();
+  /** Not `async`, which would answer later: an error found just before a loss has to arrive before the loss. */
+  popErrorScope() {
+    try {
+      return this.#core.popScope();
+    } catch (error) {
+      return Promise.reject(error); // `this` is no device
+    }
   }
 
   destroy() {
@@ -184,7 +189,7 @@ async function openDevice(adapter, { features, limits, adapterInfo, label = '', 
   const driver = checkDriver(await adapter.openDevice({ features, limits, onLost: receiver.onLost }));
   const isSoftware = adapter.info.adapterType === 'software';
   const core = new DeviceCore({ driver, features, limits, isSoftware, shaderStore: adapter.shaderStore,
-    wgslCompiler: adapter.wgslCompiler });
+    wgslCompiler: adapter.wgslCompiler, isSwitchable: adapter.isSwitchable });
   receiver.core = new WeakRef(core);
   core.internal = new InternalPasses(core);
   core.target = new GPUDevice(CREATE, core, adapterInfo, label, queueLabel);

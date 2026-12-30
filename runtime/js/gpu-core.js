@@ -1,7 +1,8 @@
 // The device-side record behind a GPUDevice: driver, limits, error scopes, loss, and native object lifetime.
 // Every frontend state record points to one of these.
 import { LOCAL_COMPILER } from './compiler-local.js';
-import { DRIVER_ERROR } from './driver-contract.js';
+import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { DriverFence } from './driver-fence.js';
 import {
   ERROR_CLASSES, GPUUncapturedErrorEvent, ValidationFailure, createLostInfo, errorKind, failValidation, operationError,
 } from './gpu-errors.js';
@@ -15,8 +16,11 @@ const INTERFACE_LABELS = Object.freeze({
 });
 
 class DeviceCore {
-  constructor({ driver, features, limits, isSoftware, shaderStore = null, wgslCompiler = LOCAL_COMPILER }) {
-    this.driver = driver;
+  constructor({
+    driver, features, limits, isSoftware, shaderStore = null, wgslCompiler = LOCAL_COMPILER, isSwitchable = false,
+  }) {
+    this.fence = isSwitchable ? new DriverFence(driver, this) : null;
+    this.driver = this.fence?.front ?? driver;
     this.features = features;
     this.limits = limits;
     this.isSoftware = isSoftware;
@@ -25,7 +29,9 @@ class DeviceCore {
     this.target = null; // the public GPUDevice, set once
     this.lostInfo = null;
     this.lost = new Promise(resolve => { this.resolveLost = resolve; });
-    this.scopes = [];
+    this.scopes = []; // innermost last: { filter, error, order, open, finish }, see noteCall()
+    this.calls = 0; // numbers the calls that can fail, for the order of their errors
+    this.resumed = null; // the note of the held call that runs now
     this.isClosed = false;
     this.onClose = null;
     // Changes whenever a resource is destroyed, mapped or unmapped, so passed submit checks can be cached.
@@ -47,10 +53,12 @@ class DeviceCore {
   /** Send a message to the innermost matching error scope, or to `uncapturederror`. */
   report(kind, message) {
     if (this.lostInfo !== null) return;
-    const { scopes } = this;
+    const { scopes, order } = this.resumed ?? { scopes: this.scopes, order: ++this.calls };
     for (let i = scopes.length - 1; i >= 0; i--) {
-      if (scopes[i].filter !== kind) continue;
-      scopes[i].error ??= new ERROR_CLASSES[kind](message);
+      const scope = scopes[i];
+      if (scope.filter !== kind) continue;
+      // The first call that failed, which a held call can still turn out to be.
+      if (order < scope.order) Object.assign(scope, { error: new ERROR_CLASSES[kind](message), order });
       return;
     }
     const error = new ERROR_CLASSES[kind](message);
@@ -78,7 +86,7 @@ class DeviceCore {
     }
   }
 
-  pushScope(filter) { this.scopes.push({ filter, error: null }); }
+  pushScope(filter) { this.scopes.push({ filter, error: null, order: Infinity, open: 0, finish: null }); }
 
   popScope() {
     if (this.lostInfo !== null) {
@@ -86,7 +94,50 @@ class DeviceCore {
       return Promise.resolve(null);
     }
     if (this.scopes.length === 0) return Promise.reject(operationError('There is no error scope to pop'));
-    return Promise.resolve(this.scopes.pop().error);
+    const scope = this.scopes.pop();
+    if (scope.open === 0) return Promise.resolve(scope.error);
+    return new Promise(resolve => { scope.finish = () => resolve(scope.error); });
+  }
+
+  // === Calls whose outcome comes later, see driver-fence.js ===
+
+  /** Remember which scopes are open at this call. They give no answer before conclude(). */
+  noteCall() {
+    const note = { order: ++this.calls, scopes: [...this.scopes] };
+    for (const scope of note.scopes) scope.open++;
+    return note;
+  }
+
+  /** Run a noted call. Its errors go to the scopes of the note. */
+  resume(note, run, isPromised) {
+    this.resumed = note;
+    try {
+      run();
+    } catch (error) {
+      if (isPromised) this.breakPromise(error);
+      // Anything else would stop the calls behind this one, and there is no caller to throw it at.
+      else this.capture(String(error?.code).startsWith('DOE_JS_') ? error : new DriverError(DRIVER_ERROR.INTERNAL, String(error)));
+    } finally {
+      this.resumed = null;
+      this.conclude(note);
+    }
+  }
+
+  /** The outcome of a noted call is known. Does nothing the second time. */
+  conclude(note) {
+    for (const scope of note.scopes.splice(0)) if (--scope.open === 0) scope.finish?.();
+  }
+
+  /**
+   * The driver refused work that the app was told is taken. The app can no longer react, so the device is lost. The driver
+   * may have reported that itself. A scope that the app popped before gets the error. One that is still open gives null, like
+   * all scopes after a loss; the message of the loss names the reason in both cases.
+   */
+  breakPromise(error) {
+    const isKnown = error?.code === DRIVER_ERROR.DEVICE_LOST || error?.code === DRIVER_ERROR.OUT_OF_MEMORY;
+    const cause = isKnown ? error : new DriverError(DRIVER_ERROR.INTERNAL, error?.message ?? String(error), { cause: error });
+    if (cause.code === DRIVER_ERROR.DEVICE_LOST) this.lose('unknown', cause.message);
+    else this.lose('unknown', `an accepted submission could not run: ${cause.message}`, cause);
   }
 
   // === Loss ===
@@ -96,7 +147,9 @@ class DeviceCore {
     if (this.lostInfo !== null) return;
     if (cause !== null) this.report(errorKind(cause), cause.message);
     this.lostInfo = createLostInfo(reason, message);
-    this.resolveLost(this.lostInfo);
+    if (this.resumed !== null) this.conclude(this.resumed);
+    this.fence?.drop(message);
+    this.resolveLost(this.lostInfo); // after the scopes that waited for held calls
     for (const cancel of [...this.pendingMaps]) cancel(message);
     this.pendingMaps.clear();
     for (const resolve of this.pendingWaits) resolve();
