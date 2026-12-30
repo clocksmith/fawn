@@ -1950,7 +1950,12 @@ without running it; `--warp` or `--physical` checks that a fresh device with a
 filled store draws the right pixels while `dxcompiler.dll` is never loaded, and
 that damaged and misplaced values are compiled and stored again. A second thread
 checks in every callback that no Doe lock is held, also for the kernel that the
-first timestamp query set compiles.
+first timestamp query set compiles. `d3d12_device_churn_windows.exe` destroys
+devices while other threads request pipelines, two of three devices with such a
+store and the third with pipelines created on Doe's own threads. It fails if a
+callback runs once a destruction has returned, if an accepted request is not
+answered exactly once, or if nothing moves for a minute; a number after `--warp`
+or `--physical` sets how many devices it uses.
 
 Pinned bind-group layout entries accept `bindingArraySize` zero (default) or one
 (normalized scalar). Both produce one canonical resource entry, so explicit

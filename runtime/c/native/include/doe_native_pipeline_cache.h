@@ -43,7 +43,9 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeDevicePipelineCacheInfo(void *device,
 /* Embedder-owned pipeline blob store, for example a browser that persists bytes
  * behind its GPU sandbox. Doe performs no file access for it and holds no Doe
  * lock while calling it. load runs synchronously on the thread creating a
- * compute or render pipeline of this device. A miss does not serialize during
+ * compute or render pipeline of this device. On D3D12 it also runs in the calls
+ * that first need a kernel of Doe's own: creating a timestamp query set and
+ * recording an indirect dispatch. A miss does not serialize during
  * creation: one Doe worker thread per device serializes the driver cache and
  * calls store later, possibly concurrently with this device's other calls, so
  * store must be thread-safe. Every store returns before wgpuDeviceDestroy (or

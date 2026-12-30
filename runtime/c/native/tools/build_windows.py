@@ -271,6 +271,9 @@ def main() -> int:
     code_blob_source = ROOT / 'tests/d3d12_code_blob_windows.c'
     invoke(consumer_flags + [str(code_blob_source), '/Fo' + str(out / 'code_blob_windows.obj'),
             '/Fe' + str(out / 'd3d12_code_blob_windows.exe'), '/link', str(imports), 'kernel32.lib'], out)
+    churn_source = ROOT / 'tests/d3d12_device_churn_windows.c'
+    invoke(consumer_flags + [str(churn_source), '/Fo' + str(out / 'device_churn_windows.obj'),
+            '/Fe' + str(out / 'd3d12_device_churn_windows.exe'), '/link', str(imports), 'kernel32.lib'], out)
     # Public-ABI future/cancellation consumer; execution remains explicit.
     async_source = ROOT / 'tests/async_completion.c'
     invoke(consumer_flags + [str(async_source), '/Fo' + str(out / 'async_completion.obj'),
@@ -287,7 +290,7 @@ def main() -> int:
         headers.extend(sorted(owner.joinpath('src').glob('*.h')))
     inputs = [*sources, *headers, ROOT / 'sources.mk', ROOT / 'EXPORTED_SYMBOLS.txt',
               ROOT / 'EXTENSION_SYMBOLS.txt', ROOT / 'LEGACY_SYMBOLS.txt', ROOT / 'SHARED_MEMORY_SYMBOLS.txt', Path(__file__).resolve(), schema, loader_test, blob_lifetime_source,
-              shader_adapter, fxc_source, window_source, window_host, shared_source, upload_source, code_blob_source, async_source, ROOT / 'tests/d3d12_async.c', ROOT / 'tests/surface_consumer.h',
+              shader_adapter, fxc_source, window_source, window_host, shared_source, upload_source, code_blob_source, churn_source, async_source, ROOT / 'tests/d3d12_async.c', ROOT / 'tests/surface_consumer.h',
               ROOT / 'tests/consumer.h', ROOT / 'tests/adapter_class.h',
               C_ROOT / 'runtime-cli/src/surface_platform.h', fxc_helper,
               REPO / 'runtime/vendor/webgpu-headers/webgpu.h']
