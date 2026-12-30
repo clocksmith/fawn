@@ -243,7 +243,8 @@ static void block_walk(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_
             continue;
         }
         ++*cursor;
-        if (ir->opcode == IR_ADDRESS || target_inline_constant(ir)) continue; /* Constants: written at each use. */
+        /* Scalar constants are written at each use, moves at their only one. */
+        if (ir->opcode == IR_ADDRESS || target_inline_constant(ir) || hlsl_moved(e->moves, ir->result)) continue;
         if (ir->opcode == IR_ACCESS_LOAD || ir->opcode == IR_ACCESS_STORE || ir->opcode == IR_VALUE_ACCESS ||
             atomic_opcode(ir->opcode)) {
             hlsl_access(e, ir);
@@ -320,11 +321,8 @@ static void block_walk(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_
             case IR_DIVIDE: case IR_REMAINDER: case IR_BIT_AND: case IR_BIT_OR: case IR_BIT_XOR:
             case IR_SHIFT_LEFT: case IR_SHIFT_RIGHT: case IR_CONVERT: case IR_BITCAST: case IR_CALL:
             case IR_BUILTIN: case IR_COMPOSITE: case IR_SWIZZLE: case IR_SELECT:
-                if (ir->result != 0u) {
-                    hlsl_define(e, ir->result);
-                    hlsl_value(e, ir->result);
-                    hlsl_text(e, " = ");
-                } else if (ir->opcode != IR_CALL) {
+                if (ir->result != 0u) hlsl_assign(e, ir->result);
+                else if (ir->opcode != IR_CALL) {
                     hlsl_error(e, "Hlsl expression is missing a result identity");
                     break;
                 }

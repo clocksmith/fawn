@@ -214,7 +214,10 @@ static void object_path(HlslEmitter *e, const IrInstruction *ir, const HlslPath 
         case ROOT_POINTER:
             hlsl_format(e, "v%u", e->module->limits.instructions + 1u + root);
             break;
-        case ROOT_VALUE: hlsl_value(e, root); break;
+        case ROOT_VALUE:
+            if (path_computed(e, path)) hlsl_assignment_keep(e, root); /* Only a variable takes a computed index. */
+            hlsl_value(e, root);
+            break;
         case ROOT_WORKGROUP:
             if (root >= e->module->workgroup_count) {
                 hlsl_error(e, "Hlsl workgroup root identity is invalid");
@@ -399,11 +402,8 @@ static void object_access(HlslEmitter *e, const IrInstruction *ir, const HlslPat
     if (immediate && store) { hlsl_error(e, "immediate data cannot be written"); return; }
     hlsl_indent(e);
     if (store) object_path(e, ir, path);
-    else {
-        hlsl_define(e, ir->result);
-        hlsl_value(e, ir->result);
-    }
-    hlsl_text(e, " = ");
+    else hlsl_assign(e, ir->result);
+    if (store) hlsl_text(e, " = ");
     uint32_t first;
     if (immediate && immediate_word(e, ir, path, &first)) immediate_read(e, ir, first);
     else if (immediate) {
@@ -413,6 +413,21 @@ static void object_access(HlslEmitter *e, const IrInstruction *ir, const HlslPat
     } else if (store) hlsl_value(e, ir->operands.access.value);
     else object_path(e, ir, path);
     hlsl_text(e, ";\n");
+}
+bool hlsl_part_fixed(const HlslEmitter *e, const IrInstruction *ir) {
+    const CompilerWorkspace *c = e->module;
+    if (ir->opcode != IR_VALUE_ACCESS || ir->operands.access.category != ROOT_VALUE) return false;
+    uint32_t steps = 0u;
+    for (uint32_t i = ir->operands.access.path; i != NO_ID; i = c->accesses[i].parent) {
+        if (i >= c->access_count || ++steps > c->access_count) return false;
+        const AccessStep *step = &c->accesses[i];
+        if (step->kind != ACCESS_MEMBER && step->kind != ACCESS_COMPONENT && !literal_index(c, step->index)) return false;
+    }
+    return true;
+}
+void hlsl_part(HlslEmitter *e, const IrInstruction *ir) {
+    HlslPath path = {0};
+    if (collect_path(e, ir->operands.access.path, &path)) object_path(e, ir, &path);
 }
 void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
     HlslPath path = {0};

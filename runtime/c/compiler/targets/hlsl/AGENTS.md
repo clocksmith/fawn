@@ -60,6 +60,12 @@ device/numeric execution remain separate evidence.
   (`asfloat(0x...u)`, `0x...u`, `asint(...)`). A vector constant is written in the
   same way, one literal for each lane, where its value is assigned. Matrix, array
   and struct constants keep their `doe_constantN()` functions.
+- A move is a swizzle, a part of a value at fixed indices, a vector constructor or
+  a vector constant. It has no value local when `assignment.c` finds its value
+  written exactly once, in the region that assigns it: its text stands there. At
+  most eight moves nest. Anything that calculates, reads memory or a variable,
+  calls or has an effect keeps its own statement, and so does a value that takes
+  a computed index. Folding calculations too changes the DXIL of many programs.
 - A value local drops its zero initializer only when `assignment.c` proves it:
   its first assignment is unconditional at its own statement (`hlsl_define`) and
   every reference follows it in the same structured region or one nested inside.

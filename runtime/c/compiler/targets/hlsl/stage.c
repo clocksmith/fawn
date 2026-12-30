@@ -73,7 +73,7 @@ static void function_body(HlslEmitter *e, uint32_t index) {
     for (uint32_t i = f->instruction_start; i < f->instruction_end; ++i) {
         const IrInstruction *ir = &c->instructions[i];
         if (ir->result == 0u || ir->opcode == IR_HANDLE || ir->opcode == IR_ADDRESS ||
-            target_inline_constant(ir)) continue;
+            target_inline_constant(ir) || hlsl_moved(&assignment, ir->result)) continue;
         if (ir->result != i + 1u) {
             hlsl_error(e, "HLSL value identity differs from its IR slot");
             return;
@@ -92,7 +92,9 @@ static void function_body(HlslEmitter *e, uint32_t index) {
     e->function_end = f->instruction_end;
     e->counted_loop = false;
     uint32_t cursor = f->instruction_start;
+    e->moves = &assignment;
     hlsl_block(e, &cursor, 0u, NO_ID, false);
+    e->moves = NULL;
     if (cursor != f->instruction_end) hlsl_error(e, "HLSL function has an unmatched structured boundary");
     /* In WGSL a function may return only from inside a loop. A counter gives that loop another way out. */
     if (e->counted_loop && f->result_type != IR_VOID && !e->failed && c->instructions[cursor - 1u].opcode != IR_RETURN) {

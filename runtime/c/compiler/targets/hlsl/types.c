@@ -190,6 +190,18 @@ void hlsl_constants(HlslEmitter *e) {
         }
     }
 }
+void hlsl_vector(HlslEmitter *e, const IrInstruction *ir) {
+    const TypeRecord *t = aggregate(e, ir->type);
+    if (t == NULL) return;
+    const bool splat = ir->operands.composite.kind == 2u;
+    const uint32_t components = splat ? t->count : ir->operands.composite.count;
+    hlsl_type(e, ir->type);
+    for (uint32_t i = 0u; i < components; ++i) {
+        hlsl_text(e, i == 0u ? "(" : ", ");
+        hlsl_value(e, e->module->typed_operands[ir->operands.composite.first + (splat ? 0u : i)]);
+    }
+    hlsl_text(e, ")");
+}
 void hlsl_composite(HlslEmitter *e, const IrInstruction *ir) {
     const uint32_t first = ir->operands.composite.first, count = ir->operands.composite.count;
     const TypeRecord *t = aggregate(e, ir->type);
@@ -204,18 +216,10 @@ void hlsl_composite(HlslEmitter *e, const IrInstruction *ir) {
         return;
     }
     hlsl_indent(e);
-    hlsl_define(e, ir->result);
-    hlsl_value(e, ir->result);
-    hlsl_text(e, " = ");
+    hlsl_assign(e, ir->result);
     if ((t->kind == TYPE_VECTOR || t->kind == TYPE_MATRIX) && count != 0u) {
-        hlsl_type(e, ir->type);
-        hlsl_text(e, "(");
-        const uint32_t components = splat ? t->count : count;
-        for (uint32_t i = 0u; i < components; ++i) {
-            if (i != 0u) hlsl_text(e, ", ");
-            hlsl_value(e, e->module->typed_operands[first + (splat ? 0u : i)]);
-        }
-        hlsl_text(e, ");\n");
+        hlsl_vector(e, ir);
+        hlsl_text(e, ";\n");
         return;
     }
     hlsl_zero(e, ir->type);

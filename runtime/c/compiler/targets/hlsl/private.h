@@ -10,12 +10,12 @@
 /* Definite assignment of one function's values over its structured regions
  * (assignment.c). A value's region is where it is first assigned: 0 before that,
  * HLSL_NEEDS_ZERO if it may be read elsewhere. */
-#define HLSL_NEEDS_ZERO UINT32_MAX
+#define HLSL_NEEDS_ZERO UINT32_C(0x0fffffff)
 typedef struct {
     uint32_t first, count, regions, depth;
     bool valid;
     uint32_t stack[2u * DOE_HLSL_MAX_DEPTH + 2u]; /* A loop level opens two: header and body. */
-    uint32_t *region;
+    uint32_t *region; /* The top four bits count uses during the walk, then hold the depth of a move. */
 } HlslAssignment;
 typedef struct {
     Source *source;
@@ -33,15 +33,26 @@ typedef struct {
     const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
     bool counted_loop; /* The function being written has a loop that stops when its counter runs out. */
     HlslAssignment *assignment; /* Non-NULL only during a function's analysis walk. */
+    const HlslAssignment *moves; /* Non-NULL only while a function's body is written. */
 } HlslEmitter;
 /* Records value id's first assignment, written unconditionally where it stands. */
 void hlsl_define(HlslEmitter *, uint32_t id);
+/* The same, and writes "vN = ". */
+void hlsl_assign(HlslEmitter *, uint32_t id);
 void hlsl_assignment_use(HlslEmitter *, uint32_t id);
+/* Value id must stay a variable. */
+void hlsl_assignment_keep(HlslEmitter *, uint32_t id);
 bool hlsl_assignment_enter(HlslEmitter *);
 void hlsl_assignment_leave(HlslEmitter *);
 /* Walks the function body without output; true when value id needs no zero initializer. */
 void hlsl_assignment_analyze(HlslEmitter *, uint32_t function, HlslAssignment *);
 bool hlsl_assigned(const HlslAssignment *, uint32_t id);
+/* True when value id has no variable: its text stands at its one use. */
+bool hlsl_moved(const HlslAssignment *, uint32_t id);
+/* Whether a value access reads a part known to the compiler. */
+bool hlsl_part_fixed(const HlslEmitter *, const IrInstruction *);
+void hlsl_part(HlslEmitter *, const IrInstruction *);
+void hlsl_vector(HlslEmitter *, const IrInstruction *);
 void hlsl_text(HlslEmitter *, const char *);
 void hlsl_format(HlslEmitter *, const char *, ...);
 void hlsl_line(HlslEmitter *, const char *);

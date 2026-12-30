@@ -14,6 +14,8 @@ import dxc_check
 HEAD = '@group(0) @binding(0) var<storage, read_write> data: array<i32>;\n' \
     'var<workgroup> shared_words: array<i32, 6>;\n' \
     '@compute @workgroup_size(1) fn main() {\n'
+PARTS = 'struct Parts { b: array<vec3i, 3>, c: vec2i }\n' \
+    'fn parts(x: i32) -> Parts { return Parts(array(vec3i(x), vec3i(), vec3i(1, x, 2)), vec2i(x, 3)); }\n'
 # A value that the text declares with an initializer, which can only be zero.
 ZERO = re.compile(r'^ +(?:precise )?\w+ v\d+ = ', re.MULTILINE)
 
@@ -22,7 +24,7 @@ class HlslValues(unittest.TestCase):
     def emit(self, body, dxc=True):
         with tempfile.TemporaryDirectory(prefix='doe-hlsl-values-') as directory:
             shader, output = Path(directory) / 'source.wgsl', Path(directory) / 'output.hlsl'
-            shader.write_text(HEAD + body + '}\n')
+            shader.write_text(HEAD + body + '}\n' + PARTS)
             subprocess.run([os.environ['DOE_COMPILER_CLI'], '--shader-path', str(shader), '--out', str(output),
                             '--target', 'hlsl'], check=True, capture_output=True, timeout=20)
             if dxc:
@@ -71,6 +73,31 @@ class HlslValues(unittest.TestCase):
         self.assertIn('[1] = float2(asfloat(0x40400000u), asfloat(0x40800000u));', text)
         self.assertNotRegex(text, r'\b(?:float|int|uint|bool)[234] doe_constant')
         self.assertRegex(text, r'\bfloat2x2 doe_constant\d+\(\);')
+
+    def test_a_move_used_once_stands_at_its_use(self):
+        text = self.emit('let a = vec3f(f32(data[0]), 2, 3); let b = a.zxy; data[1] = i32(ceil(b.y));\n'
+                         'let s = parts(data[2]); data[3] = s.b[2].y + s.c.x; data[4] = i32(dot(vec2f(), vec2f(f32(s.c.y), 1)));\n')
+        self.assertRegex(text, r'ceil\(float3\(v\d+, asfloat\(0x40000000u\), asfloat\(0x40400000u\)\)\.zxy\[1\]\)')
+        self.assertRegex(text, r'\(asuint\((v\d+)\.m0\.elements\[2u\]\[1\]\) \+ asuint\(\1\.m1\[0\]\)\)')
+        self.assertRegex(text, r'dot\(\(\(float2\)0\), float2\(v\d+, asfloat\(0x3f800000u\)\)\)')
+
+    def test_other_values_keep_their_variables(self):
+        text = self.emit('let twice = vec2i(data[0], 4); data[1] = twice.x + twice.y;\n'
+                         'let outside = vec2i(data[2], 5); if (data[3] > 1) { data[4] = min(outside, vec2i(6)).x; }\n'
+                         'let indexed = vec4i(data[5], 7, 8, 9); data[6] = indexed[data[7]];\n'
+                         'var v = vec2i(data[8], 10); let before = v.yx; v.x = 11; data[9] = before.y + v.x;\n')
+        for number in (4, 5):
+            self.assertRegex(text, r'v\d+ = int2\(v\d+, asint\(0x0000000%xu\)\);' % number)
+        self.assertRegex(text, r'(v\d+) = int4\(v\d+, [^\n]*\n(?:[^\n]*\n)*? +v\d+ = \1\[min\(uint\(v\d+\), 3u\)\];')
+        # The variable is read before the write to it.
+        self.assertRegex(text, r'(v\d+) = l(\d+);\n +l\2\[0\] = asint\(0x0000000bu\);\n(?:[^\n]*\n)*?[^\n]*\1\.yx\[1\]')
+
+    def test_few_moves_nest(self):
+        text = self.emit('let v0 = vec2i(data[0], data[1]);\n' + ''.join(f'let v{i + 1} = v{i}.yx;\n' for i in range(300)) +
+                         'data[2] = v300.x;\n')
+        # Eight moves, and the statement's own.
+        self.assertEqual(max(len(moves) for moves in re.findall(r'(?:\.yx)+', text)), 3 * 9)
+        self.assertEqual(text.count('.yx'), 300)
 
     def test_division_does_not_branch(self):
         text = self.emit('data[0] = data[1] / data[2] + data[3] % data[4]; data[5] = i32(u32(data[6]) % u32(data[7]));\n')

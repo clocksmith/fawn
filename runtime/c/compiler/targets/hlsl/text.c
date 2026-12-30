@@ -56,9 +56,25 @@ TypeId hlsl_value_type(HlslEmitter *e, uint32_t id) {
     hlsl_error(e, "operand has no typed value identity");
     return IR_VOID;
 }
+/* Each form is one operand: a name with its parts, a constructor or a cast in parentheses. */
+static void move_text(HlslEmitter *e, const IrInstruction *ir) {
+    if (ir->opcode == IR_VALUE_ACCESS) hlsl_part(e, ir);
+    else if (ir->opcode == IR_COMPOSITE) hlsl_vector(e, ir);
+    else if (ir->opcode == IR_SWIZZLE) hlsl_expression(e, ir);
+    else {
+        const bool zero = e->module->constants[ir->operands.scalar.binding].kind == CONSTANT_ZERO;
+        if (zero) hlsl_text(e, "(");
+        hlsl_expression(e, ir);
+        if (zero) hlsl_text(e, ")");
+    }
+}
 void hlsl_value(HlslEmitter *e, uint32_t id) {
     (void)hlsl_value_type(e, id);
     hlsl_assignment_use(e, id);
+    if (hlsl_moved(e->moves, id)) {
+        move_text(e, &e->module->instructions[id - 1u]);
+        return;
+    }
     if (id != 0u && id <= e->module->instruction_count &&
         target_inline_constant(&e->module->instructions[id - 1u])) {
         /* An immutable literal: inlining preserves every value snapshot. */
