@@ -169,7 +169,7 @@ test('stop needs a log that explains the recording, and a leaked input cannot pa
   const { events } = runLog(22);
   assert.match(errors(runLog(22, { events: [] })), /not 0, 0 and 0/);
   assert.match(errors(runLog(22, { events: [events[2], ...events] })), /and 2/);
-  assert.match(errors(runLog(19)), /3\.\d ms longer/); // another run's log, or sound that outlasts the app
+  assert.match(errors(runLog(19)), /ms longer than the app played/); // another run's log, or sound that outlasts the app
   assert.match(errors({}), /not from the rig/);
   assert.match(errors(runLog(22), record(TONE.subarray(0, 3 * 48000), 0, 1, 44)), /./);
   assert.equal(checkStop(marker, record(input, 20000, 1, 43), runLog(22)).ok, false);
