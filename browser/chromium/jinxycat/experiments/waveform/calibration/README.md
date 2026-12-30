@@ -13,8 +13,10 @@ on one recorder:
 - Channel 0: the signal fed to the app's microphone input
 - Channel 1: the app's headphone output
 
-Start recording before playback. The checks find the signal in channel 0 and allow for clock drift
-between the player and the recorder. Use `--reference` and `--return` for other channel numbers.
+Record through analog inputs. Exact digital silence of 10 ms or more on either channel counts as a
+dropout and fails. Start recording before playback. The checks find the signal in channel 0 and allow
+for clock drift between the player and the recorder. Use `--reference` and `--return` for other
+channel numbers.
 
 ## Check
 
@@ -31,11 +33,14 @@ node check.mjs recording consent.json                # room recording of at leas
 
 Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a usage or file error.
 
-- **Chirps:** `ts.json` is an array of at least two `AudioContext.getOutputTimestamp()` results
-  from the app, taken during playback. The check fails without them.
-- **Stop:** the app must be playing the 440 Hz tone and must stop it itself. `stop-tone.wav`
-  continues for a second after the marker, so a recording of the file alone fails. Do not trim it.
-  The marker only records the time of abandonment. It does not tell the app to stop.
+- **Chirps:** `ts.json` is an array of `AudioContext.getOutputTimestamp()` results from the app,
+  from before the first chirp to after the last. The check fails without them. It also fails when the
+  return arrives within 128 samples, which means crosstalk or a copied channel. An interrupted
+  playback is skipped if a complete one follows.
+- **Stop:** the app must be playing the 440 Hz tone and must stop it itself. Start both files together.
+  `stop-tone.wav` continues for 30 seconds after the marker, so replaying the pair fails. Keep recording
+  for at least 0.9 seconds after the marker. The marker only records the time of abandonment. It does
+  not tell the app to stop. The check cannot tell an app that stopped from a cable that was pulled.
 - **Room recording:** the template fills in the file's hash and format. The speaker and operator supply
   every `null` field. Keep the WAV beside `consent.json`, and keep both out of the repository.
 

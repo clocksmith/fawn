@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { encodePcm24 } from '../jinxycat/experiments/waveform/calibration/check.mjs';
+import { checkChirps, checkStop, encodePcm24 } from '../jinxycat/experiments/waveform/calibration/check.mjs';
 import { parseWavBuffer } from '../jinxycat/experiments/waveform/calibration/consent_validator.mjs';
 
 const CHECK = fileURLToPath(new URL('../jinxycat/experiments/waveform/calibration/check.mjs', import.meta.url));
@@ -38,13 +38,15 @@ test('stimulus files are 48 kHz, and the stop tone continues past its marker', (
   assert.equal(made.code, 0, made.err);
   assert.deepEqual(made.out.files.map(f => f.file), ['chirps.wav', 'stop-marker.wav', 'stop-tone.wav']);
   const tone = read('stop-tone.wav');
-  assert.ok(tone.subarray(-480).some(v => Math.abs(v) > 0.2));
+  assert.ok(tone.length >= 30 * 48000 && tone.subarray(-480).some(v => Math.abs(v) > 0.2));
+  const odd = parseWavBuffer(encodePcm24([Float32Array.of(0.5, -0.5, 0.25)])); // 9 data bytes and a pad
+  assert.deepEqual([odd.ok, odd.frameCount], [true, 3]);
   assert.equal(check('stimulus', at('.')).code, 2); // never overwrites
 });
 
 test('chirps measures delay between channels whatever the recording start and clock drift', () => {
   const chirps = read('chirps.wav');
-  fs.writeFileSync(at('ts.json'), JSON.stringify([0, 1, 2].map(t => ({ contextTime: t, performanceTime: 1000 * t + 7 }))));
+  fs.writeFileSync(at('ts.json'), JSON.stringify([0, 3, 7].map(t => ({ contextTime: t, performanceTime: 1000 * t + 7 }))));
   for (const [offset, stretch] of [[31234, 1], [777, 1.0001]]) {
     const wav = save('loop.wav', record(chirps, offset, 1, 1, stretch), record(chirps, offset + 1056, -0.4, 2, stretch));
     const r = check('chirps', wav, '--timestamps', at('ts.json'));
@@ -58,8 +60,60 @@ test('chirps measures delay between channels whatever the recording start and cl
   assert.match(silent.out.errors[0], /no chirp in the reference/);
 });
 
+const STAMPS = [0, 3, 7].map(t => ({ contextTime: t, performanceTime: 1000 * t }));
+const mix = (a, b) => a.map((v, i) => v + b[i]);
+
+test('chirps rejects a return that did not come through the app', () => {
+  const chirps = read('chirps.wav'), reference = record(chirps, 9000, 1, 11);
+  const crosstalk = record(chirps, 9000, 0.001, 12);
+  for (const returned of [reference, record(chirps, 9000, 0.01, 13), mix(crosstalk, record(chirps, 9000 + 9600, 1, 14))]) {
+    const r = checkChirps(reference, returned, STAMPS);
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some(e => e.includes('faster than the app')), r.errors.join('; '));
+  }
+});
+
+test('chirps needs timestamps from the whole playback and finite samples', () => {
+  const chirps = read('chirps.wav'), reference = record(chirps, 9000, 1, 15), returned = record(chirps, 10056, 0.5, 16);
+  assert.equal(checkChirps(reference, returned, STAMPS).ok, true);
+  const brief = checkChirps(reference, returned, STAMPS.map(t => ({ contextTime: t.contextTime / 1e6, performanceTime: t.performanceTime / 1e6 })));
+  assert.match(brief.errors.join(), /timestamps must span/);
+  reference[9000 + 6000] = NaN;
+  assert.match(checkChirps(reference, returned, STAMPS).errors.join(), /non-finite/);
+});
+
+test('chirps accepts an interrupted first playback and a quiet reference with DC offset', () => {
+  const chirps = read('chirps.wav'), n = chirps.length + 120000;
+  const twice = delay => {
+    const out = noise(n, 0.00001, 17 + delay).map(v => v + 0.002);
+    for (let i = 0; i < 30000; i++) out[i + 5000 + delay] += 0.01 * chirps[i];
+    for (let i = 0; i < chirps.length; i++) out[i + 70000 + delay] += 0.01 * chirps[i];
+    return out;
+  };
+  const returned = twice(1056).map(v => (v - 0.002) * 50);
+  const r = checkChirps(twice(0), returned, STAMPS);
+  assert.equal(r.ok, true, r.errors.join('; '));
+  assert.ok(Math.abs(r.lSysMs.p50 - 22) < 0.05);
+  const partial = checkChirps(twice(0).subarray(0, 60000), returned.subarray(0, 60000), STAMPS);
+  assert.match(partial.errors.join(), /no complete chirp train/);
+});
+
+test('stop rejects dropouts, trimmed files and a replayed pair', () => {
+  const marker = record(read('stop-marker.wav'), 20000, 1, 21), at0 = 20000 + 96000;
+  const file = read('stop-tone.wav').subarray(0, 3 * 48000), tone = record(file, 20000, 1, 22);
+  const zeroed = x => x.map((v, i) => i < at0 + 480 ? v : 0);
+  assert.match(checkStop(zeroed(marker), zeroed(tone)).errors.join(), /digital-zero gap/);
+  const resumes = record(file.map((v, i) => i >= 96000 + 240 && i < 96000 + 2160 ? 0 : v), 20000, 1, 23);
+  const cut = at0 + 42 * 48;
+  assert.match(checkStop(marker.subarray(0, cut), resumes.subarray(0, cut)).errors.join(), /after the marker/);
+  for (const earlyMs of [0, 975, 985, 995]) {
+    const replay = record(read('stop-tone.wav').subarray(earlyMs * 48, earlyMs * 48 + 3 * 48000), 20000, 1, 24);
+    assert.equal(checkStop(marker, replay).ok, false, `${earlyMs}`);
+  }
+});
+
 test('stop times the output against the recorded marker', () => {
-  const marker = record(read('stop-marker.wav'), 20000, 1, 5), tone = read('stop-tone.wav');
+  const marker = record(read('stop-marker.wav'), 20000, 1, 5), tone = read('stop-tone.wav').subarray(0, 3 * 48000);
   const cut = ms => record(tone.map((v, i) => i < 96000 + ms * 48 ? v : 0), 20000, 1, 6);
   const pass = check('stop', save('stop.wav', marker, cut(22)));
   assert.equal(pass.code, 0, JSON.stringify(pass.out?.errors ?? pass.err));
