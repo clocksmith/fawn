@@ -381,3 +381,7 @@ each pass and command buffer. A driver may skip them.
 * Reuse upload memory. A small `writeBuffer` should cost a copy, not an allocation.
 * Let small buffers share memory. On D3D12 a buffer with memory of its own takes about 0.45 ms to create, and one
   placed in a shared block 0.01 ms.
+* On D3D12, `MAP_WRITE` buffers use write-back system memory, because `getMappedRange` also reads them. The GPU does not
+  read them more slowly than an upload heap on an integrated Radeon, for copies of 1, 16 and 128 MiB. This has not been
+  measured on a discrete GPU, where such reads may cost more: no machine of the project has one. To measure it, fill the
+  mapped buffer before each `copyBufferToBuffer` and time the copy with timestamp queries, with both kinds of heap.
