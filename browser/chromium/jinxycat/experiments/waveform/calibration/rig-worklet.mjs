@@ -75,6 +75,9 @@ export class Rig {
     if (mode === 'chirps') return;
     this.converter = new Decimator();
     this.cue = new CueFinder();
+    this.gain = 1;       // brings the carrier to the tone's level, locked when the tone starts
+    this.gainLocked = false;
+    this.power = 0;
     this.waitMs = MIN_WAIT_MS + extraWaitMs;
     this.tone = new ToneForecast(LEAD_MS);
     this.queue = new ForecastQueue(this.tone, LEAD_MS, {
@@ -112,7 +115,15 @@ export class Rig {
       if (this.cue.push(x)) this.post({ type: 'cue', frame: frame + i });
       if (this.cue.heard >= HEARD_FRAMES && this.tone.startAt === Infinity) this.schedule();
       const slow = this.converter.push(x);
-      if (slow !== null && !this.queue.push(slow)) return `The run is limited to ${MAX_SECONDS} seconds.`;
+      if (slow === null) continue;
+      if (!this.gainLocked) {
+        this.power += (slow ** 2 - this.power) / 400; // 25 ms
+        if (this.queue.cursor + 2 * BLOCK >= this.tone.startAt) {
+          this.gain = toneAmplitude * Math.SQRT1_2 / Math.sqrt(Math.max(this.power, 1e-9));
+          this.gainLocked = true;
+        }
+      }
+      if (!this.queue.push(slow * this.gain)) return `The run is limited to ${MAX_SECONDS} seconds.`;
     }
     if (this.mode === 'stop') this.play(output);
     this.frames += input.length;

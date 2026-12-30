@@ -41,32 +41,161 @@ function bands(x, offset, out) {
   return energy / N;
 }
 
+// Power of each block above 120 Hz, so that DC and 60 Hz hum do not count as speech while voice
+// fundamentals are preserved. Capped by full-band block power so cuts to digital silence do not ring.
+const HIGH = Math.exp(-2 * Math.PI * 120 / RATE);
+const SETTLE = 16; // skip 1 ms, in which a sound that just ended still rings in the filter
+class HighPower {
+  a = 0; b = 0; x = 0; y = 0;
+  push(v) {
+    this.a = HIGH * (this.a + v - this.x);
+    this.x = v;
+    this.b = HIGH * (this.b + this.a - this.y);
+    this.y = this.a;
+    return this.b ** 2;
+  }
+  block(x, offset) {
+    let sum = 0, raw = 0;
+    for (let i = 0; i < N; i++) {
+      const v = x[offset + i], power = this.push(v);
+      raw += v * v;
+      if (i >= SETTLE) sum += power;
+    }
+    return Math.min(raw / N, sum / (N - SETTLE));
+  }
+}
+const SLACK = 4;      // blocks (20 ms) by which a pause may be forecast early
+const LATE = 5;       // blocks (25 ms) by which a pause may be forecast late
+const DROP = 0.1;     // the input must be 10 dB below the forecast
+const KEEP = 0.98;    // per block, so the level error covers about 250 ms
+const RESUME = 4;     // and rise 6 dB above its level at the stop before sound may return
+const MIN_SCALE = 0.14;
+const WEAK = 0.07;    // below this forecast-to-speech average power ratio, fall back to near-silence
+
 export class StopGate {
   live = new Float32Array(BANDS);
   prior = new Float32Array(BANDS);
   gainIndex = 0;
   held = false;
   stops = 0;
-  reason = null; // why the last stop happened
+  waits = 0;
+  reason = null; // why the last stop or wait happened
+  input = new HighPower();
+  heardSum = 0;  // recent input and forecast power, for the forecast's level error
+  forecastSum = 0;
+  waiting = false; // a forecast sound has started, but nothing is heard yet
+  quiet = 0;     // the input level that ends a silence, or 0 when there is none
+  prev = Infinity; // previous block's input level, for symmetric 10 ms silence checks
   // Only pred[0..written) exists. A positive lag must also have been forecast already.
-  inspect(block, pred, at, first, written, abandon = 0) {
+  inspect(block, pred, at, first, written, abandon = 0, allowMismatch = true) {
     const energy = bands(block, 0, this.live);
     let best = Infinity, expected = 0;
-    for (let i = Math.max(at - 6*N, first); i <= at + 6*N && i + N <= written; i += N) {
-      const power = bands(pred, i, this.prior);
-      if (i === at) expected = power;
-      if (power < 1e-6) continue;
-      let distance = 0;
-      for (let k = 0; k < BANDS; k++) distance += Math.abs(this.live[k] - this.prior[k]);
-      best = Math.min(best, distance);
+    if (allowMismatch) {
+      for (let i = Math.max(at - 6*N, first); i <= at + 6*N && i + N <= written; i += N) {
+        const power = bands(pred, i, this.prior);
+        if (i === at) expected = power;
+        if (power < 1e-6) continue;
+        let distance = 0;
+        for (let k = 0; k < BANDS; k++) distance += Math.abs(this.live[k] - this.prior[k]);
+        best = Math.min(best, distance);
+      }
     }
-    return this.hold(abandon >= 0.8 ? 'off' : energy < 1e-6 ? 'silence' :
-      expected > 1e-5 && best > 1.35 ? 'mismatch' : null);
+    const silent = this.silent(block, energy, pred, at, first, written);
+    return this.hold(abandon >= 0.8 ? 'off' : silent ?? (allowMismatch && expected > 1e-5 && best > 1.35 ? 'mismatch' : null));
+  }
+  scale() {
+    return this.forecastSum > 0 ? Math.min(10, Math.max(MIN_SCALE, this.heardSum / this.forecastSum)) : 1;
+  }
+  // The talker is silent when the input is far below the forecast at every nearby time. Comparing with
+  // the forecast finds a stop in a noisy room and ignores the short closures inside words. When the
+  // forecast's recent average is weak compared to heard speech, fall back to the near-silence rule.
+  silent(block, energy, pred, at, first, written) {
+    const level = this.input.block(block, 0);
+    const avg2 = 0.5 * (level + this.prev);
+    const hadPrev = this.prev < Infinity;
+    this.prev = level;
+    const start = Math.max(first, at - (SLACK + 2) * N), filter = new HighPower();
+    let lowest = Infinity, low2 = Infinity, next = Infinity, before = 0, now = 0, prevPower = Infinity;
+    if (start < written) {
+      filter.x = pred[start];
+      for (let i = start; i <= at + LATE * N && i + N <= written; i += N) {
+        const power = filter.block(pred, i);
+        if (i >= at - SLACK * N) {
+          lowest = Math.min(lowest, power);
+          if (prevPower < Infinity) low2 = Math.min(low2, 0.5 * (power + prevPower));
+        }
+        if (i >= at - SLACK * N && i < at) before = Math.max(before, power);
+        if (i === at) now = power;
+        if (i === at || i === at + N) next = Math.min(next, power);
+        prevPower = power;
+      }
+    }
+    const active = at >= first && now > 0 && lowest > 0 && lowest < Infinity;
+    const steady = now >= 1e-6 && lowest >= 1e-6 && lowest < Infinity;
+    const heardAvg = this.heardSum * (1 - KEEP);
+    // If the forecast's recent average while speech is heard is weak (and the current forecast block
+    // is not a loud onset), use the committed near-silence rule unchanged.
+    if (this.heardSum > 0 && this.forecastSum < this.heardSum * WEAK && now < heardAvg * 0.5) {
+      this.quiet = 0;
+      this.waiting = false;
+      this.prev = Infinity;
+      if (energy < 1e-6) return 'silence';
+      if (active) {
+        this.heardSum = this.heardSum * KEEP + level;
+        this.forecastSum = this.forecastSum * KEEP + now;
+      }
+      return null;
+    }
+    if (this.quiet && level < this.quiet) {
+      // While stopped, still learn slowly on loud steady speech so a forecast that is steadily too loud
+      // can recover, without learning on room noise or false starts.
+      if (steady && level >= 1e-4 && level >= now * MIN_SCALE * DROP) {
+        this.heardSum = this.heardSum * 0.995 + level * 0.25;
+        this.forecastSum = this.forecastSum * 0.995 + now * 0.25;
+      }
+      const scale = this.scale();
+      if (!(scale < 0.5 && steady && level >= lowest * scale * DROP)) {
+        this.prev = Infinity;
+        return this.waiting ? 'waiting' : 'silence';
+      }
+    }
+    const wasQuiet = this.quiet > 0;
+    this.quiet = 0;
+    this.waiting = false;
+    const scale = this.scale();
+    const far = power => power >= 1e-10 && power < Infinity && level < power * scale * DROP;
+    const far2 = hadPrev && low2 >= 1e-10 && low2 < Infinity && avg2 < low2 * scale * DROP;
+    // A sound that only the forecast has started (or that has not reached `at` yet) waits for input.
+    if ((far(now) && far(next) && before < now * DROP) || (at < first && far(lowest))) {
+      this.quiet = Math.max(1e-6, level * RESUME);
+      this.waiting = true;
+      this.prev = Infinity;
+      return 'waiting';
+    }
+    if (at >= first && now === 0 && level < 1e-5) {
+      this.waiting = true;
+      this.prev = Infinity;
+      return 'waiting';
+    }
+    if (lowest === Infinity ? energy < 1e-6 : (wasQuiet ? far(lowest) : (far(lowest) || far2))) {
+      this.quiet = Math.max(1e-6, level * RESUME);
+      this.prev = Infinity;
+      return 'silence';
+    }
+    if (active) {
+      this.heardSum = this.heardSum * KEEP + level;
+      this.forecastSum = this.forecastSum * KEEP + now;
+    }
+    return null;
   }
   // Fade out for a reason, or fade back in when there is none.
   hold(reason) {
     const stop = reason !== null;
-    if (stop && !this.held && this.gainIndex > 0) { this.stops++; this.reason = reason; }
+    if (stop && !this.held && this.gainIndex > 0) {
+      if (reason === 'waiting') this.waits++;
+      else this.stops++;
+      this.reason = reason;
+    }
     this.held = stop;
     return stop;
   }
@@ -78,15 +207,21 @@ export class StopGate {
 
 const WARM = Math.ceil(PAST / BLOCK) * BLOCK; // 65 ms predictor context warmup at 16 kHz
 
-// Queue each 5 ms forecast for its target time on one 16 kHz sample clock. Raw `predicted`
-// stays unmuted for scoring; `gated` commits at most one 5 ms block (<= 15 ms cap) ahead of
-// the live cursor, flushes/fades at `cursor` on abandonment, and invalidates pre-stop/held
-// queued predictions until a fresh post-stop predictor context re-arms `eligibleFrom`.
+// Queue each 5 ms forecast for its target time on one 16 kHz sample clock. By default `playAhead` is
+// 0 ms so each sample plays at the moment it describes (audible lead 0). With
+// `playAhead > 0` (up to `delay`), `played[t]` emits the forecast for target sample `t + lead` at
+// wall-clock input sample `t` (writing the next 5 ms block before sample `t` is pushed). On stop,
+// whatever is playing fades out over 10 ms and all remaining queued predictions are dropped until a
+// fresh post-stop predictor context re-arms `eligibleFrom`. Raw `predicted` stays unmuted for scoring.
 export class ForecastQueue {
-  constructor(predictor, delay, { seconds = 8, detect = true, onStop = null } = {}) {
+  constructor(predictor, delay, { seconds = 8, detect = true, onStop = null, playAhead = 0 } = {}) {
+    if (!Number.isFinite(playAhead) || playAhead < 0 || playAhead > delay) {
+      throw RangeError('playAhead must be between 0 and delay');
+    }
     this.gate = new StopGate();
     this.predictor = predictor;
     this.offset = delay * RATE / 1000;
+    this.lead = Math.round(playAhead * RATE / 1000);
     this.detect = detect;
     this.onStop = onStop;
     this.isOff = false;
@@ -94,6 +229,7 @@ export class ForecastQueue {
     this.actual = new Float32Array(seconds * RATE);
     this.predicted = new Float32Array(this.actual.length);
     this.gated = new Float32Array(this.actual.length);
+    this.played = new Float32Array(this.actual.length);
     this.cursor = 0;
     this.first = null;
     this.written = 0;
@@ -116,27 +252,36 @@ export class ForecastQueue {
       this.predicted.set(frame, target);
       this.written = target + BLOCK;
     }
-    const lookupFirst = Math.max(this.first ?? Infinity, this.eligibleFrom);
+    const playFrom = this.cursor + this.lead;
+    // With play-ahead enabled, let the gate judge stops against `predicted` from `first` onward
+    // (used only to judge, never played before `eligibleFrom`) so neither the mute hold nor the
+    // `lead` ms reopen window falls back to the -60 dBFS rule in a -50 dBFS room.
+    const lookupFirst = this.lead > 0 ? (this.first ?? Infinity) : Math.max(this.first ?? Infinity, this.eligibleFrom);
+    const allowMismatch = this.lead === 0 || this.cursor - BLOCK >= this.eligibleFrom;
     const stops = this.gate.stops;
     const stopped = this.detect
-      ? this.gate.inspect(this.block, this.predicted, this.cursor - BLOCK, lookupFirst, this.written, this.isOff ? 1 : 0)
+      ? this.gate.inspect(this.block, this.predicted, this.cursor - BLOCK, lookupFirst, this.written, this.isOff ? 1 : 0, allowMismatch)
       : this.gate.hold(this.isOff ? 'off' : null);
     if (this.gate.stops > stops) this.onStop?.(this.gate.reason, this.cursor, this.cursor + this.gate.gainIndex);
-    if (stopped) {
+    if (stopped && !this.gate.waiting) {
       // Invalidate pre-stop and during-stop queued predictions (including during startup
       // before `this.first`) plus any forecast whose 64 ms context overlaps abandoned audio.
       this.eligibleFrom = Math.max(this.eligibleFrom, this.cursor + WARM + this.offset);
     }
-    if (this.first !== null && this.cursor >= this.first) {
-      const end = Math.min(this.gated.length, this.cursor + BLOCK);
-      if (stopped || (this.cursor < this.eligibleFrom && this.gate.gainIndex > 0)) {
+    if (this.first !== null && playFrom >= this.first) {
+      const end = Math.min(this.played.length, this.cursor + BLOCK, this.written - this.lead);
+      if (stopped || (playFrom < this.eligibleFrom && this.gate.gainIndex > 0)) {
         this.gate.held = true;
         for (let i = this.cursor; i < end; i++) {
-          this.gated[i] = this.gate.gainIndex > 0 ? this.gate.sample(this.predicted[i]) : 0;
+          const out = this.gate.gainIndex > 0 ? this.gate.sample(this.predicted[i + this.lead]) : 0;
+          this.played[i] = out;
+          this.gated[i + this.lead] = out;
         }
-      } else if (this.cursor >= this.eligibleFrom) {
+      } else if (playFrom >= this.eligibleFrom) {
         for (let i = this.cursor; i < end; i++) {
-          this.gated[i] = this.gate.sample(this.predicted[i]);
+          const out = this.gate.sample(this.predicted[i + this.lead]);
+          this.played[i] = out;
+          this.gated[i + this.lead] = out;
         }
       }
     }
@@ -149,7 +294,9 @@ export class ForecastQueue {
       actual: this.actual.slice(first, this.cursor),
       predicted: this.predicted.slice(first, this.cursor),
       gated: this.gated.slice(first, this.cursor),
+      played: this.played.slice(first, this.cursor),
       stops: this.gate.stops,
+      waits: this.gate.waits,
     };
   }
 }

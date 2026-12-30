@@ -67,11 +67,12 @@ Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a us
 
 ## Limits
 
-- In a digital run with no audio hardware, the forecast route took up to 20.8 ms to reach -40 dB after its
-  input went quiet. That leaves about 9.2 ms of the 30 ms limit for the input and output path.
-- The quiet-input route needs an input below -60 dBFS RMS once the carrier ends, and the lab's stop gate
-  counts DC. In synthetic tests a DC offset of 0.0011, 60 Hz hum with a 0.002 peak or noise of 0.002 RMS
-  was enough to fail it. Check the input's noise and offset first if this route fails.
+- In a digital run with no audio hardware, the forecast route took up to 18.5 ms to reach -40 dB after its
+  input went quiet. That leaves about 11.5 ms of the 30 ms limit for the input and output path.
+- The quiet-input route compares the input with the carrier's level. In synthetic tests, noise of 0.002 RMS, a DC
+  offset of 0.01 and 60 Hz hum with a 0.01 peak all stopped within 30 ms, 240 runs each. Noise of 0.01 RMS spoiled
+  26 of 80 runs with the carrier 5 dB above it, and none of 160 at 14 dB or more. Raise the carrier or lower the
+  noise if this route fails.
 - In headless Chrome with no sound card, the output timestamps drifted by up to 13 ms, over the 3 ms limit
   of the chirps check. Real devices have not been tried.
 - The rig has only been run with synthetic audio. No microphone or sound card has been tested.

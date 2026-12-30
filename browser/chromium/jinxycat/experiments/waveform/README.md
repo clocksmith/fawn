@@ -24,6 +24,7 @@ The input is mono PCM at 16 kHz. Every 5 ms, the sample predictor uses the lates
 80 samples starting at the next unseen sample plus the chosen lead. The AudioWorklet stores predictions
 at those future indices before the target enters the predictor. It drops warmup and unobserved targets.
 A browser audio quantum can contain more than one input block. Lead measures signal time only.
+The Waveform Lab page offers leads of 5 to 500 ms and opens at 10 ms.
 Hardware buffers, resampling, callback scheduling, compute and playback all take time.
 These results do not demonstrate an audible lead in a call.
 
@@ -32,6 +33,39 @@ Twelve input values per future sample include aligned samples from two earlier p
 average, a version following a pitch glide, periodicity and energy trend interactions. A separate
 ridge regression for each horizon maps these values directly to the future sample. The model
 minimizes squared error and becomes quiet when phase is uncertain. It has no text or future phonemes.
+
+## Playing and stopping
+
+`ForecastQueue` plays each sample at the moment it describes, so by default nothing is heard early. With
+`playAhead` set, up to `delay`, `queue.played` holds the sound that many milliseconds sooner. The lab page does
+not use it. A stop fades the output over 10 ms and drops everything queued. Sound already sent to the speaker
+cannot be recalled: after a sudden stop, about `playAhead` + 15 ms of false sound is heard.
+
+`StopGate` compares the input with the forecast and mutes when the input falls 10 dB below it at every nearby
+moment. This finds a stop in a noisy room and ignores the short closures inside words. When the forecast is much
+quieter than the speech, it falls back to a fixed near-silence threshold.
+
+These are cuts in AMI speech with steady room-like noise added, 12 speakers whose clips were not used to tune
+the gate. Each entry is the share of cuts silent within 30 ms, before audio hardware, for the previous gate,
+which used a fixed threshold, and then for this one.
+
+| Forecast | Noise at -57 dBFS | Noise at -50 dBFS |
+| --- | ---: | ---: |
+| This predictor, 10 ms ahead | 98% → 99% | 89% → 94% |
+| Recorded speech standing in for a perfect forecast, 100 ms ahead | 71% → 94% | 0% → 81% |
+
+Known limits:
+
+- **Quiet forecast:** the gain is gone once the forecast is 14 dB too quiet. This predictor is that quiet at 40 ms
+  and above, and there the gate almost never stops in time in the -50 dBFS room.
+- **Loud forecast:** 97% of a forecast 20 dB too loud is muted, against 8% with the previous gate.
+- **Late forecast:** 10 ms ahead, a forecast 20 ms late has 5% of its speech muted, 25 ms late 13%, 30 ms late 22%
+  and 40 ms late 30 to 32%. The previous gate muted 2 to 3%.
+- **Wrong words:** 59 to 65% of the forecast is muted, against 10 to 22% with the previous gate.
+- **Playing ahead:** at 100 and 250 ms, false sound follows 74 to 95% of real stops if the forecast carries on. No
+  gate can prevent that. At 250 ms, stops are also slower for a very quiet forecast, one 16 dB too loud, or
+  with another voice nearby.
+- **Other voices:** the gate judges level, not who is speaking. A loud enough voice nearby keeps it open.
 
 ## Development measurements
 

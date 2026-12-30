@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BLOCK, DELAYS, PAST, RATE } from '../jinxycat/experiments/waveform/samples.mjs';
+import { BLOCK, DELAYS, DIM, PAST, RATE } from '../jinxycat/experiments/waveform/samples.mjs';
 
 const weights = JSON.parse(
   readFileSync(new URL('../jinxycat/experiments/waveform/samples.json', import.meta.url)),
@@ -26,14 +26,17 @@ globalThis.registerProcessor = (name, cls) => {
 };
 await import('../jinxycat/experiments/waveform/capture.mjs');
 
+// True period-wrapped copy weights: basis() puts the wrapped sample `a` in out[0].
 function makeCopyWeights(delay) {
-  const n = weights[delay].length;
-  const spec = weights[delay].map((row) => new Array(row.length).fill(0));
-  for (let i = 0; i < n; i++) {
-    const idx = Math.min(spec[i].length - 1, PAST - BLOCK + i);
-    spec[i][idx] = 1;
-  }
+  const spec = new Array(DIM).fill(0);
+  spec[0] = 1;
   return { [delay]: spec };
+}
+
+// Steadily too-loud clipped weights (all ones across the 12 basis features), verifying StopGate
+// recovers from a forecast well above the input level without leaking stale pre-stop audio.
+function makeAllOnesWeights(delay) {
+  return { [delay]: new Array(DIM).fill(1) };
 }
 
 function makeTone(rate, totalSamples, { amp = 0.22, freqHz = 180, phase = 0, start = 0, end = totalSamples } = {}) {
@@ -115,7 +118,8 @@ test('mature pause and restart invalidates pre-stop queued predictions with zero
     const ratio = rate / RATE;
     for (const delay of [100, 250]) {
       const copyW = makeCopyWeights(delay);
-      for (const [label, w] of [['real', weights], ['copy', copyW]]) {
+      const allOnesW = makeAllOnesWeights(delay);
+      for (const [label, w] of [['real', weights], ['copy', copyW], ['all-ones', allOnesW]]) {
         const total = Math.round(rate * 2.2);
         const cutAt = Math.round(rate * 1.0);
         const resumeAt = Math.round(rate * 1.04); // 40 ms pause
@@ -162,7 +166,8 @@ test('early startup pause before first output leaks zero opposite-phase abandone
       const ratio = rate / RATE;
       for (const delay of [100, 250]) {
         const copyW = makeCopyWeights(delay);
-        for (const [label, w] of [['real', weights], ['copy', copyW]]) {
+        const allOnesW = makeAllOnesWeights(delay);
+        for (const [label, w] of [['real', weights], ['copy', copyW], ['all-ones', allOnesW]]) {
           const total = Math.round(rate * 1.4);
           const cutAt = Math.round((rate * preMs) / 1000);
           const resumeAt = Math.round((rate * (preMs + 40)) / 1000);
