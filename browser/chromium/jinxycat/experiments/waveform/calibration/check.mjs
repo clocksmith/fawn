@@ -23,7 +23,12 @@ const CARRIER_FADE_S = 0.02;
 const BEFORE_MARKER_S = 2;
 const AFTER_MARKER_S = 1;
 const RUN_SCHEMA = 'jinxycat.calibration-run/v1';
-const LOG_SLACK_MS = 3;           // the cue is found within 2 ms, and -40 dB comes just before silence
+const STOP_REASONS = Object.freeze({ silence: ['silence', 'mismatch'], off: ['off'] });
+const LOG_SLACK_FRAMES = 96;      // the app may stop up to 2 ms before the rig has recognized the marker
+const ONSET_SHARE = 0.25;         // of the tone's RMS level, reached within 0.1 ms of its start
+const FADE_END_MS = 1.33;         // the 10 ms fade passes -40 dB this long before it is silent (1.15 to 1.52 over all alignments)
+const MAX_LENGTH_ERROR_MS = 1;
+const MAX_STOP_MS = 30;
 const LEAD_SAMPLES = 2400;        // 50 ms of live input before the first chirp or the marker
 const SCOPE = 'Checks the supplied files only. The wiring and the system under test are not verified.';
 
@@ -184,20 +189,39 @@ export function checkChirps(reference, returned, outputTimestamps) {
   return withErrors({ returnLevelDb, ...result }, errors);
 }
 
-// Compare the app's own log with the recording. The app knows why it stopped; the recording
-// knows when the sound ended. Output that ends before the app silenced it was cut by something else.
-function checkRun(run, measuredMs) {
-  if (run?.schema !== RUN_SCHEMA || !Array.isArray(run.events)) return { errors: ['the run log is not from the rig page'] };
-  if (run.route === 'control') return { errors: ['this was the control run, in which the app is never told to stop'] };
-  const cues = run.events.filter(e => e.type === 'cue'), stops = run.events.filter(e => e.type === 'stop');
-  const after = stops.filter(e => e.frame > cues[0]?.frame);
-  if (cues.length !== 1 || !after.length) return { errors: ['the run log has no stop after the marker'] };
-  const errors = [], [stop] = after;
-  if (stops.length > after.length) errors.push('the app also stopped before the marker');
-  if ((stop.reason === 'off') !== (run.route === 'off')) errors.push(`the app stopped for '${stop.reason}' on the '${run.route}' route`);
-  const appMs = (stop.silentFrame - cues[0].frame) * 1000 / RATE;
-  if (!(measuredMs >= appMs - LOG_SLACK_MS)) errors.push(`the output ended before the app silenced it (${appMs.toFixed(1)} ms after the marker). Check for a pulled cable`);
-  return { errors, appStop: { route: run.route, reason: stop.reason, ms: Number(appMs.toFixed(2)) } };
+const ms = samples => samples * 1000 / RATE;
+
+// The rig's log of one run, or an error. Events must be complete and in order.
+function readRun(run) {
+  if (run?.schema !== RUN_SCHEMA || run.sampleRate !== RATE || !Array.isArray(run.events)) return { error: 'the run log is not from the rig page' };
+  if (run.route === 'control') return { error: 'this was the control run, in which the app is never told to stop' };
+  if (!Object.hasOwn(STOP_REASONS, run.route)) return { error: `unknown route '${run.route}' in the run log` };
+  const [tones, cues, stops] = ['tone', 'cue', 'stop'].map(type => run.events.filter(e => e?.type === type));
+  if (tones.length !== 1 || cues.length !== 1 || stops.length !== 1) {
+    return { error: `the run log needs one tone, one marker and one stop, not ${tones.length}, ${cues.length} and ${stops.length}` };
+  }
+  const [[tone], [cue], [stop]] = [tones, cues, stops];
+  if (!(tone.frame < cue.frame && cue.frame - LOG_SLACK_FRAMES < stop.frame && stop.frame <= stop.silentFrame)) return { error: 'the run log is out of order' };
+  if (!STOP_REASONS[run.route].includes(stop.reason)) return { error: `the app stopped for '${stop.reason}' on the '${run.route}' route` };
+  return { route: run.route, reason: stop.reason, toneFrames: stop.silentFrame - tone.frame };
+}
+
+// Time the stop to -40 dB from where the tone starts in the recording plus how long the app says it played.
+// Cutting the output early cannot shorten that. The heard length must agree with the log, which
+// exposes a pulled cable, a log from another run and sound that outlasts the app.
+function checkRun(run, output, { abandonSample, preRms, decay }) {
+  const { error, route, reason, toneFrames } = readRun(run);
+  if (error) return { errors: [error] };
+  if (!decay) return { errors: [] }; // already failed
+  const onset = output.findIndex(v => Math.abs(v) >= preRms * ONSET_SHARE);
+  const stopMs = ms(onset + toneFrames - abandonSample) - FADE_END_MS, lostMs = stopMs - decay.minus40dB.ms;
+  const errors = [];
+  if (onset < LEAD_SAMPLES) errors.push('the recording must begin before the tone does');
+  if (Math.abs(lostMs) > MAX_LENGTH_ERROR_MS) {
+    errors.push(`the recorded tone is ${Math.abs(lostMs).toFixed(1)} ms ${lostMs > 0 ? 'shorter' : 'longer'} than the app played. Check the cable, and that the log is from this run`);
+  }
+  if (!(stopMs <= MAX_STOP_MS)) errors.push(`the app's output stopped ${stopMs.toFixed(1)} ms after the marker, over ${MAX_STOP_MS} ms`);
+  return { errors, appStop: { route, reason, stopMs: Number(stopMs.toFixed(2)), lengthErrorMs: Number(lostMs.toFixed(2)) } };
 }
 
 export function checkStop(marker, output, run) {
@@ -209,7 +233,7 @@ export function checkStop(marker, output, run) {
     errors.push(`recording ends ${afterS.toFixed(3)} s after the marker. Keep at least ${MIN_AFTER_MARKER_S} s`);
   }
   if (!run) return withErrors({ appStop: null, ...result }, errors);
-  const { errors: runErrors, appStop = null } = checkRun(run, result.decay?.minus40dB.ms);
+  const { errors: runErrors, appStop = null } = checkRun(run, output, result);
   return withErrors({ appStop, ...result }, [...errors, ...runErrors]);
 }
 

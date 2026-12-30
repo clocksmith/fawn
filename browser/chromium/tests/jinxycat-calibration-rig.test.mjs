@@ -45,12 +45,12 @@ test('each route stops for its own reason and the control never stops', () => {
       const marker = 9000 + shift + 2 * RATE, input = place(stopInput(), 9000 + shift, gain, 5 + shift);
       const floor = noise(input.length, 0.0005, 11); // the recorder's own analog noise
       for (const route of ROUTES) {
-        const { events, output } = play({ mode: 'stop', route }, input), label = `${route} ${gain} ${shift}`;
+        const { events, output } = play({ mode: 'stop', route, extraWaitMs: 3 * shift }, input), label = `${route} ${gain} ${shift}`;
         const [cue, ...others] = only(events, 'cue'), stops = only(events, 'stop');
         assert.ok(cue && !others.length, label);
         const cueMs = (cue.frame - START - marker) / 48;
         assert.ok(cueMs >= 0 && cueMs <= 2, `${label} cue ${cueMs}`);
-        const run = { schema: 'jinxycat.calibration-run/v1', route, events };
+        const run = { schema: 'jinxycat.calibration-run/v1', sampleRate: RATE, route, events };
         const result = checkStop(input, output.map((v, i) => v + floor[i]), run);
         if (route === 'control') {
           assert.equal(stops.length, 0, label);
@@ -62,7 +62,9 @@ test('each route stops for its own reason and the control never stops', () => {
         assert.ok(route === 'off' ? stops[0].reason === 'off' : stops[0].reason !== 'off', label);
         assert.equal(result.ok, true, `${label} ${result.errors}`);
         assert.ok(result.decay.minus40dB.ms <= 22, `${label} ${result.decay.minus40dB.ms}`);
-        const silent = stops[0].silentFrame - START;
+        assert.ok(Math.abs(result.appStop.lengthErrorMs) < 0.3, `${label} ${result.appStop.lengthErrorMs}`);
+        const [tone] = only(events, 'tone'), silent = stops[0].silentFrame - START;
+        assert.ok(output.subarray(0, tone.frame - START).every(v => v === 0) && output[tone.frame - START + 9] !== 0, label);
         assert.ok(output.subarray(silent + 6).every(v => v === 0), label);
         assert.ok(output.subarray(silent - 240, silent).some(v => v !== 0), label);
       }
@@ -81,5 +83,6 @@ test('gaps, bad samples and unknown options are refused', () => {
   assert.match(ended.process(new Float32Array(0), out, 128), /input stopped/);
   assert.match(rig().process(block.map((v, i) => i === 9 ? NaN : v), out, 0), /Bad input/);
   assert.throws(() => new Rig({ mode: 'stop', route: 'tone' }, () => {}), /Unknown route/);
+  assert.throws(() => new Rig({ mode: 'stop', route: 'off', extraWaitMs: 900 }, () => {}), /Bad wait/);
   assert.throws(() => new Rig({ mode: 'live' }, () => {}), /Unknown mode/);
 });

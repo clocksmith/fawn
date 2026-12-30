@@ -55,14 +55,22 @@ Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a us
     message delay and up to 2 ms to find the marker.
   - *Control:* the app is never told to stop, so this recording must fail.
 
-  `run.json` holds the time and reason of each stop. The check fails if the reason does not fit the route,
-  or if the sound ended before the app silenced it, as it does when a cable is pulled. The result covers
-  the electrical headphone output, not sound at the ear. It covers the forecast route, not the live companion.
+  The tone starts at a random moment, which `run.json` records with the time and reason of the stop. The
+  check requires the recorded tone to be as long as the app says, within 1 ms, and times the stop from
+  where the tone starts. A pulled cable or another run's log therefore fails. Keep each log with its
+  recording: two runs can still match by chance, about once in 350. A pass means the output fell by
+  40 dB within 30 ms, not that it is silent. It covers the electrical headphone output, not sound at the
+  ear, and the forecast route, not the live companion.
 - **Room recording:** the template fills in the file's hash and format. The speaker and operator supply
   every `null` field. Keep the WAV beside `consent.json`, and keep both out of the repository. See [CONSENT.md](CONSENT.md) before recording anyone.
 
 ## Limits
 
-- In a digital run with no audio hardware, the forecast route took up to 20.5 ms to reach -40 dB after its
-  input went quiet. That leaves about 9.5 ms of the 30 ms limit for the input and output path.
+- In a digital run with no audio hardware, the forecast route took up to 20.8 ms to reach -40 dB after its
+  input went quiet. That leaves about 9.2 ms of the 30 ms limit for the input and output path.
+- The quiet-input route needs an input below -60 dBFS RMS once the carrier ends, and the lab's stop gate
+  counts DC. In synthetic tests a DC offset of 0.0011, 60 Hz hum with a 0.002 peak or noise of 0.002 RMS
+  was enough to fail it. Check the input's noise and offset first if this route fails.
+- In headless Chrome with no sound card, the output timestamps drifted by up to 13 ms, over the 3 ms limit
+  of the chirps check. Real devices have not been tried.
 - The rig has only been run with synthetic audio. No microphone or sound card has been tested.

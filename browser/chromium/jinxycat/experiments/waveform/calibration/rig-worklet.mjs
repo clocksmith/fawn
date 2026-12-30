@@ -1,6 +1,7 @@
 // Live side of the wired calibration rig. It never stores or reports input audio.
 // In 'chirps' mode the input is the output, so a recorder can time the whole path. In 'stop' mode a
-// 440 Hz tone goes through the lab's own forecast queue and fade, and stops by the chosen route.
+// 440 Hz tone goes through the lab's own forecast queue and fade, and stops by the chosen route. The tone
+// starts at a random moment, so its length ties the log to one recording and shows if it was cut short.
 import { BLOCK, RATE } from '../samples.mjs';
 import { Decimator, ForecastQueue } from '../timing.mjs';
 import { DEFAULT_ABANDON_CONFIG, generateAbandonStimulus } from './abandon_pulse.mjs';
@@ -9,15 +10,22 @@ export const ROUTES = Object.freeze(['silence', 'off', 'control']);
 const FULL_RATE = 48000, RATIO = FULL_RATE / RATE;
 const LEAD_MS = 100;            // how far ahead the tone is queued
 const MAX_SECONDS = 60;
+const HEARD_FRAMES = 4800;      // 100 ms of input before the tone is scheduled
+const MIN_WAIT_MS = 300;        // lets the queue warm up and the gate open first
+export const MAX_EXTRA_WAIT_MS = 700;
 const LEVEL_FRAMES = 2400;      // report the input peak every 50 ms
 const { toneHz, toneAmplitude } = DEFAULT_ABANDON_CONFIG;
 
-// Forecast blocks of a steady tone, phase-locked to the queue's sample clock.
+// Forecast blocks of a steady tone, silent until startAt, on the queue's sample clock.
 export class ToneForecast {
+  startAt = Infinity;
   constructor(leadMs) { this.at = leadMs * RATE / 1000; }
   push() {
     this.at += BLOCK;
-    return Float32Array.from({ length: BLOCK }, (_, i) => toneAmplitude * Math.sin(2 * Math.PI * toneHz * (this.at + i) / RATE));
+    return Float32Array.from({ length: BLOCK }, (_, i) => {
+      const n = this.at + i - this.startAt;
+      return n > 0 ? toneAmplitude * Math.sin(2 * Math.PI * toneHz * n / RATE) : 0;
+    });
   }
 }
 
@@ -54,9 +62,10 @@ export class CueFinder {
 }
 
 export class Rig {
-  constructor({ mode, route }, post) {
+  constructor({ mode, route, extraWaitMs = 0 }, post) {
     if (mode !== 'chirps' && mode !== 'stop') throw Error('Unknown mode ' + mode);
     if (mode === 'stop' && !ROUTES.includes(route)) throw Error('Unknown route ' + route);
+    if (!(extraWaitMs >= 0 && extraWaitMs <= MAX_EXTRA_WAIT_MS)) throw Error('Bad wait ' + extraWaitMs);
     this.mode = mode;
     this.post = post;
     this.start = null;   // context frame of the first input sample
@@ -66,12 +75,19 @@ export class Rig {
     if (mode === 'chirps') return;
     this.converter = new Decimator();
     this.cue = new CueFinder();
-    this.queue = new ForecastQueue(new ToneForecast(LEAD_MS), LEAD_MS, {
+    this.waitMs = MIN_WAIT_MS + extraWaitMs;
+    this.tone = new ToneForecast(LEAD_MS);
+    this.queue = new ForecastQueue(this.tone, LEAD_MS, {
       seconds: MAX_SECONDS, detect: route === 'silence',
       onStop: (reason, at, silentAt) => post({
         type: 'stop', reason, frame: this.start + at * RATIO, silentFrame: this.start + silentAt * RATIO,
       }),
     });
+  }
+
+  schedule() {
+    this.tone.startAt = this.queue.cursor + Math.round(this.waitMs * RATE / 1000);
+    this.post({ type: 'tone', frame: this.start + this.tone.startAt * RATIO });
   }
 
   off(frame) {
@@ -94,6 +110,7 @@ export class Rig {
       this.peak = Math.max(this.peak, Math.abs(x));
       if (this.mode === 'chirps') { output[i] = x; continue; }
       if (this.cue.push(x)) this.post({ type: 'cue', frame: frame + i });
+      if (this.cue.heard >= HEARD_FRAMES && this.tone.startAt === Infinity) this.schedule();
       const slow = this.converter.push(x);
       if (slow !== null && !this.queue.push(slow)) return `The run is limited to ${MAX_SECONDS} seconds.`;
     }

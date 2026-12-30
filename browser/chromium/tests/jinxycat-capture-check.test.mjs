@@ -144,37 +144,61 @@ test('stop rejects dropouts, trimmed files and a replayed pair', () => {
   }
 });
 
-// The rig page's log of a stop that silenced the app 15 ms after the marker.
-const runLog = (route = 'silence', reason = 'silence', silentMs = 15) => ({
-  schema: 'jinxycat.calibration-run/v1', route,
-  events: [{ type: 'cue', frame: 200000 }, { type: 'stop', reason, frame: 200240, silentFrame: 200000 + silentMs * 48 }],
+// The rig page's log. The tone starts one second before the marker and is silent stopMs after it.
+const TONE_AT = 48000; // in the played file, whose marker is at 96000
+const runLog = (stopMs, { route = 'silence', reason = 'silence', ...rest } = {}) => ({
+  schema: 'jinxycat.calibration-run/v1', sampleRate: 48000, route,
+  events: [{ type: 'tone', frame: 200000 }, { type: 'cue', frame: 248048 },
+    { type: 'stop', reason, frame: 248240, silentFrame: 248000 + Math.round((stopMs + 1.33) * 48) }], ...rest,
 });
+const tonePlay = stopMs => TONE.subarray(0, 3 * 48000).map((v, i) => i >= TONE_AT && i < 96000 + stopMs * 48 ? v : 0);
 
 test('stop needs a log that explains the recording, and a leaked input cannot pass', () => {
   const input = read('stop-input.wav'), marker = record(input, 20000, 1, 41);
-  const output = record(TONE.subarray(0, 3 * 48000).map((v, i) => i < 96000 + 22 * 48 ? v : 0), 20000, 1, 42);
-  const errors = run => checkStop(marker, output, run).errors.join();
-  assert.equal(errors(runLog()), '');
-  assert.equal(errors(runLog('off', 'off')), '');
-  assert.match(errors(runLog('control')), /control run/);
-  assert.match(errors(runLog('off', 'silence')), /on the 'off' route/);
-  assert.match(errors(runLog('silence', 'silence', 40)), /pulled cable/);
-  assert.match(errors({ ...runLog(), events: [] }), /no stop after the marker/);
-  assert.match(errors({ ...runLog(), events: [{ type: 'stop', reason: 'silence', frame: 9 }, ...runLog().events] }), /also stopped before/);
+  const output = record(tonePlay(22), 20000, 1, 42);
+  const errors = (run, out = output) => checkStop(marker, out, run).errors.join();
+  assert.equal(errors(runLog(22)), '');
+  assert.equal(errors(runLog(22, { reason: 'mismatch' })), '');
+  assert.equal(errors(runLog(22, { route: 'off', reason: 'off' })), '');
+  assert.match(errors(runLog(22, { route: 'control' })), /control run/);
+  assert.match(errors(runLog(22, { route: 'banana' })), /unknown route/);
+  assert.match(errors(runLog(22, { route: 'off' })), /on the 'off' route/);
+  assert.match(errors(runLog(22, { reason: null })), /stopped for 'null'/);
+  assert.match(errors(runLog(22, { sampleRate: 44100 })), /not from the rig/);
+  assert.match(errors(runLog(-10)), /out of order/);
+  const { events } = runLog(22);
+  assert.match(errors(runLog(22, { events: [] })), /not 0, 0 and 0/);
+  assert.match(errors(runLog(22, { events: [events[2], ...events] })), /and 2/);
+  assert.match(errors(runLog(19)), /3\.\d ms longer/); // another run's log, or sound that outlasts the app
   assert.match(errors({}), /not from the rig/);
-  assert.equal(checkStop(marker, record(input, 20000, 1, 43), runLog()).ok, false);
+  assert.match(errors(runLog(22), record(TONE.subarray(0, 3 * 48000), 0, 1, 44)), /./);
+  assert.equal(checkStop(marker, record(input, 20000, 1, 43), runLog(22)).ok, false);
+});
+
+test('pulling the cable cannot make a slow path pass', () => {
+  const marker = record(read('stop-input.wav'), 20000, 1, 45);
+  for (const pathMs of [25, 60]) {
+    // The app went silent 20 ms after its input did, and everything arrives pathMs late.
+    for (let pullMs = 10; pullMs <= 31; pullMs += 3) {
+      const heard = tonePlay(20 + pathMs).map((v, i) => i < TONE_AT + pathMs * 48 || i >= 96000 + pullMs * 48 ? 0 : v);
+      const result = checkStop(marker, record(heard, 20000, 1, 46), runLog(20));
+      assert.equal(result.ok, false, `${pathMs} ${pullMs}`);
+      assert.match(result.errors.join(), /shorter than the app played/);
+      assert.ok(Math.abs(result.appStop.stopMs - 20 - pathMs) < 0.2, `${result.appStop.stopMs}`);
+    }
+  }
 });
 
 test('stop times the output against the recorded marker', () => {
   const marker = record(read('stop-input.wav'), 20000, 1, 5), tone = TONE.subarray(0, 3 * 48000);
-  const cut = ms => record(tone.map((v, i) => i < 96000 + ms * 48 ? v : 0), 20000, 1, 6);
-  const log = () => (fs.writeFileSync(at('run.json'), JSON.stringify(runLog())), at('run.json'));
+  const cut = ms => record(tonePlay(ms), 20000, 1, 6);
+  const log = ms => (fs.writeFileSync(at('run.json'), JSON.stringify(runLog(ms))), at('run.json'));
   assert.equal(check('stop', save('stop.wav', marker, cut(22))).code, 2); // the run log is mandatory
-  const pass = check('stop', save('stop.wav', marker, cut(22)), '--run', log());
+  const pass = check('stop', save('stop.wav', marker, cut(22)), '--run', log(22));
   assert.equal(pass.code, 0, JSON.stringify(pass.out?.errors ?? pass.err));
   assert.ok(Math.abs(pass.out.decay.minus40dB.ms - 22) < 0.5, `${pass.out.decay.minus40dB.ms}`);
-  assert.equal(check('stop', save('late.wav', marker, cut(36)), '--run', log()).code, 1);
-  assert.equal(check('stop', save('never.wav', marker, record(tone, 20000, 1, 7)), '--run', log()).code, 1);
+  assert.equal(check('stop', save('late.wav', marker, cut(36)), '--run', log(36)).code, 1);
+  assert.equal(check('stop', save('never.wav', marker, record(tone, 20000, 1, 7)), '--run', log(22)).code, 1);
 });
 
 test('recording needs a completed consent file and at least 15 minutes', () => {

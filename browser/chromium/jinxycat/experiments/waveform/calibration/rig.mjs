@@ -1,5 +1,6 @@
 // Page side of the wired calibration rig. Saves logs for check.mjs, never audio.
 import { buildRawAudioConstraints, validateRawTrackSettings } from './raw_constraints.mjs';
+import { MAX_EXTRA_WAIT_MS } from './rig-worklet.mjs';
 
 const RATE = 48000;
 const TIMESTAMP_MS = 50;
@@ -95,7 +96,7 @@ async function start() {
   if (!checked.ok) return finish('This input is processed or has the wrong rate: ' + checked.errors.join('; '), false);
   const node = current.node = new AudioWorkletNode(context, 'calibration-rig', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit',
-    processorOptions: check === 'chirps' ? { mode: 'chirps' } : { mode: 'stop', route: check },
+    processorOptions: check === 'chirps' ? { mode: 'chirps' } : { mode: 'stop', route: check, extraWaitMs: Math.random() * MAX_EXTRA_WAIT_MS },
   });
   node.onprocessorerror = () => { if (session === current) finish('Audio processing failed.', false); };
   node.port.onmessage = ({ data }) => onEvent(current, data);
