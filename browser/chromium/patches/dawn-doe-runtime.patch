@@ -62,6 +62,23 @@ index ff24f89e0..0d05833fb 100644
          "webgpu/BindGroupWGPU.cpp"
          "webgpu/BindGroupLayoutWGPU.cpp"
          "webgpu/BufferWGPU.cpp"
+diff --git a/src/dawn/native/CreatePipelineAsyncEvent.h b/src/dawn/native/CreatePipelineAsyncEvent.h
+index 86dc924cc..3ad5b0dfa 100644
+--- a/src/dawn/native/CreatePipelineAsyncEvent.h
++++ b/src/dawn/native/CreatePipelineAsyncEvent.h
+@@ -76,6 +76,12 @@ class CreatePipelineAsyncEvent final : public EventManager::TrackedEvent {
+ 
+     void Complete(EventCompletionType completionType) override;
+ 
++    // Only valid before the pipeline is initialized.
++    PipelineType* GetPipeline() const { return mPipeline.Get(); }
++
++    // Whether the thread that initializes the pipeline also calls the callback.
++    bool IsSpontaneous() const { return mCallbackMode == wgpu::CallbackMode::AllowSpontaneous; }
++
+   private:
+     static const char* kDawnHistogramMetricsSuccess;
+     static const char* kDawnHistogramMetricsUS;
 diff --git a/src/dawn/native/Device.cpp b/src/dawn/native/Device.cpp
 index 992a1b37c..ac4b79ae3 100644
 --- a/src/dawn/native/Device.cpp
@@ -230,7 +247,7 @@ index 567994b94..720bf1d08 100644
      return backendDevice->GetMTLDevice();
  }
 diff --git a/src/dawn/native/webgpu/BackendWGPU.cpp b/src/dawn/native/webgpu/BackendWGPU.cpp
-index 665dea721..e1bf681ff 100644
+index 665dea721..07f17fb2a 100644
 --- a/src/dawn/native/webgpu/BackendWGPU.cpp
 +++ b/src/dawn/native/webgpu/BackendWGPU.cpp
 @@ -27,21 +27,35 @@
@@ -271,7 +288,7 @@ index 665dea721..e1bf681ff 100644
  
      auto toggles = instance->GetTogglesState();
      auto enabledTogglesName = toggles.GetEnabledToggleNames();
-@@ -61,10 +75,527 @@ Backend::Backend(InstanceBase* instance, wgpu::BackendType backendType)
+@@ -61,10 +75,534 @@ Backend::Backend(InstanceBase* instance, wgpu::BackendType backendType)
      instanceDesc.requiredLimits = &limits;
  
      mInnerInstance = mDawnProcs.createInstance(&instanceDesc);
@@ -496,6 +513,10 @@ index 665dea721..e1bf681ff 100644
 +    if (!load(&mDawnProcs.deviceCreateComputePipeline, "wgpuDeviceCreateComputePipeline")) {
 +        return false;
 +    }
++    if (!load(&mDawnProcs.deviceCreateComputePipelineAsync,
++              "wgpuDeviceCreateComputePipelineAsync")) {
++        return false;
++    }
 +    if (!load(&mDawnProcs.deviceCreateExternalTexture, "wgpuDeviceCreateExternalTexture")) {
 +        return false;
 +    }
@@ -509,6 +530,9 @@ index 665dea721..e1bf681ff 100644
 +        return false;
 +    }
 +    if (!load(&mDawnProcs.deviceCreateRenderPipeline, "wgpuDeviceCreateRenderPipeline")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateRenderPipelineAsync, "wgpuDeviceCreateRenderPipelineAsync")) {
 +        return false;
 +    }
 +    if (!load(&mDawnProcs.deviceCreateSampler, "wgpuDeviceCreateSampler")) {
@@ -799,7 +823,7 @@ index 665dea721..e1bf681ff 100644
  Backend::~Backend() {
      if (mInnerInstance) {
          mDawnProcs.instanceRelease(mInnerInstance);
-@@ -74,42 +605,94 @@ Backend::~Backend() {
+@@ -74,42 +612,94 @@ Backend::~Backend() {
  
  std::vector<Ref<PhysicalDeviceBase>> Backend::DiscoverPhysicalDevices(
      const UnpackedPtr<RequestAdapterOptions>& options) {
@@ -897,7 +921,7 @@ index 665dea721..e1bf681ff 100644
  
      if (innerAdapter == nullptr) {
          return {};
-@@ -126,6 +709,18 @@ WGPUInstance Backend::GetInnerInstance() const {
+@@ -126,6 +716,18 @@ WGPUInstance Backend::GetInnerInstance() const {
      return mInnerInstance;
  }
  
@@ -1038,22 +1062,55 @@ index 5ea1b23d8..d340b7936 100644
              }
  
 diff --git a/src/dawn/native/webgpu/ComputePipelineWGPU.cpp b/src/dawn/native/webgpu/ComputePipelineWGPU.cpp
-index 03842c139..4dcba683d 100644
+index 03842c139..0806ddeed 100644
 --- a/src/dawn/native/webgpu/ComputePipelineWGPU.cpp
 +++ b/src/dawn/native/webgpu/ComputePipelineWGPU.cpp
-@@ -76,8 +76,9 @@ ResultOrUnknownError<Extent3D> ComputePipeline::InitializeImpl() {
+@@ -76,8 +76,19 @@ ResultOrUnknownError<Extent3D> ComputePipeline::InitializeImpl() {
      desc.compute.constantCount = constants.size();
  
      auto device = ToBackend(GetDevice());
-+    Device::ExternalErrorScope errors(device);
-     mInnerHandle = device->wgpu->deviceCreateComputePipeline(device->GetInnerHandle(), &desc);
+-    mInnerHandle = device->wgpu->deviceCreateComputePipeline(device->GetInnerHandle(), &desc);
 -    DAWN_ASSERT(mInnerHandle);
-+    DAWN_TRY(errors.Check(mInnerHandle != nullptr, "CreateComputePipeline"));
++    if (mInitializesOnWorker) {
++        WGPUCreateComputePipelineAsyncCallbackInfo info =
++            WGPU_CREATE_COMPUTE_PIPELINE_ASYNC_CALLBACK_INFO_INIT;
++        DAWN_TRY(CreateInnerPipelineAndWait(
++            device, info, &mInnerHandle, [&](const auto& callback) {
++                return device->wgpu->deviceCreateComputePipelineAsync(device->GetInnerHandle(), &desc,
++                                                                 callback);
++            }));
++    } else {
++        Device::ExternalErrorScope errors(device);
++        mInnerHandle = device->wgpu->deviceCreateComputePipeline(device->GetInnerHandle(), &desc);
++        DAWN_TRY(errors.Check(mInnerHandle != nullptr, "CreateComputePipeline"));
++    }
  
      // Shader reflection after the application of overrides is required by the frontend for the
      // workgroup size.
+diff --git a/src/dawn/native/webgpu/ComputePipelineWGPU.h b/src/dawn/native/webgpu/ComputePipelineWGPU.h
+index b345f4ce9..8662d5610 100644
+--- a/src/dawn/native/webgpu/ComputePipelineWGPU.h
++++ b/src/dawn/native/webgpu/ComputePipelineWGPU.h
+@@ -47,11 +47,17 @@ class ComputePipeline final : public ComputePipelineBase,
+     MaybeError AddReferenced(CaptureContext& captureContext) override;
+     MaybeError CaptureCreationParameters(CaptureContext& context) override;
+ 
++    // The device lock is not held during such an initialization.
++    void SetInitializesOnWorker() { mInitializesOnWorker = true; }
++
+   protected:
+     ComputePipeline(Device* device, const UnpackedPtr<ComputePipelineDescriptor>& descriptor);
+     ResultOrUnknownError<Extent3D> InitializeImpl() override;
+ 
+     void SetLabelImpl() override;
++
++  private:
++    bool mInitializesOnWorker = false;
+ };
+ 
+ }  // namespace dawn::native::webgpu
 diff --git a/src/dawn/native/webgpu/DeviceWGPU.cpp b/src/dawn/native/webgpu/DeviceWGPU.cpp
-index 8af48f595..f9459afc8 100644
+index 8af48f595..7f4282fe7 100644
 --- a/src/dawn/native/webgpu/DeviceWGPU.cpp
 +++ b/src/dawn/native/webgpu/DeviceWGPU.cpp
 @@ -33,6 +33,8 @@
@@ -1316,12 +1373,36 @@ index 8af48f595..f9459afc8 100644
  }
  
  Device::~Device() {
-@@ -209,10 +356,98 @@ WGPUInstance Device::GetInnerInstance() const {
+@@ -209,10 +356,126 @@ WGPUInstance Device::GetInnerInstance() const {
      return ToBackend(GetPhysicalDevice())->GetBackend()->GetInnerInstance();
  }
  
 +bool Device::IsExternalRuntime() const {
 +    return GetInstance()->IsWebGPUExternalRuntimeRequired();
++}
++
++void Device::InitializeComputePipelineAsyncImpl(Ref<CreateComputePipelineAsyncEvent> event) {
++    // A spontaneous callback takes the device lock on the initializing thread. On a
++    // worker that deadlocks with Destroy(), which waits for the workers under the
++    // same lock, and external devices always have one.
++    if (!IsExternalRuntime() || event->IsSpontaneous()) {
++        event->InitializeSync();
++        return;
++    }
++    ToBackend(event->GetPipeline())->SetInitializesOnWorker();
++    event->InitializeAsync();
++}
++
++void Device::InitializeRenderPipelineAsyncImpl(Ref<CreateRenderPipelineAsyncEvent> event) {
++    // A spontaneous callback takes the device lock on the initializing thread. On a
++    // worker that deadlocks with Destroy(), which waits for the workers under the
++    // same lock, and external devices always have one.
++    if (!IsExternalRuntime() || event->IsSpontaneous()) {
++        event->InitializeSync();
++        return;
++    }
++    ToBackend(event->GetPipeline())->SetInitializesOnWorker();
++    event->InitializeAsync();
 +}
 +
 +Device::ExternalErrorScope::ExternalErrorScope(Device* device)
@@ -1349,6 +1430,10 @@ index 8af48f595..f9459afc8 100644
 +}
 +
 +void Device::HandleInnerRuntimeError(WGPUErrorType type, WGPUStringView message) {
++    // Before the device lock: see ThreadErrorScope.
++    if (ThreadErrorScope::Record(this, type, message)) {
++        return;
++    }
 +    auto guard = GetGuard();
 +    if (type == WGPUErrorType_NoError) {
 +        return;
@@ -1416,7 +1501,7 @@ index 8af48f595..f9459afc8 100644
  }
  
  ResultOrError<Ref<BindGroupBase>> Device::CreateBindGroupImpl(
-@@ -303,14 +538,15 @@ ResultOrUnknownError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMe
+@@ -303,14 +566,15 @@ ResultOrUnknownError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMe
              "SharedTextureMemory in WebGPU backend has "
              "not been implemented for all platforms.");
      } else if (unpacked.Get<SharedTextureMemoryDXGISharedHandleDescriptor>()) {
@@ -1436,7 +1521,7 @@ index 8af48f595..f9459afc8 100644
      } else if (unpacked.Get<SharedTextureMemoryVkDedicatedAllocationDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedTextureMemory in WebGPU backend has not been implemented for all platforms.");
-@@ -342,17 +578,17 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
+@@ -342,17 +606,17 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
          auto feature = Feature::SharedFenceMTLSharedEvent;
          DAWN_INVALID_IF(!HasFeature(feature), "%s is not enabled.", ToCppAPI(feature));
      } else if (unpacked.Get<SharedFenceDXGISharedHandleDescriptor>()) {
@@ -1460,7 +1545,7 @@ index 8af48f595..f9459afc8 100644
      } else if (unpacked.Get<SharedFenceVkSemaphoreZirconHandleDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedFence in WebGPU backend has not been implemented for all platforms.");
-@@ -364,7 +600,7 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
+@@ -364,7 +628,7 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
      DAWN_TRY((
          unpacked.ValidateSubset<SharedFenceMTLSharedEventDescriptor,
                                  SharedFenceDXGISharedHandleDescriptor, SharedFenceEGLSyncDescriptor,
@@ -1469,7 +1554,7 @@ index 8af48f595..f9459afc8 100644
                                  SharedFenceVkSemaphoreZirconHandleDescriptor>()));
  
      return SharedFence::Create(this, unpacked);
-@@ -380,13 +616,33 @@ void Device::DestroyImpl(DestroyReason reason) {
+@@ -380,13 +644,33 @@ void Device::DestroyImpl(DestroyReason reason) {
      //   is implicitly destroyed. This case is thread-safe because there are no
      //   other threads using the device since there are no other live refs.
  
@@ -1504,7 +1589,7 @@ index 8af48f595..f9459afc8 100644
  }
  
  void Device::SetLabelImpl() {
-@@ -433,6 +689,7 @@ MaybeError Device::CopyFromStagingToTextureImpl(BufferBase* source,
+@@ -433,6 +717,7 @@ MaybeError Device::CopyFromStagingToTextureImpl(BufferBase* source,
  }
  
  MaybeError Device::TickImpl() {
@@ -1513,7 +1598,7 @@ index 8af48f595..f9459afc8 100644
      return {};
  }
 diff --git a/src/dawn/native/webgpu/DeviceWGPU.h b/src/dawn/native/webgpu/DeviceWGPU.h
-index ac3c2414e..d07089b26 100644
+index ac3c2414e..9b48e2ffc 100644
 --- a/src/dawn/native/webgpu/DeviceWGPU.h
 +++ b/src/dawn/native/webgpu/DeviceWGPU.h
 @@ -29,15 +29,19 @@
@@ -1584,6 +1669,15 @@ index ac3c2414e..d07089b26 100644
      Device(AdapterBase* adapter,
             WGPUAdapter innerAdapter,
             const UnpackedPtr<DeviceDescriptor>& descriptor,
+@@ -111,6 +149,8 @@ class Device final : public DeviceBase, public ObjectWGPU<WGPUDevice> {
+         const ResourceTableDescriptor* descriptor) override;
+     Ref<RenderPipelineBase> CreateUninitializedRenderPipelineImpl(
+         const UnpackedPtr<RenderPipelineDescriptor>& descriptor) override;
++    void InitializeComputePipelineAsyncImpl(Ref<CreateComputePipelineAsyncEvent> event) override;
++    void InitializeRenderPipelineAsyncImpl(Ref<CreateRenderPipelineAsyncEvent> event) override;
+     ResultOrError<Ref<SamplerBase>> CreateSamplerImpl(const SamplerDescriptor* descriptor) override;
+     ResultOrError<Ref<ShaderModuleBase>> CreateShaderModuleImpl(
+         const UnpackedPtr<ShaderModuleDescriptor>& descriptor,
 diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.cpp b/src/dawn/native/webgpu/DoeWebGPUAbi.cpp
 new file mode 100644
 index 000000000..293699634
@@ -2003,22 +2097,26 @@ index 000000000..6202b17e4
 +#endif  // SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMEDESCRIPTOR_H_
 diff --git a/src/dawn/native/webgpu/InnerRuntimeError.h b/src/dawn/native/webgpu/InnerRuntimeError.h
 new file mode 100644
-index 000000000..f6cce21ec
+index 000000000..7af36afc0
 --- /dev/null
 +++ b/src/dawn/native/webgpu/InnerRuntimeError.h
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,157 @@
 +// Copyright 2026 The Doe Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +#ifndef SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMEERROR_H_
 +#define SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMEERROR_H_
 +
++#include <condition_variable>
 +#include <memory>
++#include <mutex>
 +#include <optional>
 +#include <string>
++#include <utility>
 +
 +#include "dawn/webgpu.h"
 +#include "src/dawn/common/StringViewUtils.h"
++#include "partition_alloc/pointers/raw_ptr.h"
 +#include "src/dawn/native/Error.h"
 +#include "src/dawn/native/ErrorData.h"
 +
@@ -2068,6 +2166,95 @@ index 000000000..f6cce21ec
 +  private:
 +    std::unique_ptr<UnrecoverableError> mError;
 +};
++
++// Collects the errors that the runtime reports on this thread for one device. Unlike
++// Device::ExternalErrorScope it holds no device lock, for which a worker must never
++// wait: Destroy() waits for the workers while it holds that lock.
++class ThreadErrorScope {
++  public:
++    explicit ThreadErrorScope(const void* device) : mDevice(device), mOuter(sInnermost) {
++        sInnermost = this;
++    }
++    ~ThreadErrorScope() { sInnermost = mOuter; }
++    ThreadErrorScope(const ThreadErrorScope&) = delete;
++    ThreadErrorScope& operator=(const ThreadErrorScope&) = delete;
++
++    // Whether a scope of this thread took the error.
++    static bool Record(const void* device, WGPUErrorType type, WGPUStringView message) {
++        for (ThreadErrorScope* scope = sInnermost; scope != nullptr; scope = scope->mOuter) {
++            if (scope->mDevice == device) {
++                scope->mErrors.Record(type, message);
++                return true;
++            }
++        }
++        return false;
++    }
++
++    MaybeError Check(bool handlePresent, const char* operation) {
++        return mErrors.Check(handlePresent, operation);
++    }
++
++  private:
++    static inline constinit thread_local ThreadErrorScope* sInnermost = nullptr;
++
++    raw_ptr<const void> mDevice;
++    raw_ptr<ThreadErrorScope> mOuter;
++    InnerRuntimeErrorCapture mErrors;
++};
++
++// Creates an inner pipeline through the runtime's asynchronous entry point and waits
++// for it, without the outer device lock. The runtime may finish inside `create` or
++// later on a thread of its own. Its callback tells of a failure; for a request that
++// it refuses the callback never runs, and this thread's scope has the error. The
++// caller owns `*pipeline` on every return.
++template <typename Pipeline, typename CallbackInfo, typename Create>
++MaybeError CreateInnerPipelineAndWait(const void* device,
++                                      CallbackInfo info,
++                                      Pipeline* pipeline,
++                                      Create&& create) {
++    struct State {
++        std::mutex mutex;
++        std::condition_variable finished;
++        bool isFinished = false;
++        WGPUCreatePipelineAsyncStatus status = WGPUCreatePipelineAsyncStatus_InternalError;
++        Pipeline pipeline = nullptr;
++        std::string message;
++    };
++    auto state = std::make_shared<State>();
++    auto callbackState = std::make_unique<std::shared_ptr<State>>(state);
++    info.mode = WGPUCallbackMode_AllowSpontaneous;
++    info.callback = [](WGPUCreatePipelineAsyncStatus status, Pipeline created,
++                       WGPUStringView message, void* userdata, void*) {
++        std::unique_ptr<std::shared_ptr<State>> owned(
++            static_cast<std::shared_ptr<State>*>(userdata));
++        State& result = **owned;
++        std::lock_guard<std::mutex> lock(result.mutex);
++        result.status = status;
++        result.pipeline = created;
++        result.message = ToString(message);
++        result.isFinished = true;
++        result.finished.notify_one();
++    };
++    info.userdata1 = callbackState.get();
++    ThreadErrorScope errors(device);
++    if (create(info).id == 0) {
++        // It may refuse without an error, for example while it shuts down.
++        DAWN_TRY(errors.Check(true, "asynchronous pipeline creation"));
++        return MakeInnerRuntimeError(WGPUErrorType_Internal,
++                                     "The external runtime refused to create a pipeline.");
++    }
++    callbackState.release();
++    std::unique_lock<std::mutex> lock(state->mutex);
++    state->finished.wait(lock, [&] { return state->isFinished; });
++    *pipeline = state->pipeline;
++    if (state->status != WGPUCreatePipelineAsyncStatus_Success) {
++        return MakeInnerRuntimeError(state->status == WGPUCreatePipelineAsyncStatus_ValidationError
++                                         ? WGPUErrorType_Validation
++                                         : WGPUErrorType_Internal,
++                                     std::move(state->message));
++    }
++    return errors.Check(*pipeline != nullptr, "asynchronous pipeline creation");
++}
 +
 +}  // namespace dawn::native::webgpu
 +#endif  // SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMEERROR_H_
@@ -2174,20 +2361,54 @@ index eca5a2f31..b0bbe972b 100644
  
      MaybeError AddReferenced(CaptureContext& captureContext) override;
 diff --git a/src/dawn/native/webgpu/RenderPipelineWGPU.cpp b/src/dawn/native/webgpu/RenderPipelineWGPU.cpp
-index 1a770015f..8e919ffa0 100644
+index 1a770015f..faf731984 100644
 --- a/src/dawn/native/webgpu/RenderPipelineWGPU.cpp
 +++ b/src/dawn/native/webgpu/RenderPipelineWGPU.cpp
-@@ -184,8 +184,9 @@ MaybeUnknownError RenderPipeline::InitializeImpl() {
+@@ -184,8 +184,19 @@ MaybeUnknownError RenderPipeline::InitializeImpl() {
          desc.fragment = nullptr;
      }
  
-+    Device::ExternalErrorScope errors(device);
-     mInnerHandle = device->wgpu->deviceCreateRenderPipeline(device->GetInnerHandle(), &desc);
+-    mInnerHandle = device->wgpu->deviceCreateRenderPipeline(device->GetInnerHandle(), &desc);
 -    DAWN_ASSERT(mInnerHandle);
-+    DAWN_TRY(errors.Check(mInnerHandle != nullptr, "CreateRenderPipeline"));
++    if (mInitializesOnWorker) {
++        WGPUCreateRenderPipelineAsyncCallbackInfo info =
++            WGPU_CREATE_RENDER_PIPELINE_ASYNC_CALLBACK_INFO_INIT;
++        DAWN_TRY(CreateInnerPipelineAndWait(
++            device, info, &mInnerHandle, [&](const auto& callback) {
++                return device->wgpu->deviceCreateRenderPipelineAsync(device->GetInnerHandle(), &desc,
++                                                                 callback);
++            }));
++    } else {
++        Device::ExternalErrorScope errors(device);
++        mInnerHandle = device->wgpu->deviceCreateRenderPipeline(device->GetInnerHandle(), &desc);
++        DAWN_TRY(errors.Check(mInnerHandle != nullptr, "CreateRenderPipeline"));
++    }
      return {};
  }
  
+diff --git a/src/dawn/native/webgpu/RenderPipelineWGPU.h b/src/dawn/native/webgpu/RenderPipelineWGPU.h
+index f19ff1a7c..f10de8c4d 100644
+--- a/src/dawn/native/webgpu/RenderPipelineWGPU.h
++++ b/src/dawn/native/webgpu/RenderPipelineWGPU.h
+@@ -48,6 +48,9 @@ class RenderPipeline final : public RenderPipelineBase,
+         const UnpackedPtr<RenderPipelineDescriptor>& descriptor);
+     MaybeUnknownError InitializeImpl() override;
+ 
++    // The device lock is not held during such an initialization.
++    void SetInitializesOnWorker() { mInitializesOnWorker = true; }
++
+     MaybeError AddReferenced(CaptureContext& captureContext) override;
+     MaybeError CaptureCreationParameters(CaptureContext& context) override;
+ 
+@@ -56,6 +59,8 @@ class RenderPipeline final : public RenderPipelineBase,
+ 
+   private:
+     void SetLabelImpl() override;
++
++    bool mInitializesOnWorker = false;
+ };
+ 
+ }  // namespace dawn::native::webgpu
 diff --git a/src/dawn/native/webgpu/ShaderModuleWGPU.cpp b/src/dawn/native/webgpu/ShaderModuleWGPU.cpp
 index 04b5a9a5d..217ed6a18 100644
 --- a/src/dawn/native/webgpu/ShaderModuleWGPU.cpp

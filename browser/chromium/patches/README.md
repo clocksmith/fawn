@@ -181,6 +181,14 @@ destruction returns, and Dawn's blob cache and Chromium's caching interface
 accept stores from any thread. This neither advertises a WebGPU feature nor accepts Dawn-private chains
 in the C constructors. An older runtime without the operation rejects at load.
 
+Asynchronous pipeline requests for the external runtime are created on Dawn's
+worker threads through the provider's own asynchronous entry points, without the
+outer device lock. Requests with a spontaneous callback, which includes every
+page request made through the wire, stay on the calling thread: their callback
+takes the device lock, and `Destroy()` waits for the workers while holding it.
+For the same reason an error that the provider reports on a worker, such as for a
+request that it refuses, becomes the result of that request before the lock.
+
 The focused CPU boundary control uses the actual generated header and provider:
 
 ```bash
