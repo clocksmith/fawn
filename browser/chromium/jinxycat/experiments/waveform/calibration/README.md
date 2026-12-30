@@ -1,0 +1,45 @@
+# Physical calibration checks
+
+`check.mjs` writes test signals and checks recordings made with them. It works on files only and
+never opens an audio device. No physical recording has been checked yet.
+
+A pass covers the supplied files. It cannot show that the cables, the app or the person were as described.
+
+## Record
+
+Use wired equipment at 48 kHz and save 24-bit PCM or 32-bit float WAV. Record two channels together
+on one recorder:
+
+- Channel 0: the signal fed to the app's microphone input
+- Channel 1: the app's headphone output
+
+Start recording before playback. The checks find the signal in channel 0 and allow for clock drift
+between the player and the recorder. Use `--reference` and `--return` for other channel numbers.
+
+## Check
+
+Run from this directory with Node 22.
+
+```sh
+node check.mjs stimulus DIR                          # chirps.wav, stop-marker.wav, stop-tone.wav
+node check.mjs settings settings.json                # MediaStreamTrack.getSettings() from the app
+node check.mjs chirps loop.wav --timestamps ts.json  # delay from channel 0 to channel 1
+node check.mjs stop stop.wav                         # time from the marker to a silent output
+node check.mjs consent-template raw_48k.wav > consent.json
+node check.mjs recording consent.json                # room recording of at least 15 minutes
+```
+
+Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a usage or file error.
+
+- **Chirps:** `ts.json` is an array of at least two `AudioContext.getOutputTimestamp()` results
+  from the app, taken during playback. The check fails without them.
+- **Stop:** the app must be playing the 440 Hz tone and must stop it itself. `stop-tone.wav`
+  continues for a second after the marker, so a recording of the file alone fails. Do not trim it.
+  The marker only records the time of abandonment. It does not tell the app to stop.
+- **Room recording:** the template fills in the file's hash and format. The speaker and operator supply
+  every `null` field. Keep the WAV beside `consent.json`, and keep both out of the repository.
+
+## Still needed for a physical run
+
+- The app has no way to play the tone as its forecast or to stop it when the marker sounds.
+- The app does not save `getOutputTimestamp()` results or track settings.
