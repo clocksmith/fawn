@@ -4,6 +4,10 @@ import { SubmissionQueue } from './submission-queue.js';
 
 const UPLOAD_BYTES = 1 << 20;
 const UPLOAD_REUSE_WINDOW = 2; // keep the last two completed submissions, e.g. an upload and its readback
+// A large write gets a staging buffer of its own. Asking for memory is slow, and Windows sometimes takes half a second. So
+// some buffers are kept for the next writes, but not for long: a program that has loaded its data does not need them.
+const LARGE_KEPT_BYTES = 64 << 20;
+const LARGE_REUSE_WINDOW = 64;
 const UPLOAD_ALIGNMENT = 16; // the largest texel block. A caller can ask for more.
 const REASON_BYTES = 512;
 const SPIN_MS = 0.2; // the C runtime's limit. Longer waits are worth a sleep.
@@ -19,6 +23,7 @@ class NativeQueue extends SubmissionQueue {
     this.retired = []; // { serial, handle }, oldest first
     this.upload = null; // the staging chunk being filled
     this.uploads = []; // full or submitted chunks, oldest first
+    this.large = []; // { serial, handle, size }: staging buffers for one large write each, oldest use first
   }
 
   nativeError() { return new DriverError(DRIVER_ERROR.INTERNAL, this.native.error()); }
@@ -46,6 +51,19 @@ class NativeQueue extends SubmissionQueue {
       this.native.release(this.uploads[excess++].handle);
     }
     if (excess) this.uploads.splice(0, excess);
+    this.collectLarge();
+  }
+
+  /** Of the large staging buffers that the GPU is done with, keep the ones used last. */
+  collectLarge() {
+    const { large, completed } = this;
+    let idle = 0;
+    while (idle < large.length && large[idle].serial <= completed) idle++;
+    let bytes = 0, first = idle;
+    while (first && large[first - 1].serial > completed - LARGE_REUSE_WINDOW && bytes + large[first - 1].size <= LARGE_KEPT_BYTES) {
+      bytes += large[--first].size;
+    }
+    for (const { handle } of large.splice(0, first)) this.native.release(handle);
   }
 
   // === Upload memory ===
@@ -54,9 +72,19 @@ class NativeQueue extends SubmissionQueue {
   stage(bytes, alignment = UPLOAD_ALIGNMENT) {
     const { length } = bytes;
     this.stagedBytes += length;
-    const place = length > UPLOAD_BYTES / 2 ? { handle: this.keep(this.uploadBuffer(length)), offset: 0 } : this.reserve(length, alignment);
+    const place = length > UPLOAD_BYTES / 2 ? { handle: this.largeUpload(length), offset: 0 } : this.reserve(length, alignment);
     this.write(place.handle, place.offset, bytes);
     return place;
+  }
+
+  largeUpload(length) {
+    const { large } = this;
+    if (large.length) this.poll();
+    const found = large.findIndex(({ serial, size }) => serial <= this.completed && size >= length);
+    const [upload] = found < 0 ? [{ handle: this.uploadBuffer(length), size: length }] : large.splice(found, 1);
+    upload.serial = this.serial;
+    large.push(upload);
+    return upload.handle;
   }
 
   /** A small range that the work being recorded can use until it completes. */
@@ -103,6 +131,11 @@ class NativeQueue extends SubmissionQueue {
   recycle() {
     // A chunk may be filled from the start again once its last submission completes.
     if (this.upload && this.isIdle(this.upload.serial)) this.upload.used = 0;
+    // A program that uploads a lot may not wait for the GPU before the end, and then nothing else frees these. The rest can
+    // wait for settle(): freeing many small objects here would hold up the next submission.
+    if (!this.large.length) return;
+    this.poll(); // the first may be one that is kept, which says nothing about the others
+    this.collectLarge();
   }
 
   watch(serial, isUrgent) {

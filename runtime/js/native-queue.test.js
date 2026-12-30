@@ -55,6 +55,82 @@ test('an upload burst can repeat after readback, then gives up unused chunks as 
   assert.equal(released.length, 4);
 });
 
+test('large uploads are freed as the GPU finishes them, although the program never waits', async () => {
+  const queue = new FakeQueue(), { host } = queue, released = [], bytes = { length: 65 << 20 }; // more than is kept
+  let allocated = 0, completed = 0;
+  queue.uploadBuffer = () => ++allocated;
+  queue.native.write = () => 0;
+  queue.native.release = handle => released.push(handle);
+  host.done = () => completed;
+  const upload = () => {
+    queue.stage(bytes);
+    queue.record();
+    queue.flush();
+  };
+  upload();
+  upload();
+  assert.deepEqual(released, [], 'the GPU still reads both');
+  completed = 1;
+  queue.record();
+  queue.flush();
+  assert.deepEqual(released, [1], 'only what is finished');
+  upload();
+  completed = 4;
+  queue.record();
+  queue.flush();
+  assert.deepEqual(released, [1, 2, 3]);
+  queue.keep(9);
+  queue.record();
+  queue.flush();
+  completed = 6;
+  queue.record();
+  queue.flush();
+  assert.deepEqual(released, [1, 2, 3], 'other objects wait until the program does');
+  completed = queue.submitted;
+  await queue.close();
+  assert.deepEqual(released, [1, 2, 3, 9]);
+});
+
+test('staging buffers of large writes are used again, a limited amount for a limited time', async () => {
+  const queue = new FakeQueue(), { host } = queue, released = [], written = [], MIB = 1 << 20;
+  let allocated = 0, completed = 0;
+  queue.uploadBuffer = () => ++allocated;
+  queue.native.write = handle => { written.push(handle); return 0; };
+  queue.native.release = handle => released.push(handle);
+  host.done = () => completed;
+  const upload = (...sizes) => {
+    written.length = 0;
+    for (const size of sizes) queue.stage({ length: size * MIB });
+    queue.record();
+    queue.flush();
+    return [...written];
+  };
+  assert.deepEqual(upload(4, 4), [1, 2]);
+  assert.deepEqual(upload(4), [3], 'the GPU still reads the first two');
+  completed = 1;
+  assert.deepEqual(upload(4, 1, 1), [1, 2, 4], 'each only once in a submission, also for less');
+  completed = 3;
+  assert.deepEqual(upload(8), [5], 'one that is too small is not used');
+  completed = 4;
+  assert.deepEqual(released, []);
+  upload(60);
+  completed = 5;
+  upload();
+  assert.deepEqual(released, [3, 1, 2, 4, 5], 'the last 64 MiB stay');
+  completed = 6;
+  assert.deepEqual(upload(60), [6]);
+  for (let i = 0; i < 64; i++) {
+    completed = queue.submitted;
+    upload();
+  }
+  assert.equal(released.length, 5);
+  completed = queue.submitted;
+  upload();
+  assert.deepEqual(released.slice(5), [6], 'unused for 64 submissions');
+  completed = queue.submitted;
+  await queue.close();
+});
+
 test('an urgent wait watches short work and does not sleep, but still settles later', async () => {
   const queue = new FakeQueue(), { host } = queue, { now } = performance, order = [];
   host.done = () => (host.polls >= 5 ? 1 : 0);
