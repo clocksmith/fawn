@@ -57,8 +57,9 @@ device/numeric execution remain separate evidence.
   Preserve IR value snapshots, source-order call arguments, short circuits and
   continuing paths.
 - A scalar IR constant has no value local: every use writes its literal
-  (`asfloat(0x...u)`, `0x...u`, `asint(...)`). Composite constants keep their
-  `doe_constantN()` functions.
+  (`asfloat(0x...u)`, `0x...u`, `asint(...)`). A vector constant is written in the
+  same way, one literal for each lane, where its value is assigned. Matrix, array
+  and struct constants keep their `doe_constantN()` functions.
 - A value local drops its zero initializer only when `assignment.c` proves it:
   its first assignment is unconditional at its own statement (`hlsl_define`) and
   every reference follows it in the same structured region or one nested inside.

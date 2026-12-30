@@ -105,13 +105,40 @@ void hlsl_types(HlslEmitter *e) {
         if (!pending) break;
     }
 }
+static bool constant_children(HlslEmitter *e, const ConstantRecord *k, const TypeRecord *t) {
+    const CompilerWorkspace *c = e->module;
+    if ((k->kind == CONSTANT_REPEAT || k->kind == CONSTANT_COMPOSITE) && k->count == t->count &&
+        k->first <= c->edge_count && (k->kind == CONSTANT_REPEAT ? 1u : k->count) <= c->edge_count - k->first) return true;
+    hlsl_error(e, "HLSL constant child range is invalid");
+    return false;
+}
+static void constant_child(HlslEmitter *e, const ConstantRecord *k, uint32_t index) {
+    const ConstantValue *v = &e->module->constant_edges[k->first + (k->kind == CONSTANT_REPEAT ? 0u : index)];
+    hlsl_constant(e, v->type, v->bits, (v->flags & CONSTANT_AGGREGATE) != 0u);
+}
+static void vector_constant(HlslEmitter *e, const ConstantRecord *k, const TypeRecord *t) {
+    if (k->kind == CONSTANT_ZERO) {
+        hlsl_zero(e, k->type);
+        return;
+    }
+    if (!constant_children(e, k, t)) return;
+    hlsl_type(e, k->type);
+    for (uint32_t i = 0u; i < k->count && !e->failed; ++i) {
+        hlsl_text(e, i == 0u ? "(" : ", ");
+        constant_child(e, k, i);
+    }
+    hlsl_text(e, ")");
+}
 void hlsl_constant(HlslEmitter *e, TypeId type, uint64_t bits, bool composite) {
     if (composite) {
         if (bits >= e->module->constant_count || e->module->constants[bits].type != type) {
             hlsl_error(e, "HLSL constant identity or type is invalid");
             return;
         }
-        hlsl_format(e, "doe_constant%u()", (uint32_t)bits);
+        const TypeRecord *t = aggregate(e, type);
+        if (t == NULL) return;
+        if (t->kind == TYPE_VECTOR) vector_constant(e, &e->module->constants[bits], t);
+        else hlsl_format(e, "doe_constant%u()", (uint32_t)bits);
         return;
     }
     switch (type) {
@@ -137,6 +164,7 @@ void hlsl_constants(HlslEmitter *e) {
             if (k->type < IR_PRIMITIVE_COUNT || (type_flags(c, k->type) & TYPE_ABSTRACT) != 0u) continue;
             const TypeRecord *t = aggregate(e, k->type);
             if (t == NULL) return;
+            if (t->kind == TYPE_VECTOR) continue; /* Written where it is used. */
             hlsl_type(e, k->type);
             hlsl_format(e, " doe_constant%u()", i);
             if (pass == 0u) {
@@ -149,18 +177,12 @@ void hlsl_constants(HlslEmitter *e) {
             hlsl_zero(e, k->type);
             hlsl_text(e, ";\n");
             if (k->kind != CONSTANT_ZERO) {
-                if ((k->kind != CONSTANT_REPEAT && k->kind != CONSTANT_COMPOSITE) ||
-                    k->count != t->count || k->first > c->edge_count ||
-                    (k->kind == CONSTANT_REPEAT ? 1u : k->count) > c->edge_count - k->first) {
-                    hlsl_error(e, "HLSL constant child range is invalid");
-                    return;
-                }
+                if (!constant_children(e, k, t)) return;
                 for (uint32_t j = 0u; j < k->count && !e->failed; ++j) {
-                    const ConstantValue *v = &c->constant_edges[k->first + (k->kind == CONSTANT_REPEAT ? 0u : j)];
                     hlsl_text(e, "    value");
                     member_suffix(e, t, j);
                     hlsl_text(e, " = ");
-                    hlsl_constant(e, v->type, v->bits, (v->flags & CONSTANT_AGGREGATE) != 0u);
+                    constant_child(e, k, j);
                     hlsl_text(e, ";\n");
                 }
             }

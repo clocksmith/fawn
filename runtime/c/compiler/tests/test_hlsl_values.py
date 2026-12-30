@@ -57,6 +57,21 @@ class HlslValues(unittest.TestCase):
             self.assertEqual(set(declaration.findall(function)),
                              set(re.findall(r'\bl\d+\b', declaration.sub('', function))))
 
+    def test_vector_constants_are_written_in_place(self):
+        text = self.emit('let i = data[0]; var lanes = vec4f(1, -2.5, 0, -0.0); lanes[i] = 3; var same = vec3u(7); same[i] = 8;\n'
+                         'var none = vec2f(); none[i] = 4; var flags = vec2<bool>(true, false); flags[i] = true;\n'
+                         'var table = array(vec2i(1, -1), vec2i(3)); table[i].x = 9; var m = mat2x2f(1, 2, 3, 4); m[i].x = 5;\n'
+                         'data[1] = i32(lanes.x + none.x + m[1].y) + i32(same.x) + table[1].y + i32(flags.x);\n')
+        self.assertIn(' = float4(asfloat(0x3f800000u), asfloat(0xc0200000u), asfloat(0x00000000u), asfloat(0x80000000u));', text)
+        self.assertIn(' = uint3(0x00000007u, 0x00000007u, 0x00000007u);', text)
+        self.assertIn(' = (float2)0;', text)
+        self.assertIn(' = bool2(true, false);', text)
+        # Arrays and matrices keep a function, which writes its vectors in place too.
+        self.assertIn('.elements[0] = int2(asint(0x00000001u), asint(0xffffffffu));', text)
+        self.assertIn('[1] = float2(asfloat(0x40400000u), asfloat(0x40800000u));', text)
+        self.assertNotRegex(text, r'\b(?:float|int|uint|bool)[234] doe_constant')
+        self.assertRegex(text, r'\bfloat2x2 doe_constant\d+\(\);')
+
     def test_division_does_not_branch(self):
         text = self.emit('data[0] = data[1] / data[2] + data[3] % data[4]; data[5] = i32(u32(data[6]) % u32(data[7]));\n')
         self.assertIn('int doe_rem(', text)
