@@ -58,7 +58,7 @@ Known limits:
 
 - **Quiet forecast:** the gain is gone once the forecast is 14 dB too quiet. This predictor is that quiet at 40 ms
   and above, and there the gate almost never stops in time in the -50 dBFS room.
-- **Loud forecast:** 97% of a forecast 20 dB too loud is muted, against 8% with the previous gate.
+- **Loud forecast:** 100 ms ahead, 97% of a forecast 20 dB too loud is muted, against 8% with the previous gate.
 - **Late forecast:** 10 ms ahead, a forecast 20 ms late has 5% of its speech muted, 25 ms late 13%, 30 ms late 22%
   and 40 ms late 30 to 32%. The previous gate muted 2 to 3%.
 - **Wrong words:** 59 to 65% of the forecast is muted, against 10 to 22% with the previous gate.
