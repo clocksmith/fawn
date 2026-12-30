@@ -12,6 +12,12 @@
 enum { NATIVE_DISK_KEY_BYTES = 32, NATIVE_DISK_ENTRY_HEADER_BYTES = 80 };
 /* Whether a file that starts so is such an entry. */
 bool native_disk_entry_starts(const uint8_t *start, size_t size);
+/* The same form in memory, for a store other than the folder. An entry to free, or
+ * NULL: no memory, or the content is over the limit of the folder's entries. */
+uint8_t *native_disk_entry_make(const uint8_t key[NATIVE_DISK_KEY_BYTES], const uint8_t *content, size_t size, size_t *length);
+/* The content inside the entry. NULL: it is damaged or has another key. */
+const uint8_t *native_disk_entry_content(const uint8_t *entry, size_t length,
+    const uint8_t key[NATIVE_DISK_KEY_BYTES], size_t *size);
 /* The entry, for the caller to free, with *content inside it. NULL: there is none,
  * it is damaged, or nothing persists. */
 uint8_t *native_disk_entry_read(const uint8_t key[NATIVE_DISK_KEY_BYTES], const uint8_t **content, size_t *size);

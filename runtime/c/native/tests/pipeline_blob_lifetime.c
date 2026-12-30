@@ -32,6 +32,8 @@ typedef struct lifetime_fixture {
     unsigned counted_fail;
     unsigned discards;
     uint64_t last_discarded;
+    unsigned loads, late_loads; /* Late: running after a destruction returned. */
+    bool hold_loads;
 } lifetime_fixture;
 
 static void check_ok(doe_host_result r)
@@ -122,7 +124,22 @@ void doe_dx_pipeline_blob_counted(doe_dx_context *context, bool serialized)
 static void mock_load(void *userdata, const void *key, size_t key_size,
     DoeNativePipelineBlobReceive receive, void *receiver)
 {
-    (void)userdata; (void)key; (void)key_size; (void)receive; (void)receiver;
+    lifetime_fixture *f = userdata;
+    assert(f && key && key_size == 32);
+    check_ok(doe_mutex_lock(&f->lock));
+    if (f->finish_returned || f->second_destroy_returned) ++f->late_loads;
+    ++f->loads;
+    check_ok(doe_condition_broadcast(&f->changed));
+    while (f->hold_loads) check_ok(doe_condition_wait(&f->changed, &f->lock));
+    if (f->finish_returned || f->second_destroy_returned) ++f->late_loads;
+    check_ok(doe_mutex_unlock(&f->lock));
+    receive(receiver, "value", 5);
+}
+
+static void mock_receive(void *receiver, const void *value, size_t size)
+{
+    assert(size == 5 && !memcmp(value, "value", 5));
+    ++*(unsigned *)receiver;
 }
 
 static void mock_store(void *userdata, const void *key, size_t key_size,
@@ -184,11 +201,11 @@ static void destroy_finish_thread(void *opaque)
     check_ok(doe_mutex_unlock(&arg->fixture->lock));
 }
 
-static void second_destroy_drain_thread(void *opaque)
+static void second_destroy_thread(void *opaque)
 {
     finish_arg *arg = opaque;
-    /* Mirrors lifecycle.c:wgpuDeviceDestroy when first == false. */
-    native_blob_publisher_drain(arg->device);
+    /* As lifecycle.c:wgpuDeviceDestroy does when another one began. */
+    native_blob_publisher_finish(arg->device);
     check_ok(doe_mutex_lock(&arg->fixture->lock));
     arg->fixture->second_destroy_returned = true;
     check_ok(doe_condition_broadcast(&arg->fixture->changed));
@@ -241,6 +258,48 @@ static void test_pre_enqueue_destroy(WGPUBackendType kind)
     assert(fixture.completed_stores == 0 && fixture.serializations == 0);
     assert(fixture.discards == 2 && fixture.last_discarded == 0x1002u);
 
+    cleanup_device(&device, &fixture);
+}
+
+static uint8_t *finished_value(uint64_t id)
+{
+    uint8_t *bytes = malloc(16);
+    assert(bytes);
+    memcpy(bytes, &id, sizeof(id));
+    memset(bytes + 8, 0x5a, 8);
+    return bytes;
+}
+
+/* Finished values follow the rules of deferred handles, but nothing serializes or counts them. */
+static void test_finished_values(WGPUBackendType kind)
+{
+    native_device device;
+    lifetime_fixture fixture;
+    init_device(&device, &fixture, kind);
+    fixture.worker_gate_id = 1u;
+    uint8_t key[32] = {4};
+    native_blob_publisher_submit_bytes(&device, finished_value(1u), 16, key);
+    check_ok(doe_mutex_lock(&fixture.lock));
+    while (!fixture.worker_in_store) check_ok(doe_condition_wait(&fixture.changed, &fixture.lock));
+    check_ok(doe_mutex_unlock(&fixture.lock));
+    for (uint64_t id = 2u; id <= NATIVE_BLOB_PUBLISHER_LIMIT + 1u; ++id) /* The last one runs here. */
+        native_blob_publisher_submit_bytes(&device, finished_value(id), 16, key);
+    check_ok(doe_mutex_lock(&fixture.lock));
+    assert(fixture.completed_stores == 1u && fixture.active_stores == 1u);
+    fixture.release_worker = true;
+    check_ok(doe_condition_broadcast(&fixture.changed));
+    check_ok(doe_mutex_unlock(&fixture.lock));
+    native_blob_publisher_drain(&device);
+    assert(fixture.completed_stores == NATIVE_BLOB_PUBLISHER_LIMIT + 1u);
+
+    native_lock(&device);
+    device.destroyed = true;
+    native_unlock(&device);
+    native_blob_publisher_submit_bytes(&device, finished_value(99u), 16, key);
+    native_blob_publisher_finish(&device);
+    native_blob_publisher_submit_bytes(&device, finished_value(100u), 16, key);
+    assert(fixture.completed_stores == NATIVE_BLOB_PUBLISHER_LIMIT + 1u);
+    assert(!fixture.serializations && !fixture.counted_ok && !fixture.counted_fail && !fixture.discards);
     cleanup_device(&device, &fixture);
 }
 
@@ -329,7 +388,7 @@ static void test_concurrent_second_destroy(WGPUBackendType kind)
     native_blob_publisher_submit(&device, 11u, key);
 
     /* First wgpuDeviceDestroy marks destroyed=true and calls finish(); a second
-     * concurrent wgpuDeviceDestroy observes first==false and calls drain(). */
+     * concurrent wgpuDeviceDestroy waits for the same work. */
     native_lock(&device);
     device.destroyed = true;
     native_unlock(&device);
@@ -337,7 +396,7 @@ static void test_concurrent_second_destroy(WGPUBackendType kind)
     finish_arg farg = {.device = &device, .fixture = &fixture};
     doe_thread first_destroy, second_destroy;
     check_ok(doe_thread_create(&first_destroy, destroy_finish_thread, &farg));
-    check_ok(doe_thread_create(&second_destroy, second_destroy_drain_thread, &farg));
+    check_ok(doe_thread_create(&second_destroy, second_destroy_thread, &farg));
 
     /* Neither destroy may return while job 10 is active or job 11 is queued. */
     check_ok(doe_mutex_lock(&fixture.lock));
@@ -363,16 +422,62 @@ static void test_concurrent_second_destroy(WGPUBackendType kind)
     cleanup_device(&device, &fixture);
 }
 
+static void load_thread(void *opaque)
+{
+    static const uint8_t key[32] = {5};
+    unsigned received = 0;
+    native_blob_load(opaque, key, sizeof(key), mock_receive, &received);
+    assert(received == 1);
+}
+
+/* Both destructions wait for two running loads, and no load starts after them. */
+static void test_loads(WGPUBackendType kind)
+{
+    native_device device;
+    lifetime_fixture fixture;
+    init_device(&device, &fixture, kind);
+    fixture.hold_loads = true;
+    doe_thread loads[2], first_destroy, second_destroy;
+    for (size_t i = 0; i < 2; ++i) check_ok(doe_thread_create(&loads[i], load_thread, &device));
+    check_ok(doe_mutex_lock(&fixture.lock));
+    while (fixture.loads < 2) check_ok(doe_condition_wait(&fixture.changed, &fixture.lock));
+    check_ok(doe_mutex_unlock(&fixture.lock));
+    native_blob_publisher_drain(&device); /* A flush is about stores alone. */
+
+    finish_arg farg = {.device = &device, .fixture = &fixture};
+    check_ok(doe_thread_create(&first_destroy, destroy_finish_thread, &farg));
+    check_ok(doe_thread_create(&second_destroy, second_destroy_thread, &farg));
+    check_ok(doe_mutex_lock(&fixture.lock));
+    (void)doe_condition_wait_for(&fixture.changed, &fixture.lock, UINT64_C(30000000));
+    assert(!fixture.finish_returned && !fixture.second_destroy_returned);
+    fixture.hold_loads = false;
+    check_ok(doe_condition_broadcast(&fixture.changed));
+    check_ok(doe_mutex_unlock(&fixture.lock));
+    for (size_t i = 0; i < 2; ++i) check_ok(doe_thread_join(&loads[i]));
+    check_ok(doe_thread_join(&first_destroy));
+    check_ok(doe_thread_join(&second_destroy));
+
+    static const uint8_t key[32] = {6};
+    unsigned received = 0;
+    native_blob_load(&device, key, sizeof(key), mock_receive, &received);
+    assert(!received && fixture.loads == 2 && !fixture.late_loads);
+    cleanup_device(&device, &fixture);
+}
+
 int main(void)
 {
     test_pre_enqueue_destroy(WGPUBackendType_Vulkan);
+    test_finished_values(WGPUBackendType_Vulkan);
+    test_loads(WGPUBackendType_Vulkan);
     test_full_queue_inline_and_finish(WGPUBackendType_Vulkan);
     test_concurrent_second_destroy(WGPUBackendType_Vulkan);
 #if defined(_WIN32)
     test_pre_enqueue_destroy(WGPUBackendType_D3D12);
+    test_finished_values(WGPUBackendType_D3D12);
+    test_loads(WGPUBackendType_D3D12);
     test_full_queue_inline_and_finish(WGPUBackendType_D3D12);
     test_concurrent_second_destroy(WGPUBackendType_D3D12);
 #endif
-    puts("PASS pipeline blob publisher lifetime: pre-enqueue destroy discard, tracked full-queue inline finish and concurrent second-destroy drain synchronization");
+    puts("PASS pipeline blob publisher lifetime: pre-enqueue destroy discard, tracked full-queue inline finish, loads that destruction waits for and concurrent second destroy");
     return 0;
 }

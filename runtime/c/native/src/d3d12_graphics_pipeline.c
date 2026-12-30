@@ -120,8 +120,8 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
         if (attributes[i].format==DOE_DX_SNORM10_10_10_2) projection.snorm10_mask|=UINT32_C(1)<<attributes[i].shader_location;
     doe_dx_shader *compiled[2]={0};
     native_failure failure=native_failure_status(NATIVE_OK);
-    failure=native_d3d12_compile_vertex(&device->backend,&stages[0],&projection,&compiled[0]);
-    if (failure.status==NATIVE_OK && count==2) failure=native_d3d12_compile_stage(&device->backend,&stages[1],&compiled[1]);
+    failure=native_d3d12_compile_vertex(device,&stages[0],&projection,&compiled[0]);
+    if (failure.status==NATIVE_OK && count==2) failure=native_d3d12_compile_stage(device,&stages[1],&compiled[1]);
     if (failure.status==NATIVE_OK) failure=native_d3d12_draw_guard(device);
     native_pipeline *payload=NULL;
     if (failure.status==NATIVE_OK) {
@@ -173,8 +173,8 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
             desc.outside=&outside;
             if (device->pipeline_blobs.load) {
                 memcpy(build,device->build_identity,sizeof(build));
-                dx_blob.userdata=device->pipeline_blobs.userdata;
-                dx_blob.load=device->pipeline_blobs.load;
+                dx_blob.userdata=device;
+                dx_blob.load=native_blob_load;
                 dx_blob.build_identity=build;
                 dx_blob.source_keys[0]=stages[0].source_key;
                 dx_blob.source_keys[1]=count==2 ? stages[1].source_key : NULL;

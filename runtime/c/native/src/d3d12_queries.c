@@ -7,8 +7,12 @@ enum { TIMESTAMP_WORKGROUP=64 };
 _Static_assert((unsigned)DOE_DX_MAX_QUERIES>=(unsigned)DOE_RESOURCE_MAX_QUERIES,"query owner covers public query capacity");
 native_failure native_d3d12_timestamp_initialize(native_device *device)
 {
-    if (device->d3d12_timestamp_pipeline) return native_failure_status(NATIVE_OK);
-    uint64_t frequency=device->backend.value.d3d12.caps.timestamp_frequency;
+    native_lock(device);
+    const native_failure state=native_failure_status(native_device_result(device));
+    const bool ready=device->d3d12_timestamp_pipeline!=NULL;
+    const uint64_t frequency=device->backend.value.d3d12.caps.timestamp_frequency;
+    native_unlock(device);
+    if (state.status!=NATIVE_OK || ready) return state;
     if (!frequency) return native_failure_status(NATIVE_UNSUPPORTED);
     float period=(float)(1000000000.0/(double)frequency);
     char source[DOE_TIMESTAMP_SOURCE_CAPACITY]; size_t length=0;
@@ -16,7 +20,14 @@ native_failure native_d3d12_timestamp_initialize(native_device *device)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
     native_d3d12_kernel_code *code=NULL;
     native_failure failure=native_d3d12_storage_compile(device,source,length,TIMESTAMP_WORKGROUP,1,&code);
-    if (failure.status==NATIVE_OK) failure=native_d3d12_kernel_pipeline(device,code,&device->d3d12_timestamp_pipeline);
+    if (failure.status==NATIVE_OK) {
+        native_lock(device);
+        failure=native_failure_status(native_device_result(device));
+        /* Another thread may have published it while this one compiled. */
+        if (failure.status==NATIVE_OK && !device->d3d12_timestamp_pipeline)
+            failure=native_d3d12_kernel_pipeline(device,code,&device->d3d12_timestamp_pipeline);
+        native_unlock(device);
+    }
     native_d3d12_kernel_code_release(code);
     return failure;
 }

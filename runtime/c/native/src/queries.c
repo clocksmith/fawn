@@ -70,12 +70,13 @@ WGPUQuerySet wgpuDeviceCreateQuerySet(WGPUDevice handle, const WGPUQuerySetDescr
     if (!payload) { native_error(device, WGPUErrorType_OutOfMemory, "query payload allocation failed"); return NULL; }
     payload->device = device;
     doe_resource_query_set *set = NULL;
+    const bool timestamp = descriptor->type == WGPUQueryType_Timestamp;
+    native_failure failure = native_failure_status(NATIVE_OK);
+    if (timestamp && device->backend.kind == WGPUBackendType_D3D12) failure = native_d3d12_timestamp_initialize(device);
     native_lock(device);
-    native_failure failure = native_failure_status(native_device_result(device));
-    if (failure.status == NATIVE_OK && descriptor->type == WGPUQueryType_Timestamp) {
-        if (device->backend.kind == WGPUBackendType_Metal) failure = native_metal_timestamp_initialize(device);
-        else if (device->backend.kind == WGPUBackendType_D3D12) failure = native_d3d12_timestamp_initialize(device);
-    }
+    if (failure.status == NATIVE_OK) failure = native_failure_status(native_device_result(device));
+    if (failure.status == NATIVE_OK && timestamp && device->backend.kind == WGPUBackendType_Metal)
+        failure = native_metal_timestamp_initialize(device);
     if (failure.status == NATIVE_OK && descriptor->count) {
         if (device->backend.kind == WGPUBackendType_Metal) {
             doe_mtl_error detail = {0};

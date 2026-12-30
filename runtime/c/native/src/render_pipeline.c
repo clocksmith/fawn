@@ -103,7 +103,7 @@ static WGPURenderPipeline create_vulkan_render_pipeline(native_device *device,
         native.vertex.entrypoint, fragment ? native.fragment.words : NULL, fragment ? native.fragment.word_count : 0,
         fragment ? native.fragment.entrypoint : NULL, blob_key);
     if (use_blobs) {
-        blobs.load(blobs.userdata, blob_key, sizeof(blob_key), native_receive_blob, &loaded);
+        native_blob_load(device, blob_key, sizeof(blob_key), native_receive_blob, &loaded);
         blob.loaded = loaded.bytes;
         blob.loaded_size = loaded.size;
         /* A miss hands its driver cache to the publisher (pipeline_blob_publisher.h). */

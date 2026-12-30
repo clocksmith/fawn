@@ -6,10 +6,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct blob_item {
+    uint64_t cache; /* A deferred backend handle, or 0: */
+    uint8_t *bytes; /* the finished value. */
+    size_t size;
+    uint8_t key[32];
+} blob_item;
 struct native_blob_job {
     native_blob_job *next;
-    uint64_t cache;
-    uint8_t key[32];
+    blob_item item;
 };
 
 static void must(doe_host_result result)
@@ -17,8 +22,10 @@ static void must(doe_host_result result)
     if (result.status != DOE_HOST_OK) abort();
 }
 
-static void blob_discard(native_device *device, uint64_t cache)
+static void blob_discard(native_device *device, const blob_item *item)
 {
+    free(item->bytes);
+    const uint64_t cache = item->cache;
     if (!cache) return;
     if (device->backend.kind == WGPUBackendType_Vulkan)
         doe_vk_pipeline_blob_discard(device->backend.value.vulkan.context, cache);
@@ -28,12 +35,15 @@ static void blob_discard(native_device *device, uint64_t cache)
 #endif
 }
 
-static void publish_now(native_device *device, uint64_t cache, const uint8_t key[32])
+static void publish_now(native_device *device, const blob_item *item)
 {
-    uint8_t *bytes = NULL;
-    size_t size = 0;
-    bool serialized = false;
-    if (device->backend.kind == WGPUBackendType_Vulkan) {
+    const uint64_t cache = item->cache;
+    uint8_t *bytes = item->bytes;
+    size_t size = item->size;
+    bool serialized = bytes != NULL;
+    if (bytes) {
+        native_lock(device);
+    } else if (device->backend.kind == WGPUBackendType_Vulkan) {
         doe_vk_context *context = device->backend.value.vulkan.context;
         serialized = doe_vk_pipeline_blob_serialize(context, cache, &bytes, &size) == DOE_VK_OK;
         native_lock(device);
@@ -52,7 +62,7 @@ static void publish_now(native_device *device, uint64_t cache, const uint8_t key
     }
     DoeNativePipelineBlobStore store = device->pipeline_blobs;
     native_unlock(device);
-    if (serialized && store.store) store.store(store.userdata, key, 32, bytes, size);
+    if (serialized && store.store) store.store(store.userdata, item->key, 32, bytes, size);
     free(bytes);
 }
 
@@ -69,7 +79,7 @@ static void work(void *argument)
         publisher->queued = job->next;
         if (!publisher->queued) publisher->last = NULL;
         must(doe_mutex_unlock(&publisher->mutex));
-        publish_now(device, job->cache, job->key);
+        publish_now(device, &job->item);
         free(job);
         must(doe_mutex_lock(&publisher->mutex));
         --publisher->outstanding;
@@ -78,15 +88,46 @@ static void work(void *argument)
     must(doe_mutex_unlock(&publisher->mutex));
 }
 
-void native_blob_publisher_submit(native_device *device, uint64_t cache, const uint8_t key[32])
+/* Caller holds the device mutex. */
+static bool ready(native_blob_publisher *publisher)
 {
-    if (!device || !cache) return;
+    if (publisher->initialized) return true;
+    if (doe_mutex_init(&publisher->mutex, false).status != DOE_HOST_OK) return false;
+    if (doe_condition_init(&publisher->changed).status != DOE_HOST_OK) {
+        must(doe_mutex_destroy(&publisher->mutex));
+        return false;
+    }
+    return publisher->initialized = true;
+}
+
+void native_blob_load(void *handle, const void *key, size_t key_size,
+    void (*receive)(void *receiver, const void *value, size_t size), void *receiver)
+{
+    native_device *device = handle;
+    native_blob_publisher *publisher = &device->blob_publisher;
+    /* As for a store, the device mutex orders admission with destruction. */
+    native_lock(device);
+    const DoeNativePipelineBlobStore store = device->pipeline_blobs;
+    const bool admitted = store.load && !device->destroyed && !publisher->stopping && ready(publisher);
+    if (admitted) {
+        must(doe_mutex_lock(&publisher->mutex));
+        ++publisher->loads;
+        must(doe_mutex_unlock(&publisher->mutex));
+    }
+    native_unlock(device);
+    if (!admitted) return;
+    store.load(store.userdata, key, key_size, receive, receiver);
+    must(doe_mutex_lock(&publisher->mutex));
+    --publisher->loads;
+    must(doe_condition_broadcast(&publisher->changed));
+    must(doe_mutex_unlock(&publisher->mutex));
+}
+
+static void submit(native_device *device, const blob_item *item)
+{
     native_blob_publisher *publisher = &device->blob_publisher;
     native_blob_job *job = calloc(1, sizeof(*job));
-    if (job) {
-        job->cache = cache;
-        memcpy(job->key, key, sizeof(job->key));
-    }
+    if (job) job->item = *item;
     bool enqueued = false;
     bool run_inline = false;
     /* The device mutex orders admission with destruction and finish: a cache is
@@ -100,13 +141,7 @@ void native_blob_publisher_submit(native_device *device, uint64_t cache, const u
         ;
     bool active = supported && !device->destroyed && !publisher->stopping &&
         device->pipeline_blobs.store != NULL;
-    if (active && !publisher->initialized) {
-        if (doe_mutex_init(&publisher->mutex, false).status != DOE_HOST_OK) active = false;
-        else if (doe_condition_init(&publisher->changed).status != DOE_HOST_OK) {
-            must(doe_mutex_destroy(&publisher->mutex));
-            active = false;
-        } else publisher->initialized = true;
-    }
+    active = active && ready(publisher);
     if (active) {
         if (job && !publisher->started)
             publisher->started = doe_thread_create(&publisher->thread, work, device).status == DOE_HOST_OK;
@@ -132,14 +167,33 @@ void native_blob_publisher_submit(native_device *device, uint64_t cache, const u
     if (!enqueued) free(job);
     if (enqueued) return;
     if (run_inline) {
-        publish_now(device, cache, key);
+        publish_now(device, item);
         must(doe_mutex_lock(&publisher->mutex));
         --publisher->outstanding;
         must(doe_condition_broadcast(&publisher->changed));
         must(doe_mutex_unlock(&publisher->mutex));
         return;
     }
-    blob_discard(device, cache);
+    blob_discard(device, item);
+}
+
+void native_blob_publisher_submit(native_device *device, uint64_t cache, const uint8_t key[32])
+{
+    if (!device || !cache) return;
+    blob_item item = {.cache = cache};
+    memcpy(item.key, key, sizeof(item.key));
+    submit(device, &item);
+}
+
+void native_blob_publisher_submit_bytes(native_device *device, uint8_t *bytes, size_t size, const uint8_t key[32])
+{
+    if (!device || !bytes || !size) {
+        free(bytes);
+        return;
+    }
+    blob_item item = {.bytes = bytes, .size = size};
+    memcpy(item.key, key, sizeof(item.key));
+    submit(device, &item);
 }
 
 void native_blob_publisher_drain(native_device *device)
@@ -172,10 +226,10 @@ void native_blob_publisher_finish(native_device *device)
     native_unlock(device);
     /* The worker drains its queue, storing each envelope, before it exits. */
     if (started) must(doe_thread_join(&publisher->thread));
-    /* Wait for any tracked inline fallback store admitted before stopping. */
+    /* Wait for any load or tracked inline fallback store admitted before stopping. */
     if (initialized) {
         must(doe_mutex_lock(&publisher->mutex));
-        while (publisher->outstanding) must(doe_condition_wait(&publisher->changed, &publisher->mutex));
+        while (publisher->outstanding || publisher->loads) must(doe_condition_wait(&publisher->changed, &publisher->mutex));
         must(doe_mutex_unlock(&publisher->mutex));
     }
 }
@@ -184,7 +238,7 @@ void native_blob_publisher_destroy(native_device *device)
 {
     native_blob_publisher *publisher = &device->blob_publisher;
     if (!publisher->initialized) return;
-    if (publisher->started || publisher->queued || publisher->outstanding) abort();
+    if (publisher->started || publisher->queued || publisher->outstanding || publisher->loads) abort();
     must(doe_condition_destroy(&publisher->changed));
     must(doe_mutex_destroy(&publisher->mutex));
     publisher->initialized = false;

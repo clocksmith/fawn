@@ -47,22 +47,29 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeDevicePipelineCacheInfo(void *device,
  * creation: one Doe worker thread per device serializes the driver cache and
  * calls store later, possibly concurrently with this device's other calls, so
  * store must be thread-safe. Every store returns before wgpuDeviceDestroy (or
- * the last external wgpuDeviceRelease) returns and none starts afterwards; the
- * embedder keeps userdata valid until then. A lookup may
+ * the last external wgpuDeviceRelease) returns and none starts afterwards, and so
+ * does every load; the embedder keeps userdata valid until then. A callback must
+ * not destroy, release or flush the device, which would wait for that callback. A lookup may
  * precede reuse of an identical pipeline already held in device memory; then
  * nothing is loaded into the driver or stored. load either calls
  * receive once with the stored bytes (copied before receive returns) or not at
  * all. Keys only locate blobs: each value is an enveloped driver cache whose
  * device, driver, version and digest are checked, and the driver validates its
  * own contents, so a wrong or corrupt value is a miss, never another pipeline.
+ * D3D12 also stores the compiled code of each shader stage, under keys of its own,
+ * and looks it up before the shader compiler runs. Such a value names its key and
+ * has a digest of its bytes, which finds damage. It is no signature: whoever can
+ * write the store decides what runs on the GPU, so only the embedder may.
  * Keys bind the WGSL source, entry point and constants, the loaded compiler and
  * runtime build IDs, the exact backend shader/pipeline state and the
- * adapter/driver identity.
+ * adapter/driver identity. Those of compiled code bind the generated source with
+ * its compile options, the runtime build IDs and both shader compiler files.
  * Configure once per Vulkan or D3D12 device; it is exclusive with the directory
  * cache and independent of doeNativeDeviceDisablePersistentCache, which governs
  * only Doe-owned files. Info counters: load_attempts = lookups, load_successes =
  * driver-accepted loads, serializations = values handed to store (counted
- * when the worker finishes, so they may trail creation). Other backends, or a
+ * when the worker finishes, so they may trail creation). They count pipelines, not
+ * compiled code. Other backends, or a
  * runtime without loaded binary build identity, return UNSUPPORTED. */
 typedef void (*DoeNativePipelineBlobReceive)(void *receiver, const void *value, size_t size);
 typedef struct DoeNativePipelineBlobStore {

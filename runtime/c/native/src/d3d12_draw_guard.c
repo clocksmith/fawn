@@ -36,7 +36,7 @@ native_failure native_d3d12_storage_compile(native_device *device,const char *so
     if (code && doe_shader_borrow(shader,&stage.view)==DOE_SHADER_OK && native_d3d12_storage_kernel_layout(&stage.view,workgroup,count,code->bindings,&code->sizes)) {
         code->count=count;
         stage.entry=&stage.view.entries[0];
-        failure=native_d3d12_compile_compute(&device->backend,&stage,&code->shader);
+        failure=native_d3d12_compile_compute(device,&stage,&code->shader);
     }
     doe_shader_release(shader);
     if (failure.status==NATIVE_OK) *out=code;

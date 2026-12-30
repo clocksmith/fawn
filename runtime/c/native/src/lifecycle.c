@@ -597,9 +597,9 @@ void wgpuDeviceDestroy(WGPUDevice handle)
     /* The sink buffer leases the device; drop it with no owner lock held. */
     doe_resource_buffer_release(mark_sink);
     if (first) native_loss_complete(device->loss, WGPUDeviceLostReason_Destroyed, "device destroyed");
-    /* Every deferred pipeline blob is stored before destruction returns. */
-    if (first) native_blob_publisher_finish(device);
-    else native_blob_publisher_drain(device);
+    /* Every deferred pipeline blob is stored, and every running load has ended,
+     * before any destruction returns. */
+    native_blob_publisher_finish(device);
     native_device_release(device);
 }
 

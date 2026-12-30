@@ -83,9 +83,9 @@ native_failure native_d3d12_buffer_write(native_buffer *buffer, uint64_t offset,
 native_failure native_d3d12_record_commands(native_command_handle *commands, doe_resource_commands *resources);
 native_failure native_d3d12_dispatch(native_command_handle *commands, const doe_resource_command *record);
 /* backend is the device's own backend; it retains each selected compiler module. */
-native_failure native_d3d12_compile_stage(native_backend *backend,const native_stage *stage,doe_dx_shader **out);
-native_failure native_d3d12_compile_vertex(native_backend *backend,const native_stage *,const doe_dx_shader_projection *,doe_dx_shader **);
-native_failure native_d3d12_compile_compute(native_backend *backend,const native_stage *stage, doe_dx_shader **out);
+native_failure native_d3d12_compile_stage(native_device *device,const native_stage *stage,doe_dx_shader **out);
+native_failure native_d3d12_compile_vertex(native_device *device,const native_stage *,const doe_dx_shader_projection *,doe_dx_shader **);
+native_failure native_d3d12_compile_compute(native_device *device,const native_stage *stage, doe_dx_shader **out);
 void native_d3d12_compiler_release(doe_dx_shader *shader);
 /* Device open retains the FXC module compute HLSL profile 501 selects, as Dawn loads
  * its compiler with the device; each compile still selects its own module. */

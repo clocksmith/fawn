@@ -179,7 +179,7 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
     if (d3d12) {
         /* SDK loading/compilation and final module release occur outside every
          * owner lock. This ordinary call lease protects the frontend throughout. */
-        native_failure failure = native_d3d12_compile_compute(&device->backend, &stage, &compiled);
+        native_failure failure = native_d3d12_compile_compute(device, &stage, &compiled);
         if (failure.status != NATIVE_OK) {
             native_d3d12_compiler_release(compiled);
             error->type = native_result_error(failure.status);
@@ -208,7 +208,7 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
         doe_vk_pipeline_blob_key(device->backend.value.vulkan.context,
             stage.source_key, build, view->words, view->counts.words, stage.name, subgroup, blob_key);
     if (use_blobs) {
-        blobs.load(blobs.userdata, blob_key, sizeof(blob_key), native_receive_blob, &loaded);
+        native_blob_load(device, blob_key, sizeof(blob_key), native_receive_blob, &loaded);
         blob.loaded = loaded.bytes;
         blob.loaded_size = loaded.size;
         /* A miss hands its driver cache to the publisher (pipeline_blob_publisher.h). */
@@ -216,8 +216,8 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
     }
     doe_dx_pipeline_blob dx_blob = {0};
     if (d3d12 && blobs.load) {
-        dx_blob.userdata = blobs.userdata;
-        dx_blob.load = blobs.load;
+        dx_blob.userdata = device;
+        dx_blob.load = native_blob_load;
         dx_blob.build_identity = build;
         dx_blob.source_keys[0] = stage.source_key;
     }

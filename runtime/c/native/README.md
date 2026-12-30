@@ -1940,6 +1940,17 @@ fixed-function state is validated by the driver cache. `check-pipeline-blob` exe
 in-device reuse, a driver-accepted load on a fresh device, a corrupt value,
 deferred stores completed by flush and by destruction, unlocked callbacks and
 exact dispatch output; it does not qualify a browser.
+A D3D12 device takes such a store too. Besides each driver pipeline it keeps the
+compiled code of each shader stage there, looked up before DXC or FXC runs, under a
+key over the generated HLSL with its compile options, the runtime build and both
+compiler files. The value is an entry in the form of `src/disk_entry.h`, so damage
+and the value of another key are misses. That form is no signature: the embedder
+must be the only writer. The Windows builder links `d3d12_code_blob_windows.exe`
+without running it; `--warp` or `--physical` checks that a fresh device with a
+filled store draws the right pixels while `dxcompiler.dll` is never loaded, and
+that damaged and misplaced values are compiled and stored again. A second thread
+checks in every callback that no Doe lock is held, also for the kernel that the
+first timestamp query set compiles.
 
 Pinned bind-group layout entries accept `bindingArraySize` zero (default) or one
 (normalized scalar). Both produce one canonical resource entry, so explicit

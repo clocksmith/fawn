@@ -49,7 +49,7 @@ native_failure native_d3d12_guard_compile(native_device *device, uint32_t total,
         native_d3d12_guard_layout(&stage.view,&code->binding,&code->size_rows)) {
         stage.entry = &stage.view.entries[0];
         stage.visibility = WGPUShaderStage_Compute;
-        failure = native_d3d12_compile_compute(&device->backend,&stage,&code->shader);
+        failure = native_d3d12_compile_compute(device,&stage,&code->shader);
     }
     doe_shader_release(compiled);
     if (failure.status != NATIVE_OK) native_d3d12_guard_code_release(code);

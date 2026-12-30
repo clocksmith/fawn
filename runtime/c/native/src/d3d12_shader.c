@@ -120,6 +120,39 @@ static doe_dx_shader *stored_code(const uint8_t key[NATIVE_DISK_KEY_BYTES])
     free(entry);
     return shader;
 }
+/* The key of one compiled stage in the embedder's store, and the build in that key. */
+typedef struct native_code_blob {
+    uint8_t build[32], key[NATIVE_DISK_KEY_BYTES];
+} native_code_blob;
+static bool code_blobs(native_device *device,native_code_blob *blob)
+{
+    native_lock(device);
+    memcpy(blob->build,device->build_identity,sizeof(blob->build));
+    const bool usable = !device->destroyed && device->pipeline_blobs.load != NULL;
+    native_unlock(device);
+    return usable;
+}
+static void code_blob_key(native_code_blob *blob,const struct native_d3d12_compiler_files *files,
+    const uint8_t code[NATIVE_CODE_KEY_BYTES])
+{
+    static const char domain[] = "doe.c.d3d12.shader-code-blob.v1";
+    uint8_t all[sizeof(domain) + sizeof(blob->build) + sizeof(files->identity) + NATIVE_CODE_KEY_BYTES], *next = all;
+    memcpy(next,domain,sizeof(domain)); next += sizeof(domain);
+    memcpy(next,blob->build,sizeof(blob->build)); next += sizeof(blob->build);
+    memcpy(next,files->identity,sizeof(files->identity)); next += sizeof(files->identity);
+    memcpy(next,code,NATIVE_CODE_KEY_BYTES);
+    doe_common_sha256(all,sizeof(all),blob->key);
+}
+static doe_dx_shader *code_blob_load(native_device *device,const native_code_blob *blob)
+{
+    native_blob loaded = {0};
+    native_blob_load(device,blob->key,sizeof(blob->key),native_receive_blob,&loaded);
+    size_t size = 0;
+    const uint8_t *content = loaded.bytes ? native_disk_entry_content(loaded.bytes,loaded.size,blob->key,&size) : NULL;
+    doe_dx_shader *shader = content ? doe_dx_shader_from_bytes(content,size) : NULL;
+    free(loaded.bytes);
+    return shader;
+}
 /* Everything that decides what a compiler makes of a stage. */
 static bool code_key(const doe_dx_shader_options *options,const doe_dx_shader_projection *projection,
     const doe_dx_shader_requirements *requirements,uint8_t key[NATIVE_CODE_KEY_BYTES])
@@ -167,14 +200,15 @@ static native_failure compile_model(native_backend *backend,doe_dx_shader_option
 }
 #endif
 
-static native_failure compile_stage(native_backend *backend,const native_stage *stage,
+static native_failure compile_stage(native_device *device,const native_stage *stage,
     const doe_dx_shader_projection *projection,doe_dx_shader **out)
 {
-    if (!backend) return native_failure_status(NATIVE_INVALID_ARGUMENT);
+    if (!device) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     if (!stage || !stage->entry || !out) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     if (projection && stage->entry->stage!=DOE_COMPILER_STAGE_VERTEX)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
 #if defined(_WIN32)
+    native_backend *backend = &device->backend;
     const doe_shader_view *view = &stage->view;
     if (view->target != DOE_SHADER_HLSL || view->target_language_version != 600 ||
         !view->text || !view->text_size || !view->entries || (!stage->imported && !view->hlsl_entries)) return native_failure_status(NATIVE_INVALID_ARGUMENT);
@@ -221,18 +255,24 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
         *out = known;
         return native_failure_status(NATIVE_OK);
     }
-    const struct native_d3d12_compiler_files *files = keyed && stage->persistent ? compiler_files(backend) : NULL;
+    native_code_blob blob;
+    const bool blobs = keyed && code_blobs(device,&blob);
+    const struct native_d3d12_compiler_files *files = blobs || (keyed && stage->persistent) ? compiler_files(backend) : NULL;
     uint8_t disk_key[NATIVE_DISK_KEY_BYTES];
     size_t bytes = 0;
-    if (files) {
+    if (files && stage->persistent) {
         stored_key(stage,files,key,disk_key);
         known = stored_code(disk_key);
-        if (known) {
-            (void)doe_dx_shader_bytes(known,&bytes);
-            native_code_cache_add(cache,key,known,bytes);
-            *out = known;
-            return native_failure_status(NATIVE_OK);
-        }
+    }
+    if (files && blobs && !known) {
+        code_blob_key(&blob,files,key);
+        known = code_blob_load(device,&blob);
+    }
+    if (known) {
+        (void)doe_dx_shader_bytes(known,&bytes);
+        native_code_cache_add(cache,key,known,bytes);
+        *out = known;
+        return native_failure_status(NATIVE_OK);
     }
     doe_dx_status status = DOE_DX_OK;
     native_failure failure = compile_model(backend,options,selected_projection,requirements,&status,out);
@@ -248,8 +288,12 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
     if (failure.status == NATIVE_OK) {
         const uint8_t *code = doe_dx_shader_bytes(*out,&bytes);
         native_code_cache_add(cache,key,*out,bytes);
-        if (files && doe_dx_shader_container(code,bytes) && compiled_by(backend,files))
-            native_disk_entry_write(disk_key,code,bytes);
+        if (files && doe_dx_shader_container(code,bytes) && compiled_by(backend,files)) {
+            if (stage->persistent) native_disk_entry_write(disk_key,code,bytes);
+            size_t length = 0;
+            uint8_t *made = blobs ? native_disk_entry_make(blob.key,code,bytes,&length) : NULL;
+            if (made) native_blob_publisher_submit_bytes(device,made,length,blob.key);
+        }
     }
     return failure;
 #else
@@ -274,24 +318,24 @@ native_failure native_d3d12_retain_compute_compiler(native_backend *backend)
 #endif
 }
 
-native_failure native_d3d12_compile_stage(native_backend *backend,const native_stage *stage,doe_dx_shader **out)
+native_failure native_d3d12_compile_stage(native_device *device,const native_stage *stage,doe_dx_shader **out)
 {
-    return compile_stage(backend,stage,NULL,out);
+    return compile_stage(device,stage,NULL,out);
 }
 
-native_failure native_d3d12_compile_vertex(native_backend *backend,const native_stage *stage,
+native_failure native_d3d12_compile_vertex(native_device *device,const native_stage *stage,
     const doe_dx_shader_projection *projection,doe_dx_shader **out)
 {
     if (!projection || !stage || !stage->entry || stage->entry->stage!=DOE_COMPILER_STAGE_VERTEX)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
-    return compile_stage(backend,stage,projection,out);
+    return compile_stage(device,stage,projection,out);
 }
 
-native_failure native_d3d12_compile_compute(native_backend *backend,const native_stage *stage,doe_dx_shader **out)
+native_failure native_d3d12_compile_compute(native_device *device,const native_stage *stage,doe_dx_shader **out)
 {
     if (!stage || !stage->entry || stage->entry->stage!=DOE_COMPILER_STAGE_COMPUTE)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
-    return native_d3d12_compile_stage(backend,stage,out);
+    return native_d3d12_compile_stage(device,stage,out);
 }
 
 void native_d3d12_compiler_release(doe_dx_shader *shader)

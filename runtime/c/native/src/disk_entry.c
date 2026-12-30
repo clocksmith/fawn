@@ -17,45 +17,56 @@ bool native_disk_entry_starts(const uint8_t *start, size_t size)
     return size >= NATIVE_DISK_ENTRY_HEADER_BYTES && !memcmp(start + DIGEST_BYTES, mark, MARK_BYTES);
 }
 
+uint8_t *native_disk_entry_make(const uint8_t key[NATIVE_DISK_KEY_BYTES], const uint8_t *content, size_t size, size_t *length)
+{
+    if (size > DOE_VK_CACHE_MAX_BYTES - NATIVE_DISK_ENTRY_HEADER_BYTES) return NULL;
+    uint8_t *bytes = malloc(NATIVE_DISK_ENTRY_HEADER_BYTES + size);
+    if (!bytes) return NULL;
+    *length = NATIVE_DISK_ENTRY_HEADER_BYTES + size;
+    memcpy(bytes + DIGEST_BYTES, mark, MARK_BYTES);
+    memcpy(bytes + DIGEST_BYTES + MARK_BYTES, key, NATIVE_DISK_KEY_BYTES);
+    if (size) memcpy(bytes + NATIVE_DISK_ENTRY_HEADER_BYTES, content, size);
+    doe_common_sha256(bytes + DIGEST_BYTES, *length - DIGEST_BYTES, bytes);
+    return bytes;
+}
+
+const uint8_t *native_disk_entry_content(const uint8_t *entry, size_t length,
+    const uint8_t key[NATIVE_DISK_KEY_BYTES], size_t *size)
+{
+    uint8_t digest[DIGEST_BYTES];
+    if (!native_disk_entry_starts(entry, length) ||
+        memcmp(entry + DIGEST_BYTES + MARK_BYTES, key, NATIVE_DISK_KEY_BYTES)) return NULL;
+    doe_common_sha256(entry + DIGEST_BYTES, length - DIGEST_BYTES, digest);
+    if (memcmp(entry, digest, DIGEST_BYTES)) return NULL;
+    *size = length - NATIVE_DISK_ENTRY_HEADER_BYTES;
+    return entry + NATIVE_DISK_ENTRY_HEADER_BYTES;
+}
+
 uint8_t *native_disk_entry_read(const uint8_t key[NATIVE_DISK_KEY_BYTES], const uint8_t **content, size_t *size)
 {
     char *path = native_shader_disk_path(key, false);
-    uint8_t *bytes = NULL, digest[DIGEST_BYTES];
+    uint8_t *bytes = NULL;
     size_t length = 0;
     if (!path || !doe_vk_cache_read(path, &bytes, &length)) {
         free(path);
         return NULL;
     }
-    bool valid = native_disk_entry_starts(bytes, length) &&
-        !memcmp(bytes + DIGEST_BYTES + MARK_BYTES, key, NATIVE_DISK_KEY_BYTES);
-    if (valid) {
-        doe_common_sha256(bytes + DIGEST_BYTES, length - DIGEST_BYTES, digest);
-        valid = !memcmp(bytes, digest, DIGEST_BYTES);
-    }
-    if (valid) {
-        doe_vk_cache_used(path);
-        *content = bytes + NATIVE_DISK_ENTRY_HEADER_BYTES;
-        *size = length - NATIVE_DISK_ENTRY_HEADER_BYTES;
-    }
+    *content = native_disk_entry_content(bytes, length, key, size);
+    if (*content) doe_vk_cache_used(path);
     free(path);
-    if (valid) return bytes;
+    if (*content) return bytes;
     free(bytes);
     return NULL;
 }
 
 void native_disk_entry_write(const uint8_t key[NATIVE_DISK_KEY_BYTES], const uint8_t *content, size_t size)
 {
-    if (size > DOE_VK_CACHE_MAX_BYTES - NATIVE_DISK_ENTRY_HEADER_BYTES) return;
-    const size_t length = NATIVE_DISK_ENTRY_HEADER_BYTES + size;
-    uint8_t *bytes = malloc(length);
+    size_t length = 0;
+    uint8_t *bytes = native_disk_entry_make(key, content, size, &length);
     char *path = bytes ? native_shader_disk_path(key, true) : NULL;
     if (!path) {
         free(bytes);
         return;
     }
-    memcpy(bytes + DIGEST_BYTES, mark, MARK_BYTES);
-    memcpy(bytes + DIGEST_BYTES + MARK_BYTES, key, NATIVE_DISK_KEY_BYTES);
-    memcpy(bytes + NATIVE_DISK_ENTRY_HEADER_BYTES, content, size);
-    doe_common_sha256(bytes + DIGEST_BYTES, length - DIGEST_BYTES, bytes);
     native_disk_write(path, bytes, length, native_shader_disk_limit_due(key));
 }
