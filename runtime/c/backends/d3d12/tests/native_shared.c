@@ -110,6 +110,21 @@ int main(int argc,char **argv)
     for (size_t i=0;i<sizeof(bytes);++i) assert(bytes[i]==0);
     doe_dx_shared_fence *duplicate=NULL;
     check(doe_dx_shared_fence_import(context,doe_dx_shared_fence_handle(release),&duplicate,&error),&error);
+    /* The own timeline is not opened again where the system can tell that it is
+     * the one; the import still has its own handle. */
+    const bool known=context->native->same_object && context->native->shared_timeline_access;
+    assert((doe_dx_shared_fence_native(duplicate)==context->native->fence)==known);
+    printf("own timeline %s\n",known ? "recognised" : "opened: this system cannot tell");
+    assert(doe_dx_shared_fence_handle(duplicate)!=doe_dx_shared_fence_handle(release));
+    /* Rights that cannot open a fence do not import the own one either. */
+    handle=NULL; assert(DuplicateHandle(GetCurrentProcess(),doe_dx_shared_fence_handle(release),GetCurrentProcess(),&handle,SYNCHRONIZE,FALSE,0));
+    assert(doe_dx_shared_fence_import(context,handle,&wrong,&error)!=DOE_DX_OK && !wrong); CloseHandle(handle);
+    doe_dx_context *other=NULL; doe_dx_shared_fence *opened=NULL;
+    check(doe_dx_context_create(&options,&other,&error),&error);
+    check(doe_dx_shared_fence_import(other,doe_dx_shared_fence_handle(release),&opened,&error),&error);
+    assert(doe_dx_shared_fence_native(opened)!=other->native->fence);
+    check(doe_dx_shared_fence_wait(opened,value,0,&error),&error);
+    doe_dx_shared_fence_release(opened); check(doe_dx_context_destroy(other),&error);
     doe_dx_shared_fence_release(release);
     check(doe_dx_shared_fence_wait(duplicate,value,0,&error),&error);
     doe_dx_shared_fence_release(duplicate);

@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
 #include <windows.h>
+#include <winternl.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <d3dcommon.h>
@@ -31,6 +32,10 @@ struct doe_dx_native_context {
     ID3D12CommandQueue *queue;
     ID3D12Fence *fence;
     HANDLE shared_timeline_handle;
+    /* Found with that handle, to know it again. NULL or 0: imports are opened. */
+    BOOL (WINAPI *same_object)(HANDLE,HANDLE);
+    NTSTATUS (NTAPI *query_object)(HANDLE,OBJECT_INFORMATION_CLASS,PVOID,ULONG,PULONG);
+    ACCESS_MASK shared_timeline_access;
     /* One access's producer waits, for the next submission to queue. No other
      * access adds to them: its producer would delay this one's release point. */
     struct doe_dx_shared_wait *shared_waits;

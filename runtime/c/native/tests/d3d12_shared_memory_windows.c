@@ -84,6 +84,25 @@ static void wait_external(ID3D12Device *device,HANDLE handle,uint64_t value)
     while (ID3D12Fence_GetCompletedValue(fence)<value) { assert(GetTickCount64()-start<5000); Sleep(1); }
     assert(ID3D12Fence_GetCompletedValue(fence)!=UINT64_MAX); ID3D12Fence_Release(fence);
 }
+/* An import exports a handle of its own with the rights of the one it got. */
+static void keeps_rights(state *s,ID3D12Device *producer,HANDLE exported,DWORD access,uint64_t value)
+{
+    typedef NTSTATUS (NTAPI *query_object)(HANDLE,OBJECT_INFORMATION_CLASS,PVOID,ULONG,PULONG);
+    query_object query=NULL; FARPROC address=GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"NtQueryObject");
+    assert(address); memcpy(&query,&address,sizeof(query));
+    HANDLE input=NULL; PUBLIC_OBJECT_BASIC_INFORMATION given={0},kept={0};
+    assert(DuplicateHandle(GetCurrentProcess(),exported,GetCurrentProcess(),&input,access,FALSE,access ? 0 : DUPLICATE_SAME_ACCESS));
+    assert(query(input,ObjectBasicInformation,&given,sizeof(given),NULL)>=0 && given.GrantedAccess);
+    WGPUSharedFenceDXGISharedHandleDescriptor source={.chain={.sType=(WGPUSType)DOE_SHARED_STYPE_DXGI_FENCE_DESCRIPTOR},.handle=input};
+    WGPUSharedFenceDescriptor desc={.nextInChain=&source.chain};
+    WGPUSharedFence fence=wgpuDeviceImportSharedFence(s->device,&desc); assert(fence);
+    WGPUSharedFenceDXGISharedHandleExportInfo out={.chain={.sType=(WGPUSType)DOE_SHARED_STYPE_DXGI_FENCE_EXPORT}};
+    WGPUSharedFenceExportInfo info={.nextInChain=&out.chain}; wgpuSharedFenceExportInfo(fence,&info);
+    assert(info.type==DOE_SHARED_FENCE_DXGI && out.handle && out.handle!=input && out.handle!=exported);
+    CloseHandle(input);
+    assert(query(out.handle,ObjectBasicInformation,&kept,sizeof(kept),NULL)>=0 && kept.GrantedAccess==given.GrantedAccess);
+    wait_external(producer,out.handle,value); wgpuSharedFenceRelease(fence);
+}
 static void import_copy_and_fence(state *s,ID3D12Device *producer)
 {
     WGPUSharedTextureMemory memory=import_memory(s,producer_texture(producer),false);
@@ -111,7 +130,9 @@ static void import_copy_and_fence(state *s,ID3D12Device *producer)
     WGPUSharedFence retained=wgpuDeviceImportSharedFence(s->device,&fence_desc); assert(retained);
     uint64_t value=end.signaledValues[0];
     wgpuSharedTextureMemoryEndAccessStateFreeMembers(end);
-    wait_external(producer,independent,value); CloseHandle(independent);
+    wait_external(producer,independent,value);
+    keeps_rights(s,producer,independent,0,value); keeps_rights(s,producer,independent,GENERIC_READ,value);
+    CloseHandle(independent);
     begin=(WGPUSharedTextureMemoryBeginAccessDescriptor){.initialized=WGPU_TRUE,.fenceCount=1,.fences=&retained,
         .signaledValueCount=1,.signaledValues=&value};
     assert(wgpuSharedTextureMemoryBeginAccess(memory,image,&begin)==WGPUStatus_Success);

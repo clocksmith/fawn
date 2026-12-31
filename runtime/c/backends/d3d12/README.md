@@ -1010,7 +1010,9 @@ unsubmitted. Those go first, so that the earlier access's release point does not
 wait for the new producer, which may itself wait for that release. An unused access
 submits its waits at End and forwards the signal after them. EndAccess borrows one
 cached context-owned handle for the existing known queue timeline; imports retain
-independent duplicates. Unknown recording/signal state
+independent duplicates. An import of that same timeline, with the rights of the
+exported handle, references the context's fence instead of opening it again; any
+other handle is opened, which checks its rights. Unknown recording/signal state
 rejects export. Keyed imports use D3D11On12 wrapping and key-zero acquisition;
 release waits for that texture's own commands. Imported textures return to COMMON.
 Native canonical access checks reject inactive or different shared texture aliases.

@@ -11,6 +11,28 @@ struct doe_dx_shared_fence {
     HANDLE handle;
     bool owns_handle;
 };
+static void find_system_call(const wchar_t *module,const char *name,void *out)
+{
+    HMODULE loaded=GetModuleHandleW(module);
+    FARPROC address=loaded ? GetProcAddress(loaded,name) : NULL;
+    memcpy(out,&address,sizeof(address));
+}
+/* The rights of a handle, or 0 when they are not known for certain. */
+static ACCESS_MASK granted_access(const doe_dx_native_context *context,HANDLE handle)
+{
+    PUBLIC_OBJECT_BASIC_INFORMATION information={0}; ULONG size=0;
+    if (!context->query_object || context->query_object(handle,ObjectBasicInformation,
+        &information,sizeof(information),&size)<0 || size!=sizeof(information)) return 0;
+    return information.GrantedAccess;
+}
+/* Consumers pass an access's release point back to the next access. Opening checks
+ * the caller's rights, so only a handle with those of the exported one skips it. */
+static bool own_timeline(const doe_dx_native_context *context,HANDLE handle)
+{
+    return context->shared_timeline_access && context->same_object &&
+        context->same_object(context->shared_timeline_handle,handle) &&
+        granted_access(context,handle)==context->shared_timeline_access;
+}
 static doe_dx_status wrap_fence(doe_dx_context *context,ID3D12Fence *native,
     doe_dx_shared_fence **out,doe_dx_error *error)
 {
@@ -24,6 +46,9 @@ static doe_dx_status wrap_fence(doe_dx_context *context,ID3D12Fence *native,
         if (FAILED(hr)) { ID3D12Fence_Release(native); free(fence); return doe_dx_hresult(hr,"shared.timeline.handle",error); }
         if (!created) { ID3D12Fence_Release(native); free(fence); return doe_dx_fail(DOE_DX_NATIVE_FAILURE,0,"shared.timeline.null_handle",error); }
         context->native->shared_timeline_handle=created;
+        find_system_call(L"kernelbase.dll","CompareObjectHandles",&context->native->same_object);
+        find_system_call(L"ntdll.dll","NtQueryObject",&context->native->query_object);
+        context->native->shared_timeline_access=granted_access(context->native,created);
     }
     fence->handle=context->native->shared_timeline_handle;
     fence->context=context; fence->fence=native;
@@ -37,8 +62,12 @@ doe_dx_status doe_dx_shared_fence_import(doe_dx_context *context,void *handle,
     if (context->lost) return DOE_DX_DEVICE_LOST;
     if (context->objects==SIZE_MAX) return DOE_DX_RANGE;
     ID3D12Fence *native=NULL;
-    HRESULT hr=ID3D12Device_OpenSharedHandle(context->native->device,handle,&IID_ID3D12Fence,(void **)&native);
-    if (FAILED(hr)) return doe_dx_hresult(hr,"shared.fence.open",error);
+    if (own_timeline(context->native,handle)) {
+        native=context->native->fence; ID3D12Fence_AddRef(native);
+    } else {
+        HRESULT hr=ID3D12Device_OpenSharedHandle(context->native->device,handle,&IID_ID3D12Fence,(void **)&native);
+        if (FAILED(hr)) return doe_dx_hresult(hr,"shared.fence.open",error);
+    }
     doe_dx_shared_fence *fence=calloc(1,sizeof(*fence));
     if (!fence) { ID3D12Fence_Release(native); return DOE_DX_OUT_OF_MEMORY; }
     if (!DuplicateHandle(GetCurrentProcess(),handle,GetCurrentProcess(),&fence->handle,0,FALSE,DUPLICATE_SAME_ACCESS)) {
