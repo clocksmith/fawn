@@ -147,7 +147,23 @@ The rule set in advance asked for a gain of at least 3 points at one of these le
 
 In room noise at −57 dBFS there were no false starts in 356 real pauses from the 48 speakers. Pauses of one speaker are not independent and 48 speakers are too few, so this does not prove the 2% limit. Stops still miss the 30 ms goal. With nine meetings, 83% at 5 ms and 86% at 10 ms came within 30 ms in the same noise, and 56% and 67% without noise.
 
-Any two of the nine-meeting sets share six meetings, so the intervals are somewhat too narrow. Only this one model size was tested. A larger model might make better use of more voices.
+Any two of the nine-meeting sets share six meetings, so the intervals are somewhat too narrow. This part tested only one model size; the next one tests a larger model.
+
+### Does changing the model help?
+
+**Only one of three changes helps, and only a little.** Each change was trained in the same four rounds, on nine meetings for 7,500 steps. This again shows a direction and is not a lead result. The gain is measured against the mean of two trainings of the unchanged model that differ only in their random start. Those two differed by 0.15 points at 5 ms and 0.11 at 10 ms.
+
+Gains are in points, with intervals corrected for six comparisons (one-sided 0.05/6 at each end):
+
+| Change | 5 ms | 10 ms |
+|---|---:|---:|
+| Four looks back instead of one, each with 17 filter taps instead of 5 | 1.29 (0.57 to 2.00) | 1.13 (0.35 to 1.91) |
+| Wider network, 192 channels instead of 128 | 0.21 (−0.42 to 0.85) | −0.02 (−0.59 to 0.55) |
+| No training on leads of 40 ms and longer | 0.16 (−0.30 to 0.63) | 0.13 (−0.31 to 0.57) |
+
+The rule set in advance asked for a gain of at least 1.5 points at one of these leads, so none of the three moves on to the test meetings. The first change reached 57.43% at 5 ms and 37.96% at 10 ms, against targets of 90% and 85%. It gained in all four rounds and by about as much in room noise at −57 dBFS. At 5 ms without noise, 4.3 points fewer of its stops came within 30 ms, which is inside the limit of 5 points set in advance. The wider network was also up to 0.3 dB louder in pauses, more than the 0.2 dB allowed.
+
+None of the three had a false start in the same 356 pauses. A second, separately written program read the same model outputs and reached the same values and decisions. Neither more voices, nor a wider network, nor training on short leads alone brings the targets closer by much, so this kind of model appears to be near its limit on these recordings.
 
 ## How well do the words and sounds so far predict the next sound?
 
