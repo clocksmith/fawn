@@ -85,3 +85,7 @@ or adding evidence. A hosted demo uses whichever backend the visiting
 browser selects.
 
 [Status](docs/status.md) · [Backend evidence](docs/backend-evidence-matrix.md) · [Claim index](reports/claim-index.json) · [Schema rules](docs/config-schema-enforcement.md) · [Contributing](AGENTS.md) · [MIT license](LICENSE) · [Third-party licenses](docs/licensing.md)
+
+## Project goals
+
+[Goals, acceptance criteria and exclusions](GOALS.md) are generated from the Deco registry. The [component charter](CATSCAN.md) pins this location.

@@ -9,7 +9,7 @@ verification and ownership guidance. Standalone checkouts use this file directly
 This file routes work in the Fawn repository, including its Doe GPU component.
 The canonical checkout is `deco/fawn`; do not create a `deco/doe` alias.
 Sibling repositories have their own instructions.
-Read the code you change and trace its real consumer. [GOALS.md](GOALS.md),
+Read the code you change and trace its real consumer. [Project goals](GOALS.md),
 [INTENT.md](INTENT.md), `CATSCAN.md` files, [component charters](docs/component-charters.md)
 and the [component index](docs/component-index.md) are references: open them
 when a question needs them, not as a checklist before editing. Update a charter
@@ -40,7 +40,7 @@ distribution and [Cerebras front door](docs/cerebras.md) for that lane.
 
 ## Work selection
 
-[GOALS.md](GOALS.md) and [the thesis](docs/thesis.md#three-proofs) describe the
+[Project goals](GOALS.md) and [the thesis](docs/thesis.md#three-proofs) describe the
 current direction; within it, pick the most ambitious useful work and build it.
 Commercial strategy and the ordered roadmap remain private.
 
@@ -56,6 +56,4 @@ unresolved question warrants more. A local pass proves only its exercised scope.
 
 Follow the workspace Git delivery and reporting rules in `../AGENTS.md`. Keep generated output and local archives out of commits under the [retention policy](reports/README.md#retention), and update a contract's owner, consumer, and checks together.
 
-## Deco objectives
-
-Within Deco, edit goals in the private `ouroboros/deco/mesh/registry/goals/fawn.json`. `GOALS.md` presents those goals for readers.
+Edit goals in `ouroboros/deco/mesh/registry/goals/fawn.json`.
