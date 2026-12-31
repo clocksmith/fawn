@@ -4,11 +4,10 @@ The sample predictor reduced mean squared error by 25% at 10 ms on development s
 
 The [spontaneous speech benchmark](MOONSHOT.md) measures median error reduction on unseen sentences, tests alternative predictors and checks when each forecast arrives over digital audio pipes.
 
-Open **Fawn → Open Jinxycat Studio → Waveform Lab**. Choose a lead and record up to eight seconds.
-The tab compares the microphone, raw forecast and a simulated stop gate on one clock and scale.
+Open **Fawn → Open Jinxycat Studio → Waveform Lab**. Tap **Record** and speak for up to 30 seconds, then tap **Stop** to see **What you said** above **What it predicted** on one shared timeline. Replay uses a single play button and a switch between the two tracks at the exact same moment, with no added delay or shift. **What it predicted** draws and plays the full raw 16 kHz forecast—including wrong parts—with only the initial warmup shaded as no prediction yet; the lead selector, error score, save buttons, and the muted version (**As Jinxycat would play it, muted when you pause**) live under **Details**.
 A 48 kHz context feeds a continuous 3:1 filter. The score always uses the raw 16 kHz forecast.
 The optional stereo chirp importer measures only the recorded path. The browser latency estimate
-does not establish the time from microphone to headphone. The lab has no connection to the call mix. Closing the tab discards the take.
+does not establish the time from microphone to headphone. The lab has no connection to the call mix. Nothing is saved unless you tap a Save button, and closing the tab discards the take.
 The Chrome build includes the sample predictor only. The spectral experiment stays offline.
 
 ## Longer context
@@ -22,9 +21,10 @@ for the offline training, PCM pipes and independent scoring workflow.
 
 The input is mono PCM at 16 kHz. Every 5 ms, the sample predictor uses the latest 64 ms to predict the
 80 samples starting at the next unseen sample plus the chosen lead. The AudioWorklet stores predictions
-at those future indices before the target enters the predictor. It drops warmup and unobserved targets.
+at those future indices before the target enters the predictor. Scoring drops warmup and unobserved
+targets; replay aligns the full recording on one clock with warmup shaded as no prediction yet and playing silence.
 A browser audio quantum can contain more than one input block. Lead measures signal time only.
-The Waveform Lab page offers leads of 5 to 500 ms and opens at 10 ms.
+The Waveform Lab page offers leads of 5 to 500 ms in Details and opens at 10 ms.
 Hardware buffers, resampling, callback scheduling, compute and playback all take time.
 These results do not demonstrate an audible lead in a call.
 

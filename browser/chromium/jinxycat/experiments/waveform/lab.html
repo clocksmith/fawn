@@ -5,47 +5,173 @@
 <title>Waveform Lab · Jinxycat</title>
 <link rel="stylesheet" href="../style.css">
 <style>
-main { max-width: 650px; margin: 7vh auto }
-h2 { font: 400 clamp(28px,5vw,40px)/1.1 Georgia,serif; letter-spacing: -.03em; margin: 0 0 12px }
-a, #prediction { color: var(--blue) }
-label { justify-content: start; margin: 24px 0 12px; font-size: 14px }
-select { background: white; font: inherit; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 10px }
-#status { min-height: 28px; margin: 12px 0; max-width: none }
-#record.active { background: var(--ink) }
+:root {
+  color-scheme: light;
+  --ink: #101010;
+  --rule: #e2e2e2;
+  --soft: #f5f5f7;
+  --muted: #585858;
+  --paper: #fff;
+  --blue: #1554d5;
+  --red: #c91d2e;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0 auto; padding: 0 clamp(14px, 4vw, 48px); max-width: 1120px; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, sans-serif }
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--rule) }
+header a { color: var(--blue); text-decoration: none; font-size: 14px }
+header h1 { font: 400 24px/1 Georgia, serif; letter-spacing: -.05em; margin: 0 }
+main { max-width: 650px; margin: clamp(20px, 6vh, 56px) auto 40px }
+h2 { font: 400 clamp(28px, 5vw, 38px)/1.12 Georgia, serif; letter-spacing: -.03em; margin: 0 0 10px }
+p { margin: 0; font-size: 14px; color: var(--muted) }
+#summary { font-size: 15px; line-height: 1.45; margin-bottom: 20px; color: var(--ink) }
+button {
+  border: 1px solid #c6c6c6; border-radius: 12px; min-height: 44px; padding: 10px 16px;
+  background: #fff; color: var(--ink); font: 600 16px system-ui, sans-serif; cursor: pointer;
+  touch-action: manipulation;
+}
+button:enabled:hover { background: #f0f0f2; border-color: #9e9e9e }
+button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
+button.primary {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  border: 0; background: var(--red); color: #fff; min-height: 58px;
+  border-radius: 15px; font-size: 19px; letter-spacing: -.01em;
+}
+button.primary:enabled:hover { background: #a61524 }
+#record::before { content: ""; width: 15px; height: 15px; background: #fff; border-radius: 50% }
+#record.active, #record.active:enabled:hover { background: var(--ink) }
 #record.active::before { border-radius: 3px }
-footer { color: var(--muted) }
-#review { border-top: 1px solid var(--rule); padding: 16px 0 }
+.status-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 10px }
+#status { min-height: 22px; margin: 0; color: var(--muted) }
+#timer { font: 14px var(--mono); color: var(--muted) }
+
+#review { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule) }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px }
+#play { min-width: 92px; border-color: var(--ink); background: var(--ink); color: #fff }
+#play:enabled:hover { background: #2a2a2a; border-color: #2a2a2a }
+.track-switch {
+  display: flex; flex: 1 1 240px; min-width: 0; margin: 0; padding: 3px;
+  border: 0; border-radius: 12px; background: #eceef1;
+}
+.track-switch legend, .track-switch input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
+.track-switch label { display: flex; flex: 1 1 0; margin: 0; cursor: pointer; min-width: 0 }
+.track-switch span {
+  display: block; flex: 1 1 auto; width: 100%; text-align: center; padding: 0 10px; border-radius: 9px;
+  font: 600 14px/40px system-ui, sans-serif; min-height: 40px; color: var(--muted); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.track-switch input:checked + span { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12) }
+.track-switch input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px }
+
+.scrub-wrap { margin: 0 0 14px }
+#scrub { display: block; width: 100%; min-height: 44px; margin: 0; accent-color: var(--red); cursor: pointer }
+
 figure { margin: 0 0 14px }
-figcaption { font-size: 14px; font-weight: 600 }
-canvas { display: block; width: 100%; height: 80px; background: var(--soft); border-radius: 10px; margin: 6px 0 }
-audio { display: block; width: 100%; height: 36px }
-#score { display: block; margin-bottom: 12px; font: 14px/1.5 var(--mono) }
-details { margin-top: 24px; padding: 14px 0; border-top: 1px solid var(--rule) }
-summary { cursor: pointer }
-#latency, #path { display: block; font-size: 14px; margin: 8px 0 }
+figcaption {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 5px;
+}
+#prediction figcaption { color: var(--blue) }
+.shade-key {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 500; color: var(--muted);
+}
+.shade-key::before {
+  content: ""; width: 14px; height: 12px; border-radius: 3px; border: 1px solid #c2c6cf;
+  background: repeating-linear-gradient(-45deg, #e4e6eb, #e4e6eb 3px, #cfd3dc 3px, #cfd3dc 5px);
+}
+canvas {
+  display: block; width: 100%; height: 84px; background: var(--soft);
+  border: 1px solid var(--rule); border-radius: 10px; cursor: pointer; touch-action: pan-y;
+}
+
+.consent { margin-top: 20px; font-size: 13px; color: var(--muted) }
+
+details { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--rule) }
+summary { cursor: pointer; font: 600 15px/44px system-ui, sans-serif; min-height: 44px; color: var(--muted); list-style-position: inside }
+.details-body { display: grid; gap: 14px; margin-top: 14px }
+.detail-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px }
+.save-row { display: flex; flex-wrap: wrap; gap: 10px }
+.save-row button { flex: 1 1 180px }
+select { background: #fff; font: 16px system-ui, sans-serif; min-height: 44px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 10px }
+@media (max-width: 480px) {
+  .controls { display: grid; grid-template-columns: 1fr; gap: 8px }
+  #play { width: 100% }
+  .track-switch { width: 100% }
+}
+#score, #stops, #latency, #path { display: block; font-size: 13px; color: var(--muted) }
+#score { font-family: var(--mono); color: var(--ink) }
 #path.warning { color: #d45b2d; font-weight: 600 }
+.detail-raw figcaption { font-size: 13px; font-weight: 600; color: var(--muted) }
+audio { display: block; width: 100%; height: 36px }
+.detail-block { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--rule) }
+footer { max-width: 650px; margin: 28px auto 32px; font-size: 12px; color: var(--muted) }
+footer a { color: var(--blue) }
 </style>
 <header><a href="../index.html">← Jinxycat Studio</a><h1>Fawn</h1></header>
 <main>
-<h2>Waveform Lab</h2>
-<p>Can the last 64 milliseconds of speech predict the sound coming next? Speak freely for up to eight seconds. Listen to the forecast beside what you actually said.</p>
-<label>Predict ahead by <select id="lead"></select></label>
-<button id="record" class="primary" disabled>Record a test</button>
-<p id="status" role="status">Loading local model…</p>
-<p id="latency"></p>
+<h2>Record and compare</h2>
+<p id="summary">Predicts a short piece of sound 10 ms ahead while you speak. At 100 ms or more, this version does no better than silence.</p>
+<button id="record" class="primary" type="button" disabled>Record</button>
+<div class="status-line">
+  <p id="status" role="status">Loading…</p>
+  <span id="timer" aria-hidden="true" hidden></span>
+</div>
+
 <section id="review" hidden>
-<output id="score"></output>
-<figure><figcaption>Your microphone</figcaption><canvas width="1200" height="160"></canvas><audio aria-label="Your microphone" controls></audio></figure>
-<figure id="prediction"><figcaption>Predicted waveform</figcaption><canvas width="1200" height="160"></canvas><audio aria-label="Predicted waveform" controls></audio></figure>
-<figure><figcaption>Simulated stop gate</figcaption><canvas width="1200" height="160"></canvas><audio aria-label="Gated forecast" controls></audio></figure>
-<output id="stops"></output>
-<p>All tracks use the same scale and volume. A quiet prediction means the model found little predictable signal. Lower error means the forecast was closer to your voice than a silent track was. The lead excludes device and processing delays.</p>
+  <div class="controls">
+    <button id="play" type="button">Play</button>
+    <fieldset id="trackSwitch" class="track-switch" aria-label="Track to play">
+      <legend>Track to play</legend>
+      <label><input type="radio" name="track" value="actual" checked><span>What you said</span></label>
+      <label><input type="radio" name="track" value="predicted"><span>What it predicted</span></label>
+    </fieldset>
+  </div>
+  <div class="scrub-wrap">
+    <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Shared playback position">
+  </div>
+  <figure id="said">
+    <figcaption>What you said</figcaption>
+    <canvas id="saidCanvas" width="600" height="84" role="img" aria-label="What you said waveform"></canvas>
+  </figure>
+  <figure id="prediction">
+    <figcaption><span>What it predicted</span><span class="shade-key">Shaded: no prediction yet</span></figcaption>
+    <canvas id="predCanvas" width="600" height="84" role="img" aria-label="What it predicted waveform"></canvas>
+  </figure>
+  <audio id="audioActual" aria-label="What you said" preload="auto" hidden></audio>
+  <audio id="audioPredicted" aria-label="What it predicted" preload="auto" hidden></audio>
 </section>
-<p>Experimental · Audio stays in this tab and never goes to a call. The model can miss new sounds, especially at 100 ms or more.</p>
-<details><summary>Check a recorded loopback</summary>
-<p>Choose a stereo WAV with a reference chirp on the left and the captured return on the right. Include at least half a second after the pulse. This measures the recorded route only. Nothing is uploaded or played.</p>
-<input id="calibration" type="file" accept=".wav,audio/wav" aria-label="Stereo loopback recording">
-<output id="path" aria-live="polite"></output>
+
+<p class="consent">Record only yourself, or people who have agreed. Audio stays on this device.</p>
+
+<details id="details">
+  <summary>Details</summary>
+  <div class="details-body">
+    <div class="detail-row">
+      <label for="lead">Predict ahead by</label>
+      <select id="lead"></select>
+    </div>
+    <div class="save-row">
+      <button id="saveSaid" type="button" disabled>Save what you said</button>
+      <button id="savePredicted" type="button" disabled>Save what it predicted</button>
+    </div>
+    <output id="score"></output>
+    <output id="stops"></output>
+    <figure class="detail-raw">
+      <figcaption>As Jinxycat would play it, muted when you pause</figcaption>
+      <audio id="audioGated" aria-label="As Jinxycat would play it, muted when you pause" controls preload="auto"></audio>
+    </figure>
+    <p id="latency"></p>
+    <p>Both tracks share one volume and scale. The lead is signal time only and excludes device and processing delays. Nothing is saved unless you tap a Save button, and nothing is uploaded.</p>
+    <div class="detail-block">
+      <label for="calibration">Check a recorded stereo loopback WAV</label>
+      <p>Choose a stereo WAV with a reference chirp on the left and the captured return on the right, with at least half a second after the pulse. Measures the recorded route only. Nothing is uploaded or played.</p>
+      <input id="calibration" type="file" accept=".wav,audio/wav" aria-label="Stereo loopback recording">
+      <output id="path" aria-live="polite"></output>
+    </div>
+  </div>
 </details>
 </main>
 <footer>Trained on the <a href="https://groups.inf.ed.ac.uk/ami/corpus/" target="_blank" rel="noreferrer">AMI Meeting Corpus</a> · CC BY 4.0</footer>

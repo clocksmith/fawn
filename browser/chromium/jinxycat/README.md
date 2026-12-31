@@ -24,12 +24,16 @@ in a room. `createEcho` compares words; it does not remove sound.
 From `browser/chromium`, check the engines and build the extension with
 
 ```bash
-node jinxycat/sync.mjs --check
+node jinxycat/sync.mjs --check --part waveform
+node jinxycat/sync.mjs --check --part engine
 node scripts/build-fawn-call.mjs
 ```
 
-Run `node jinxycat/sync.mjs` after editing either engine to update the sibling Simulatte
-checkout's `unison.mjs` and `live.mjs`. Keep `unison.mjs` self-contained because Jinxycat's tools load it on its own.
+Run `node jinxycat/sync.mjs [--part engine|waveform|all]` after editing the shared engines
+(`unison.mjs`, `live.mjs`) or waveform compare modules (`experiments/waveform/{compare,capture,timing,samples}.mjs`
+and `samples.json`) to update the sibling Simulatte checkout. Plain `node jinxycat/sync.mjs --check`
+checks both parts and currently reports `live.mjs`, because Simulatte still carries the older live engine.
+Keep `unison.mjs` self-contained because Jinxycat's tools load it on its own.
 The extension build packages Studio in `out/fawn-call/jinxycat` using the local engines.
 It writes no voice files to the CanvasContext site.
 

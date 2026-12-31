@@ -69,6 +69,38 @@ try {
     const action = lab.locator('#record');
     await lab.locator('#record:enabled').waitFor();
     assert.equal(await lab.evaluate(() => window.opened), 0);
+    // Details starts closed: #lead, #score, #stops, #latency are hidden while Record is visible.
+    assert.equal(await action.isVisible(), true);
+    for (const sel of ['#lead', '#score', '#stops', '#latency']) {
+      assert.equal(await lab.locator(sel).isVisible(), false, `${sel} should be hidden before opening Details`);
+    }
+    // Simple default take works without opening Details: Record -> Stop -> Play + switch stay visible.
+    await action.click();
+    await lab.locator('#status').filter({ hasText: 'Recording' }).waitFor();
+    assert.equal(await action.isVisible(), true);
+    assert.equal(await action.innerText(), 'Stop');
+    await lab.waitForTimeout(1500);
+    await action.click();
+    await lab.locator('#review').waitFor();
+    assert.equal(await lab.locator('#play').isVisible(), true);
+    assert.equal(await lab.locator('#trackSwitch').isVisible(), true);
+    for (const sel of ['#lead', '#score', '#stops', '#latency']) {
+      assert.equal(await lab.locator(sel).isVisible(), false, `${sel} should stay hidden while Details is closed`);
+    }
+    await lab.waitForFunction(() => [...document.querySelectorAll('audio')].every(a => a.duration > 0.5));
+    // Scrub to midpoint and confirm switching tracks keeps the exact same moment.
+    await lab.locator('#scrub').fill('500');
+    await lab.locator('#scrub').dispatchEvent('input');
+    const beforeSwitch = await lab.locator('#audioActual').evaluate(a => a.currentTime);
+    assert.ok(beforeSwitch > 0.2);
+    await lab.locator('#trackSwitch label').nth(1).click();
+    const afterSwitch = await lab.locator('#audioPredicted').evaluate(a => a.currentTime);
+    assert.ok(Math.abs(afterSwitch - beforeSwitch) < 0.05, `switch moved position: ${beforeSwitch} -> ${afterSwitch}`);
+    // Open Details like a user and run all lead/score/audio/latency/stops assertions.
+    await lab.locator('#details summary').click();
+    for (const sel of ['#lead', '#score', '#stops', '#latency']) {
+      assert.equal(await lab.locator(sel).isVisible(), true, `${sel} should be visible after opening Details`);
+    }
     for (const delay of [10, 100]) {
       await lab.selectOption('#lead', String(delay));
       await action.click();

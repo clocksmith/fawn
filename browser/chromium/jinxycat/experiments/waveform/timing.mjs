@@ -230,6 +230,7 @@ export class ForecastQueue {
     this.predicted = new Float32Array(this.actual.length);
     this.gated = new Float32Array(this.actual.length);
     this.played = new Float32Array(this.actual.length);
+    this.rawPresent = new Uint8Array(this.actual.length);
     this.cursor = 0;
     this.first = null;
     this.written = 0;
@@ -250,6 +251,7 @@ export class ForecastQueue {
     if (frame && target + BLOCK <= this.predicted.length) {
       this.first ??= target;
       this.predicted.set(frame, target);
+      this.rawPresent.fill(1, target, target + BLOCK);
       this.written = target + BLOCK;
     }
     const playFrom = this.cursor + this.lead;
@@ -297,6 +299,13 @@ export class ForecastQueue {
       played: this.played.slice(first, this.cursor),
       stops: this.gate.stops,
       waits: this.gate.waits,
+      first,
+      offset: this.offset,
+      cursor: this.cursor,
+      fullActual: this.actual.slice(0, this.cursor),
+      fullPredicted: this.predicted.slice(0, this.cursor),
+      fullGated: this.gated.slice(0, this.cursor),
+      rawPresent: this.rawPresent.slice(0, this.cursor),
     };
   }
 }
