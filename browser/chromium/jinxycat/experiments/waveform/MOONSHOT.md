@@ -132,6 +132,23 @@ There were no false starts in 84 real pauses across 12 speakers, in room noise a
 
 Each model needed at most 1.04 ms per 5 ms block (P95, one processor thread, desktop computer). All timing is digital and leaves out microphone, speaker and system delays. Because of the blanked tracks, the results do not show how the models behave with a live microphone. A second, separately written program reproduced every window score to within 10⁻¹¹ points. Stops and false starts were scored by one program only. The three test meetings have now been used to compare models, so any later model tested on them must count as a further comparison. Weights, recordings and training code remain local.
 
+### Do more training voices help?
+
+**Only a little.** The lag attention model was trained again on three and on nine of the twelve training meetings, with 12 and 36 speakers, and tested on three meetings that it had not heard. Four such rounds tested each of the 48 speakers once. These tests stay inside the training meetings, so they show a direction and are not a lead result.
+
+Entries are each speaker's median error reduction in percent, averaged over the speakers, in clean sound. The gain compares nine meetings with the better of the two trainings on three meetings.
+
+| Lead | Nine meetings, 7,500 steps | Three meetings, 2,500 steps | Three meetings, 7,500 steps | Gain in points (95% interval) |
+|---:|---:|---:|---:|---:|
+| 5 ms | 56.07 | 54.37 | 52.25 | 1.70 (1.07 to 2.32) |
+| 10 ms | 36.78 | 34.52 | 30.94 | 2.26 (1.55 to 2.97) |
+
+The rule set in advance asked for a gain of at least 3 points at one of these leads. The gain appeared in all four rounds, but at both leads it is smaller than that. Collecting more recordings is therefore not the next step. With three meetings, the longer training did worse than the short one, by 2.1 points at 5 ms and 3.6 at 10 ms. That is overfitting.
+
+In room noise at −57 dBFS there were no false starts in 356 real pauses from the 48 speakers. Pauses of one speaker are not independent and 48 speakers are too few, so this does not prove the 2% limit. Stops still miss the 30 ms goal. With nine meetings, 83% at 5 ms and 86% at 10 ms came within 30 ms in the same noise, and 56% and 67% without noise.
+
+Any two of the nine-meeting sets share six meetings, so the intervals are somewhat too narrow. Only this one model size was tested. A larger model might make better use of more voices.
+
 ## How well do the words and sounds so far predict the next sound?
 
 Suppose a system had heard everything perfectly up to now. How often could a language model name the sound spoken 100 or 250 ms later? The goals in [targets.json](targets.json) are 90% and 75%. Two local language models received the speaker's own last 80 words as text and the sounds so far in the current word, at 576 moments per lead (1,152 in all) from 12 AMI speakers. Entries are the percentage of sounds named correctly, with 95% intervals over speakers.
