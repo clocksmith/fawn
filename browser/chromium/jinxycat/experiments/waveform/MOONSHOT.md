@@ -82,6 +82,30 @@ These are individual runs on a shared machine. The pooled score includes transit
 
 The additional `deadlineReductionPct` score substitutes zero for each forecast received at or after its deadline or after the corresponding target was sent. All target samples stay in the denominator. A repeat 250 ms run had 249.299 ms median availability, zero misses and −0.006% reduction after enforcing deadlines. In the 10 ms A1 repeat, 231 blocks were late and the pooled reduction fell from 43.40% to 42.71% with deadline enforcement. The 10 ms A2 run scored 44.02% with the same rule. Although the short predictor improved accuracy, 97 late blocks in that run would have missed real-time playback.
 
+## How well do the words and sounds so far predict the next sound?
+
+Suppose a system had heard everything perfectly up to now. How often could a language model name the sound spoken 100 or 250 ms later? The goals in [targets.json](targets.json) are 90% and 75%. Two local language models received the speaker's own last 80 words as text and the sounds so far in the current word, at 576 moments per lead (1,152 in all) from 12 AMI speakers. Entries are the percentage of sounds named correctly, with 95% intervals over speakers.
+
+| Information given | 100 ms | 250 ms |
+|---|---:|---:|
+| Current sound, no language model | 10.1 (7.3 to 12.8) | 9.2 (6.4 to 12.0) |
+| Qwen3-4B | 25.9 (20.7 to 31.0) | 9.5 (7.6 to 11.5) |
+| gemma-3-270m | 25.9 (20.3 to 31.5) | 11.5 (9.0 to 14.0) |
+| Qwen3-4B, told how many sounds ahead | 44.3 (38.4 to 50.1) | 24.5 (19.7 to 29.3) |
+| gemma-3-270m, told how many sounds ahead | 42.5 (36.5 to 48.6) | 21.5 (16.8 to 26.2) |
+| The true coming sounds without their timing, no language model | 52.8 (49.4 to 56.1) | 33.0 (28.0 to 37.9) |
+
+The main result is Qwen3-4B, told how many sounds ahead:
+
+- **100 ms:** This model falls short, wherever the probability we did not work out belongs. That share was 17.0%. The upper limit with it is 86.9%, below the goal of 90%.
+- **250 ms:** This model, searched this deep, falls short. A search twice as deep changed 1 of 36 practice answers. 35.9% of the probability was never worked out, and we did not rule that out.
+
+It named 22.8% of the first sounds of words and 53.1% of later ones at 100 ms, and 14.4% and 28.6% at 250 ms. The shares of the probability not worked out in the other language model rows, at 100 and 250 ms, were 18.3% and 38.7% for Qwen3-4B, 17.1% and 42.8% for gemma-3-270m, and 15.6% and 39.9% for gemma-3-270m told how many sounds ahead.
+
+The test uses text only, so it sets no limit for a model that hears the sound. The sound labels come from an aligner that saw the whole recording. The intervals are not corrected for the number of comparisons. The language models may have met these public transcripts in their own training, which was not checked. The results do not show that one language model is better than the other.
+
+An earlier attempt stopped at the 13th moment without a score because 128 of the 1,152 moments saw one audio sample past the cutoff. That was corrected before this run. In a rehearsal, the two rows without a language model were computed for the scored moments into a file that was deleted unread. Search depth, temperature and word-frequency weight were chosen before the correction and kept. A check of the search by plain sampling covered gemma-3-270m on practice rows only and does not strengthen the 250 ms result.
+
 ## What a digital pass would mean
 
 Time of arrival alone cannot establish that the sound matched. Audible lead needs a score for the matched speech event at the output, after processing and playback delays. Under the digital-only constraint the tests stop at receipt of PCM bytes. The available AMI transcripts mark words, not individual phonemes. Neither word recognition nor dictionary pronunciation is accepted for the phoneme gate. The artificial cut and silence tests do not establish real false starts or abandonment behavior. The synthetic tail measurement starts at the input cut and excludes any previously queued forecasts. No listener verdict is inferred from these measurements.
