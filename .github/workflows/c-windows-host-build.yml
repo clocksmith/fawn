@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_extra_warp:
+        description: Execute the six explicit native Windows controls on explicit CPU WARP
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -323,6 +328,79 @@ jobs:
             if ((Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sourceHashes[$path]) { throw "Node control input source changed: $path" }
           }
           if (git status --short) { throw 'Node control changed tracked/unignored source' }
+      - name: Exercise the six explicit native Windows controls on explicit CPU WARP
+        if: ${{ !cancelled() && inputs.run_extra_warp && steps.native_sdk.outcome == 'success' }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $native = Join-Path $env:EVIDENCE_ROOT 'native-full'
+          $output = Join-Path $env:EVIDENCE_ROOT 'extra-warp'
+          New-Item -ItemType Directory $output | Out-Null
+          'Six native D3D12 controls on CPU WARP requested; results.json determines outcome. No physical GPU, presentation, performance or full migration qualification.' |
+            Set-Content "$output/WARP_SCOPE.txt"
+          $env:DOE_C_TEST_BACKEND = 'd3d12'
+          $env:DOE_C_TEST_ADAPTER = 'software'
+          $env:DOE_SHADER_CACHE_DIR = Join-Path $output 'shader-cache'
+          $ordinal = [StringComparison]::Ordinal
+          $label = ' (CPU D3D12 WARP only)'
+          $blobs = '^PASS D3D12 shader code blobs: ([3-9]|[1-9][0-9]+) values stored, a fresh device draws without the compiler, damaged and misplaced values are compiled again, no lock held in callbacks, timestamp kernel (included|not supported); \(CPU D3D12 WARP only\)$'
+          $tests = @(
+            @{name='d3d12_upload_mapping_windows'; options='--warp'; seconds=75; pass='PASS public D3D12 mapping/upload consumer'},
+            @{name='d3d12_code_blob_windows'; options='--warp'; seconds=75; pass='PASS D3D12 shader code blobs:'; format=$blobs},
+            @{name='async_completion'; options=''; seconds=75; pass='PASS asynchronous future admission, exact readback and stale generation cancellation'},
+            @{name='d3d12_async_signal'; options='--signal-fault --warp'; seconds=75; pass='PASS failed Signal/SetEventOnCompletion registration, shared-upload/CoW pending retirement and clean close'},
+            @{name='d3d12_shared_memory_windows'; options='--warp'; seconds=75; pass='PASS public native DLL shared-memory WARP consumer'},
+            @{name='d3d12_device_churn_windows'; options='--warp'; seconds=120; pass='PASS D3D12 devices destroyed during pipeline creation;'}
+          )
+          # Every control gets its turn, also after a failure. None starts without time left, or while a stopped one may still run.
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $stuck = $false
+          $results = foreach ($test in $tests) {
+            $result = [ordered]@{name=$test.name; options=$test.options; exit='not started'; summary=$false; seconds=0; limit=0}
+            $limit = [Math]::Min($test.seconds, 240 - [int]$clock.Elapsed.TotalSeconds)
+            if ($limit -gt 0 -and !$stuck) {
+              $stdout = Join-Path $output ($test.name + '-stdout.txt')
+              $stderr = Join-Path $output ($test.name + '-stderr.txt')
+              $start = @{FilePath=(Join-Path $native ($test.name + '.exe')); WorkingDirectory=$native; RedirectStandardOutput=$stdout; RedirectStandardError=$stderr; PassThru=$true}
+              if ($test.options) { $start.ArgumentList = $test.options }
+              $begin = $clock.Elapsed.TotalSeconds
+              $result.limit = $limit
+              $process = $null
+              try {
+                $process = Start-Process @start
+                $null = $process.Handle
+                if ($process.WaitForExit($limit * 1000)) {
+                  $process.WaitForExit()
+                  $result.exit = $process.ExitCode
+                } else {
+                  $result.exit = 'deadline'
+                  $stuck = $true
+                  & taskkill.exe /PID $process.Id /T /F | Write-Host
+                  if ($LASTEXITCODE -eq 0 -and $process.WaitForExit(5000)) { $stuck = $false }
+                }
+                # The summary line comes once, last and exactly as the source prints it.
+                $lines = @(Get-Content $stdout | Where-Object { $_.Trim() })
+                $last = if ($lines.Count) { $lines[-1] } else { '' }
+                $exact = if ($test.format) { $last -cmatch $test.format } else { [string]::Equals($last, $test.pass + $label, $ordinal) }
+                $result.summary = $exact -and @($lines | Where-Object { $_.StartsWith($test.pass, $ordinal) }).Count -eq 1
+                Write-Host "== $($test.name) $($test.options)"
+                $lines | Write-Host
+                Get-Content $stderr | Write-Host
+              } catch {
+                $result.exit = "error: $_"
+                if ($process -and !$process.HasExited) { $stuck = $true }
+              }
+              $result.seconds = [Math]::Round($clock.Elapsed.TotalSeconds - $begin, 1)
+            }
+            $result.passed = ($result.exit -is [int]) -and ($result.exit -eq 0) -and $result.summary
+            [pscustomobject]$result
+          }
+          ConvertTo-Json @($results) | Set-Content "$output/results.json"
+          $results | Format-Table name, exit, summary, passed, seconds, limit -AutoSize | Out-String -Width 200 | Write-Host
+          $failed = @($results | Where-Object { !$_.passed })
+          if ($failed.Count -or @($results).Count -ne $tests.Count) { throw "extra WARP controls failed: $($failed.name -join ', ')" }
+          if (git status --short) { throw 'extra WARP controls changed source checkout' }
       - name: Bind retained outputs including first failures
         if: always()
         shell: pwsh
