@@ -5,6 +5,8 @@ The current digital predictor missed all seven median waveform targets on senten
 The [longer-context follow-up](SCREEN.md) also missed its 100 ms development gate.
 Its onset panel scores a different population and leaves the seven original targets unchanged.
 
+Three [newer models trained on raw speech](#short-lead-models-trained-on-raw-speech) have higher medians at 5 to 20 ms than the current method, but none has a reliable positive lead yet.
+
 ## Owner goal, 2026-12-27
 
 > Moonshot: predict spontaneous speech 250 ms before it's spoken.
@@ -81,6 +83,54 @@ B2 fitted zero gain in every 250 ms bin. Discard it as a 250 ms predictor. A2 is
 These are individual runs on a shared machine. The pooled score includes transition silence, weights loud samples more heavily and counts all returned forecasts, even late ones. It cannot be compared directly with the window medians. At 1.2×, 250 ms of source audio takes 208.33 ms of wall time. This tests input throughput only.
 
 The additional `deadlineReductionPct` score substitutes zero for each forecast received at or after its deadline or after the corresponding target was sent. All target samples stay in the denominator. A repeat 250 ms run had 249.299 ms median availability, zero misses and −0.006% reduction after enforcing deadlines. In the 10 ms A1 repeat, 231 blocks were late and the pooled reduction fell from 43.40% to 42.71% with deadline enforcement. The 10 ms A2 run scored 44.02% with the same rule. Although the short predictor improved accuracy, 97 late blocks in that run would have missed real-time playback.
+
+## Short-lead models trained on raw speech
+
+Three small streaming models were trained from scratch to find the longest lead that is reliably useful. **None has a reliable positive lead yet.** Each model hears raw 16 kHz audio up to a cutoff, blends five continuation proposals (the current predictor's method, pitch repetition, and Burg autoregression of orders 32, 128 and 256) and adds a learned correction. They differ in how they remember the past: a recurrent network (GRU), dilated convolutions (TCN), or the same convolutions with attention over the last 250 ms of sound (lag attention).
+
+All three, plus fresh fits of the current predictor's method and of an A2 network, learned from the same twelve AMI meetings with 48 speakers. AMI headset tracks are blanked in places. Leaving those stretches out left about 48 minutes of usable speech. The scoring rules and model settings were frozen before training, and each model was scored once with its final weights.
+
+The test used 588 windows of 100 ms, 49 from each of 12 speakers in three other AMI meetings. Exact repeats of training sentences were removed. Entries are median error reduction in percent, except the last column.
+
+| Lead | P50 target | Current method, refitted | A2, refitted | GRU | TCN | Lag attention | Lag attention P10 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 ms | 90 | 47.29 | 53.26 | 55.78 | 55.70 | 58.27 | 0.49 |
+| 10 ms | 85 | 23.56 | 30.07 | 32.86 | 33.51 | 36.23 | −1.20 |
+| 20 ms | 75 | 4.20 | 7.56 | 8.85 | 8.81 | 10.61 | −3.93 |
+| 40 ms | 65 | 0.12 | 0.19 | 0.37 | 0.37 | 0.48 | −2.89 |
+| 80 ms | 55 | −0.01 | 0.00 | 0.00 | 0.00 | 0.00 | −0.77 |
+| 100 ms | 50 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | −0.52 |
+| 250 ms | 25 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | −0.13 |
+
+These windows differ from the development windows above, so the two tables cannot be compared.
+
+A lead counts as reliable here when the lower limit is at least 25% for P50 and −5% for P10, in clean sound and in quiet room noise, and the model beats every simple continuation method. The limits treat speakers as the unit and are corrected for three models at eight leads. This working rule does not replace the targets. For lag attention in clean sound:
+
+- **5 ms, not settled:** the P50 limit was 48.7%, but the P10 limit was −5.9%.
+- **10 ms, not settled:** the P10 limit was −3.2%, but the P50 limit was 23.3%.
+- **20 ms and longer:** it falls short, as do the other two models.
+
+Lag attention was the best of the three. Its median beat the refitted A2 by 5.0 points at 5 ms (lower limit 1.1) and 6.2 points at 10 ms (lower limit 1.4). It still failed the rule set in advance for moving on. At 10 ms the only miss in that rule was that its output during pauses was 0.4 dB louder than A2's. With no reliable positive lead, the three meetings reserved for a final test would have stayed unopened anyway.
+
+It does best inside steady voiced sounds and worst at hisses and at speech that starts after silence:
+
+| Lag attention P50 | 5 ms | 10 ms | 20 ms |
+|---|---:|---:|---:|
+| Steady voiced sounds | 77.8 | 59.0 | 30.6 |
+| Speech starting after silence | 27.5 | 10.9 | 0.8 |
+| Hisses | 11.2 | 2.6 | 0.3 |
+
+**Stops miss the 30 ms goal.** Speech was cut off suddenly in 96 clips, 95 of them with audible output before the cut. The table gives the share in which lag attention fell silent within 30 ms, with the slowest stop in brackets. This is the model's raw output with no separate stop control, timed from the cut until it stays below −60 dBFS. A forecast made 5 or 10 ms ahead has also already played up to 5 or 10 ms of speech that never came by the time of the cut.
+
+| Background | 5 ms lead | 10 ms lead |
+|---|---:|---:|
+| No noise | 45% (65 ms) | 42% (65 ms) |
+| Room noise at −57 dBFS | 83% (70 ms) | 86% (65 ms) |
+| Room noise at −50 dBFS | 46% (495 ms) | 73% (490 ms) |
+
+There were no false starts in 84 real pauses across 12 speakers, in room noise at −57 or −50 dBFS. That is too few to prove the 2% limit. Even if all 84 pauses were independent, the upper limit would be 3.5%, and with only 12 speakers the true uncertainty is wider.
+
+Each model needed at most 1.04 ms per 5 ms block (P95, one processor thread, desktop computer). All timing is digital and leaves out microphone, speaker and system delays. Because of the blanked tracks, the results do not show how the models behave with a live microphone. A second, separately written program reproduced every window score to within 10⁻¹¹ points. Stops and false starts were scored by one program only. The three test meetings have now been used to compare models, so any later model tested on them must count as a further comparison. Weights, recordings and training code remain local.
 
 ## How well do the words and sounds so far predict the next sound?
 
