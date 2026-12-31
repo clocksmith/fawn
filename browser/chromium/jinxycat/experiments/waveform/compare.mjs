@@ -3,8 +3,21 @@
 // later audio). Single-source stereo Web Audio playback switches tracks by gain (exact same moment,
 // raw replay, zero added delay or time shift). Waveforms render once to offscreen bitmaps;
 // animation ticks only blit the cached bitmap and move the playhead line.
-import { DELAYS, RATE } from './samples.mjs';
+import { BLOCK, DELAYS, PAST, RATE } from './samples.mjs';
 import { timingReport } from './timing.mjs';
+
+const WARM = Math.ceil(PAST / BLOCK) * BLOCK; // 65 ms predictor context warmup at 16 kHz
+
+function isTrack(v) {
+  return (ArrayBuffer.isView(v) && !(v instanceof DataView)) || Array.isArray(v);
+}
+
+function allFinite(track) {
+  for (let i = 0; i < track.length; i++) {
+    if (!Number.isFinite(track[i])) return false;
+  }
+  return true;
+}
 
 export function setAudioSession(type) {
   try {
@@ -50,14 +63,37 @@ export function encodeWavMono(samples, rate = RATE) {
   return bytes;
 }
 
-export function computeCompareScore(actual, predicted) {
+export function computeCompareScore(actual, predicted, rawPresent, fullPredicted) {
+  const totalCount = isTrack(rawPresent) ? rawPresent.length : 0;
+  if (
+    !isTrack(actual) || !isTrack(predicted) || !isTrack(rawPresent) || !isTrack(fullPredicted) ||
+    actual.length !== predicted.length ||
+    fullPredicted.length !== rawPresent.length ||
+    rawPresent.length < actual.length ||
+    rawPresent.length === 0
+  ) {
+    return { ok: false, reason: 'invalid', presentCount: 0, totalCount };
+  }
+  if (!allFinite(predicted) || !allFinite(fullPredicted) || !allFinite(actual)) {
+    return { ok: false, reason: 'non_finite', presentCount: 0, totalCount };
+  }
+  let presentCount = 0;
+  for (let i = 0; i < rawPresent.length; i++) {
+    if (rawPresent[i] === 1) presentCount++;
+  }
+  if (presentCount === 0) return { ok: false, reason: 'no_forecast', presentCount, totalCount };
+  if (presentCount * 2 < totalCount) return { ok: false, reason: 'insufficient_coverage', presentCount, totalCount };
+  if (actual.length === 0) return { ok: false, reason: 'invalid', presentCount, totalCount };
   let error = 0;
   let energy = 0;
   for (let i = 0; i < actual.length; i++) {
     energy += actual[i] ** 2;
     error += (actual[i] - predicted[i]) ** 2;
   }
-  return { error, energy, delta: energy > 0 ? 100 * (error / energy - 1) : 0 };
+  if (!Number.isFinite(error) || !Number.isFinite(energy)) {
+    return { ok: false, reason: 'non_finite', presentCount, totalCount };
+  }
+  return { ok: true, error, energy, delta: energy > 0 ? 100 * (error / energy - 1) : 0, presentCount, totalCount };
 }
 
 export function formatSummarySentence(ms, hasTake) {
@@ -582,6 +618,11 @@ export function mountCompare(els, options = {}) {
 
   let takeSeq = 0;
 
+  function clearCanvas(canvas) {
+    const ctx = canvas?.getContext?.('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width || 1, canvas.height || 1);
+  }
+
   function clear() {
     stopAnim();
     if (player) {
@@ -594,12 +635,18 @@ export function mountCompare(els, options = {}) {
       a.removeAttribute('src');
       a.load();
     }
+    clearCanvas(saidCanvas);
+    clearCanvas(predCanvas);
     take = null;
     cacheKey = '';
     activeTrack = 'actual';
     if (radios[0]) radios[0].checked = true;
+    if (playBtn) playBtn.disabled = true;
+    if (scrub) { scrub.value = '0'; scrub.disabled = true; }
     if (saveSaidBtn) saveSaidBtn.disabled = true;
     if (savePredBtn) savePredBtn.disabled = true;
+    if (scoreEl) scoreEl.textContent = '';
+    if (stopsEl) stopsEl.textContent = '';
     review.hidden = true;
     delete review.dataset.samples;
     delete review.dataset.delay;
@@ -609,82 +656,140 @@ export function mountCompare(els, options = {}) {
     updatePlayButton();
   }
 
+  function failTake(message) {
+    clear();
+    status.textContent = message;
+  }
+
   function showTake(data, delay) {
-    const { actual, predicted, stops } = data;
-    const fullActual = data.fullActual ?? actual;
-    const fullPredicted = data.fullPredicted ?? predicted;
-    const fullGated = data.fullGated ?? data.gated;
-    const rawPresent = data.rawPresent ?? new Uint8Array(fullActual.length).fill(1);
+    let nextPlayer = null;
+    const pendingUrls = [];
+    try {
+      if (!data || !Number.isFinite(delay) || delay < 0) return failTake('This take could not be compared. Try again.');
+      const { actual, predicted, rawPresent } = data;
+      const fullActual = 'fullActual' in data ? data.fullActual : actual;
+      const fullPredicted = 'fullPredicted' in data ? data.fullPredicted : predicted;
+      const fullGated = 'fullGated' in data ? data.fullGated : data.gated;
+      const hasScoredGated = data.gated !== undefined;
+      const stops = data.stops ?? 0;
 
-    if (actual.length < RATE / 4) { status.textContent = 'Try a longer take.'; return; }
-    const { energy, delta } = computeCompareScore(actual, predicted);
-    if (energy < actual.length * 1e-9) { status.textContent = 'No clear microphone signal. Try again.'; return; }
+      if (
+        !isTrack(actual) || !isTrack(predicted) ||
+        !isTrack(fullActual) || !isTrack(fullPredicted) || !isTrack(fullGated) || !isTrack(rawPresent) ||
+        (hasScoredGated && (!isTrack(data.gated) || data.gated.length !== actual.length)) ||
+        actual.length !== predicted.length ||
+        fullActual.length !== fullPredicted.length ||
+        fullActual.length !== fullGated.length ||
+        fullActual.length !== rawPresent.length ||
+        fullActual.length < actual.length ||
+        !Number.isFinite(stops) || stops < 0
+      ) {
+        return failTake('This take could not be compared. Try again.');
+      }
 
-    let peak = 1e-4;
-    for (let i = 0; i < fullActual.length; i++) {
-      peak = Math.max(peak, Math.abs(fullActual[i]), Math.abs(fullPredicted[i]));
+      if (
+        !allFinite(predicted) || !allFinite(fullPredicted) ||
+        !allFinite(fullGated) || (hasScoredGated && !allFinite(data.gated))
+      ) {
+        return failTake('The forecast for this take was damaged, so it cannot be compared. Try again.');
+      }
+      if (!allFinite(actual) || !allFinite(fullActual)) {
+        return failTake('This take could not be compared. Try again.');
+      }
+
+      const expectedFirst = WARM + Math.round((delay * RATE) / 1000);
+      const totalCount = rawPresent.length;
+      let presentCount = 0;
+      let presentAfterStartup = 0;
+      for (let i = 0; i < totalCount; i++) {
+        if (rawPresent[i] === 1) {
+          presentCount++;
+          if (i >= expectedFirst) presentAfterStartup++;
+        }
+      }
+      if (presentCount === 0) {
+        return failTake(totalCount >= expectedFirst + RATE / 4
+          ? 'No forecast was made for this take. Try again.'
+          : 'Try a longer take.');
+      }
+      const postStartup = Math.max(0, totalCount - expectedFirst);
+      const normalStart = (totalCount - actual.length <= expectedFirst) &&
+        (postStartup === 0 || presentAfterStartup * 2 >= postStartup);
+      if (actual.length < RATE / 4 && normalStart) return failTake('Try a longer take.');
+
+      const scored = computeCompareScore(actual, predicted, rawPresent, fullPredicted);
+      if (!scored.ok) {
+        if (scored.reason === 'non_finite') {
+          return failTake('The forecast for this take was damaged, so it cannot be compared. Try again.');
+        }
+        if (scored.reason === 'insufficient_coverage') {
+          const startupExplains = postStartup * 2 < totalCount &&
+            (postStartup === 0 || presentAfterStartup * 2 >= postStartup);
+          return failTake(startupExplains
+            ? 'Most of this take had no forecast. Try a longer take.'
+            : 'Most of this take had no forecast. Try again.');
+        }
+        return failTake('This take could not be compared. Try again.');
+      }
+      if (actual.length < RATE / 4) return failTake('Try a longer take.');
+
+      const { energy, delta } = scored;
+      if (energy < actual.length * 1e-9) return failTake('No clear microphone signal. Try again.');
+
+      let peak = 1e-4;
+      for (let i = 0; i < fullActual.length; i++) {
+        peak = Math.max(peak, Math.abs(fullActual[i]), Math.abs(fullPredicted[i]));
+      }
+      const saidWav = encodeWavMono(fullActual, RATE);
+      const predWav = encodeWavMono(fullPredicted, RATE);
+      const gatedWav = encodeWavMono(fullGated, RATE);
+      nextPlayer = new DualTrackPlayer(fullActual, fullPredicted, RATE, {
+        onEnded: () => {
+          stopAnim();
+          syncAudioPositions(take ? take.duration : 0);
+          updatePlayButton();
+          drawFrame();
+        },
+      });
+      const makeUrl = (wav) => {
+        const u = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+        pendingUrls.push(u);
+        return u;
+      };
+      const saidUrl = audioActual ? makeUrl(saidWav) : '';
+      const predUrl = audioPredicted ? makeUrl(predWav) : '';
+      const gatedUrl = audioGated ? makeUrl(gatedWav) : '';
+
+      clear();
+      if (scoreEl) {
+        scoreEl.textContent = delay + ' ms · Mean squared error ' +
+          (Math.abs(delta) < 0.05 ? 'within 0.05% of silence' : Math.abs(delta).toFixed(1) + '% ' + (delta < 0 ? 'below' : 'above') + ' silence');
+      }
+      if (stopsEl) stopsEl.textContent = stops + ' simulated stops · Raw forecast scored before muting.';
+      if (audioActual) { audioActual.src = saidUrl; audioActual.volume = 1; }
+      if (audioPredicted) { audioPredicted.src = predUrl; audioPredicted.volume = 1; }
+      if (audioGated) { audioGated.src = gatedUrl; audioGated.volume = 1; }
+      pendingUrls.length = 0;
+
+      take = { id: ++takeSeq, fullActual, fullPredicted, fullGated, rawPresent, peak, duration: fullActual.length / RATE, delay, saidWav, predWav };
+      player = nextPlayer;
+      nextPlayer = null;
+      review.dataset.samples = String(fullActual.length);
+      review.dataset.delay = String(delay);
+      if (playBtn) playBtn.disabled = false;
+      if (scrub) scrub.disabled = false;
+      if (saveSaidBtn) saveSaidBtn.disabled = false;
+      if (savePredBtn) savePredBtn.disabled = false;
+      review.hidden = false;
+      updateSummary();
+      redrawAll();
+      updatePlayButton();
+      status.textContent = data.reachedCap ? `Stopped at ${data.maxSeconds ?? maxSeconds} seconds.` : 'Microphone off.';
+    } catch {
+      if (nextPlayer) { try { nextPlayer.dispose(); } catch {} }
+      for (const u of pendingUrls) { try { URL.revokeObjectURL(u); } catch {} }
+      failTake('This take could not be compared. Try again.');
     }
-
-    if (scoreEl) {
-      scoreEl.textContent = delay + ' ms · Mean squared error ' +
-        (Math.abs(delta) < 0.05 ? 'within 0.05% of silence' : Math.abs(delta).toFixed(1) + '% ' + (delta < 0 ? 'below' : 'above') + ' silence');
-    }
-    if (stopsEl) {
-      stopsEl.textContent = stops + ' simulated stops · Raw forecast scored before muting.';
-    }
-
-    const saidWav = encodeWavMono(fullActual, RATE);
-    const predWav = encodeWavMono(fullPredicted, RATE);
-    const gatedWav = encodeWavMono(fullGated, RATE);
-
-    if (audioActual) {
-      audioActual.src = URL.createObjectURL(new Blob([saidWav], { type: 'audio/wav' }));
-      audioActual.volume = 1;
-    }
-    if (audioPredicted) {
-      audioPredicted.src = URL.createObjectURL(new Blob([predWav], { type: 'audio/wav' }));
-      audioPredicted.volume = 1;
-    }
-    if (audioGated) {
-      audioGated.src = URL.createObjectURL(new Blob([gatedWav], { type: 'audio/wav' }));
-      audioGated.volume = 1;
-    }
-
-    take = {
-      id: ++takeSeq,
-      fullActual,
-      fullPredicted,
-      fullGated,
-      rawPresent,
-      peak,
-      duration: fullActual.length / RATE,
-      delay,
-      saidWav,
-      predWav,
-    };
-    cacheKey = '';
-    activeTrack = 'actual';
-    if (radios[0]) radios[0].checked = true;
-    player = new DualTrackPlayer(fullActual, fullPredicted, RATE, {
-      onEnded: () => {
-        stopAnim();
-        syncAudioPositions(take ? take.duration : 0);
-        updatePlayButton();
-        drawFrame();
-      },
-    });
-
-    review.dataset.samples = String(fullActual.length);
-    review.dataset.delay = String(delay);
-    if (saveSaidBtn) saveSaidBtn.disabled = false;
-    if (savePredBtn) savePredBtn.disabled = false;
-    review.hidden = false;
-    updateSummary();
-    redrawAll();
-    updatePlayButton();
-    status.textContent = data.reachedCap
-      ? `Stopped at ${data.maxSeconds ?? maxSeconds} seconds.`
-      : 'Microphone off.';
   }
 
   if (saveSaidBtn) {
@@ -811,17 +916,16 @@ export function mountCompare(els, options = {}) {
     mute.gain.value = 0; // Defense-in-depth: never emit forecast sound while recording.
     node.onprocessorerror = () => { if (session === current) close('The recording had a gap, so it was discarded. Try again.'); };
     node.port.onmessage = ({ data }) => {
-      if (session !== current) return;
+      if (session !== current || !data) return;
       if (data.error) {
         const plain = /discontinuity/i.test(data.error)
           ? 'The recording had a gap, so it was discarded. Try again.'
           : data.error;
         return close(plain);
       }
-      if (data.actual) { close('Microphone off.'); showTake(data, delay); }
-      else if (typeof data.seconds === 'number') {
-        setTimerText(Math.floor(data.seconds));
-      }
+      if (typeof data.seconds === 'number') { setTimerText(Math.floor(data.seconds)); return; }
+      close('Microphone off.');
+      showTake(data, delay);
     };
 
     context.createMediaStreamSource(stream).connect(node).connect(mute).connect(context.destination);
@@ -844,6 +948,9 @@ export function mountCompare(els, options = {}) {
   });
   window.addEventListener('pagehide', () => { close('Microphone off.'); clear(); });
 
+  record.disabled = true;
+  clear();
+
   const ready = fetch(weightsUrl)
     .then((res) => { if (!res.ok) throw Error('load failed'); return res.json(); })
     .then((loaded) => {
@@ -852,6 +959,8 @@ export function mountCompare(els, options = {}) {
       return true;
     })
     .catch(() => {
+      record.disabled = true;
+      clear();
       status.textContent = 'Unable to load the waveform model.';
       return false;
     });
