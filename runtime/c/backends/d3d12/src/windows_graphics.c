@@ -42,22 +42,37 @@ fail:
     return status;
 }
 
-doe_dx_status doe_dx_prepare_color_view(doe_dx_native_commands *commands, doe_dx_native_texture *color,
-    const doe_dx_texture_view_desc *span,uint32_t slice,
-    doe_dx_descriptor_use **out, D3D12_CPU_DESCRIPTOR_HANDLE *handle, doe_dx_error *error) {
-    doe_dx_descriptor_use *use = calloc(1, sizeof(*use));
-    if (!use) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "rtv.allocate", error);
-    D3D12_DESCRIPTOR_HEAP_DESC description = {0};
-    description.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-    description.NumDescriptors = 1;
-    ID3D12Device *device = commands->context->device;
-    HRESULT result = ID3D12Device_CreateDescriptorHeap(device, &description,
-        &IID_ID3D12DescriptorHeap, (void **)&use->heap);
-    if (FAILED(result)) {
-        free(use);
-        return doe_dx_hresult(result, "CreateDescriptorHeap.rtv", error);
+/* A failure keeps nothing, so the next pass tries again. */
+static doe_dx_status target_heap(ID3D12Device *device, D3D12_DESCRIPTOR_HEAP_TYPE type, UINT count,
+    const char *operation, ID3D12DescriptorHeap **heap, D3D12_CPU_DESCRIPTOR_HANDLE *start, doe_dx_error *error) {
+    if (!*heap) {
+        D3D12_DESCRIPTOR_HEAP_DESC description = {0};
+        description.Type = type;
+        description.NumDescriptors = count;
+        ID3D12DescriptorHeap *created = NULL;
+        HRESULT result = ID3D12Device_CreateDescriptorHeap(device, &description,
+            &IID_ID3D12DescriptorHeap, (void **)&created);
+        if (FAILED(result)) return doe_dx_hresult(result, operation, error);
+        *heap = created;
     }
-    use->heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(use->heap, handle);
+    (*heap)->lpVtbl->GetCPUDescriptorHandleForHeapStart(*heap, start);
+    return DOE_DX_OK;
+}
+
+void doe_dx_target_heaps_close(doe_dx_native_context *context) {
+    if (context->color_targets) ID3D12DescriptorHeap_Release(context->color_targets);
+    if (context->depth_target) ID3D12DescriptorHeap_Release(context->depth_target);
+    context->color_targets = context->depth_target = NULL;
+}
+
+doe_dx_status doe_dx_prepare_color_view(doe_dx_native_context *context, doe_dx_native_texture *color,
+    const doe_dx_texture_view_desc *span,uint32_t slice,uint32_t slot,
+    D3D12_CPU_DESCRIPTOR_HANDLE *handle, doe_dx_error *error) {
+    ID3D12Device *device = context->device;
+    doe_dx_status status = target_heap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, DOE_DX_MAX_COLOR_TARGETS,
+        "CreateDescriptorHeap.rtv", &context->color_targets, handle, error);
+    if (status != DOE_DX_OK) return status;
+    handle->ptr += (SIZE_T)slot * ID3D12Device_GetDescriptorHandleIncrementSize(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
     D3D12_RENDER_TARGET_VIEW_DESC view = {0};
     view.Format = color ? doe_dx_texture_format(color->format) : DXGI_FORMAT_R8G8B8A8_UNORM;
     view.ViewDimension = color && color->description.SampleDesc.Count>1 ? D3D12_RTV_DIMENSION_TEXTURE2DMS : D3D12_RTV_DIMENSION_TEXTURE2D;
@@ -76,25 +91,15 @@ doe_dx_status doe_dx_prepare_color_view(doe_dx_native_commands *commands, doe_dx
         }
     }
     ID3D12Device_CreateRenderTargetView(device, color ? color->resource : NULL, &view, *handle);
-    *out = use;
     return DOE_DX_OK;
 }
 
-doe_dx_status doe_dx_prepare_depth_view(doe_dx_native_commands *commands, doe_dx_native_texture *depth,
+doe_dx_status doe_dx_prepare_depth_view(doe_dx_native_context *context, doe_dx_native_texture *depth,
     const doe_dx_texture_view_desc *span,bool depth_read_only,bool stencil_read_only,
-    doe_dx_descriptor_use **out, D3D12_CPU_DESCRIPTOR_HANDLE *handle, doe_dx_error *error) {
-    doe_dx_descriptor_use *use = calloc(1, sizeof(*use));
-    if (!use) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "dsv.allocate", error);
-    D3D12_DESCRIPTOR_HEAP_DESC desc = {0};
-    desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-    desc.NumDescriptors = 1;
-    HRESULT result = ID3D12Device_CreateDescriptorHeap(commands->context->device, &desc,
-        &IID_ID3D12DescriptorHeap, (void **)&use->heap);
-    if (FAILED(result)) {
-        free(use);
-        return doe_dx_hresult(result, "CreateDescriptorHeap.dsv", error);
-    }
-    use->heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(use->heap, handle);
+    D3D12_CPU_DESCRIPTOR_HANDLE *handle, doe_dx_error *error) {
+    doe_dx_status status = target_heap(context->device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1,
+        "CreateDescriptorHeap.dsv", &context->depth_target, handle, error);
+    if (status != DOE_DX_OK) return status;
     D3D12_DEPTH_STENCIL_VIEW_DESC view = {0};
     view.Format = doe_dx_texture_format(depth->format);
     view.ViewDimension = depth->description.SampleDesc.Count>1 ? D3D12_DSV_DIMENSION_TEXTURE2DMS : D3D12_DSV_DIMENSION_TEXTURE2D;
@@ -111,20 +116,8 @@ doe_dx_status doe_dx_prepare_depth_view(doe_dx_native_commands *commands, doe_dx
     }
     if (depth_read_only) view.Flags|=D3D12_DSV_FLAG_READ_ONLY_DEPTH;
     if (stencil_read_only && doe_dx_format_stencil(depth->format)) view.Flags|=D3D12_DSV_FLAG_READ_ONLY_STENCIL;
-    ID3D12Device_CreateDepthStencilView(commands->context->device, depth->resource, &view, *handle);
-    *out = use;
+    ID3D12Device_CreateDepthStencilView(context->device, depth->resource, &view, *handle);
     return DOE_DX_OK;
-}
-
-doe_dx_status doe_dx_prepare_color_target(doe_dx_native_commands *commands,doe_dx_native_texture *color,
-    doe_dx_descriptor_use **out,D3D12_CPU_DESCRIPTOR_HANDLE *handle,doe_dx_error *error)
-{
-    return doe_dx_prepare_color_view(commands,color,NULL,0,out,handle,error);
-}
-doe_dx_status doe_dx_prepare_depth_target(doe_dx_native_commands *commands,doe_dx_native_texture *depth,
-    doe_dx_descriptor_use **out,D3D12_CPU_DESCRIPTOR_HANDLE *handle,doe_dx_error *error)
-{
-    return doe_dx_prepare_depth_view(commands,depth,NULL,false,false,out,handle,error);
 }
 
 doe_dx_status doe_dx_native_draw(doe_dx_native_commands *commands,
@@ -132,26 +125,20 @@ doe_dx_status doe_dx_native_draw(doe_dx_native_commands *commands,
     doe_dx_native_texture *color, const doe_dx_native_geometry *geometry,
     const doe_dx_mesh_draw_desc *mesh, doe_dx_error *error) {
     const doe_dx_draw_desc *draw = &mesh->draw;
-    doe_dx_descriptor_use *rtv = NULL, *dsv = NULL, *bindings = NULL;
+    doe_dx_descriptor_use *bindings = NULL;
     D3D12_CPU_DESCRIPTOR_HANDLE target = {0}, depth = {0};
-    doe_dx_status status = doe_dx_prepare_color_target(commands, color, &rtv, &target, error);
+    doe_dx_status status = doe_dx_prepare_color_view(commands->context, color, NULL, 0, 0, &target, error);
     if (status != DOE_DX_OK) return status;
     if (geometry->depth) {
-        status = doe_dx_prepare_depth_target(commands, geometry->depth, &dsv, &depth, error);
-        if (status != DOE_DX_OK) goto fail;
+        status = doe_dx_prepare_depth_view(commands->context, geometry->depth, NULL, false, false, &depth, error);
+        if (status != DOE_DX_OK) return status;
     }
     if (resources->buffer_count + resources->texture_count + resources->sampler_count) {
         status = doe_dx_prepare_descriptors(commands, pipeline, resources, &bindings, error);
-        if (status != DOE_DX_OK) goto fail;
+        if (status != DOE_DX_OK) return status;
         bindings->next = commands->descriptors;
         commands->descriptors = bindings;
     }
-    if (dsv) {
-        dsv->next = commands->descriptors;
-        commands->descriptors = dsv;
-    }
-    rtv->next = commands->descriptors;
-    commands->descriptors = rtv;
     /* All fallible preparation is complete; no rejected call partially records. */
     doe_dx_native_zero_record(commands);
     ID3D12GraphicsCommandList *list = commands->list;
@@ -162,7 +149,7 @@ doe_dx_status doe_dx_native_draw(doe_dx_native_commands *commands,
     doe_dx_bind_graphics_root(commands, pipeline->root);
     doe_dx_bind_state(commands, pipeline->state);
     if (bindings) doe_dx_bind_descriptors(commands,pipeline,bindings,true);
-    ID3D12GraphicsCommandList_OMSetRenderTargets(list, 1, &target, FALSE, dsv ? &depth : NULL);
+    ID3D12GraphicsCommandList_OMSetRenderTargets(list, 1, &target, FALSE, geometry->depth ? &depth : NULL);
     if (mesh->clear_depth) ID3D12GraphicsCommandList_ClearDepthStencilView(list, depth, D3D12_CLEAR_FLAG_DEPTH, mesh->depth_clear, 0, 0, NULL);
     if (draw->clear) ID3D12GraphicsCommandList_ClearRenderTargetView(list, target, draw->clear_color, 0, NULL);
     D3D12_VIEWPORT viewport = {0};
@@ -182,11 +169,5 @@ doe_dx_status doe_dx_native_draw(doe_dx_native_commands *commands,
     doe_dx_geometry_transition(commands, geometry, mesh, true);
     doe_dx_transition(list, color->resource, D3D12_RESOURCE_STATE_RENDER_TARGET, doe_dx_texture_rest(color));
     return doe_dx_fail(DOE_DX_OK, 0, "native.draw", error);
-fail:
-    if (dsv) {
-        doe_dx_release_descriptors(dsv);
-    }
-    doe_dx_release_descriptors(rtv);
-    return status;
 }
 #endif

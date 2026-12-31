@@ -9,10 +9,12 @@ typedef struct cpu_root { ID3D12RootSignature iface; ULONG refs; } cpu_root;
 typedef struct cpu_state { ID3D12PipelineState iface; ULONG refs; } cpu_state;
 typedef struct cpu_device {
     ID3D12Device iface;
-    cpu_heap heaps[3];
+    cpu_heap heaps[4];
     cpu_root root;
     cpu_state state;
-    UINT heap_calls,fail_heap,srvs,samplers,rtvs,format_queries;
+    UINT heap_calls,fail_heap,srvs,samplers,rtvs,dsvs,format_queries;
+    SIZE_T rtv_at[8],dsv_at; /* Of the latest views, by order of creation. */
+    ID3D12Resource *rtv_of[8],*dsv_of;
     DXGI_FORMAT expected_vertex;
     bool deny_vertex, expected_blend, expected_fragment_absent, expected_depth;
     D3D12_CULL_MODE expected_cull;
@@ -141,11 +143,10 @@ static HRESULT STDMETHODCALLTYPE create_heap(ID3D12Device *raw,const D3D12_DESCR
     cpu_device *device=(cpu_device *)raw;
     if (++device->heap_calls==device->fail_heap) return E_OUTOFMEMORY;
     UINT kind=desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV ? 0u :
-        desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER ? 1u : 2u;
-    assert(desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV || desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER ||
-        desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-    assert(desc->NumDescriptors==(kind==0 ? 4096u : kind==1 ? 32u : 1u));
-    assert(desc->Flags==(kind==2 ? D3D12_DESCRIPTOR_HEAP_FLAG_NONE : D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE));
+        desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER ? 1u : desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_RTV ? 2u : 3u;
+    assert(kind<3 || desc->Type==D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+    assert(desc->NumDescriptors==(kind==0 ? 4096u : kind==1 ? 32u : kind==2 ? 8u : 1u));
+    assert(desc->Flags==(kind>=2 ? D3D12_DESCRIPTOR_HEAP_FLAG_NONE : D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE));
     cpu_heap *heap=&device->heaps[kind];
     assert(!heap->refs);
     heap->iface.lpVtbl=&heap_methods; heap->refs=1; heap->kind=kind;
@@ -178,8 +179,16 @@ static void STDMETHODCALLTYPE create_rtv(ID3D12Device *raw,ID3D12Resource *resou
     const D3D12_RENDER_TARGET_VIEW_DESC *desc,D3D12_CPU_DESCRIPTOR_HANDLE handle)
 {
     cpu_device *device=(cpu_device *)raw;
-    assert(resource && desc->ViewDimension==D3D12_RTV_DIMENSION_TEXTURE2D && handle.ptr==2100);
-    ++device->rtvs;
+    assert(desc->ViewDimension==D3D12_RTV_DIMENSION_TEXTURE2D);
+    device->rtv_at[device->rtvs%8]=handle.ptr;
+    device->rtv_of[device->rtvs++%8]=resource;
+}
+static void STDMETHODCALLTYPE create_dsv(ID3D12Device *raw,ID3D12Resource *resource,
+    const D3D12_DEPTH_STENCIL_VIEW_DESC *desc,D3D12_CPU_DESCRIPTOR_HANDLE handle)
+{
+    cpu_device *device=(cpu_device *)raw;
+    assert(resource && desc->ViewDimension==D3D12_DSV_DIMENSION_TEXTURE2D && desc->Format==DXGI_FORMAT_D32_FLOAT);
+    device->dsv_at=handle.ptr; device->dsv_of=resource; ++device->dsvs;
 }
 static HRESULT STDMETHODCALLTYPE feature(ID3D12Device *raw,D3D12_FEATURE kind,void *out,UINT size)
 {
@@ -193,7 +202,7 @@ static HRESULT STDMETHODCALLTYPE feature(ID3D12Device *raw,D3D12_FEATURE kind,vo
 }
 static CONST_VTBL ID3D12DeviceVtbl device_methods={.CreateRootSignature=create_root,.CreateGraphicsPipelineState=create_state,
     .CreateDescriptorHeap=create_heap,.GetDescriptorHandleIncrementSize=increment,.CreateShaderResourceView=create_srv,
-    .CreateSampler=create_sampler,.CreateRenderTargetView=create_rtv,.CheckFeatureSupport=feature};
+    .CreateSampler=create_sampler,.CreateRenderTargetView=create_rtv,.CreateDepthStencilView=create_dsv,.CheckFeatureSupport=feature};
 static ULONG STDMETHODCALLTYPE list_release(ID3D12GraphicsCommandList *raw)
 {
     ++((cpu_list *)raw)->releases;
@@ -356,6 +365,99 @@ static void vertex_formats(cpu_device *device,doe_dx_native_context *context,doe
     assert(doe_dx_native_render_create(context,desc,&rejected,NULL)==DOE_DX_UNSUPPORTED && !rejected);
     assert(!device->root.refs && !device->state.refs && device->format_queries==before+formats+1);
 }
+typedef struct slot_list {
+    ID3D12GraphicsCommandList iface;
+    UINT calls,count,clears,depth_clears;
+    SIZE_T bound[8],depth,cleared[8];
+} slot_list;
+static void STDMETHODCALLTYPE slot_barrier(ID3D12GraphicsCommandList *raw,UINT count,const D3D12_RESOURCE_BARRIER *values)
+{
+    assert(count && values); ++((slot_list *)raw)->calls;
+}
+static void STDMETHODCALLTYPE slot_targets(ID3D12GraphicsCommandList *raw,UINT count,const D3D12_CPU_DESCRIPTOR_HANDLE *targets_at,
+    BOOL contiguous,const D3D12_CPU_DESCRIPTOR_HANDLE *depth)
+{
+    slot_list *list=(slot_list *)raw;
+    assert(count<=8 && !contiguous && !targets_at==!count);
+    for (UINT i=0;i<count;++i) list->bound[i]=targets_at[i].ptr;
+    list->count=count; list->depth=depth ? depth->ptr : 0; ++list->calls;
+}
+static void STDMETHODCALLTYPE slot_clear(ID3D12GraphicsCommandList *raw,D3D12_CPU_DESCRIPTOR_HANDLE target,
+    const FLOAT value[4],UINT count,const D3D12_RECT *rects)
+{
+    slot_list *list=(slot_list *)raw;
+    assert(value && !count && !rects && list->clears<8);
+    list->cleared[list->clears++]=target.ptr; ++list->calls;
+}
+static void STDMETHODCALLTYPE slot_clear_depth(ID3D12GraphicsCommandList *raw,D3D12_CPU_DESCRIPTOR_HANDLE target,
+    D3D12_CLEAR_FLAGS flags,FLOAT depth,UINT8 stencil,UINT count,const D3D12_RECT *rects)
+{
+    slot_list *list=(slot_list *)raw;
+    assert(target.ptr==3100 && flags==D3D12_CLEAR_FLAG_DEPTH && (depth==0 || depth==0.5f) && !stencil && !count && !rects);
+    ++list->depth_clears; ++list->calls;
+}
+static CONST_VTBL ID3D12GraphicsCommandListVtbl slot_methods={.ResourceBarrier=slot_barrier,.OMSetRenderTargets=slot_targets,
+    .ClearRenderTargetView=slot_clear,.ClearDepthStencilView=slot_clear_depth};
+/* The context's own target heaps: made by the first pass that needs them, one
+ * slot per attachment and hole, rewritten by each pass. No pass here has shader
+ * resources, so none adds to what the recording already owns. */
+static void target_slots(cpu_device *device)
+{
+    doe_dx_native_context context={.device=&device->iface};
+    slot_list list={.iface={.lpVtbl=&slot_methods}};
+    doe_dx_descriptor_use earlier={0};
+    doe_dx_native_commands commands={.context=&context,.list=&list.iface,.descriptors=&earlier};
+    ID3D12Resource resources[3]={0};
+    doe_dx_native_texture textures[3]={0};
+    for (UINT i=0;i<3;++i) {
+        textures[i].resource=&resources[i]; textures[i].format=i==2 ? DOE_DX_D32_FLOAT : DOE_DX_RGBA8_UNORM;
+        textures[i].description.Width=textures[i].description.Height=4;
+        textures[i].description.DepthOrArraySize=textures[i].description.MipLevels=1;
+        textures[i].description.SampleDesc.Count=1;
+    }
+    const doe_dx_native_render_color colors[3]={{.texture=&textures[0],.clear=true,.discard=true},{0},
+        {.texture=&textures[1],.clear=true,.discard=true}};
+    const doe_dx_native_render_depth depth={.texture=&textures[2],.clear=true,.discard=true,.value=0.5f};
+    const doe_dx_native_resources none={0};
+    const doe_dx_native_geometry geometry={.depth=&textures[2]};
+    const doe_dx_mesh_draw_desc mesh={0};
+    doe_dx_error error={0};
+    /* The color heap fails, then only the depth heap: nothing is recorded, and
+     * only what was made is kept. Both ways to draw. */
+    for (UINT failure=1;failure<=2;++failure) for (int whole_pass=0;whole_pass<2;++whole_pass) {
+        const UINT before=device->heap_calls;
+        doe_dx_target_heaps_close(&context);
+        device->fail_heap=before+failure;
+        const doe_dx_status status=whole_pass ? doe_dx_native_render_targets(&commands,colors,3,&depth,NULL,0,&error) :
+            doe_dx_native_draw(&commands,NULL,&none,&textures[0],&geometry,&mesh,&error);
+        assert(status==DOE_DX_OUT_OF_MEMORY && device->heap_calls==before+failure);
+        assert(!strcmp(error.operation,failure==1 ? "CreateDescriptorHeap.rtv" : "CreateDescriptorHeap.dsv"));
+        assert(!list.calls && commands.descriptors==&earlier && !earlier.next);
+        assert(!context.color_targets==(failure==1) && !context.depth_target);
+    }
+    device->fail_heap=0; device->rtvs=device->dsvs=0;
+    UINT made=device->heap_calls;
+    assert(doe_dx_native_render_targets(&commands,colors,3,&depth,NULL,0,&error)==DOE_DX_OK);
+    assert(device->heap_calls==made+1 && context.depth_target); /* The color heap of the failed pass serves. */
+    made=device->heap_calls;
+    assert(device->rtvs==3 && device->rtv_of[0]==&resources[0] && !device->rtv_of[1] && device->rtv_of[2]==&resources[1]);
+    assert(list.count==3 && list.depth==3100 && device->dsvs==1 && device->dsv_at==3100 && device->dsv_of==&resources[2]);
+    for (UINT i=0;i<3;++i) assert(device->rtv_at[i]==2100u+64u*i && list.bound[i]==2100u+64u*i);
+    /* Load clears, then the clears of discarded contents at the end, by the same slots. */
+    assert(list.clears==4 && list.cleared[0]==2100 && list.cleared[1]==2228 && list.cleared[2]==2100 && list.cleared[3]==2228);
+    assert(list.depth_clears==2 && commands.descriptors==&earlier && !earlier.next);
+    assert(doe_dx_native_render_targets(&commands,NULL,0,&depth,NULL,0,&error)==DOE_DX_OK);
+    assert(!list.count && list.depth==3100 && device->rtvs==3 && device->dsvs==2);
+    list.clears=0;
+    assert(doe_dx_native_render_targets(&commands,&colors[2],1,NULL,NULL,0,&error)==DOE_DX_OK);
+    assert(list.count==1 && list.bound[0]==2100 && !list.depth && device->rtvs==4 && device->rtv_at[3]==2100 &&
+        device->rtv_of[3]==&resources[1] && list.clears==2 && list.cleared[0]==2100 && list.cleared[1]==2100);
+    assert(device->heap_calls==made && commands.descriptors==&earlier && !earlier.next);
+    assert(device->heaps[2].refs==1 && device->heaps[3].refs==1);
+    doe_dx_target_heaps_close(&context);
+    assert(!device->heaps[2].refs && !device->heaps[3].refs && !context.color_targets && !context.depth_target);
+    doe_dx_target_heaps_close(&context);
+}
 int main(void)
 {
     cpu_device device={.expected_cull=D3D12_CULL_MODE_NONE,.expected_sample_mask=UINT32_MAX,
@@ -403,21 +505,26 @@ int main(void)
     assert(doe_dx_native_render(commands,&color,true,clear_color,true,NULL,&packet,1,NULL)==DOE_DX_OUT_OF_MEMORY);
     assert(!list.mutations && !device.srvs && !device.samplers && !commands->descriptors);
     assert(device.heaps[0].refs==1); /* Context ring survives use rollback/retirement. */
+    assert(device.heaps[2].refs==1 && context.color_targets==&device.heaps[2].iface);
     doe_dx_descriptor_rings_close(&context);
-    for (size_t i=0;i<3;++i) assert(!device.heaps[i].refs);
+    doe_dx_target_heaps_close(&context);
+    for (size_t i=0;i<4;++i) assert(!device.heaps[i].refs);
     device.fail_heap=0;
     assert(doe_dx_native_render(commands,&color,true,clear_color,true,NULL,&packet,1,NULL)==DOE_DX_OK);
     assert(device.srvs==128 && device.samplers==32 && list.heap_count==2 && list.tables==4 &&
         list.barriers==4 && list.clears==2 && list.draws==1 && list.vertex_sets==1);
+    assert(device.rtvs==2 && device.rtv_at[1]==2100 && device.rtv_of[1]==&color_resource && !device.heaps[3].refs);
     const UINT64 expected[4]={10000,20000,10000+64*64,20000+16*32};
     for (UINT i=0;i<4;++i) assert(list.table_indices[i]==i && list.table_handles[i]==expected[i]);
     doe_dx_native_commands_destroy(commands);
     assert(list.releases==1);
-    /* The context keeps the ring and the heap of these samplers. */
-    assert(device.heaps[0].refs==1 && device.heaps[1].refs==1);
+    /* The context keeps the ring, the heap of these samplers and the color slots. */
+    assert(device.heaps[0].refs==1 && device.heaps[1].refs==1 && device.heaps[2].refs==1);
     doe_dx_descriptor_rings_close(&context);
     doe_dx_sampler_tables_close(&context);
-    for (size_t i=0;i<3;++i) assert(!device.heaps[i].refs);
+    doe_dx_target_heaps_close(&context);
+    for (size_t i=0;i<4;++i) assert(!device.heaps[i].refs);
+    target_slots(&device);
     doe_dx_native_pipeline_destroy(pipeline);
     assert(!device.root.refs && !device.state.refs);
     vertex_formats(&device,&context,&desc);

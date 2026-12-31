@@ -293,10 +293,9 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
     exact_clear_view clears[DOE_DX_MAX_COLOR_TARGETS]={0};
     doe_dx_status status=DOE_DX_OK;
     for (uint32_t i=0;i<color_count;++i) {
-        doe_dx_descriptor_use *rtv=NULL;
-        status=doe_dx_prepare_color_view(commands,colors[i].texture,colors[i].view.dimension ? &colors[i].view : NULL,colors[i].depth_slice,&rtv,&targets[i],error);
+        status=doe_dx_prepare_color_view(commands->context,colors[i].texture,colors[i].view.dimension ? &colors[i].view : NULL,
+            colors[i].depth_slice,i,&targets[i],error);
         if (status!=DOE_DX_OK) goto fail;
-        rtv->next=head; head=rtv;
         if (colors[i].resolve && !colors[i].texture->resolve_supported) {
             status=doe_dx_fail(DOE_DX_UNSUPPORTED,0,"render.native_resolve_format",error); goto fail;
         }
@@ -307,11 +306,9 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
     }
     D3D12_CPU_DESCRIPTOR_HANDLE depth_handle={0};
     if (depth) {
-        doe_dx_descriptor_use *dsv=NULL;
-        status=doe_dx_prepare_depth_view(commands,depth->texture,depth->view.dimension ? &depth->view : NULL,
-            depth->depth_read_only,depth->stencil_read_only,&dsv,&depth_handle,error);
+        status=doe_dx_prepare_depth_view(commands->context,depth->texture,depth->view.dimension ? &depth->view : NULL,
+            depth->depth_read_only,depth->stencil_read_only,&depth_handle,error);
         if (status!=DOE_DX_OK) goto fail;
-        dsv->next=head; head=dsv;
     }
     for (size_t i=0;i<count;++i) {
         const doe_dx_native_render_draw *draw=&draws[i];
@@ -349,10 +346,12 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
     set_uses=NULL;
     /* Every heap/view is prepared. Only now publish descriptor lifetime and
      * record commands, so first failure cannot leave a partially cleared pass. */
-    doe_dx_descriptor_use *tail=head;
-    while (tail->next) tail=tail->next;
-    tail->next=commands->descriptors;
-    commands->descriptors=head;
+    if (head) {
+        doe_dx_descriptor_use *tail=head;
+        while (tail->next) tail=tail->next;
+        tail->next=commands->descriptors;
+        commands->descriptors=head;
+    }
     commands->sizes=sizes;
     doe_dx_native_zero_record(commands);
     doe_dx_settle_buffers(commands);

@@ -2,7 +2,8 @@
  * Public multiple color attachments through one native pass: a sparse four-slot
  * layout written by one fragment shader (per-slot blend, write mask, clear and
  * integer format), the same draw replayed from a sparse-format render bundle,
- * 4x MSAA resolve of two slots, and limit/format/layout negatives. */
+ * 4x MSAA resolve of two slots, passes with other targets while earlier ones may
+ * be pending, and limit/format/layout negatives. */
 #include "consumer.h"
 
 enum { SIZE = 8, PITCH = 256 };
@@ -210,6 +211,112 @@ static void resolved_pass(state *s)
     wgpuShaderModuleRelease(shader);
 }
 
+/* Submissions without waiting, three passes each, always with new targets: two
+ * color slots around a hole with depth, a clear alone, and depth alone. They use
+ * no shader resource. Each target is copied, then destroyed right after its
+ * submission. A backend may reuse its attachment records, never mix targets up. */
+enum { ROUNDS = 16, COPIES = 5 };
+static WGPUColor round_color(uint32_t round, uint32_t which)
+{
+    return (WGPUColor){(double)(round * 8 + which) / 255, (double)(which * 50) / 255, (double)(200 - round) / 255, 0};
+}
+static WGPURenderPassDepthStencilAttachment depth_slot(WGPUTextureView view, float clear)
+{
+    WGPURenderPassDepthStencilAttachment attachment = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
+    attachment.view = view;
+    attachment.depthLoadOp = WGPULoadOp_Clear;
+    attachment.depthStoreOp = WGPUStoreOp_Store;
+    attachment.depthClearValue = clear;
+    return attachment;
+}
+static void successive_passes(state *s)
+{
+    WGPUShaderModule shader = module(s, "struct Out { @location(0) a: vec4f, @location(2) b: vec4f }" LEFT_HALF
+        "@fragment fn fragment() -> Out { return Out(vec4f(0.0, 0.0, 0.0, 1.0), vec4f(0.0, 0.0, 0.0, 0.2)); }");
+    const WGPUBlendComponent add = {.operation = WGPUBlendOperation_Add, .srcFactor = WGPUBlendFactor_One,
+        .dstFactor = WGPUBlendFactor_One};
+    const WGPUBlendState blend = {.color = add, .alpha = add};
+    const WGPUColorTargetState slot = {.format = WGPUTextureFormat_RGBA8Unorm, .blend = &blend,
+        .writeMask = WGPUColorWriteMask_All};
+    const WGPUColorTargetState targets[3] = {slot, {.format = WGPUTextureFormat_Undefined}, slot};
+    WGPUDepthStencilState depth_state = WGPU_DEPTH_STENCIL_STATE_INIT;
+    depth_state.format = WGPUTextureFormat_Depth32Float;
+    depth_state.depthWriteEnabled = WGPUOptionalBool_True;
+    depth_state.depthCompare = WGPUCompareFunction_Always;
+    WGPUFragmentState fragment = {.module = shader, .targetCount = 3, .targets = targets};
+    WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    descriptor.vertex.module = shader;
+    descriptor.fragment = &fragment;
+    descriptor.depthStencil = &depth_state;
+    WGPURenderPipeline colored = wgpuDeviceCreateRenderPipeline(s->device, &descriptor);
+    descriptor.fragment = NULL;
+    WGPURenderPipeline depth_only = wgpuDeviceCreateRenderPipeline(s->device, &descriptor);
+    assert(colored && depth_only);
+    WGPUBuffer results[ROUNDS];
+    for (uint32_t round = 0; round < ROUNDS; ++round) {
+        results[round] = buffer(s, (uint64_t)PITCH * SIZE * COPIES, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+        WGPUTexture textures[COPIES];
+        WGPUTextureView views[COPIES];
+        for (int i = 0; i < COPIES; ++i) {
+            textures[i] = target(s, i < 3 ? WGPUTextureFormat_RGBA8Unorm : WGPUTextureFormat_Depth32Float, 1);
+            views[i] = wgpuTextureCreateView(textures[i], NULL);
+        }
+        const WGPURenderPassColorAttachment sparse[3] = {color(views[0], round_color(round, 0)), unused_slot(),
+            color(views[1], round_color(round, 1))};
+        const WGPURenderPassColorAttachment single = color(views[2], round_color(round, 2));
+        const WGPURenderPassDepthStencilAttachment depths[2] = {depth_slot(views[3], (float)(round + 1) / 32),
+            depth_slot(views[4], (float)(round + 1) / 64)};
+        const WGPURenderPassDescriptor passes[3] = {
+            {.colorAttachmentCount = 3, .colorAttachments = sparse, .depthStencilAttachment = &depths[0]},
+            {.colorAttachmentCount = 1, .colorAttachments = &single}, {.depthStencilAttachment = &depths[1]}};
+        WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+        for (int i = 0; i < 3; ++i) {
+            WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &passes[i]);
+            assert(pass);
+            if (i != 1) {
+                wgpuRenderPassEncoderSetPipeline(pass, i ? depth_only : colored);
+                wgpuRenderPassEncoderDraw(pass, 6, 1, 0, 0);
+            }
+            wgpuRenderPassEncoderEnd(pass);
+            wgpuRenderPassEncoderRelease(pass);
+        }
+        for (uint32_t i = 0; i < COPIES; ++i) {
+            const WGPUTexelCopyTextureInfo source = {.texture = textures[i]};
+            const WGPUTexelCopyBufferInfo destination = {.buffer = results[round],
+                .layout = {.offset = (uint64_t)PITCH * SIZE * i, .bytesPerRow = PITCH, .rowsPerImage = SIZE}};
+            wgpuCommandEncoderCopyTextureToBuffer(encoder, &source, &destination, &(WGPUExtent3D){SIZE, SIZE, 1});
+        }
+        submit(s, encoder);
+        for (int i = 0; i < COPIES; ++i) {
+            wgpuTextureViewRelease(views[i]);
+            wgpuTextureDestroy(textures[i]);
+            wgpuTextureRelease(textures[i]);
+        }
+    }
+    for (uint32_t round = 0; round < ROUNDS; ++round) {
+        const unsigned char *bytes = map(s, results[round], (size_t)PITCH * SIZE * COPIES);
+        for (uint32_t i = 0; i < COPIES; ++i)
+            for (uint32_t y = 0; y < SIZE; ++y)
+                for (uint32_t x = 0; x < SIZE; ++x) {
+                    const unsigned char *texel = bytes + (size_t)PITCH * (SIZE * i + y) + 4 * x;
+                    const bool left = x < SIZE / 2;
+                    unsigned char expected[4] = {(unsigned char)(round * 8 + i), (unsigned char)(i * 50),
+                        (unsigned char)(200 - round), left && i == 0 ? 255 : left && i == 1 ? 51 : 0};
+                    const float depth = left ? 0.0f : (float)(round + 1) / (i == 3 ? 32 : 64);
+                    if (i >= 3) memcpy(expected, &depth, sizeof(depth));
+                    if (memcmp(texel, expected, 4) != 0) {
+                        fprintf(stderr, "round %u target %u pixel (%u,%u) mismatch\n", round, i, x, y);
+                        abort();
+                    }
+                }
+        wgpuBufferUnmap(results[round]);
+        wgpuBufferRelease(results[round]);
+    }
+    wgpuRenderPipelineRelease(depth_only);
+    wgpuRenderPipelineRelease(colored);
+    wgpuShaderModuleRelease(shader);
+}
+
 static void rejected_render_pipeline(state *s, WGPUShaderModule shader, const WGPUColorTargetState *targets, size_t count)
 {
     wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
@@ -320,11 +427,12 @@ int main(void)
     sparse_pass(&s, false);
     sparse_pass(&s, true);
     resolved_pass(&s);
+    successive_passes(&s);
     negatives(&s);
     assert(s.validation_errors == 10);
     consumer_finish(&s);
     printf("PASS public multiple color attachments: sparse 4-slot layout at the 32-byte budget, per-slot blend/"
         "write mask/clear/integer values, sparse-format bundle replay, two-slot 4x resolve with discarded "
-        "sources, and slot-count/byte-budget/alias/output/format/layout negatives %s\n", adapter_class_scope());
+        "sources, 48 passes over changing targets without waiting, and slot-count/byte-budget/alias/output/format/layout negatives %s\n", adapter_class_scope());
     return 0;
 }

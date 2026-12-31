@@ -33,6 +33,7 @@ doe_dx_status doe_dx_native_close(doe_dx_native_context *context) {
     doe_dx_buffer_heaps_close(context);
     doe_dx_descriptor_rings_close(context);
     doe_dx_sampler_tables_close(context);
+    doe_dx_target_heaps_close(context);
     if (context->draw_signature) ID3D12CommandSignature_Release(context->draw_signature);
     if (context->draw_indexed_signature) ID3D12CommandSignature_Release(context->draw_indexed_signature);
     if (context->dispatch_signature) ID3D12CommandSignature_Release(context->dispatch_signature);

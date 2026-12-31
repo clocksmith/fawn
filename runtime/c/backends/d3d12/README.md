@@ -77,9 +77,14 @@ a C ABI.
   usual size for later frames and releases others once empty. A sampler heap is
   written once for each different list of samplers and shared by every use that
   binds the same list; the context keeps the last 64 lists, and a use holds its
-  own reference. RTV/DSV/clear views keep their per-use owners.
+  own reference. The color and depth views of a pass use two context-owned heaps
+  that are not shader-visible, with eight entries and one, made by the first pass
+  that needs them. D3D12 copies such a descriptor while it records
+  ([non-shader-visible heaps](https://learn.microsoft.com/en-us/windows/win32/direct3d12/non-shader-visible-descriptor-heaps)),
+  so the next pass rewrites them although earlier lists are still pending. Integer
+  clears and texture initialization keep their per-use owners.
   `test_windows_descriptor_ring.c` and `test_windows_sampled.c` are the
-  official-SDK CPU controls.
+  official-SDK CPU controls, and `test_windows_render.c` is the one for pass views.
 - Entries with the compiler flag STORAGE_SIZES get one root CBV at b2, space7.
   Each canonical resource has one uint holding its exact storage binding size
   or zero for other resources. A raw binding without a size table must span
@@ -226,8 +231,9 @@ following [CopyTextureRegion depth rules](https://learn.microsoft.com/en-us/wind
 Graphics resources use both pixel and non-pixel shader read states and return to
 COPY_DEST at the end of their whole-pass transition, or after each draw when a pass
 cannot hold one state per resource (COMMON for imported simultaneous-access DXGI
-textures; see [tracked buffer states](#tracked-buffer-states-and-recorded-bindings)). RTV, DSV and shader heaps remain owned by the command until
-completion or terminal loss. All fallible descriptor preparation precedes command
+textures; see [tracked buffer states](#tracked-buffer-states-and-recorded-bindings)). Shader descriptors remain owned by the command until
+completion or terminal loss; the views of its targets do not need to, because
+recording copies them. All fallible descriptor preparation precedes command
 mutation. Timestamp resolves reject unwritten slots and partial destinations with
 uninitialized bytes, following the native
 [query resolve obligations](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12graphicscommandlist-resolvequerydata).

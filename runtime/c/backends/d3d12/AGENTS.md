@@ -85,7 +85,13 @@
   recording, and returns it only when its command is discarded, terminally lost
   or successfully retired. Device creation prepares the first heap (never the first
   submission) and keeps it for the context; extra heaps for
-  overflow release when empty. Sampler/RTV/DSV/clear heaps keep their own owners.
+  overflow release when empty. Sampler and clear heaps keep their own owners.
+- The color and depth views of a pass live in two context-owned heaps that are not
+  shader-visible: one entry per color slot, one for depth. D3D12 copies an entry
+  while it records, so every pass rewrites them, also while earlier lists are
+  pending. Prepare them before recording, write unused slots as null views, and
+  let nothing else write them before the last clear of the pass. The textures
+  themselves stay leased until their command retires.
 - Storage-size tables (root CBV b2, space7) live in the same ring: each ring owns
   one 64 KiB UPLOAD arena of 256-byte slots, mapped once and released with the
   ring; device creation prepares the first ring's arena with its heap (never the

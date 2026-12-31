@@ -52,6 +52,8 @@ struct doe_dx_native_context {
     struct doe_dx_buffer_heap *buffer_heaps; /* Placed-buffer heaps, one memory class each. */
     struct doe_dx_descriptor_ring *descriptor_rings; /* Shader-visible CBV/SRV/UAV ranges. */
     struct doe_dx_sampler_table *sampler_tables; /* Most recently made first. */
+    /* Views of the pass being recorded: one per color slot, and depth. */
+    ID3D12DescriptorHeap *color_targets, *depth_target;
     doe_dx_limits limits;
     uint64_t recording_serial; /* Last native recording identity; never zero once used. */
     uint64_t pass_serial; /* Likewise for the states of a render pass. */
@@ -168,10 +170,14 @@ uint8_t *doe_dx_descriptor_constants(const doe_dx_descriptor_use *use, UINT slot
 /* Borrows count contiguous descriptors into use and returns their CPU start. */
 doe_dx_status doe_dx_descriptor_ring_take(doe_dx_native_context *context, UINT count,
     doe_dx_descriptor_use *use, D3D12_CPU_DESCRIPTOR_HANDLE *cpu, doe_dx_error *error);
-doe_dx_status doe_dx_prepare_color_view(doe_dx_native_commands *,doe_dx_native_texture *,const doe_dx_texture_view_desc *,
-    uint32_t,doe_dx_descriptor_use **,D3D12_CPU_DESCRIPTOR_HANDLE *,doe_dx_error *);
-doe_dx_status doe_dx_prepare_depth_view(doe_dx_native_commands *,doe_dx_native_texture *,const doe_dx_texture_view_desc *,
-    bool,bool,doe_dx_descriptor_use **,D3D12_CPU_DESCRIPTOR_HANDLE *,doe_dx_error *);
+/* Write the view of one color slot, or of depth, into the context's own heaps.
+ * D3D12 copies such a descriptor while it records, so the handle is good until
+ * the next pass is prepared, also while earlier lists are still pending. */
+doe_dx_status doe_dx_prepare_color_view(doe_dx_native_context *,doe_dx_native_texture *,const doe_dx_texture_view_desc *,
+    uint32_t slice,uint32_t slot,D3D12_CPU_DESCRIPTOR_HANDLE *,doe_dx_error *);
+doe_dx_status doe_dx_prepare_depth_view(doe_dx_native_context *,doe_dx_native_texture *,const doe_dx_texture_view_desc *,
+    bool,bool,D3D12_CPU_DESCRIPTOR_HANDLE *,doe_dx_error *);
+void doe_dx_target_heaps_close(doe_dx_native_context *);
 UINT doe_dx_storage_size_slots(const doe_dx_native_resources *);
 doe_dx_status doe_dx_write_storage_sizes(const doe_dx_native_resources *,uint8_t *,size_t,doe_dx_error *);
 struct doe_dx_shared_wait;
@@ -322,10 +328,6 @@ DXGI_FORMAT doe_dx_texture_format(doe_dx_format format);
 doe_dx_status doe_dx_prepare_sets(doe_dx_native_commands *,const doe_dx_resource_set *,size_t,
     doe_dx_sizes_cache *,doe_dx_descriptor_use **,doe_dx_error *);
 void doe_dx_transition_sets(doe_dx_native_commands *,const doe_dx_resource_set *,size_t,bool,bool);
-doe_dx_status doe_dx_prepare_depth_target(doe_dx_native_commands *,doe_dx_native_texture *,
-    doe_dx_descriptor_use **,D3D12_CPU_DESCRIPTOR_HANDLE *,doe_dx_error *);
-doe_dx_status doe_dx_prepare_color_target(doe_dx_native_commands *,doe_dx_native_texture *,
-    doe_dx_descriptor_use **,D3D12_CPU_DESCRIPTOR_HANDLE *,doe_dx_error *);
 void doe_dx_graphics_defaults(D3D12_GRAPHICS_PIPELINE_STATE_DESC *,doe_dx_format);
 bool doe_dx_descriptor_range_type(doe_dx_descriptor_kind,D3D12_DESCRIPTOR_RANGE_TYPE *);
 doe_dx_status doe_dx_prepare_descriptors(doe_dx_native_commands *commands,
