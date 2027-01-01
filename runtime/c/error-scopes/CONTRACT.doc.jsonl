@@ -1,0 +1,255 @@
+{"type":"document","version":1,"sha256":"23e12101255a15a3cd32b4a1819523e4f28d094a616ef849c1eea74b54a1893f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C error-scope owner, ABI 1"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"independently reviewed specification installed contract-only on 2026-10-23,"}
+{"type":"text","text":"with the review's validation, status and errno clarifications. No implementation"}
+{"type":"text","text":"or acceptance is claimed. Independently authored cases must be frozen before"}
+{"type":"text","text":"implementation begins. CONTRACT.sha256 binds these exact installed inputs; the"}
+{"type":"text","text":"unchanged six-input author draft and its original seal are preserved separately"}
+{"type":"text","text":"under review/original-draft/."}
+{"type":"break"}
+{"type":"field","key":"Branch","space":" ","value":"experimental/c-migration-dot-20261023; accepted M12 HEAD:"}
+{"type":"text","text":"e8c1b2ecb1f94bf0a8cf871835fed9038a0bc572. SOURCE_INPUTS.json rebinds that HEAD and"}
+{"type":"text","text":"the accepted M12 migration document only. Shared route/build/producer candidate3"}
+{"type":"text","text":"bytes are held and explicitly UNACCEPTED, not changed or qualified by this packet."}
+{"type":"text","text":"Their owners must release/reconcile them before native integration. Default/main"}
+{"type":"text","text":"production remains retained Zig."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Responsibility and one policy owner"}
+{"type":"break"}
+{"type":"text","text":"C owns the per-device 64-entry stack, first-error capture, filtering, bounded"}
+{"type":"text","text":"message copies, synchronized handler tuple, and synchronous dispatch ordering."}
+{"type":"text","text":"One private pthread mutex protects each actual stack. There is no allocator,"}
+{"type":"text","text":"queue, future identity, callback payload allocation, device reference count,"}
+{"type":"text","text":"active-call reference count, GPU state, cancellation, loader or global registry."}
+{"type":"text","text":"The standalone archive is C11/POSIX, initially Linux x86-64 GCC; C++17 consumes"}
+{"type":"text","text":"the public header. No Zig generation, compilation, linking fallback or runtime"}
+{"type":"text","text":"delegation exists inside that archive."}
+{"type":"break"}
+{"type":"text","text":"The six source-classifier consumers remain on the SAME existing"}
+{"type":"text","text":"zig_error_to_type function in runtime/zig/src/runtime/diagnostics/error_scope.zig."}
+{"type":"text","text":"No C copy/name table, error-name parsing, generated duplicate or per-provider"}
+{"type":"text","text":"classification fork is introduced. The selected stack receives an already"}
+{"type":"text","text":"classified uint32_t exactly as the retained stack does. The original file also"}
+{"type":"text","text":"continues to provide compatibility constants, callback declarations and"}
+{"type":"text","text":"ScopedError to retained callers. This is a PARTIAL owner migration, explicitly"}
+{"type":"text","text":"not an accepted replacement for the whole file or a Zig-free native runtime."}
+{"type":"text","text":"Migrating the classifier and callers is a separately frozen later obligation."}
+{"type":"break"}
+{"type":"text","text":"The classifier maps OutOfMemory to 3; its 24 listed validation errors to 2;"}
+{"type":"text","text":"every other Zig error to 4. The source manifest records the exact list. Surface"}
+{"type":"text","text":"adds UnsupportedFeature/SurfaceUnavailable -> 2; fused compute adds"}
+{"type":"text","text":"DispatchPreconditionFailed/Overflow -> 2 before invoking the shared classifier."}
+{"type":"text","text":"Their original diagnostic construction and all caller-local overrides remain."}
+{"type":"text","text":"Do not move caller diagnostics into the C stack."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exact retained behavior"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Filter 1 matches error type 2; filter 2 matches type 3; filter 3 matches type 4."}
+{"type":"text","text":"  Every other filter (including zero and UINT32_MAX) matches every type except"}
+{"type":"text","text":"  NoError=1. Unknown numeric error types are preserved, not normalized."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Deliver searches newest-to-oldest. The first matching scope consumes the"}
+{"type":"text","text":"  error, even if it already has an error. Only its first error is stored: later"}
+{"type":"text","text":"  matching errors neither replace it, reach an older scope nor reach the handler."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Error type NoError matches no filter, including catch-all, and therefore is"}
+{"type":"text","text":"  sent to the uncaptured handler when installed. It is not silently suppressed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Push at depth 64 does not mutate any slot, deliver an error or call a handler."}
+{"type":"text","text":"  C returns LIMIT; the native compatibility wrapper intentionally ignores this"}
+{"type":"text","text":"  one expected status. The misleading retained comment does not change behavior."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Pop consumes the newest scope before callback. Empty returns EMPTY and never"}
+{"type":"text","text":"  invokes its callback. Null callback still consumes an existing scope. A clean"}
+{"type":"text","text":"  scope produces (NoError, {NULL,0}); a captured empty message produces non-NULL"}
+{"type":"text","text":"  data and length zero. Neither mode nor next_in_chain changes internal behavior."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both captured and uncaptured messages copy min(length,512) BYTES into zeroed"}
+{"type":"text","text":"  512-byte local/record storage. Embedded NUL and split UTF-8 bytes are preserved;"}
+{"type":"text","text":"  no terminator is appended at length 512. Input is borrowed through the copy;"}
+{"type":"text","text":"  callback output is borrowed only through return. Empty uncaptured delivery also"}
+{"type":"text","text":"  supplies non-NULL data with length zero. No original message is fabricated."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Set-handler replaces callback and both userdata values in the same critical"}
+{"type":"text","text":"  section. A null callback still stores its userdata values and disables future"}
+{"type":"text","text":"  selection. Deliver snapshots the entire tuple under the mutex; replacement"}
+{"type":"text","text":"  or clearing does not revoke an already selected callback or free its userdata."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No matching scope and no handler silently drops the error, preserving source."}
+{"type":"text","text":"  DeviceDestroy clears the handler only; it does not pop or deinitialize scopes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Storage, lifecycle and failure discipline"}
+{"type":"break"}
+{"type":"text","text":"The public opaque API takes caller-owned untyped allocated storage of the exact"}
+{"type":"text","text":"queried size/alignment. A declared byte array, guessed capacity, union trick,"}
+{"type":"text","text":"aligned byte buffer or unrelated struct cast is not an admitted C effective-type"}
+{"type":"text","text":"workaround. Native embedding uses an actual C typed object imported through the"}
+{"type":"text","text":"PRIVATE build-bound bridge, the established future-owner pattern. Public callers"}
+{"type":"text","text":"need only the public header and libc allocation; the library never calls malloc,"}
+{"type":"text","text":"calloc, realloc, free, a fallback allocator, VLA or alloca."}
+{"type":"break"}
+{"type":"text","text":"Requirements rejects NULL out before version; unsupported version leaves output"}
+{"type":"text","text":"unchanged. Init checks out first, sets *out=NULL, checks version, non-NULL storage,"}
+{"type":"text","text":"size then alignment before touching storage. Output/storage overlap is forbidden."}
+{"type":"text","text":"Init is exclusive into never-initialized or successfully deinitialized storage;"}
+{"type":"text","text":"reinitializing a live mutex is a precondition violation, not detectable from"}
+{"type":"text","text":"arbitrary uninitialized bytes. One mutex initialization succeeds or returns"}
+{"type":"text","text":"SYSTEM_ERROR with the exact pthread result; failed mutex init owns no mutex and"}
+{"type":"text","text":"storage is reusable. State is published LIVE only on success. No successful handle"}
+{"type":"text","text":"or error callback is fabricated. A private typed init shares this same initializer."}
+{"type":"break"}
+{"type":"text","text":"Ordinary push/pop/deliver/set validation order is exact. First reject a NULL"}
+{"type":"text","text":"stack with INVALID_ARGUMENT/system_error0 without reading any message or object."}
+{"type":"text","text":"Deliver then rejects NULL message with nonzero length with that same result,"}
+{"type":"text","text":"before inspecting state. Next reject a known cleanup-only or DEAD object with"}
+{"type":"text","text":"INVALID_STATE/system_error0, without touching its mutex, message bytes or callback."}
+{"type":"text","text":"Only LIVE state proceeds to locking. Thus malformed deliver arguments precede"}
+{"type":"text","text":"known state rejection. Every callback-free nonterminal return, including these"}
+{"type":"text","text":"failures, preserves entry errno. Wrong/freed pointers are precondition violations,"}
+{"type":"text","text":"not safely inspectable objects. Deinit rejects NULL similarly and DEAD with"}
+{"type":"text","text":"INVALID_STATE/system_error0; exclusive deinit retry alone may recover cleanup-only"}
+{"type":"text","text":"state. No ordinary operation initializes, recovers or uses a cleanup-only mutex. Valid pointers must cover the"}
+{"type":"text","text":"bytes actually read, up to min(length,512), and must not alias mutable owner state."}
+{"type":"text","text":"No operation interprets WGPU_STRLEN; the native InjectError wrapper retains its"}
+{"type":"text","text":"existing NULL-pointer -> empty conversion before entering C."}
+{"type":"break"}
+{"type":"text","text":"Lock failure returns SYSTEM_ERROR with the original pthread code, no mutation or"}
+{"type":"text","text":"callback. An unlock failure is terminal inside C with operation and pthread code:"}
+{"type":"text","text":"mutation may have occurred and lock ownership is uncertain, so no caller may"}
+{"type":"text","text":"infer rollback/retry. Diagnostic termination is not cleanup success. Result"}
+{"type":"text","text":"system_error is zero for non-platform statuses. On callback-free normal returns preserve entry errno. Immediately before foreign"}
+{"type":"text","text":"dispatch restore entry errno; after dispatch preserve whatever errno the callback"}
+{"type":"text","text":"left. Never overwrite callback-induced changes with an entry snapshot. No mutable global error slot is permitted."}
+{"type":"break"}
+{"type":"text","text":"Deinit requires external exclusion against any operation which could touch the"}
+{"type":"text","text":"stack, including new entry. It does not wait or manufacture lifetime safety."}
+{"type":"text","text":"It destroys the sole mutex; success marks DEAD and permits free/reinit. Existing"}
+{"type":"text","text":"scopes are discarded without callbacks. Destroy failure returns CLEANUP_REQUIRED"}
+{"type":"text","text":"with the actual pthread error, retaining all storage and mutex ownership; only"}
+{"type":"text","text":"exclusive deinit retry is allowed, not normal calls, free or reinit. The native"}
+{"type":"text","text":"final-release path treats unexpected deinit failure as diagnostic termination and"}
+{"type":"text","text":"never frees live synchronization. There is no process-wide cleanup registry."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Lock, callbacks, reentry and lifetime"}
+{"type":"break"}
+{"type":"text","text":"Copy pop's complete result, or uncaptured callback+userdata and bounded message,"}
+{"type":"text","text":"into caller-frame locals before dispatch. Pop decrements depth while locked;"}
+{"type":"text","text":"deliver captures while locked. Unlock before foreign code. The callback can"}
+{"type":"text","text":"push/pop/deliver/set-handler on the same stack. Once dispatch begins, C and the"}
+{"type":"text","text":"native wrapper MUST NOT dereference the stack again, including counters, result"}
+{"type":"text","text":"publication or deferred cleanup. Return a saved result only."}
+{"type":"break"}
+{"type":"text","text":"No active-call counter or device-retain hook is added. This preserves synchronous"}
+{"type":"text","text":"callback final-release safety where existing callers already establish it."}
+{"type":"text","text":"A callback can destroy/free its stack if no other access can occur, since its"}
+{"type":"text","text":"invoking operation has finished all stack accesses. Conversely, a mutex does not"}
+{"type":"field","key":"make concurrent final release safe","space":" ","value":"callers must establish object and userdata"}
+{"type":"text","text":"lifetime for all concurrent accesses and previously snapshotted callbacks. Clearing"}
+{"type":"text","text":"handler is not a synchronization fence for userdata release. Cross-thread callbacks"}
+{"type":"text","text":"may overlap or occur in a different wall-clock order from mutex selection. No"}
+{"type":"text","text":"cancellation, longjmp, thrown C++ exceptions, signal use or fork safety is admitted."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"ABI: three callback surfaces, not aliases"}
+{"type":"break"}
+{"type":"text","text":"The authoritative WGPUStringView comes from pinned webgpu.h at"}
+{"type":"text","text":"01addc4ba8a2915a061b7095a6768b512071ab96, SHA-256"}
+{"type":"text","text":"7691d76ceb67056f89e97b9ff0b62163eacf19a8e0e09a8fa7dbb32069b7978c."}
+{"type":"text","text":"The C header declares Doe's internal four-argument callback with uint32_t type,"}
+{"type":"text","text":"this exact by-value StringView, and two userdata pointers. Standard WebGPU pop"}
+{"type":"text","text":"has a separate status argument; standard uncaptured has a device-pointer argument."}
+{"type":"text","text":"Do not cast among these signatures or call one through another."}
+{"type":"break"}
+{"type":"text","text":"The Zig adapter uses the existing legacy callback signature. Prefer direct typed"}
+{"type":"text","text":"assignment if the imported types are exactly identical; otherwise use two narrow"}
+{"type":"text","text":"extern declarations for pop/set_handler with the EXISTING authoritative Zig"}
+{"type":"text","text":"WGPUStringView alias and legacy callback type. These are ABI declarations, not"}
+{"type":"text","text":"casts or record replicas. Freeze and exercise both directions against the C"}
+{"type":"field","key":"header","space":" ","value":"scalar widths; StringView size/alignment/data/length offsets; result"}
+{"type":"text","text":"size/alignment/status/system_error offsets; function calling convention, argument"}
+{"type":"text","text":"order, NULL/non-NULL pointers, distinct userdata sentinels, arbitrary uint32_t,"}
+{"type":"text","text":"empty and full 512-byte values. The private imported stack/scoped-record size,"}
+{"type":"text","text":"alignment and EVERY field offset must match GCC library probes before native init."}
+{"type":"text","text":"No public or private record is passed by pointer as an unrelated record. Any"}
+{"type":"text","text":"mismatch is a build/admission failure, not permission for reinterpretation."}
+{"type":"break"}
+{"type":"text","text":"Keep these existing behaviors unchanged:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native invalid-device pop invokes INTERNAL=4 with {NULL,0}, then returns future"}
+{"type":"text","text":"  5; native live empty pop invokes nothing and also returns future 5."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Standard wgpuDevicePopErrorScope retains its existing real device lease,"}
+{"type":"text","text":"  synchronously captures into ScopeReply, then uses the existing callback owner."}
+{"type":"text","text":"  Empty/invalid pop yields status3, NoError1, \"no error scope to pop\". Modes,"}
+{"type":"text","text":"  future IDs, payload allocation failure and late resource release stay there."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ScopeReply's existing message capacity derives from sizeof(retained ScopedError);"}
+{"type":"text","text":"  it remains unchanged, but never uses that record's layout to access C storage."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SetUncapturedErrorCallback remains Doe's legacy extension signature. Descriptor"}
+{"type":"text","text":"  standard uncaptured callbacks are not silently installed or reinterpreted."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual retained-device seam and edit ownership"}
+{"type":"break"}
+{"type":"text","text":"Add support/doe_error_scope_owner.zig and doe_error_scope_c_adapter.zig. Only"}
+{"type":"text","text":"DoeDevice.error_scopes selects the C adapter under experimental_c_error_scopes;"}
+{"type":"text","text":"all existing producers keep .push/.pop/.deliver/.set_uncaptured_handler calls."}
+{"type":"field","key":"Native operational mapping is exhaustive","space":" ","value":"push accepts OK or LIMIT; pop maps OK"}
+{"type":"text","text":"to true and EMPTY to false; deliver/set accept only OK. Every other operational"}
+{"type":"text","text":"status terminates diagnostically with operation, status and original system_error,"}
+{"type":"text","text":"never success, retry or rollback. Initialization remains the explicit fallible"}
+{"type":"text","text":"cold-rollback path below; deinit follows its checked cleanup rule."}
+{"type":"text","text":"The retained error_scope.zig and tests/core/error_scope_test.zig remain unchanged."}
+{"type":"text","text":"The selected wrapper starts explicitly COLD with real imported storage, not a"}
+{"type":"text","text":"lazy allocation, zero-as-initialized mutex or infallible fake initializer."}
+{"type":"break"}
+{"type":"field","key":"One production initialization site exists","space":" ","value":"create_device_for_adapter, immediately"}
+{"type":"text","text":"AFTER create_device_object returns its final assigned DoeDevice and BEFORE"}
+{"type":"text","text":"assigning loss/event.setDevice or publishing the device. This avoids overwriting"}
+{"type":"text","text":"an initialized mutex in each backend's whole-struct assignment. No device scope"}
+{"type":"text","text":"producer is reached inside create_device_object. On ordinary init failure, release"}
+{"type":"text","text":"that unpublished device through existing ReleaseInternal while the wrapper remains"}
+{"type":"text","text":"cold; this unwinds its existing backend/feature/cache/adapter ownership. Then"}
+{"type":"text","text":"follow the existing Event failedCreation/release path and return the existing"}
+{"type":"text","text":"DeviceAllocationFailed diagnostic, logging the exact new scope-init status/code"}
+{"type":"text","text":"without inventing backend failure. No successful device is exposed."}
+{"type":"break"}
+{"type":"text","text":"Final ReleaseInternal calls checked scope deinit after existing resource cleanup"}
+{"type":"text","text":"and immediately before alloc.destroy(d); a cold wrapper is a no-op. DeviceDestroy"}
+{"type":"text","text":"retains its existing handler-clear call. Do not change refcounts, GPU drain,"}
+{"type":"text","text":"unknown-completion policy, loss events, adapter ownership or callback payload code."}
+{"type":"text","text":"No scope object is moved/copied after initialization."}
+{"type":"break"}
+{"type":"text","text":"Exact production edit set requiring lead coordination:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"New runtime/c/error-scopes/{include,src,integration} owner and build files."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"New runtime/zig/src/native/support/doe_error_scope_{owner,c_adapter}.zig."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"runtime/zig/src/native/support/doe_native_object_types.zig: field selection only."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"runtime/zig/src/native/lifecycle/doe_instance_device_native.zig: explicit init,"}
+{"type":"text","text":"   failure unwind and checked final deinit only."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"runtime/zig/build.zig, source-layout.json, config/zig-test-inventory.json and"}
+{"type":"text","text":"   generated selected test root; owner charters/MIGRATION for bounded coverage."}
+{"type":"text","text":"No producer/shared callback/classifier/ABI file edit is proposed. Shared build and"}
+{"type":"text","text":"type files are NOT available until lead coordinates their current owners."}
+{"type":"break"}
+{"type":"text","text":"Add default-off explicit absolute -Dexperimental-c-error-scopes-archive path;"}
+{"type":"text","text":"require native Linux x86-64, GCC-built PIC C11 archive without short enums,"}
+{"type":"text","text":"strict warnings, libc/pthreads, provenance"}
+{"type":"text","text":"and exact bridge checks. Error scopes need not depend on C futures/callbacks/"}
+{"type":"text","text":"instance; exercise both error-scopes-only and the already accepted all-C CPU owner"}
+{"type":"text","text":"combination. Keep all default selections and existing valid combinations. Reject"}
+{"type":"text","text":"missing paths, foreign target, browser-WASM and retained generic suites with the"}
+{"type":"text","text":"new selection rather than fallback or silently testing Zig. Wire the flag into"}
+{"type":"text","text":"main/compute/full and the complete actual artifact closure, not only one DSO."}
+{"type":"text","text":"Use one configured-owner helper, not a second policy registry. Existing dirty"}
+{"type":"text","text":"build changes must be reconciled by their owner before this seam is installed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CPU consumer evidence and exclusions"}
+{"type":"break"}
+{"type":"text","text":"Canonical retained scope tests still prove their original Zig owner only. Selected"}
+{"type":"text","text":"cases explicitly initialize the real DoeDevice at a stable address and exercise"}
+{"type":"text","text":"actual native exports, requireAlive, command-recording validation/OOM and the"}
+{"type":"text","text":"standard ScopeReply callback route. A test-only fixture may allocate the actual"}
+{"type":"text","text":"DoeDevice/DoeAdapter topology and real instance to expose these CPU diagnostics;"}
+{"type":"text","text":"it is NOT successful RequestDevice/GPU creation. No fake Vulkan/Metal runtime,"}
+{"type":"text","text":"new production fixture export or substitute scope implementation is allowed."}
+{"type":"text","text":"Use actual production final Release/Destroy and original callback payload owner."}
+{"type":"text","text":"Externally compiled C/C++ consumers use the real DSO and typed production symbols."}
+{"type":"break"}
+{"type":"text","text":"Package and Bun bridges remain unqualified. Inherited Node routing prefers standard"}
+{"type":"text","text":"wgpuDevicePopErrorScope when available but uses the native callback shape; this is existing ABI debt,"}
+{"type":"text","text":"not to be silently fixed or counted as parity here. Successful device creation,"}
+{"type":"text","text":"physical Vulkan/Metal/D3D12, configured surfaces, compiler success, full package,"}
+{"type":"text","text":"proc-table/browser adoption, 32-bit/Windows/macOS and broad race freedom are separate"}
+{"type":"text","text":"unrun gates. CPU tests cannot establish any of them. The selected migration adds"}
+{"type":"text","text":"transitional Zig adapter/source obligations and does not improve the 50% figure by"}
+{"type":"text","text":"hiding them or by moving storage off stack. EVALUATION.md owns proposed evidence;"}
+{"type":"text","text":"independent acceptance must be separately authored and frozen."}

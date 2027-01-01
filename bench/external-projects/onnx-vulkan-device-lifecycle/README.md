@@ -7,7 +7,7 @@ preceding Doe failures, source-built Dawn controls, new native controls, unchang
 ONNX application recovery and native/oracle negative controls. It makes no timing
 or adoption claim and preserves previous campaign decisions.
 
-[Contract and migration](../../../docs/native-device-lifecycle-contract.md) and
+[Contract and migration](../../../docs/native-device-lifecycle-contract.doc.jsonl) and
 [retained report](../../../reports/benchmarks/amd-vulkan/20261008-onnx-vulkan-device-lifecycle/README.md)
 own the tested boundary and replay. Spontaneous callbacks obey the pinned header's
 reentry restrictions. Reentrant release is exercised during WaitAny delivery.

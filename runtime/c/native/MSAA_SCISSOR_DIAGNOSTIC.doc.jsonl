@@ -1,0 +1,89 @@
+{"type":"document","version":1,"sha256":"88df0533d84f0b3344a540286d53387a2e7d4f5e841f946a2a17c0838b13806c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Paired MSAA scissor diagnostic"}
+{"type":"break"}
+{"type":"text","text":"[The receipt](MSAA_SCISSOR_DIAGNOSTIC.json) records a **correctness failure on"}
+{"type":"text","text":"both providers**, not a passed acceptance gate. On the same single-threaded CPU"}
+{"type":"text","text":"Vulkan driver, retained Zig and C produced byte-identical complete 64-pixel"}
+{"type":"field","key":"readbacks","space":" ","value":"the eight pixels at x=3 were `(128,0,128,255)` rather than blue."}
+{"type":"text","text":"The expected scissor covers x=4..7. Zero tolerance remains required."}
+{"type":"break"}
+{"type":"text","text":"This establishes matching behavior for this particular symptom; it does not"}
+{"type":"text","text":"establish universal parity or physical GPU correctness. The receipt binds the"}
+{"type":"text","text":"fixture/helpers/header, provider builds, driver archive/library and pixel log by"}
+{"type":"text","text":"SHA-256. It includes every actual/expected pixel, not only a summary or hash."}
+{"type":"break"}
+{"type":"text","text":"The unchanged `tests/msaa_sampling.c` still fails. C reaches its masked-sample"}
+{"type":"text","text":"comparison at line245; Zig fails earlier at line79 because it admits a layout the"}
+{"type":"text","text":"negative control requires it to reject. That earlier failure was **not skipped**."}
+{"type":"text","text":"The separate positive-path fixture isolates public render/scissor/resolve/readback"}
+{"type":"text","text":"without changing any assertions in that frozen consumer. A separate raw-Vulkan"}
+{"type":"text","text":"reproduction had the same symptom; no speculative driver workaround was added."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduce explicitly"}
+{"type":"break"}
+{"type":"text","text":"Use Linux, a C compiler, the two named provider builds, and an explicitly selected"}
+{"type":"text","text":"Vulkan CPU ICD. Build the retained provider from the receipt's commit with pinned"}
+{"type":"text","text":"Zig0.15.2 (`zig build dropin -j1 -Doptimize=ReleaseFast` under `runtime/zig`);"}
+{"type":"text","text":"use normal explicit `--prefix`/`--search-prefix` options for local dependencies."}
+{"type":"text","text":"The C provider requires no Zig. Supply absolute existing library paths as `C_LIB`"}
+{"type":"text","text":"and `ZIG_LIB`, and an ICD manifest as `VK_ICD_FILENAMES`. From the repository root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":": \"${C_LIB:?set the C shared-library path}\""}
+{"type":"code","text":": \"${ZIG_LIB:?set the retained Zig shared-library path}\""}
+{"type":"code","text":": \"${VK_ICD_FILENAMES:?select the CPU Vulkan ICD}\""}
+{"type":"code","text":"export VK_ICD_FILENAMES"}
+{"type":"code","text":"export DOE_C_TEST_ADAPTER=software DOE_C_TEST_BACKEND=vulkan"}
+{"type":"code","text":"export DOE_BACKEND=vulkan FAWN_BACKEND_LANE=vulkan_doe_release"}
+{"type":"code","text":"export LP_NUM_THREADS=1 MESA_SHADER_CACHE_DISABLE=true"}
+{"type":"code","text":"SCRATCH=$(mktemp -d)"}
+{"type":"code","text":"ulimit -c 0"}
+{"type":"code","text":"ulimit -v 2097152"}
+{"type":"code","text":"ulimit -t 25"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Run these **separately**; on the recorded driver each executable exits1 and make"}
+{"type":"text","text":"exits2. A failing first invocation must not prevent recording the second one:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"timeout --kill-after=5s 30s make -C runtime/c/native -j1 \\"}
+{"type":"code","text":"  BUILD=\"$SCRATCH/c\" MSAA_DIAGNOSTIC_LIBRARY=\"$C_LIB\" \\"}
+{"type":"code","text":"  check-msaa-scissor-diagnostic > \"$SCRATCH/c.log\" 2>&1"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"timeout --kill-after=5s 30s make -C runtime/c/native -j1 \\"}
+{"type":"code","text":"  BUILD=\"$SCRATCH/zig\" MSAA_DIAGNOSTIC_LIBRARY=\"$ZIG_LIB\" \\"}
+{"type":"code","text":"  check-msaa-scissor-diagnostic > \"$SCRATCH/zig.log\" 2>&1"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Distinct build directories prevent stale relinking when selecting providers."}
+{"type":"text","text":"Compare lines beginning `pixel ` and `exact64-pixel`; compiler command lines may"}
+{"type":"text","text":"differ. The fixture prints all pixels, cleans up, then fails if **any** expected"}
+{"type":"text","text":"pixel differs. The optional target is not a dependency of default `check` and"}
+{"type":"text","text":"neither removes nor substitutes any existing MSAA test. Keep failure exit codes"}
+{"type":"text","text":"and logs when recording another driver; identical failures are not a pass."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Upstream source attribution (subsequent investigation)"}
+{"type":"break"}
+{"type":"text","text":"The [Vulkan scissor rule](https://docs.vulkan.org/spec/latest/chapters/fragops.html#fragops-scissor)"}
+{"type":"text","text":"rejects each sample outside the half-open rectangle. Thus the exact blue-pixel"}
+{"type":"text","text":"expectation at x=3 with lower scissor bound x=4 is not a fixture tolerance bug."}
+{"type":"break"}
+{"type":"text","text":"Official Mesa commit"}
+{"type":"text","text":"[`92550b106c70408cd9f5c25a50c311e68af06d6b`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/92550b106c70408cd9f5c25a50c311e68af06d6b),"}
+{"type":"text","text":"committed 2025-09-20, fixes llvmpipe scissor planes extending almost half a pixel"}
+{"type":"text","text":"past their lower boundaries under multisampling. It replaces the old lower-edge"}
+{"type":"text","text":"subtraction and multisample adjustment with exact inclusive/exclusive edges."}
+{"type":"text","text":"That mechanism matches this recorded symptom and the independent raw-Vulkan"}
+{"type":"text","text":"reproduction, not just the shared C/Zig backend implementation."}
+{"type":"break"}
+{"type":"text","text":"The [source for the pinned Debian Mesa 25.0.7-2+deb13u1](https://sources.debian.org/data/main/m/mesa/25.0.7-2%2Bdeb13u1/src/gallium/drivers/llvmpipe/lp_setup.c)"}
+{"type":"text","text":"still contains the old calculation in `lp_setup_add_scissor_planes` (lines1559–1595)."}
+{"type":"text","text":"The retrieved file's SHA-256 is"}
+{"type":"text","text":"`897cf155b4ef7a3bd29b219927343a62b2f1d39f05a041ad8b0ce49855832409`."}
+{"type":"text","text":"This is source-level attribution, **not execution on a fixed driver**. The original"}
+{"type":"text","text":"receipt, failed oracle, provider/driver hashes and negative pixel results remain"}
+{"type":"text","text":"unchanged. No driver patch, coordinate workaround, tolerance change or failing"}
+{"type":"text","text":"assertion removal is part of Doe. Fixed-driver and physical-GPU reruns remain"}
+{"type":"text","text":"separate uncompleted qualification work."}

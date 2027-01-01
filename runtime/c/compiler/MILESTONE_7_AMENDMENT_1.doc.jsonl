@@ -1,0 +1,29 @@
+{"type":"document","version":1,"sha256":"3250e124bf7ba4bad794af12844018c949e3eac8cd97e72c250b803343b8fcff","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M7 amendment 1: empty module declarations"}
+{"type":"break"}
+{"type":"text","text":"Appended and independently reviewed on 2026-10-23 before implementation of this"}
+{"type":"text","text":"admission. The original MILESTONE_7.md and CONTRACT_7.sha256 remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"The first developer witness pass found that four of the five frozen unchanged"}
+{"type":"text","text":"inference shaders contain a semicolon after a struct declaration. The frozen"}
+{"type":"text","text":"witness acceptance therefore requires an omitted generic WGSL grammar rule, an"}
+{"type":"text","text":"empty module declaration. Preserve that first rejection receipt; this is a"}
+{"type":"text","text":"contract omission, not evidence that the old M6 parser violated its own subset."}
+{"type":"break"}
+{"type":"text","text":"Only the new job capability admits standalone `;` between module declarations,"}
+{"type":"text","text":"including before/after a struct, resource or entry declaration. This is generic"}
+{"type":"text","text":"empty-declaration syntax, never recognition of a witness name or source text."}
+{"type":"text","text":"Each semicolon still consumes its source byte/token budget, but it is not a body"}
+{"type":"text","text":"statement or scalar expression and receives no such charge. Existing mandatory"}
+{"type":"field","key":"module/type/entry validation remains","space":" ","value":"a semicolon-only source is not a valid"}
+{"type":"text","text":"compute module. Semicolons inside malformed declarations do not become valid"}
+{"type":"text","text":"empty module declarations."}
+{"type":"break"}
+{"type":"text","text":"The fixed ABI1/v2 capability adapters retain their previous grammar and failures."}
+{"type":"text","text":"Binary-only/reflection-v2 CLI use the job capability and thus admit this rule;"}
+{"type":"text","text":"legacy --reflection stays ABI1. No other M7 limit, semantic rule, public layout,"}
+{"type":"text","text":"reflection schema, artifact publication or acceptance requirement changes."}
+{"type":"break"}
+{"type":"text","text":"Independent acceptance adds job admission, retained legacy rejection, exact"}
+{"type":"text","text":"source/token budget and invalid-placement/missing-entry cases. Old receipts and"}
+{"type":"text","text":"negative expectations remain intact and any intentional lifts are named."}

@@ -9,7 +9,7 @@ contains raw independent-process observations and local custody identities.
 
 ## Contracts
 
-Read [the contract and migration](../../../docs/onnx-vulkan-campaign-contract.md)
+Read [the contract and migration](../../../docs/onnx-vulkan-campaign-contract.doc.jsonl)
 and [frozen policy](../../../config/onnx-vulkan-campaign.json). A request for full
 validation is common to both arms; general callback/extension conformance remains
 open. In particular, descriptor-return null/status recovery does not imply a

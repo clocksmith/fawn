@@ -1,0 +1,67 @@
+{"type":"document","version":1,"sha256":"5d799fd6c811b1dae8e694657ccd89f27b6252173aa2742021503100dca783b6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Worked Example: Intel Gen12 Temporary Buffer Quirk"}
+{"type":"break"}
+{"type":"text","text":"This example shows one concrete path:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"upstream signal"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"normalized quirk record"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Lean sketch (optional/advisory in this case)"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"runtime behavior today (Zig)"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"what branch elimination would require"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1) Upstream Signal"}
+{"type":"break"}
+{"type":"text","text":"Source pattern (representative):"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"toggles/workaround logic in Dawn around compressed texture copy path"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"condition resembles Intel Gen12 + Vulkan branch"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2) Normalized Record"}
+{"type":"break"}
+{"type":"text","text":"Record file:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`examples/quirks/intel_gen12_temp_buffer.json`"}
+{"type":"break"}
+{"type":"text","text":"Key decisions:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`schemaVersion = 2` (strict action contract)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`verificationMode = lean_preferred` (not release-blocking in v0)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`proofLevel = guarded` (deterministic guard path active)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3) Lean Sketch (Optional/Advisory Path)"}
+{"type":"break"}
+{"type":"text","text":"Invariant sketch:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"if workaround is enabled then copy alignment must remain >= 4 bytes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"enabling workaround must not relax bounds-check invariants"}
+{"type":"break"}
+{"type":"text","text":"Pseudo-shape:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"theorem temp_buffer_alignment_safe :"}
+{"type":"code","text":"  workaround_enabled -> alignment_bytes >= 4"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"What this means in v0:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"this theorem shape documents the safety property we care about"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"it does not, by itself, remove a Zig runtime branch today"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"this quirk is `lean_preferred`, so proof is advisory for gates in v0"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4) Runtime Behavior Today (Zig)"}
+{"type":"break"}
+{"type":"text","text":"Current runtime behavior is explicit and deterministic:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"profile matching and best-quirk selection happen once at startup"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"command-time dispatch applies the selected action explicitly"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"for `use_temporary_buffer`, copy commands are rewritten with `uses_temporary_buffer = true` and `temporary_buffer_alignment = bufferAlignmentBytes` from the quirk record"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5) What Branch Elimination Would Require"}
+{"type":"break"}
+{"type":"text","text":"To claim true proof-driven elimination for this path, all must be wired:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Lean proof execution in build/CI"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"artifact emission that encodes the proven condition"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"deletion of the redundant Zig runtime check/path in the same contract update"}
+{"type":"break"}
+{"type":"text","text":"Without those three, Lean here is a formal contract/model aid, not an automated branch-removal mechanism."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"6) Gate Expectations in v0"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema gate: must pass (blocking)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Correctness + replay gate: must pass (blocking)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Verification gate: advisory for this quirk (`lean_preferred`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Performance gate: advisory report only"}

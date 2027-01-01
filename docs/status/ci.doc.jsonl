@@ -1,0 +1,62 @@
+{"type":"document","version":1,"sha256":"9c501f72a04001258169dd825234bb7cba6bd102534911e25cc05fad53b95c20","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CI status"}
+{"type":"break"}
+{"type":"text","text":"On pushes to main and on pull requests, the [Linux CI job](../../.github/workflows/ci.yml)"}
+{"type":"text","text":"checks Fawn and Doe workspace independence, builds the C compiler shared library,"}
+{"type":"text","text":"and exercises it through a native consumer. The separate publication hygiene"}
+{"type":"text","text":"guard checks newly introduced files and paths. [The CI contract](../process.md#continuous-integration)"}
+{"type":"text","text":"documents the compiler assertions and manual checks. The same CI job runs the"}
+{"type":"text","text":"charter, tool-surface and schema gates. A push to main that changes the JavaScript"}
+{"type":"text","text":"runtime also starts [its software tests](../../.github/workflows/doe-js-core.yml) on"}
+{"type":"text","text":"Vulkan and on Windows. Zig, Lean, JavaScript package, Windows package and upstream"}
+{"type":"text","text":"quirk-mining checks are explicitly manual, as are hardware, browser and release"}
+{"type":"text","text":"qualification workflows."}
+{"type":"break"}
+{"type":"text","text":"The full manual publication scan still reports pre-existing private workstation"}
+{"type":"text","text":"paths. Automatic lint rejects newly introduced paths rather than replaying that"}
+{"type":"text","text":"historical debt. Its"}
+{"type":"text","text":"[scanner](../../scripts/check-publication-hygiene.mjs) remains authoritative."}
+{"type":"break"}
+{"type":"text","text":"The AMD Vulkan smoke and release, Fawn matrix, and Windows D3D12 qualification"}
+{"type":"text","text":"workflows require an exact full Git revision and an approved self-hosted runner"}
+{"type":"text","text":"name. AMD Vulkan workflows run the migrated Zig build and gate sequence before"}
+{"type":"text","text":"strict physical comparison. The Fawn matrix retains each workload attempt,"}
+{"type":"text","text":"emits DoeLab learning records from raw evidence, keeps hardware-host suites"}
+{"type":"text","text":"unsigned, and uploads evidence even when a lane fails. Windows D3D12 has a"}
+{"type":"text","text":"separate manual workflow around the governed local D3D12 runner. These"}
+{"type":"text","text":"qualification workflows seal collected files with SHA-256 and upload failures"}
+{"type":"text","text":"as well as successful results; protected signing remains a separate"}
+{"type":"text","text":"environment-owned step."}
+{"type":"break"}
+{"type":"text","text":"Workflow files under `.github/workflows/` are the source of truth."}
+{"type":"break"}
+{"type":"text","text":"The manual self-hosted Linux native-freshness job rebuilds and stages the"}
+{"type":"text","text":"platform package, then clean-installs the wrapper and staged platform tarballs"}
+{"type":"text","text":"under Node, a pinned Bun runtime, and a pinned Electron main-process runtime."}
+{"type":"text","text":"Each lane must execute its shipped first-kernel oracle without resolving a"}
+{"type":"text","text":"workspace library before the workflow performs the stale-artifact rejection"}
+{"type":"text","text":"check. The same job also requires the bounded repeated-process,"}
+{"type":"text","text":"concurrent-process, and same-process lifecycle diagnostics for all three"}
+{"type":"text","text":"runtimes. Electron uses an explicitly installed executable, creates no"}
+{"type":"text","text":"renderer, and earns no browser evidence."}
+{"type":"break"}
+{"type":"text","text":"The manual package workflow runs the doe-gpu package tests and inspects the packed"}
+{"type":"text","text":"contents. It replays no GPU work and grants no new evidence; hosted execution"}
+{"type":"text","text":"skips native checks when staged platform artifacts or physical GPUs are absent."}
+{"type":"text","text":"The native integration suite and the HoloScript Electron diagnostic contract run"}
+{"type":"text","text":"on demand or in the manual self-hosted workflow. Repository-wide"}
+{"type":"text","text":"performance remains advisory rather than a promoted JavaScript-runtime release"}
+{"type":"text","text":"requirement."}
+{"type":"break"}
+{"type":"text","text":"The separate manual native-candidate workflow owns the macOS arm64 package"}
+{"type":"text","text":"admission path. It requires an exact full Git revision and approved Apple"}
+{"type":"text","text":"Silicon runner, pins Node, Bun, and Electron, stages the Darwin platform"}
+{"type":"text","text":"package, and emits schema-version-2 candidate and reliability receipts. The"}
+{"type":"text","text":"tested wrapper and platform tarballs stay beside those receipts in a"}
+{"type":"text","text":"self-contained bundle. An independent gate verifies source-commit blobs,"}
+{"type":"text","text":"tarball members and hashes, completeness against the runtime set the candidate"}
+{"type":"text","text":"declares with `--runtimes` (Node mandatory; this workflow declares Node, Bun"}
+{"type":"text","text":"and Electron, and a Node-only candidate makes a Node-only claim), tuple identity, oracle,"}
+{"type":"text","text":"replay, lifecycle, and reliability joins before the workflow seals and uploads"}
+{"type":"text","text":"all passing or failed evidence. The workflow does not publish to npm or sign a"}
+{"type":"text","text":"qualification decision."}

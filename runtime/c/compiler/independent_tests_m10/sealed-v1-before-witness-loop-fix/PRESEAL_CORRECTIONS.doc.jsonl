@@ -1,0 +1,34 @@
+{"type":"document","version":1,"sha256":"aa804410e3d5a6b6a831cca5639708966bda25eaedf06669f3200586b3ef2637","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Pre-inspection evaluator preparation record"}
+{"type":"break"}
+{"type":"text","text":"All corrections here preceded the concrete source seal, and preceded any"}
+{"type":"text","text":"candidate implementation inspection, build, link, load or execution."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Fixture generation initially repeated an identical zero/last runtime-tail"}
+{"type":"text","text":"   index for one-element ranges. The generator now deduplicates that independent"}
+{"type":"text","text":"   index list without changing expected behavior."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"The handwritten sum of three independently evaluated returned-array values"}
+{"type":"text","text":"   was corrected from33 to34 (1+11+22)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"The target interpreter's first import referred to an arithmetic helper name"}
+{"type":"text","text":"   not exported by the immutable M8 numerical oracle. It now calls that oracle's"}
+{"type":"text","text":"   existing exact fp_operation entrypoint. No numerical source was modified."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Local nominal-member accesses do not require memory-layout decorations;"}
+{"type":"text","text":"   resource paths do. The independent target model now distinguishes them."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Resource aggregate loads were changed from type-depth Python recursion to"}
+{"type":"text","text":"   explicit postorder work items. Sparse local zero/update values never expand"}
+{"type":"text","text":"   with the declared element count."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"The first handwritten value-TypeId mutation control duplicated a u32 target"}
+{"type":"text","text":"   type, and spirv-val correctly rejected it. The baseline value family now uses"}
+{"type":"text","text":"   i32, independently of the u32 index type. Both the baseline and changed f32"}
+{"type":"text","text":"   family are validator-valid and produce distinguishable bytes."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Runtime float unary-negation expectations preserve negative zero; Python"}
+{"type":"text","text":"   integer -0 is not used as a surrogate for IEEE negative-zero bits."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Large target-offset/stride source attributes now use representable u32"}
+{"type":"text","text":"   literals whose layout rounding exceeds u32, rather than relying on an"}
+{"type":"text","text":"   unrepresentable scalar literal. The uint64 layout-overflow case composes"}
+{"type":"text","text":"   representable member sizes and array counts."}
+{"type":"break"}
+{"type":"text","text":"Only evaluator code, frozen headers/contracts, immutable accepted historical"}
+{"type":"text","text":"oracle/test sources, and the existing public validator were used. The native"}
+{"type":"text","text":"helper's separate seal and provenance are preserved unchanged. None of these"}
+{"type":"text","text":"preseal repairs is evidence about a candidate."}

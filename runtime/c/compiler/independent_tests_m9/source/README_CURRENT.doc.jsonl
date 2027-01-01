@@ -1,0 +1,83 @@
+{"type":"document","version":1,"sha256":"df14c3e11c9f4876cc9f6b64b82338fc556fb28fc939590918c11b70d5e0ab75","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Current independent M9 acceptance gate"}
+{"type":"break"}
+{"type":"text","text":"The one supported source-only front door is `run_acceptance_m9_current.py`."}
+{"type":"text","text":"Preserve this `source` directory and the sibling `native_capacity/source`"}
+{"type":"text","text":"directory, or explicitly supply `--native-source`. Retained evaluator imports"}
+{"type":"text","text":"come from the given Doe checkout, not an evidence archive."}
+{"type":"break"}
+{"type":"text","text":"    python3 /path/to/source/run_acceptance_m9_current.py \\"}
+{"type":"text","text":"      --repo /path/to/doe \\"}
+{"type":"text","text":"      --source-root /path/to/doe/runtime/c/compiler \\"}
+{"type":"text","text":"      --native-source /path/to/native_capacity/source \\"}
+{"type":"text","text":"      --validator /installed/path/to/spirv-val \\"}
+{"type":"text","text":"      --evidence /fresh/output"}
+{"type":"break"}
+{"type":"field","key":"Dependencies","space":" ","value":"Python3.12 standard library, GCC/G++14.2, binutils, libc/libm,"}
+{"type":"text","text":"and the already-installed SPIR-V validator used by this campaign. No Zig,"}
+{"type":"text","text":"download, private binary archive, GPU, new package, or developer test is needed."}
+{"type":"text","text":"Use `--plan` to print every command without execution. `--prebuilt /file.so`"}
+{"type":"text","text":"adds explicitly separate supplied-library consumer evidence; the source-built"}
+{"type":"text","text":"library/archive are still required. `--stages` is a focused run, never a claim"}
+{"type":"text","text":"that the complete gate passed. Output must be a fresh directory. `--native-compact` selects the guarded low-disk native orchestration with unchanged checks."}
+{"type":"break"}
+{"type":"text","text":"This current gate runs independent interval and instruction controls, four"}
+{"type":"text","text":"unfinished-adapter controls, all380 new semantic cases,12 valid new mutants,"}
+{"type":"text","text":"839 retained historical cases,997 retained M8 cases,17 retained valid mutants,"}
+{"type":"text","text":"31 retained capacity and8 postdisclosure cases, the unchanged full98 consumer,"}
+{"type":"text","text":"and native/capacity/CLI checks. It builds from source with strict FP/warning"}
+{"type":"text","text":"flags and binds all production inputs before/after the complete run."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preserved narrow evaluator corrections"}
+{"type":"break"}
+{"type":"text","text":"Original seals, tests and first-failure receipts remain intact. The current"}
+{"type":"text","text":"runner selects separately named adapters, not modifications of frozen files."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`retained_m9_corrected.py` restores the historical `unfinished=True` handling"}
+{"type":"text","text":"  accidentally omitted by the M9 vector adapter. Only already-tagged unfinished"}
+{"type":"text","text":"  cases use the unchanged M8 vector routine with the M9 StepLimit identity."}
+{"type":"text","text":"  Four independent controls require finite success, finite StepLimit failure,"}
+{"type":"text","text":"  unfinished StepLimit observation, and unexpected-termination failure. All"}
+{"type":"text","text":"  finite vectors still use the exact presealed M9 routine."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native fixed-memory assertions use the explicitly reviewed122880-byte M9"}
+{"type":"text","text":"  ceiling, rather than superseded M6/M7 private-workspace ceilings. No public"}
+{"type":"text","text":"  capacity, source, expected status, redzone, sanitizer or semantic check is"}
+{"type":"text","text":"  relaxed. The native POSTINSPECTION_CORRECTIONS.md records exact derived files and repairs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The validator's configured large-function resource allowance is not a WGSL"}
+{"type":"text","text":"  language limit. Large-formal positives use explicit Vulkan1.1 plus"}
+{"type":"text","text":"  `--max-function-args 65532`. Default-resource observations stay separately"}
+{"type":"text","text":"  labeled and never replace the required configured validation result."}
+{"type":"break"}
+{"type":"text","text":"The original README and seals document frozen provenance, numeric proofs,"}
+{"type":"text","text":"intentional named rejection lifts and the zero-tie policy. The current runner"}
+{"type":"text","text":"is a postinspection orchestration addition, not a replacement preinspection seal."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Storage-only local orchestration"}
+{"type":"break"}
+{"type":"text","text":"The campaign additionally used `compact_semantic_m9.py` around selected fresh"}
+{"type":"text","text":"retained/corpus runs. After a synchronous validator returns, it losslessly gzip"}
+{"type":"text","text":"compresses only a newly generated raw module in its own fresh output root,"}
+{"type":"text","text":"verifies persisted roundtrip SHA256, and records original path/size/hash,"}
+{"type":"text","text":"validator command/result and compressed bytes in `compression_manifest.json`."}
+{"type":"text","text":"Modules needed by pending M8 mutations are explicitly kept raw. After those consumers finish, completed M8/historical module files can also be consolidated into verified lossless tar archives to reclaim filesystem block overhead; their exact per-path manifests and restoration instructions remain beside all original JSON receipts. An original"}
+{"type":"text","text":"module can be recreated with `gzip -dc module.spv.gz > module.spv`; verify its"}
+{"type":"text","text":"SHA256 against the manifest. Old evidence, source, seals, final DSO/archive and"}
+{"type":"text","text":"prebuilt observations are not removed. The compact wrapper changes storage,"}
+{"type":"text","text":"not fixture sources, oracle values, validator flags or stage expectations."}
+{"type":"break"}
+{"type":"text","text":"Fresh emitted modules, prebuilt observations and65 consumer rejections are"}
+{"type":"text","text":"separate counts. CPU instruction execution is not physical GPU execution."}
+{"type":"text","text":"No backend qualification, adoption, performance parity or full-migration claim"}
+{"type":"text","text":"follows from this compiler gate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Provenance seal versus portable manifest"}
+{"type":"break"}
+{"type":"text","text":"PRE_CANDIDATE_SEAL.json is the unchanged original full-evidence provenance seal."}
+{"type":"text","text":"It references frozen inventories and control receipts in the original evidence"}
+{"type":"text","text":"root; those generated files are not all shipped in the portable source package."}
+{"type":"text","text":"It is not the portable package completeness manifest. The complete current"}
+{"type":"text","text":"source/ payload is bound by source/CURRENT_SOURCE_MANIFEST.json; the sibling"}
+{"type":"text","text":"native package has its own current and original fixture manifests. The current"}
+{"type":"text","text":"runner verifies its source manifest and139 unchanged historical imports, then"}
+{"type":"text","text":"regenerates exact fixtures and independent expectations from the sealed sources."}
+{"type":"text","text":"No original evidence directory is needed to reproduce the acceptance checks."}

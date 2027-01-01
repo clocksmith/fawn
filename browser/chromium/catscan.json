@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Chromium runtime integration",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Browser](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own Fawn page WebGPU; require correctness, benefit and maintainability."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns Chromium contracts, runtime selection, packaging, lifecycle probes, release evidence and Linux GPU policy, including denied-target scheduling.\n- Wider integration requires traced paths, measured selection and separate acceptance; no inherited evidence or unrelated policy."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- This directory, narrowed by child charters."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Acceptance: [`acceptance.doc.jsonl`](acceptance.doc.jsonl).\n- Browser contracts: [`contracts/README.md`](contracts/README.md).\n\nOutputs:\n- Hash-bound archives, forced-provider receipts, application results, diagnostics, release decisions."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Release candidates pass isolated clean installation using only packaged inputs.\n- Prepare immutable runtime closures; never overwrite mapped libraries.\n- Forced Doe fails closed; governed fallback remains explicit and typed.\n- Windows C dependencies stay in private `lib/doe`, separate from browser/Dawn;\n  launch preserves caller working directory.\n- Launch proves neither application nor performance value.\n- Layered cohorts stop after unknown completion; visual owners stop and drain after measurement.\n- Hosted artwork keeps input-independent visible-time scheduling; input keeps each\n  scene's weighted response through transitions without delaying handoffs or resetting material.\n- Logo recovery lerps live parcels into a shared boundary before its dwell, and\n  release retraces them across the scene; checks follow positions, not opacity.\n- Branded silhouettes retain live fields and parcel advection. Unformed fluids\n  shade live fields; transitions interpolate carried light."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Machine-owned milestone gates pass.\n- Foundation acceptance requires [maintainability](acceptance.doc.jsonl#maintainability-acceptance); historical milestones cannot discharge it.\n- Evidence: [`bench/workflows/browser-milestones.json`](bench/workflows/browser-milestones.json)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- General Chromium ownership, orchestration or smoke-based promotion."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Preserve boundaries and acceptance."
+    }
+  ]
+}

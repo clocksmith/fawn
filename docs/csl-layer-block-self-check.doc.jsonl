@@ -1,0 +1,165 @@
+{"type":"document","version":1,"sha256":"64407d3deb0faeb505c659a33c4b572a5a562698be87c776e8eda8ca6acfad49","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CSL layer-block self-check"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"text","text":"Reference for the in-loop pipeline that takes the generated E2B layer-block"}
+{"type":"text","text":"kernel from CSL source through to a model receipt with a parity-contract"}
+{"type":"text","text":"verdict. The parity-contract gate consumes the artifacts described here; this"}
+{"type":"text","text":"doc is the single place to look when something diverges."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Keep `bench/out/e2b-full-graph/gemma-4-e2b-runtime-receipt.json` honest as"}
+{"type":"text","text":"the E2B layer-block evidence strengthens. The self-check below proves the"}
+{"type":"text","text":"kernel / runner / numpy-reference triangle is self-consistent and, when the"}
+{"type":"text","text":"BF16-derived weight slices and parity verdict are present, promotes the narrow"}
+{"type":"text","text":"L1 tier to `executionStatus=real_weight_layer_block_success`."}
+{"type":"break"}
+{"type":"text","text":"That tier is intentionally narrower than full E2B execution. It proves one"}
+{"type":"text","text":"real-weight layer-block smoke contract plus the synthetic governed lane; it"}
+{"type":"text","text":"does not prove full manifest-shape Doe/CSL runtime execution or Cerebras"}
+{"type":"text","text":"hardware execution."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Artifact graph"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"  bench/out/streaming-executor/e2b-layer-block-source/"}
+{"type":"code","text":"      transformer_layer_shape.csl                       (LIVE CSL kernel)"}
+{"type":"code","text":"                              │"}
+{"type":"code","text":"                              ▼"}
+{"type":"code","text":"  bench/runners/csl-runners/_e2b_layer_block_compute.py (canonical numpy ref;"}
+{"type":"code","text":"                              │                          single source of truth"}
+{"type":"code","text":"                              │                          imported by both"}
+{"type":"code","text":"                              │                          consumers below)"}
+{"type":"code","text":"            ┌─────────────────┴─────────────────┐"}
+{"type":"code","text":"            ▼                                    ▼"}
+{"type":"code","text":"  bench/runners/csl-runners/         bench/tools/"}
+{"type":"code","text":"      e2b_layer_block_smoke.py           emit_e2b_layer_block_synthetic_trace.py"}
+{"type":"code","text":"      (generated SDK runner;             (numpy-only; emits a"}
+{"type":"code","text":"       requires cs_python on PATH)        doe_streaming_executor_trace"}
+{"type":"code","text":"            │                              for the gate to consume now)"}
+{"type":"code","text":"            ▼                              ▼"}
+{"type":"code","text":"  bench/out/streaming-executor/      bench/out/streaming-executor/"}
+{"type":"code","text":"      e2b-layer-block-smoke-trace.json   e2b-layer-block-synthetic-trace.json"}
+{"type":"code","text":"            │                              │"}
+{"type":"code","text":"            └──────────────┬───────────────┘"}
+{"type":"code","text":"                           ▼"}
+{"type":"code","text":"              bench/tools/compare_runner_vs_synthetic.py"}
+{"type":"code","text":"                           ▼"}
+{"type":"code","text":"  bench/out/streaming-executor/"}
+{"type":"code","text":"      e2b-layer-block-cross-runtime-parity-check.json"}
+{"type":"code","text":"                           │"}
+{"type":"code","text":"                           ▼"}
+{"type":"code","text":"              bench/tools/build_model_runtime_receipt.py"}
+{"type":"code","text":"                           ▼"}
+{"type":"code","text":"  bench/out/e2b-full-graph/gemma-4-e2b-runtime-receipt.json"}
+{"type":"code","text":"      (binds synthetic + parity by path/sha; downstream consumers"}
+{"type":"code","text":"       see the gate verdict at one canonical pointer)"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`bench/tools/e2b_layer_block_self_check.py` runs every regen step in order and"}
+{"type":"text","text":"asserts the contract below. `bench/tools/test_e2b_layer_block_compute.py` is"}
+{"type":"text","text":"the golden-value unit test that gates STEP 0."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core contract: `C0..C5`"}
+{"type":"break"}
+{"type":"text","text":"The self-check script also carries later guardrails for evidence bundles, demo"}
+{"type":"text","text":"surfaces, SDK 2.10 syntax, manifest-shape oracle presence, and claim"}
+{"type":"text","text":"discipline. The table below is the core layer-block loop."}
+{"type":"break"}
+{"type":"columns","cells":[" ID "," Where "," What it asserts "," Failure means "]}
+{"type":"alignment","cells":["----","-------","-----------------","---------------"]}
+{"type":"row","cells":[" C0 "," STEP 0 of self-check "," `compute_layer_block` is bit-exact at every sentinel index of every fixture (zeros / ones / varying-wts) in the unit test "," Either a kernel/numpy-reference change is intentional (regen goldens via `PRINT_GOLDENS=1`) or unintentional drift (revert the change) "]}
+{"type":"row","cells":[" C1 "," post-STEP 4 "," live kernel sha equals the synthetic trace's `kernelSourceSha256InTrace` "," Synthetic trace is stale; rerun STEP 2 "]}
+{"type":"row","cells":[" C2 "," post-STEP 4 "," the regenerated receipt validates against `config/doe-model-runtime-receipt.schema.json` "," Receipt generator emitted a field outside the schema enum or missed a required key; check `streamingExecutorPrimitivesEvidence.layerBlockKernelEvidence` first "]}
+{"type":"row","cells":[" C3 "," post-STEP 4 "," `receipt.layerBlockKernelEvidence.syntheticTrace.exists == True` AND `.sha256` matches the on-disk synthetic trace "," The receipt and the synthetic trace disagree about which file is current; rerun the self-check "]}
+{"type":"row","cells":[" C4 "," post-STEP 4 "," `receipt.layerBlockKernelEvidence.crossRuntimeParityCheck.exists == True` AND `.promotionEligible` field is present "," STEP 3 didn't run or wrote a malformed parity-check artifact "]}
+{"type":"row","cells":[" C5 "," post-STEP 4 "," `bench/runners/csl-runners/e2b_layer_block_smoke.py` exists and parses as Python "," The TEMPLATE in `bench/tools/generate_e2b_layer_block_runner.py` produced invalid Python (e.g. missing format placeholder, unbalanced brace) "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure-mode triage"}
+{"type":"break"}
+{"type":"text","text":"When the self-check exits non-zero, the error message points at the failed"}
+{"type":"text","text":"step or contract. The mapping from step/contract to bug class:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**STEP 0 fails** → kernel/numpy-reference drift. Look at"}
+{"type":"text","text":"  `bench/runners/csl-runners/_e2b_layer_block_compute.py` first; the rope"}
+{"type":"text","text":"  table and poly_c1 helpers are the most-likely culprits because they carry"}
+{"type":"text","text":"  hardcoded f32 literals."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**STEP 1 fails** → generator template broken. Often a brace `{}` accidentally"}
+{"type":"text","text":"  introduced into a template comment / combineRule string."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**STEP 2 fails** → numpy reference module no longer imports cleanly, or the"}
+{"type":"text","text":"  manifest at `bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json` has a"}
+{"type":"text","text":"  required field missing (rare)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**STEP 3 fails** → `compare_runner_vs_synthetic.py` couldn't read one of its"}
+{"type":"text","text":"  inputs; check that STEPS 1 and 2 actually wrote their outputs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**STEP 4 fails** → receipt schema violation; the schema file is at"}
+{"type":"text","text":"  `config/doe-model-runtime-receipt.schema.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**C1 fails** → STEP 0 succeeded but STEP 2 wrote a stale synthetic trace."}
+{"type":"text","text":"  Almost always a `__pycache__` issue; `rm -rf bench/runners/csl-runners/__pycache__`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**C2 fails** → receipt produced a value outside an enum. The most-recent"}
+{"type":"text","text":"  enum extension landed in `executionBlocker`; if a new value is needed,"}
+{"type":"text","text":"  extend the schema first."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**C3 / C4 fails** → receipt generator didn't pick up the trace. Confirm the"}
+{"type":"text","text":"  trace files exist on disk, then rerun STEP 4."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**C5 fails** → generator template syntax. Run"}
+{"type":"text","text":"  `python3 bench/tools/generate_e2b_layer_block_runner.py` standalone and"}
+{"type":"text","text":"  inspect the output; the runner is plain Python, no template substitution"}
+{"type":"text","text":"  happens at runtime."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion preconditions (P1..P5)"}
+{"type":"break"}
+{"type":"text","text":"`compare_runner_vs_synthetic.py` writes a verdict into the parity-check"}
+{"type":"text","text":"artifact's `verdict.preconditionsMet` / `preconditionsMissing` lists."}
+{"type":"text","text":"`promotionEligible == True` requires all five:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**P1**: runner trace exists and is readable"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**P2**: runner trace's `kernelSourceSha256` matches the LIVE kernel sha"}
+{"type":"text","text":"  (no drift — stale runner traces from prior commits fail here)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**P3**: runner `dataSource.kind` ∈ {`synthetic_seeded_rng`,"}
+{"type":"text","text":"  `manifest_weights_with_seed_fallback`, `manifest_weights_only`} —"}
+{"type":"text","text":"  i.e. NOT `numpy_only_no_simulator`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**P4**: runner `executedRun.status == \"succeeded\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**P5**: runner `numericalParity.perLayerMaxAbsErr` is non-empty AND"}
+{"type":"text","text":"  every entry == 0 (bit-exact)"}
+{"type":"break"}
+{"type":"text","text":"`P1, P2, P4, P5` are produced by an actual `cs_python` simfabric run."}
+{"type":"text","text":"`P3` keeps the synthetic simfabric path separate from numpy-only diagnostics."}
+{"type":"text","text":"The stronger real-weight promotion is governed by the receipt's"}
+{"type":"text","text":"`realWeightEvidence` block: fixture hash, weights audit, weight-set hash, and"}
+{"type":"text","text":"the WebGPU-vs-CSL parity verdict for the BF16-derived L1 smoke slice."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is still blocked"}
+{"type":"break"}
+{"type":"text","text":"The current promoted tier is `real_weight_layer_block_success`, not full"}
+{"type":"text","text":"`simulator_success` for E2B. The remaining blockers are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**`cs_python` on PATH for fresh simulator regeneration.** The generated runner imports"}
+{"type":"text","text":"   `cerebras.sdk.runtime.sdkruntimepybind` at module top, so it cannot"}
+{"type":"text","text":"   regenerate live traces without the Cerebras SDK Python interpreter. Hosts"}
+{"type":"text","text":"   without the SDK must stay in the explicit blocked diagnostic path."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Full manifest-shape runtime execution.** The CPU/Numpy oracle now executes"}
+{"type":"text","text":"   the raw BF16 E2B text stack at upstream tensor dimensions, but Doe CSL has"}
+{"type":"text","text":"   not yet executed that full manifest-shape graph."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Hardware receipt.** WSE/WSC execution remains pending until a"}
+{"type":"text","text":"   `hardware_success` receipt exists."}
+{"type":"break"}
+{"type":"text","text":"Once Doe CSL executes the full manifest-shape graph and the hardware lane has"}
+{"type":"text","text":"matching receipts, the model receipt can move beyond the narrow L1"}
+{"type":"text","text":"real-weight smoke tier."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"How to run"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# Full pipeline (~5s on this machine, dominated by synthetic regen)."}
+{"type":"code","text":"python3 bench/tools/e2b_layer_block_self_check.py"}
+{"type":"code","text":""}
+{"type":"code","text":"# Just the unit test (~1s)."}
+{"type":"code","text":"python3 bench/tools/test_e2b_layer_block_compute.py"}
+{"type":"code","text":""}
+{"type":"code","text":"# After an intentional kernel change, regenerate the goldens:"}
+{"type":"code","text":"PRINT_GOLDENS=1 python3 bench/tools/test_e2b_layer_block_compute.py"}
+{"type":"code","text":"# then update VARYING_GOLDEN_HEX in the test and re-run STEP 0."}
+{"type":"endCode","marker":"```"}

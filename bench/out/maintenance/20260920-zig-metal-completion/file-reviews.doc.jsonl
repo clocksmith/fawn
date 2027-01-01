@@ -1,0 +1,82 @@
+{"type":"document","version":1,"sha256":"91b88e81e6b9053371c54887e0b24026ed7325d5532027adbb7b6def2f0c4aa4","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"File examinations"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Completion owner"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_completion.zig`: verified within file scope."}
+{"type":"break"}
+{"type":"text","text":"Read the full owner and tests. The runtime owns its allocator and pending array;"}
+{"type":"text","text":"reservation precedes commit and transfer of the native reference. Retirement"}
+{"type":"text","text":"waits and reads each result before release. It drains the whole array even after"}
+{"type":"text","text":"failure, preserves the first native error code, and does not clear failure on a"}
+{"type":"text","text":"successful successor. `check` is the fallible observation point after cleanup."}
+{"type":"text","text":"Deinitialization drains before releasing array capacity. Tests cover reservation"}
+{"type":"text","text":"failure, ordered waits/releases, success, absent error detail and retained first"}
+{"type":"text","text":"failure. No extra ownership is claimed for native resource handles referenced by"}
+{"type":"text","text":"the command; their runtime owner must outlive retirement. No general ownership"}
+{"type":"text","text":"checking or physical Metal qualification is implied."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Queue operations"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_runtime_queue_ops.zig`: needs changes."}
+{"type":"break"}
+{"type":"text","text":"Read all encoder finalization, submission, pool recycling, flush, deferred"}
+{"type":"text","text":"barrier and prewarm paths. The completion owner replaces last-handle dropping."}
+{"type":"text","text":"Allocation failure leaves encoders and commands unchanged. Flush commits current"}
+{"type":"text","text":"work before waiting earlier submissions, then drains resources before exposing"}
+{"type":"text","text":"the preserved error. Deferred barriers reserve ownership before creating and"}
+{"type":"text","text":"committing their fence. Pool return failures retain the existing release path."}
+{"type":"text","text":"Host tests exercise a failed completion through the real flush implementation."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"loss of predecessor errors, success inferred from void waits and"}
+{"type":"text","text":"event-only retirement dependent on a possibly missing signal. Remaining: explicit"}
+{"type":"text","text":"queue wait-mode/timeout behavior and native encoder error reporting. Native waits"}
+{"type":"text","text":"can still block without a timeout. These are separate obligations, not resolved"}
+{"type":"text","text":"by retaining the command buffers."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dispatch runtime"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_dispatch_runtime.zig`: needs changes."}
+{"type":"break"}
+{"type":"text","text":"Read direct/indirect dispatch, pipeline lookup, argument allocation and writes,"}
+{"type":"text","text":"submission preparation, deferred and synchronous finalization. Indirect argument"}
+{"type":"text","text":"reuse still flushes earlier users. Deferred completion capacity is reserved"}
+{"type":"text","text":"before acquisition/encoding and transfer. Synchronous completion consumes and"}
+{"type":"text","text":"releases the command even when status is failed. The first failed runtime rejects"}
+{"type":"text","text":"new dispatches. No additional descriptor interpreter or shader behavior appears."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"dropping the previous deferred handle and ignoring failed immediate"}
+{"type":"field","key":"completion. Remaining","space":" ","value":"the bridge's void encoding methods cannot report all"}
+{"type":"text","text":"encoding failures; repeated indirect execution and failure handling still require"}
+{"type":"text","text":"physical Metal verification. Existing dispatch-count semantics are unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Async map operation"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_async_runtime.zig`: verified within file scope."}
+{"type":"break"}
+{"type":"text","text":"Re-examined the whole size-validation, flush, allocation, borrowed mapping and"}
+{"type":"text","text":"release path after its completion dependency changed. Invalid size fails before"}
+{"type":"text","text":"access; native acquisition/mapping failures remain errors; defer releases the"}
+{"type":"text","text":"temporary buffer. The operation rejects a previously failed runtime before any"}
+{"type":"text","text":"new allocation and flushes retained submissions before observing bytes. This"}
+{"type":"text","text":"command maps its own temporary allocation by contract; it does not establish"}
+{"type":"text","text":"ordinary WebGPU callback semantics. Tests cover device size limits and the"}
+{"type":"text","text":"runtime integration failure path."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Surface port"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/ports/surface.zig`: needs changes in bound implementations."}
+{"type":"break"}
+{"type":"text","text":"Read the whole port with prepared surface operations, application routing,"}
+{"type":"text","text":"provider adapter/bundle and relevant Metal surface lifecycle paths. Context and"}
+{"type":"text","text":"vtable are borrowed from the provider; inputs are borrowed for the call. Direct"}
+{"type":"text","text":"forwarding preserves reports/errors and performs no allocation or backend"}
+{"type":"text","text":"selection. Documentation distinguishes successful submission/presentation from"}
+{"type":"text","text":"display visibility. The Metal presentation path now waits prior command work"}
+{"type":"text","text":"within its timing scope and propagates checked completion after drawable cleanup."}
+{"type":"break"}
+{"type":"field","key":"Remaining","space":" ","value":"Metal configure/layer replacement can leave flags describing released"}
+{"type":"text","text":"state after failure, and capability querying creates an entry without querying"}
+{"type":"text","text":"native capabilities. These are existing implementation findings retained from"}
+{"type":"text","text":"the preceding Metal examination. Supporting edits and passing composition tests"}
+{"type":"text","text":"do not grant the port an end-to-end verified lifecycle."}

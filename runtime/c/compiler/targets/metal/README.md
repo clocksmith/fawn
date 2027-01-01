@@ -123,7 +123,7 @@ method mapping, not pixels, filtering, texture memory or native format conversio
 The image mapping was checked against Apple's official [MSL specification](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf),
 version 4.1 dated 2026-06-04, sections 2.9, 2.10, 5.2.1 and 6.13.1..6.13.14;
 only the existing MSL 3.0 baseline methods are used. The [WebGPU 1D texture contract](https://www.w3.org/TR/webgpu/#enumdef-gputexturedimension)
-requires the single-level mapping above. [Image author evidence](evidence/image-implementation.md)
+requires the single-level mapping above. [Image author evidence](evidence/image-implementation.doc.jsonl)
 records source hashes, commands, first failures and scope.
 
 Existing independent tests and historical accepted receipts remain untouched.
@@ -235,6 +235,6 @@ remain visible under the native compilation policy; these are compile controls,
 not host shader emulation, device execution, contention/forward-progress proof,
 physical qualification or completion of the migration.
 
-The [boolean reduction contract](../../LOGICAL_BUILTINS.md) adds scalar identity
+The [boolean reduction contract](../../LOGICAL_BUILTINS.doc.jsonl) adds scalar identity
 and bool-vector all/any through the same typed IR. Explicit native reductions
 consume saved operands; their SDK and execution evidence remain separate.

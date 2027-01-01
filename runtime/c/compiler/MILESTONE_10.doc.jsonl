@@ -1,0 +1,922 @@
+{"type":"document","version":1,"sha256":"ad185469ca3c05b5eb89dcab48adb909a208a358b8980e9a0da952a2c44052e6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler milestone 10: typed aggregates, access paths and reflection"}
+{"type":"break"}
+{"type":"text","text":"Frozen after lead and independent review, 2026-10-23. Not implemented or"}
+{"type":"text","text":"accepted. The shared compiler owner, output contract, safety limits and"}
+{"type":"text","text":"[independent obligations](MILESTONE_10_EVALUATION.md) govern implementation."}
+{"type":"text","text":"Concrete evaluator cases must be sealed before candidate inspection/execution."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1. Decision and source identity"}
+{"type":"break"}
+{"type":"text","text":"One general compiler owner replaces scalar-shaped syntax/IR/reflection seams:"}
+{"type":"text","text":"constructible vectors, fixed arrays and nominal structures; typed values and"}
+{"type":"text","text":"references; compact constants; checked layouts; and one additive native output"}
+{"type":"text","text":"projection. All APIs use that owner. No recognizer for a shader, filename,"}
+{"type":"text","text":"resource name, witness dimensions or corpus spelling is permitted."}
+{"type":"break"}
+{"type":"field","key":"Retained accepted M8","space":" ","value":"`4e03682849db8101cc8ed35a8243433c305852d5`."}
+{"type":"field","key":"Current accepted M9 baseline","space":" ","value":"`dee5f42acbb50e05d5690f1d2d13777c5c26d51d`,"}
+{"type":"text","text":"verified checkout HEAD on branch `experimental/c-migration-dot-20261023`."}
+{"type":"text","text":"Its contract was frozen at `1aa59cd5fe3987a85e8d6348bad4a96326a5cb3c`."}
+{"type":"text","text":"Read `runtime/c/compiler/MILESTONE_9_RESULTS.md`: independent acceptance records"}
+{"type":"text","text":"380 new plus 997 M8 plus 839 older cases, and 33/98 actual consumer paths."}
+{"type":"text","text":"These are accepted M9 evidence, not M10 results. Acceptance completed while this"}
+{"type":"text","text":"planning pass was in progress; only baseline/status/hash metadata was rebound."}
+{"type":"break"}
+{"type":"text","text":"The prior source-bound trace is"}
+{"type":"text","text":"`../../next-owner/aggregate-types/trace.md`. Its 170-file `SOURCE.sha256`"}
+{"type":"text","text":"manifest was read and all 170 files re-hashed equal before M9 acceptance."}
+{"type":"text","text":"The accepted commit changes four of those files, all navigation/provenance:"}
+{"type":"text","text":"COMPILER_ROADMAP.md, MIGRATION.md, compiler/PROVENANCE.md and compiler/README.md."}
+{"type":"text","text":"No traced implementation/header/witness changed. This bundle's SOURCE.sha256"}
+{"type":"text","text":"records the current 170 identities plus MILESTONE_9_RESULTS.md and the M9 corpus"}
+{"type":"text","text":"ledger (172 paths); the original 170-file manifest remains untouched at its"}
+{"type":"text","text":"trace owner. PLANNING.sha256 seals these planning files. No compiler implementation, candidate test, production build, download, deletion"}
+{"type":"text","text":"or Git mutation was performed by this pass. The sole execution exception is the"}
+{"type":"text","text":"authorized standalone GCC record-layout probe in this planning bundle; its"}
+{"type":"text","text":"source, command, sizes and frame receipt are retained in MILESTONE_10_LEDGER.md and companion"}
+{"type":"text","text":"files. DRAFT_V1.md preserves the prior revision unchanged."}
+{"type":"break"}
+{"type":"text","text":"Preserve production/default Zig, every historical contract/result/source, the"}
+{"type":"text","text":"MIT/license and seed provenance, existing five exports and three header bytes."}
+{"type":"text","text":"No public push, fleet/user-computer/Gamma/private-trace action, runtime adoption,"}
+{"type":"text","text":"physical GPU evidence, speed claim or full migration claim follows from this."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Decisive choices"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Add `doe_compiler_typed.h`, ABI4, exactly two functions: workspace requirements"}
+{"type":"text","text":"  and synchronous compile with optional measure-only output. No prepared handle,"}
+{"type":"text","text":"  initializer/destructor, callback allocator or generic arena API."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Caller owns typed API workspace and output spans. No library heap fallback."}
+{"type":"text","text":"  All declared structures/resources are reflected, including unused declarations."}
+{"type":"text","text":"  Named structures retain nominal identity; anonymous shape is not a substitute."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Legacy adapters reject an unrepresentable projection before publishing words."}
+{"type":"text","text":"  They do not parse a smaller language or silently omit a new structure. Local"}
+{"type":"text","text":"  vectors/arrays and aggregate helper values with representable reflection work"}
+{"type":"text","text":"  in old modes when actual capacities fit."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One natural-layout result feeds validation, typed reflection and SPIR-V."}
+{"type":"text","text":"  Uniform constraints validate that result; they never silently repack it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Explicit pools, checked actual appends and a target lowering ledger replace"}
+{"type":"text","text":"  assumptions that token count bounds flattened aggregate bytes. Old stack"}
+{"type":"text","text":"  ceilings are reviewed safety envelopes, not permanent architecture."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2. Exact semantic boundary"}
+{"type":"break"}
+{"type":"text","text":"Retain every accepted scalar/control/function rule and historical accounting"}
+{"type":"text","text":"exception. Admit the following family independently of resource projection:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`vec2/vec3/vec4` of bool/i32/u32/f32, plus the standard `vecNu`, `vecNi`,"}
+{"type":"text","text":"   `vecNf` predeclared spellings. Abstract numeric vectors exist only at const"}
+{"type":"text","text":"   stage where inference allows them. No f16 spelling is admitted. Vector type"}
+{"type":"text","text":"   constructors use ordinary name lookup, including local/module shadowing."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Constant-length arrays of admitted constructible elements, with positive"}
+{"type":"text","text":"   const-expression counts resolving to i32/u32. Count value, not spelling,"}
+{"type":"text","text":"   establishes identity. Explicit array constructors, zero constructors and"}
+{"type":"text","text":"   inferred `array(...)` construction are included. No override-sized arrays."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Module-scope named, nonempty structures with ordered, uniquely named members"}
+{"type":"text","text":"   composed from the family; forward references and nesting; zero and complete"}
+{"type":"text","text":"   positional construction. All structure member types are concrete. Distinct"}
+{"type":"text","text":"   declarations are never equal merely because their fields have equal shapes."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Explicit and inferred local let/const/var aggregate values, zero-initialized"}
+{"type":"text","text":"   vars, full copies, by-value immutable helper parameters and by-value results."}
+{"type":"text","text":"   A result/formal may be any constructible admitted type; void remains absence"}
+{"type":"text","text":"   of a result annotation. No source pointers, reference parameters or capture."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Arbitrary postfix member/index chains on both values and references, including"}
+{"type":"text","text":"   `buffer[i].member[j].x`, constructor/call results, and grouped expressions."}
+{"type":"text","text":"   Vector reads accept one alphabet per swizzle (`xyzw` or `rgba`), length 1..4,"}
+{"type":"text","text":"   with repetition allowed and every component in range. Single-component"}
+{"type":"text","text":"   writes are included. Multi-component swizzle writes remain explicitly out."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Existing scalar operator families lift only to WGSL-defined vector overloads:"}
+{"type":"text","text":"   component arithmetic, unary negation/complement/not, integer bit operations"}
+{"type":"text","text":"   and shifts, and component comparisons. Numeric scalar/vector combinations"}
+{"type":"text","text":"   are allowed only for operators with such overloads, not general broadcasting."}
+{"type":"text","text":"   Equality/comparison of vectors produces a bool vector; a control condition"}
+{"type":"text","text":"   still requires a scalar bool. No array/structure arithmetic or equality."}
+{"type":"text","text":"   Runtime division, shifts and conversions guard each component using the same"}
+{"type":"text","text":"   scalar semantics. Constructors cover zero, scalar splat, exactly filling"}
+{"type":"text","text":"   scalar/vector components, same-type copies and allowed component conversion."}
+{"type":"text","text":"   Vector bitcast is included only for equal-lane i32/u32/f32 vectors; this"}
+{"type":"text","text":"   adds no f16 packed or shape-changing bitcast family."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"M9 math builtins remain scalar in this increment. Vector min/max/clamp,"}
+{"type":"text","text":"   exp/tanh/sqrt and new dot/floor/reduction/transcendental operations are not"}
+{"type":"text","text":"   smuggled into the type owner. The three fluids witnesses require ordinary"}
+{"type":"text","text":"   vector operators/constructors but their clamp calls remain scalar."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Storage/uniform roots may be admitted host-shareable scalars, vectors, fixed"}
+{"type":"text","text":"   arrays or structures. Storage additionally permits a runtime array directly"}
+{"type":"text","text":"   or as the direct last member of a root structure. Its element must have"}
+{"type":"text","text":"   creation-fixed footprint. A structure with a runtime tail cannot itself be"}
+{"type":"text","text":"   a member/array element, local value, constant, argument or result. Uniform"}
+{"type":"text","text":"   cannot contain runtime arrays or bool at any depth. Host-shareability is a"}
+{"type":"text","text":"   separate property, not the definition of a usable local type."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"Member `@align` and `@size` are included, resolved with the ordinary constant"}
+{"type":"text","text":"   owner, validated even on unused declarations, and preserved explicitly in"}
+{"type":"text","text":"   reflection. No ignored attributes. Other unsupported attributes keep their"}
+{"type":"text","text":"   typed rejection. Named structs may be unused or local-only in use without"}
+{"type":"text","text":"   being omitted from reflection."}
+{"type":"break"}
+{"type":"text","text":"Continue the current single compute entry/input/workgroup envelope and"}
+{"type":"text","text":"SPIR-V 1.3 / Vulkan 1.1 environment. This proposal retains current group/binding"}
+{"type":"text","text":"coordinate bounds and identifier spelling/63-byte bound; it removes the new"}
+{"type":"text","text":"API's fixed eight-resource/eight-structure/eight-member output counts. Actual"}
+{"type":"text","text":"caller pools bound counts. More resources does not claim a device limit change."}
+{"type":"break"}
+{"type":"text","text":"Separate owners remain matrices, source pointers/address-of/dereference,"}
+{"type":"text","text":"`arrayLength`, aliases, overrides, workgroup/private globals, zero-init/shared"}
+{"type":"text","text":"workgroup lifetime, barriers/uniformity, atomics, extensions, multi-entry,"}
+{"type":"text","text":"graphics, textures, other targets and native adoption. Internal typed references"}
+{"type":"text","text":"and Function temporary storage do not introduce a source pointer API. Runtime"}
+{"type":"text","text":"array guarding does not require exposing source `arrayLength`. Retained tests"}
+{"type":"text","text":"using it are dependency witnesses, not mandatory unchanged M10 positives."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Exact operator and constructor table"}
+{"type":"break"}
+{"type":"text","text":"These are the only new overloads. `S` is one scalar type, `Vn<S>` a vector of"}
+{"type":"text","text":"width n=2,3,4; `N` is numeric (AbstractInt/AbstractFloat/i32/u32/f32), `I` integer"}
+{"type":"text","text":"(AbstractInt/i32/u32), and `B` bool. Abstract types occur only at const stage."}
+{"type":"text","text":"Resolve the existing common-type/abstract materialization rules before selecting"}
+{"type":"text","text":"a row; no implicit conversion between distinct concrete numeric types is added."}
+{"type":"text","text":"Unless stated, both operands have the same element type and shape. `shape(B)`"}
+{"type":"text","text":"means scalar bool or the same-width bool vector. Control conditions require B."}
+{"type":"break"}
+{"type":"columns","cells":[" Operation "," Admitted operand forms "," Result "]}
+{"type":"alignment","cells":["---","---","---"]}
+{"type":"row","cells":[" unary - "," N or Vn<N>, excluding u32 "," same type "]}
+{"type":"row","cells":[" unary ~ "," I or Vn<I> "," same type "]}
+{"type":"row","cells":[" unary ! "," B or Vn<B> "," same type "]}
+{"type":"row","cells":[" +, -, *, /, % "," N,N; Vn<N>,Vn<N>; N,Vn<N>; Vn<N>,N "," scalar for first; Vn<N> otherwise "]}
+{"type":"row","cells":[" &, \\|, ^ "," I,I or Vn<I>,Vn<I> "," same integer shape "]}
+{"type":"row","cells":[" eager &, \\| "," B,B or Vn<B>,Vn<B> "," same bool shape "]}
+{"type":"row","cells":[" &&, \\|\\| "," B,B only, short-circuit "," B "]}
+{"type":"row","cells":[" ==, != "," S,S or Vn<S>,Vn<S>, including bool "," shape(B) "]}
+{"type":"row","cells":[" <, <=, >, >= "," N,N or Vn<N>,Vn<N> "," shape(B) "]}
+{"type":"row","cells":[" <<, >> "," I,u32 or Vn<I>,Vn<u32> "," LHS type "]}
+{"type":"row","cells":[" bitcast<Vn<T>> "," Vn<U>, T/U each i32/u32/f32, same n "," Vn<T> "]}
+{"type":"row","cells":[" ++, -- "," writable scalar i32/u32 reference only "," statement, no value "]}
+{"type":"break"}
+{"type":"text","text":"The scalar/vector arithmetic rows splat the scalar for that operation. There is"}
+{"type":"text","text":"no such mixed-shape overload for comparison, equality, bitwise operations or"}
+{"type":"text","text":"shifts. `^` has no bool row. All bitcast, shift-count, const exceptional-value"}
+{"type":"text","text":"and per-lane runtime safety rules retain M8/M9 scalar semantics. A compound"}
+{"type":"text","text":"`op=` is admitted exactly when its binary `op` row accepts LHS and RHS and the"}
+{"type":"text","text":"result has the LHS store type; it follows the reference/read/RHS/write order in"}
+{"type":"text","text":"section3. No array/struct arithmetic, equality or arbitrary operator lifting."}
+{"type":"break"}
+{"type":"text","text":"Constructor table (`T` in explicit type syntax is an admitted concrete scalar;"}
+{"type":"text","text":"`E` is constructible; `SName` is one nominal declared struct):"}
+{"type":"break"}
+{"type":"columns","cells":[" Spelling/form "," Exact rule "]}
+{"type":"alignment","cells":["---","---"]}
+{"type":"row","cells":[" vecn<T>() / vecn() "," typed zero / Vn<AbstractInt> zero "]}
+{"type":"row","cells":[" vecn<T>(scalar) / vecn(scalar) "," splat one scalar of T after allowed abstract materialization / infer scalar type "]}
+{"type":"row","cells":[" vecn<T>(Vn<U>) "," same-width component conversion using the existing scalar constructor conversion U->T "]}
+{"type":"row","cells":[" vecn(Vn<U>) "," same-width copy, infer U "]}
+{"type":"row","cells":[" vecn<T>(components...) "," scalar/vector pieces exactly fill n lanes; common T after abstract materialization "]}
+{"type":"row","cells":[" vecn(components...) "," same lane rule; infer one common scalar element type "]}
+{"type":"row","cells":[" array<E,N>() "," zero of explicit positive constant length N "]}
+{"type":"row","cells":[" array<E,N>(values...) "," exactly N elements, each E after abstract materialization "]}
+{"type":"row","cells":[" array(values...) "," nonempty; infer one common element type, count is argument count "]}
+{"type":"row","cells":[" SName() "," zero of that nominal type "]}
+{"type":"row","cells":[" SName(values...) "," exactly member_count positional values matching each declared member type "]}
+{"type":"break"}
+{"type":"text","text":"`vecn` above means vec2, vec3 or vec4, not a source spelling; vecNu/i/f aliases"}
+{"type":"text","text":"use the identical explicit-type rules. The complete multi-argument vector lane"}
+{"type":"text","text":"partitions are n2:1+1; n3:1+1+1,2+1,1+2; n4:1+1+1+1,2+1+1,1+2+1,1+1+2,2+2,"}
+{"type":"text","text":"3+1,1+3. A sole scalar is the splat row; a sole same-width vector is the conversion/"}
+{"type":"text","text":"copy row. Component-list rows do not implicitly convert concrete f32/i32/u32"}
+{"type":"field","key":"mixtures. No scalar conversion is smuggled into a splat","space":" ","value":"explicitly convert the"}
+{"type":"text","text":"scalar first when its concrete type differs. Existing scalar constructors stay."}
+{"type":"break"}
+{"type":"text","text":"No zero-argument inferred array, runtime-array constructor, array copy"}
+{"type":"text","text":"constructor, struct copy constructor, named-field constructor, default member"}
+{"type":"text","text":"value or partial initialization is added. Whole-value assignment and by-value"}
+{"type":"text","text":"calls still copy arrays/structs. Thus SName(existing_same_struct) is not a copy"}
+{"type":"text","text":"constructor (unless its one member actually expects that value's type, which a"}
+{"type":"text","text":"valid acyclic same-type struct cannot do). All forms obey ordinary scope lookup,"}
+{"type":"text","text":"const-stage checking and nominal identity, including unused declarations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3. One semantic, constant and access representation"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Logical identity and scope"}
+{"type":"break"}
+{"type":"text","text":"Source annotations keep compact source-linked TypeRefs; resolved expression"}
+{"type":"text","text":"results, locals, formals/results, resource store types and IR values carry checked"}
+{"type":"text","text":"logical TypeIds. Primitive IDs need no pool record; repeated scalar/nominal"}
+{"type":"text","text":"annotations need no new shape record. Resolve original spelling through scope"}
+{"type":"text","text":"before mapping a primitive. Exact records and pool accounting are in MILESTONE_10_LEDGER.md."}
+{"type":"text","text":"The scalar-kind enum remains a property of a scalar leaf, never a packed vector"}
+{"type":"field","key":"code. Types are a closed tagged set","space":" ","value":"void, scalar, vector, fixed array, runtime"}
+{"type":"text","text":"array, nominal struct. Source reference/value categories are distinct records;"}
+{"type":"text","text":"a resource or mutable local yields a reference carrying its real store type."}
+{"type":"break"}
+{"type":"text","text":"Hoist module names and nominal struct IDs before resolving fields/signatures."}
+{"type":"text","text":"Lookup remains nearest local scope, own immutable formals, module, predeclared"}
+{"type":"text","text":"names. A binding enters after its initializer; members belong to their type,"}
+{"type":"text","text":"not the module namespace. Helper return/formal annotations resolve in module"}
+{"type":"text","text":"scope, not against their formal names. Check all dead/unused source and all"}
+{"type":"text","text":"signature/field/extent/attribute dependencies."}
+{"type":"break"}
+{"type":"text","text":"Use one iterative declaration-dependency resolver for const references, type"}
+{"type":"text","text":"extent/attribute dependencies and struct-field edges. Detect mixed cycles too"}
+{"type":"text","text":"(e.g. an extent depends on constructing the containing type), not just direct"}
+{"type":"text","text":"`struct A { a:A }`. Node colors and explicit cursor/parent work items live in"}
+{"type":"text","text":"caller pools. Function call-cycle validation remains iterative and separate."}
+{"type":"text","text":"No C recursion proportional to a chain of declarations or nested type identity."}
+{"type":"text","text":"Syntactically nested type parsing uses the declared type-syntax depth budget."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Constants and materialization"}
+{"type":"break"}
+{"type":"text","text":"Keep NumericValue and the accepted numeric environment for scalar leaves, stored"}
+{"type":"text","text":"inline as before. Aggregate ConstIds own ZERO(type), REPEAT(type, value, count),"}
+{"type":"text","text":"or COMPOSITE(type, child-span) nodes. Child ConstValues contain either inline"}
+{"type":"text","text":"scalar bits or an aggregate ConstId, never copied aggregate payloads. Scalar-only"}
+{"type":"text","text":"old inputs consume no aggregate nodes/edges. Copies retain immutable DAG"}
+{"type":"text","text":"identities; zero projection never expands its count. REPEAT is limited to vector"}
+{"type":"text","text":"splats (count<=4), not a new array-splat constructor or hidden array expansion. No raw C structure bytes or"}
+{"type":"text","text":"host ABI packing represents a WGSL constant."}
+{"type":"break"}
+{"type":"text","text":"Each aggregate result carries TypeId, const/runtime stage and value/reference"}
+{"type":"text","text":"category. Abstract inference is component-aware; resolve overload first, then"}
+{"type":"text","text":"materialize only where required. Converting a concrete aggregate is not abstract"}
+{"type":"text","text":"materialization. Struct construction materializes each component to its declared"}
+{"type":"text","text":"field type; arrays require one common element type, not per-element runtime"}
+{"type":"text","text":"variants. Runtime indexing concretizes an abstract aggregate before extracting."}
+{"type":"text","text":"Let bindings remain runtime snapshots even when initialized from constants."}
+{"type":"break"}
+{"type":"text","text":"A materialization work item is keyed by (ConstId, destination TypeId). Memoize"}
+{"type":"text","text":"committed conversions; do not intern losing speculative types or recursively"}
+{"type":"text","text":"clone constant DAGs. Explicit constant child lists charge actual edges. Zero"}
+{"type":"text","text":"initialization and array length never allocate one scalar slot per element."}
+{"type":"text","text":"If a target operation truly needs expanded operands, first check actual target"}
+{"type":"text","text":"declaration, instruction-width and word budgets; report the corresponding capacity"}
+{"type":"text","text":"or target-format failure, not fictitious constant-expression invalidity."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Values, references, copies and order"}
+{"type":"break"}
+{"type":"text","text":"An access path owns root identity, address space/access mode, root TypeId and"}
+{"type":"text","text":"an ordered range of MEMBER, INDEX and vector-component steps. Each step records"}
+{"type":"text","text":"input/output TypeId and original source offset; dynamic index steps reference"}
+{"type":"text","text":"one already evaluated integer ValueId. A value base owns its snapshot; a"}
+{"type":"text","text":"reference base owns no pointer to an AST to replay. Nonassignability propagates"}
+{"type":"text","text":"through let, const, formal and read-only resource bases."}
+{"type":"break"}
+{"type":"text","text":"Evaluate call/constructor arguments and ordinary eager operands left-to-right,"}
+{"type":"text","text":"once. Scalar &&/|| retain short-circuit evaluation. Simple assignment evaluates"}
+{"type":"text","text":"the LHS reference, including its root and index expressions, then RHS, then the"}
+{"type":"text","text":"guarded write. Compound assignment evaluates the LHS reference once, reads and"}
+{"type":"text","text":"snapshots its old value, evaluates RHS once, applies the corresponding binary"}
+{"type":"text","text":"operation to old value and RHS, then writes through the captured reference."}
+{"type":"text","text":"The old-value load is BEFORE RHS evaluation (dated WGSL 9.2.4), preserving M9."}
+{"type":"text","text":"An OOB old-value read produces typed zero; an OOB final write is discarded,"}
+{"type":"text","text":"but required LHS/RHS effects still occur. Increment/decrement use the same"}
+{"type":"text","text":"reference/read/write sequence without a source RHS; scalar i32/u32 only."}
+{"type":"text","text":"Do not skip a later index-expression call because an earlier reference step is"}
+{"type":"text","text":"OOB; skip only invalid pointer construction/load/store. Whole-value assignment"}
+{"type":"text","text":"reads the source before replacing the destination. By-value call arguments and"}
+{"type":"text","text":"results cannot alias mutable caller locals or be overwritten by later arguments."}
+{"type":"break"}
+{"type":"text","text":"Every helper call remains conservatively storage-writing. No cached load crosses"}
+{"type":"text","text":"it. No restrict/no-alias assumption across bindings. Copying a field or element"}
+{"type":"text","text":"updates only that source-language object; untouched sibling values survive."}
+{"type":"text","text":"Padding bytes are not WGSL value components; qualification compares meaningful"}
+{"type":"text","text":"bytes and guards outside ranges, not an invented padding-value promise."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4. Layout and robust-access owner"}
+{"type":"break"}
+{"type":"field","key":"Normative reference points","space":" ","value":"[WGSL CRD 2026-10-21](https://www.w3.org/TR/2026/CRD-WGSL-20261021/),"}
+{"type":"text","text":"sections 6.2, 9.2, 12.1/12.14, 13.3.4 and 14.4. In brief: vec3 of 32-bit"}
+{"type":"text","text":"components has size12/alignment16; array stride rounds element size to element"}
+{"type":"text","text":"alignment; runtime arrays occur only at a storage root or its direct last"}
+{"type":"text","text":"member; conservative uniforms impose additional alignment/spacing constraints."}
+{"type":"text","text":"The rules below are this owner's explicit contract, not a claim that retained"}
+{"type":"text","text":"Zig's separate natural/uniform layout implementations agree."}
+{"type":"break"}
+{"type":"text","text":"Compute a `TypeLayout` once per logical type, iteratively after dependencies:"}
+{"type":"text","text":"fixed-size-known, natural alignment, fixed size (if known), array stride, member"}
+{"type":"text","text":"offsets/effective sizes/effective alignments, host-shareability, constructibility"}
+{"type":"text","text":"and runtime-tail identity. Use checked uint64 arithmetic for every add, product"}
+{"type":"text","text":"and round-up; check target representability separately before decoration/IDs."}
+{"type":"text","text":"No C sizeof and no `member_index*4` special case."}
+{"type":"break"}
+{"type":"text","text":"Proposed concrete rules for the admitted 32-bit family:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Scalar size/alignment4. Vector width2: 8/8; width3: 12/16; width4: 16/16."}
+{"type":"text","text":"  bool follows local layout bookkeeping but remains non-host-shareable."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fixed-array alignment=element alignment, stride=roundUp(alignment,element"}
+{"type":"text","text":"  size), size=count*stride. Runtime-array stride uses the same calculation but"}
+{"type":"text","text":"  has no fixed size. Zero in a public unknown-size field is tagged, not size0."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Member effective alignment is explicit @align if present, otherwise its type"}
+{"type":"text","text":"  alignment. @align is a positive power of two at least that natural alignment."}
+{"type":"text","text":"  Effective size is @size if present, otherwise the fixed type size; @size is"}
+{"type":"text","text":"  positive, no smaller than that size, and forbidden on a runtime-array member."}
+{"type":"text","text":"  Attribute expressions resolve to concrete integer constants; duplicate or"}
+{"type":"text","text":"  misplaced attributes fail. Member offsets round the previous member end up"}
+{"type":"text","text":"  to the next effective alignment; struct alignment is the maximum effective"}
+{"type":"text","text":"  member alignment and fixed struct size rounds the final end to that alignment."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A runtime-tail root has an exact tail offset/stride and no fixed size. Minimum"}
+{"type":"text","text":"  binding extent is the same layout evaluated with one tail element, including"}
+{"type":"text","text":"  root struct trailing alignment rounding. Direct runtime-array minimum is one"}
+{"type":"text","text":"  stride. Fixed roots use their fixed size. Runtime array length uses the"}
+{"type":"text","text":"  effective binding range's `(range - tail_offset) / tail_stride`, with range"}
+{"type":"text","text":"  admission/underflow handled before this arithmetic, not the minimum extent."}
+{"type":"text","text":"  This keeps min-binding size, tail offset and dynamic length distinct."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Conservative uniform policy only: `uniform_buffer_standard_layout` is not"}
+{"type":"text","text":"  supported by this increment. RequiredAlignOf for arrays/structures rounds"}
+{"type":"text","text":"  natural alignment up to16; scalar/vector requirements remain natural. Check"}
+{"type":"text","text":"  each member offset against its member type's required alignment, arrays for"}
+{"type":"text","text":"  stride multiple16 and element required alignment, and spacing after nested"}
+{"type":"text","text":"  struct members for at least roundUp(16,nested fixed size). Check recursively."}
+{"type":"text","text":"  Do not raise natural offsets/strides to make a failing uniform valid. The"}
+{"type":"text","text":"  existing three-scalar uniform remains minimum12, natural alignment4,"}
+{"type":"text","text":"  required alignment16. Local-only/std430-valid types are not rejected just"}
+{"type":"text","text":"  because uniform use of the same shape would be invalid."}
+{"type":"break"}
+{"type":"text","text":"Keep all representable arithmetic separate from the selected target envelope."}
+{"type":"text","text":"Propose a maximum emitted Offset/ArrayStride operand of UINT32_MAX; a larger"}
+{"type":"text","text":"required literal is a named target-format UNSUPPORTED result before publication."}
+{"type":"text","text":"64-bit reflection sizes do not promise 64-bit GPU indices or device limits."}
+{"type":"text","text":"Fixed counts must fit a positive u32 and instruction count must fit SPIR-V's"}
+{"type":"text","text":"16-bit word-count field. No arbitrary cap derived from source byte count."}
+{"type":"break"}
+{"type":"text","text":"Checks with known expected layouts must include:"}
+{"type":"text","text":"`struct {v:vec3f,x:f32}` => offsets0/12,size16,align16;"}
+{"type":"text","text":"array<vec3f,2> => stride16,size32;"}
+{"type":"text","text":"`struct Inner{x:f32}` => size4;"}
+{"type":"text","text":"`struct {a:Inner,b:f32}` => storage offsets0/4,size8 but invalid uniform;"}
+{"type":"text","text":"`struct {@align(16) @size(16) a:Inner,b:f32}` => offsets0/16,size32;"}
+{"type":"text","text":"`struct {h:vec3f,tail:array<f32>}` => tail12,stride4,minimum16;"}
+{"type":"text","text":"`struct {@align(32) h:u32,tail:array<vec3f>}` => tail16,stride16,minimum32."}
+{"type":"text","text":"Acceptance must independently recompute these and more varied cases."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Every access is safe before pointer construction"}
+{"type":"break"}
+{"type":"text","text":"For a known-length vector/fixed array, reject a constant out-of-range index,"}
+{"type":"text","text":"including negative signed indices, during required semantic checking. A runtime"}
+{"type":"text","text":"index produces zero on read and discards on write if out of range. This is an"}
+{"type":"text","text":"explicit deterministic robustness choice consistent with earlier storage rules."}
+{"type":"text","text":"Runtime-tail indexing is always bounded by that resource's dynamic element count."}
+{"type":"break"}
+{"type":"text","text":"Each reference step checks its own bound. A signed index must pass nonnegative"}
+{"type":"text","text":"and upper-bound checks before conversion/use. Only the valid branch may form"}
+{"type":"text","text":"its OpAccessChain or invoke a dynamic extraction with that index. Never compute"}
+{"type":"text","text":"an invalid pointer first and then select its loaded value. A failed earlier step"}
+{"type":"text","text":"carries validity=false to later steps while evaluating independent side effects;"}
+{"type":"text","text":"no pointer is formed from a nonexistent subobject. An OOB load yields the full"}
+{"type":"text","text":"typed zero, including aggregates, not an untyped scalar zero."}
+{"type":"break"}
+{"type":"text","text":"A robust resource load used as another resource's index is a separate operation:"}
+{"type":"text","text":"its OOB zero may legally index the outer resource. Do not combine unrelated"}
+{"type":"text","text":"resource lengths/guards or suppress that valid outer access. Uniform/fixed-root"}
+{"type":"text","text":"minimum-range admission, descriptor alignment, range/usage, lifetime and writable"}
+{"type":"text","text":"resource overlap are host/runtime preconditions, not compiler-generated zeroing."}
+{"type":"text","text":"Do not infer physical acceptance from logical zero-length interpreter tests."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5. Exact additive native header"}
+{"type":"break"}
+{"type":"text","text":"The following is the complete frozen `include/doe_compiler_typed.h` content."}
+{"type":"text","text":"Existing headers do not change."}
+{"type":"text","text":"Use existing DoeCompilerStatus numbers; new failure detail lives in result fields"}
+{"type":"text","text":"and diagnostics, not a silent extension of the old scalar enums."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"c"}
+{"type":"code","text":"/* SPDX-License-Identifier: MIT"}
+{"type":"code","text":" * Copyright (c) 2026 Doe contributors"}
+{"type":"code","text":" * Experimental typed standalone compiler ABI, version 4. */"}
+{"type":"code","text":"#ifndef DOE_COMPILER_TYPED_H"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_H"}
+{"type":"code","text":"#include \"doe_compiler_v2.h\""}
+{"type":"code","text":"#ifdef __cplusplus"}
+{"type":"code","text":"extern \"C\" {"}
+{"type":"code","text":"#endif"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_ABI_VERSION 4u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_SCHEMA_VERSION 4u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_NONE UINT32_MAX"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_MAX_EXPRESSION_DEPTH 64u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_MAX_CONTROL_DEPTH 32u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_MAX_TYPE_SYNTAX_DEPTH 64u"}
+{"type":"code","text":""}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_WORDS 1u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_REFLECTION 2u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_MEASURE 4u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPED_PROFILE_CONSERVATIVE_UNIFORM 1u"}
+{"type":"code","text":""}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_SCALAR 1u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_VECTOR 2u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_ARRAY 3u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_STRUCT 4u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_RUNTIME_ARRAY 5u"}
+{"type":"code","text":"#define DOE_COMPILER_LEAF_BOOL 1u"}
+{"type":"code","text":"#define DOE_COMPILER_LEAF_I32 2u"}
+{"type":"code","text":"#define DOE_COMPILER_LEAF_U32 3u"}
+{"type":"code","text":"#define DOE_COMPILER_LEAF_F32 4u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_CONSTRUCTIBLE 1u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_HOST_SHAREABLE 2u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_FIXED_SIZE 4u"}
+{"type":"code","text":"#define DOE_COMPILER_TYPE_HAS_RUNTIME_TAIL 8u"}
+{"type":"code","text":"#define DOE_COMPILER_MEMBER_EXPLICIT_ALIGN 1u"}
+{"type":"code","text":"#define DOE_COMPILER_MEMBER_EXPLICIT_SIZE 2u"}
+{"type":"code","text":"#define DOE_COMPILER_RESOURCE_RUNTIME_TAIL 1u"}
+{"type":"code","text":""}
+{"type":"code","text":"#define DOE_COMPILER_POOL_NONE 0u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_SOURCE 1u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_TOKENS 2u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_STATEMENTS 3u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_EXPRESSIONS 4u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_TYPES 5u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_MEMBERS 6u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_RESOURCES 7u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_ACCESS_STEPS 8u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_CONSTANTS 9u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_CONSTANT_EDGES 10u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_IR 11u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_IR_OPERANDS 12u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_TARGET_DECLARATIONS 13u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_TYPE_SYNTAX 14u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_TRAVERSAL 15u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_WORDS 16u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_EXPRESSION_DEPTH 17u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_CONTROL_DEPTH 18u"}
+{"type":"code","text":"#define DOE_COMPILER_POOL_TYPE_SYNTAX_DEPTH 19u"}
+{"type":"code","text":""}
+{"type":"code","text":"/* Limits name logical pools, not private record sizes or stable byte offsets. */"}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    size_t source_bytes, tokens, statements, expressions;"}
+{"type":"code","text":"    size_t types, members, resources, access_steps;"}
+{"type":"code","text":"    size_t constants, constant_edges, ir_instructions, ir_operands;"}
+{"type":"code","text":"    size_t target_declarations, traversal_items, words;"}
+{"type":"code","text":"    uint32_t expression_depth, control_depth, type_syntax_depth, reserved;"}
+{"type":"code","text":"} DoeCompilerTypedCapacities;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    uint32_t offset, length; /* In the names byte span; excludes trailing NUL. */"}
+{"type":"code","text":"} DoeCompilerNameV4;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    uint32_t kind, flags;"}
+{"type":"code","text":"    DoeCompilerNameV4 name;"}
+{"type":"code","text":"    uint32_t scalar_kind, element_type, vector_width, array_count;"}
+{"type":"code","text":"    uint32_t first_member, member_count;"}
+{"type":"code","text":"    uint64_t size_bytes, alignment_bytes, stride_bytes;"}
+{"type":"code","text":"} DoeCompilerTypeV4;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    DoeCompilerNameV4 name;"}
+{"type":"code","text":"    uint32_t type_index, flags;"}
+{"type":"code","text":"    uint64_t offset_bytes, size_bytes, alignment_bytes;"}
+{"type":"code","text":"    uint64_t explicit_align_bytes, explicit_size_bytes;"}
+{"type":"code","text":"} DoeCompilerMemberV4;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    DoeCompilerNameV4 name;"}
+{"type":"code","text":"    uint32_t group, binding, kind, access, type_index, flags;"}
+{"type":"code","text":"    uint64_t minimum_binding_size_bytes;"}
+{"type":"code","text":"    uint64_t type_alignment_bytes, address_space_alignment_bytes;"}
+{"type":"code","text":"    uint64_t runtime_array_offset_bytes, runtime_array_stride_bytes;"}
+{"type":"code","text":"    uint32_t runtime_array_type, reserved;"}
+{"type":"code","text":"} DoeCompilerResourceV4;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    size_t words, types, members, resources, name_bytes;"}
+{"type":"code","text":"} DoeCompilerTypedOutputCounts;"}
+{"type":"code","text":""}
+{"type":"code","text":"/* Record sizes must equal sizeof(the named V4 record) in this ABI. */"}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    uint32_t *words;"}
+{"type":"code","text":"    size_t word_capacity;"}
+{"type":"code","text":"    DoeCompilerTypeV4 *types;"}
+{"type":"code","text":"    size_t type_capacity, type_record_size;"}
+{"type":"code","text":"    DoeCompilerMemberV4 *members;"}
+{"type":"code","text":"    size_t member_capacity, member_record_size;"}
+{"type":"code","text":"    DoeCompilerResourceV4 *resources;"}
+{"type":"code","text":"    size_t resource_capacity, resource_record_size;"}
+{"type":"code","text":"    char *names;"}
+{"type":"code","text":"    size_t name_capacity;"}
+{"type":"code","text":"} DoeCompilerTypedOutputs;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    uint32_t schema_version, layout_profile;"}
+{"type":"code","text":"    DoeCompilerNameV4 entry_point;"}
+{"type":"code","text":"    uint32_t workgroup_size[3];"}
+{"type":"code","text":"    uint32_t declared_struct_count;"}
+{"type":"code","text":"} DoeCompilerModuleV4;"}
+{"type":"code","text":""}
+{"type":"code","text":"typedef struct {"}
+{"type":"code","text":"    DoeCompilerTypedOutputCounts required;"}
+{"type":"code","text":"    DoeCompilerTypedOutputCounts published;"}
+{"type":"code","text":"    uint32_t required_is_exact, exhausted_pool;"}
+{"type":"code","text":"    size_t minimum_pool_capacity;"}
+{"type":"code","text":"    DoeCompilerModuleV4 module;"}
+{"type":"code","text":"    DoeCompilerDiagnostic diagnostic;"}
+{"type":"code","text":"} DoeCompilerTypedResult;"}
+{"type":"code","text":""}
+{"type":"code","text":"/* Query the loaded library. Failure leaves requirements unchanged. */"}
+{"type":"code","text":"DoeCompilerStatus doe_compiler_typed_requirements("}
+{"type":"code","text":"    uint32_t abi_version,"}
+{"type":"code","text":"    const DoeCompilerTypedCapacities *capacities, size_t capacities_size,"}
+{"type":"code","text":"    DoeCompilerWorkspaceRequirements *requirements, size_t requirements_size);"}
+{"type":"code","text":""}
+{"type":"code","text":"/* Synchronous, no allocation, no retained pointers, no prepared handle."}
+{"type":"code","text":" * flags selects WORDS and/or REFLECTION, optionally MEASURE. */"}
+{"type":"code","text":"DoeCompilerStatus doe_compiler_compile_typed("}
+{"type":"code","text":"    uint32_t abi_version,"}
+{"type":"code","text":"    const DoeCompilerTypedCapacities *capacities, size_t capacities_size,"}
+{"type":"code","text":"    void *workspace, size_t workspace_size,"}
+{"type":"code","text":"    const char *source, size_t source_length, uint32_t flags,"}
+{"type":"code","text":"    const DoeCompilerTypedOutputs *outputs, size_t outputs_size,"}
+{"type":"code","text":"    DoeCompilerTypedResult *result, size_t result_size);"}
+{"type":"code","text":"#ifdef __cplusplus"}
+{"type":"code","text":"}"}
+{"type":"code","text":"#endif"}
+{"type":"code","text":"#endif"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Record meaning and determinism"}
+{"type":"break"}
+{"type":"text","text":"Reflection is declaration reflection, not per-entry reachability. Include every"}
+{"type":"text","text":"named structure even if unused, all its transitive types, and every declared"}
+{"type":"text","text":"resource and transitive type. Internal abstract/void/reference types and purely"}
+{"type":"text","text":"local anonymous types not in this closure are not reflection declarations and"}
+{"type":"text","text":"are not included. This does not omit any declared structure. Types shared by"}
+{"type":"text","text":"multiple fields/resources are represented once; different nominal structures"}
+{"type":"text","text":"remain different records. Resources remain declaration ordered."}
+{"type":"break"}
+{"type":"text","text":"Output indices are dense and meaningful only within this output, not semantic"}
+{"type":"text","text":"TypeIds or target IDs. Assign named structs first in declaration order; discover"}
+{"type":"text","text":"remaining concrete dependencies by iterative first-encounter traversal of those"}
+{"type":"text","text":"structures' member types, then resources in declaration order. Forward indices"}
+{"type":"text","text":"are legal; the complete graph is acyclic. Member spans are contiguous, ordered"}
+{"type":"text","text":"by the owning struct and original declaration order. Scalars/vectors/arrays have"}
+{"type":"text","text":"member_count0. Non-struct types have empty names. No implicit wrapper is reflected."}
+{"type":"break"}
+{"type":"text","text":"Scalar_kind uses only the NEW leaf constants and is zero for non-scalars."}
+{"type":"text","text":"Element_type is a valid output index only for vector/array/runtime-array,"}
+{"type":"text","text":"otherwise NONE. Vector_width is2/3/4 only for vectors. Array_count is positive"}
+{"type":"text","text":"only for fixed arrays, zero otherwise. Size is valid only with FIXED_SIZE;"}
+{"type":"text","text":"unknown size is0 with the bit clear, not a zero-sized type. Stride is nonzero"}
+{"type":"text","text":"only for array kinds. Runtime-array nodes and containing root structs have"}
+{"type":"text","text":"HAS_RUNTIME_TAIL; neither is constructible. A runtime member's size is0 and its"}
+{"type":"text","text":"type identifies the unknown-size case. Explicit attribute bits distinguish"}
+{"type":"text","text":"absence from value; absent explicit attribute fields are0. All irrelevant and"}
+{"type":"text","text":"reserved fields are zero, except defined NONE indices."}
+{"type":"break"}
+{"type":"text","text":"Resource kind/access reuse the unchanged storage/uniform and read/read_write"}
+{"type":"text","text":"constants. Type_index names the source root store type, not a guessed scalar"}
+{"type":"text","text":"and not the runtime element. Tail fields identify the actual runtime array and"}
+{"type":"text","text":"its root-relative byte offset/stride; absent tail has NONE type and zero fields."}
+{"type":"text","text":"Both natural and required address-space alignments are reported independently."}
+{"type":"text","text":"Uniform validation has already succeeded under the reported conservative profile."}
+{"type":"break"}
+{"type":"text","text":"Name bytes are owned by the caller. Copy each nonempty name once per record,"}
+{"type":"field","key":"without interning across records","space":" ","value":"entry name first, then named type names in"}
+{"type":"text","text":"output type order, member names in output member order, resource names in"}
+{"type":"text","text":"resource order. Every nonempty string has exactly one trailing NUL included in"}
+{"type":"text","text":"name_bytes but excluded from its length. Empty names have offset0,length0 and"}
+{"type":"text","text":"consume no bytes. Require total name bytes and every offset/length to fit u32."}
+{"type":"text","text":"Do not retain source/workspace pointers or publish C strings backed by source."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Flags, counts and module fields"}
+{"type":"break"}
+{"type":"text","text":"Only flag values1,2,3,5,6,7 are admitted. W denotes WORDS, R REFLECTION and M"}
+{"type":"text","text":"MEASURE. `w` is the completed private module word count; `r` denotes the exact"}
+{"type":"text","text":"(type,member,resource,name-byte) counts of section5's declaration closure."}
+{"type":"break"}
+{"type":"columns","cells":[" Flags "," required on success "," published on success "," module on success "]}
+{"type":"alignment","cells":["---","---","---","---"]}
+{"type":"row","cells":[" W "," words=w, metadata all0 "," equal required "," all bytes0 "]}
+{"type":"row","cells":[" R "," words0, metadata=r "," equal required "," schema/profile/entry/workgroup/struct count "]}
+{"type":"row","cells":[" W+R "," words=w, metadata=r "," equal required "," same R module "]}
+{"type":"row","cells":[" M+W "," words=w, metadata all0 "," all0 "," all bytes0 "]}
+{"type":"row","cells":[" M+R "," words0, metadata=r "," all0 "," all bytes0 "]}
+{"type":"row","cells":[" M+W+R "," words=w, metadata=r "," all0 "," all bytes0 "]}
+{"type":"break"}
+{"type":"text","text":"Every successful row sets required_is_exact1. WORDS-only never exposes name"}
+{"type":"text","text":"indices, including entry-point offsets, without a names span. In reflection"}
+{"type":"text","text":"rows all nonempty module/record names point into that call's published names."}
+{"type":"text","text":"All rows execute the SAME semantic resolution, target-format checks and PRIVATE"}
+{"type":"text","text":"SPIR-V lowering/emission into the same W staging pool. REFLECTION-only is not a"}
+{"type":"field","key":"fast path","space":" ","value":"it can fail the same target/word budgets even though its public word"}
+{"type":"text","text":"counts are0. MEASURE uses identical I/O/D/V/W limits and actual appends, not a"}
+{"type":"text","text":"count-only escape from staging capacity. Internal checks do NOT run spirv-val,"}
+{"type":"text","text":"subprocesses or any external validator; external validation is acceptance work."}
+{"type":"break"}
+{"type":"text","text":"The target-checked/emitted declaration set includes every named struct, every"}
+{"type":"text","text":"resource, their transitive types, and every concrete type needed by validated"}
+{"type":"text","text":"functions/IR. Dead/unused syntax is still semantically checked. All named struct"}
+{"type":"text","text":"layouts must satisfy target Offset/ArrayStride/instruction limits even if unused"}
+{"type":"text","text":"or only locally used. Uint64-reflectable but non-u32 target layout operands fail"}
+{"type":"text","text":"UNSUPPORTED identically in every mode; reflection-only cannot admit a different"}
+{"type":"text","text":"module. An otherwise huge fixed size alone is not an Offset/Stride overflow."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Capacity discovery, preflight and atomic publication"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Requirements query takes no source. NULL requirements returns INPUT_ERROR."}
+{"type":"text","text":"   Wrong version, capacities_size or requirements_size returns ABI_MISMATCH"}
+{"type":"text","text":"   without writes and before descriptor dereference. With correct sizes, NULL"}
+{"type":"text","text":"   capacities returns INPUT_ERROR. Validate reserved0, depth positive and within"}
+{"type":"text","text":"   stated maxima, each pool's u32 index/sentinel domain, and every derived"}
+{"type":"text","text":"   count/product/sum/alignment using checked arithmetic. Source offsets and name"}
+{"type":"text","text":"   byte totals fit u32; indexed counts fit their LEDGER domains, including added"}
+{"type":"text","text":"   primitive/sentinel slots. Zero pool capacities are legitimate limits."}
+{"type":"text","text":"   Query failure leaves requirements unchanged. Success returns current-library"}
+{"type":"text","text":"   bytes/alignment (at most max_align_t); no stable private layout is promised."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Compile preflight precedence: NULL result -> INPUT_ERROR with no writes."}
+{"type":"text","text":"   Next check version, capacities_size and result_size; outputs!=NULL requires"}
+{"type":"text","text":"   exact outputs_size, outputs==NULL requires outputs_size0. Any mismatch ->"}
+{"type":"text","text":"   ABI_MISMATCH with every caller byte unchanged, before descriptor reads."}
+{"type":"text","text":"   If outputs exists, next read and check all three record_size fields against"}
+{"type":"text","text":"   sizeof, even with zero capacities; mismatch has the same ABI/no-write rule."}
+{"type":"text","text":"   After these ABI checks, initialize result to zero. NULL capacities, invalid"}
+{"type":"text","text":"   flags, reserved/depth/count/product errors, wrong selected-span shape or an"}
+{"type":"text","text":"   invalid workspace return their ordinary error with diagnostic in result."}
+{"type":"text","text":"   MEASURE requires outputs=NULL; other calls require outputs!=NULL. Unselected"}
+{"type":"text","text":"   spans must be NULL/capacity0. A selected zero-capacity span may be NULL; each"}
+{"type":"text","text":"   nonzero span must be non-NULL/aligned. Source need not be NUL-terminated;"}
+{"type":"text","text":"   existing source-span/embedded-NUL rules remain. Short/misaligned workspace"}
+{"type":"text","text":"   fails before any workspace access. Check all capacity products before use."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Valid accessible objects and disjoint spans are CALLER PRECONDITIONS, not"}
+{"type":"text","text":"   checked overlap failures. This includes the capacities and outputs descriptor"}
+{"type":"text","text":"   objects, requirements/result object, source[source_length], workspace over its"}
+{"type":"text","text":"   full supplied byte length, and each output over its FULL checked capacity,"}
+{"type":"text","text":"   not merely the populated prefix. Zero-length spans have no extent. All live"}
+{"type":"text","text":"   objects/spans in a call are pairwise disjoint, appropriately aligned and valid"}
+{"type":"text","text":"   for the indicated read/write access. No runtime overlap-detection promise is"}
+{"type":"text","text":"   made. Violating these preconditions, including result overlapping workspace"}
+{"type":"text","text":"   or an output, is outside the API contract, so no no-write guarantee applies."}
+{"type":"text","text":"   Descriptor/source bytes stay immutable and valid until return; no concurrent"}
+{"type":"text","text":"   observer/writer accesses active mutable buffers. Query inputs/output follow"}
+{"type":"text","text":"   the same disjoint-object rule. No descriptor snapshot workaround is required."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Sufficient scratch lets MEASURE return the exact selected required counts"}
+{"type":"text","text":"   with published/module zero and OK. It retains no state or handle. Recompile"}
+{"type":"text","text":"   with the same immutable source bytes, flags except M, capacities and loaded"}
+{"type":"text","text":"   library, plus newly allocated output spans: validation/target success and"}
+{"type":"text","text":"   exact selected counts are identical. Different library/source/options/limits"}
+{"type":"text","text":"   require a fresh result; pointer identity alone proves nothing. Workspace may"}
+{"type":"text","text":"   differ if independently queried, sized and aligned for those same limits."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"A normal call finishes exact selected counts before any bulk publication."}
+{"type":"text","text":"   Any selected short span returns OUTPUT_TOO_SMALL, required_is_exact1 and ALL"}
+{"type":"text","text":"   selected exact required counts; published/module zero; every output byte"}
+{"type":"text","text":"   unchanged. Zero-capacity/NULL spans may discover counts this way. Success"}
+{"type":"text","text":"   initializes every byte, including padding, of populated records to zero"}
+{"type":"text","text":"   before assigning fields; unused records and bytes beyond populated prefixes"}
+{"type":"text","text":"   remain unchanged. Names/words likewise change only populated prefixes."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Scratch exhaustion reports first exhausted_pool and minimum_pool_capacity"}
+{"type":"text","text":"   equal to the attempted append extent, a lower bound, NOT an exact final need."}
+{"type":"text","text":"   Set required_is_exact0, required/published/module zero. Retry may increase the"}
+{"type":"text","text":"   named pool, query and repeat. Derived generic syntax uses POOL_TYPE_SYNTAX;"}
+{"type":"text","text":"   its minimum is the needed TS records, increased via tokens per LEDGER."}
+{"type":"text","text":"   Source/token/syntax/metadata/IR/traversal/depth exhaustion uses INPUT_ERROR;"}
+{"type":"text","text":"   private W exhaustion uses OUTPUT_TOO_SMALL. Other semantic failures preserve"}
+{"type":"text","text":"   historical categories. Target-format limits use named UNSUPPORTED, not a"}
+{"type":"text","text":"   fictitious growable pool. Other admitted failures also keep required/exact,"}
+{"type":"text","text":"   published/module zero. All bulk output bytes stay unchanged on failure."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"All output choices stage words privately. Keep type/layout/name source spans"}
+{"type":"text","text":"   live through output admission; finish reflection counts/indices, target"}
+{"type":"text","text":"   checks, legacy projection and numeric-state/errno restoration BEFORE the"}
+{"type":"text","text":"   publication barrier. No fallible callback, allocation, validation, conversion"}
+{"type":"text","text":"   or resolver remains after it. Publication is bounded copying and final"}
+{"type":"text","text":"   success control fields; no second unchecked walk after words are visible."}
+{"type":"text","text":"   Resolved metadata need not have a duplicate staging array when copy cannot"}
+{"type":"text","text":"   fail. Result/diagnostic are the intentional failure-report channel, not"}
+{"type":"text","text":"   rollback-protected prior results. Atomicity is return-time failure atomicity,"}
+{"type":"text","text":"   not cross-thread, signal, process-crash or hardware atomicity."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Workspace is reusable after every admitted outcome without reset. One active"}
+{"type":"text","text":"   call per workspace; independent workspaces may run concurrently. No source,"}
+{"type":"text","text":"   workspace or descriptor pointer is retained after return; output stays caller"}
+{"type":"text","text":"   owned. No library allocation/fallback and hence no hidden OOM status. Caller"}
+{"type":"text","text":"   or CLI allocation failure remains that owner's explicit failure."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"6. Exact storage, phase and lowering ledger"}
+{"type":"break"}
+{"type":"text","text":"MILESTONE_10_LEDGER.md is part of this frozen contract, not optional commentary. It gives"}
+{"type":"text","text":"all proposed private record sizes/alignments, exact slice/lifetime formula,"}
+{"type":"text","text":"compact compatibility profiles, source-derived auxiliary pools, target operation"}
+{"type":"text","text":"rows and actual append/width/ID checks. layout_probe.c/.txt/.su retain the tiny"}
+{"type":"text","text":"standalone GCC measurement in the isolated planning evidence. The probe source"}
+{"type":"text","text":"is retained at contracts/m10_layout_probe.c; earlier planning revisions remain"}
+{"type":"text","text":"unchanged in that evidence."}
+{"type":"break"}
+{"type":"text","text":"ABI1/v2 retain source65536,T2048,E320,S16,I385,W4096 and depth18/4. Type-syntax"}
+{"type":"text","text":"depth is18 for fixed adapters and64 for the old job adapter. ABI4 uses its"}
+{"type":"text","text":"explicit type_syntax_depth in1..64. Active expression/type parsing counters span"}
+{"type":"text","text":"every mutual transition and are never reset by nested parser entrypoints. Their explicit"}
+{"type":"text","text":"new pools are Q32, TS32, M64, R8, X=E+S+1, K64, L128, O=E, V97 and D464. Old"}
+{"type":"text","text":"jobs retain their old source/T/E/S/W/depth admission and query overflow checks;"}
+{"type":"text","text":"I=1+4E+8S and source-backed F/P slices remain unchanged, with those same compact"}
+{"type":"text","text":"Q/TS/M/R/K/L/V/D constants and X=E+S+1,O=E. No Q32+T growth. Old scalar consts"}
+{"type":"text","text":"remain inline; no repeated scalar annotation allocates a type. Old successful"}
+{"type":"text","text":"scalar/flat-struct cases fit these pools by the explicit compatibility proof."}
+{"type":"text","text":"New aggregate inputs may exhaust a named pool without creating another grammar."}
+{"type":"break"}
+{"type":"text","text":"ABI4 has explicit Q/M/R/X/K/L/I/O/D/V/W pools and derives only source-backed"}
+{"type":"field","key":"auxiliary slices. There is no target-operands pool","space":" ","value":"variable target operands"}
+{"type":"text","text":"stream from existing owned spans into W after width/capacity checks. Primitive"}
+{"type":"text","text":"TypeIds0..6 have no Q record; other IDs7+index. Iterative graph/layout traversal"}
+{"type":"text","text":"never recurses in C proportional to a declaration/type chain. No fixed local"}
+{"type":"text","text":"array, source-count-based constant expansion, hidden ID-indexed target table,"}
+{"type":"text","text":"VLA or heap fallback fills a missing pool."}
+{"type":"break"}
+{"type":"text","text":"Measured proposed fixed workspace140056, alignment8, standalone wrapper frame"}
+{"type":"item","indent":"","marker":"140080.","space":" ","text":"Proposed ceilings: fixed workspace147456, ABI1 wrapper147968, all other"}
+{"type":"text","text":"frames8192; combined fixed212992 and maximum-job196608 with LEDGER's explicit"}
+{"type":"text","text":"recursive SCC and acyclic-chain budgets. These are reviewed safety envelopes,"}
+{"type":"text","text":"not a permanent architecture or measured future compiler stack peak. Exact"}
+{"type":"text","text":"implementation frames/call graph must independently fit them. V2/job requirements"}
+{"type":"text","text":"may grow when queried from the current library; headers remain unchanged. No"}
+{"type":"text","text":"allocation behavior change is proposed for the library. A failure to fit needs"}
+{"type":"text","text":"an explicit pre-implementation contract amendment, not silent stack/heap growth."}
+{"type":"break"}
+{"type":"text","text":"Actual append-checked pools and actual prepublication ID/word counts decide new"}
+{"type":"text","text":"aggregate admission. Conservative operation envelopes are safety accounting,"}
+{"type":"text","text":"not a guarantee every new source below token capacity fits, nor a reason to"}
+{"type":"text","text":"reject an old valid capacity vector. Preserve old scalar IR/word reservations"}
+{"type":"text","text":"and capacity exemptions; width<=4 target safety expansion is separately bounded."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"7. SPIR-V lowering seam"}
+{"type":"break"}
+{"type":"text","text":"Use [SPIR-V composite instructions](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)"}
+{"type":"text","text":"with their actual index/type preconditions. Constant extract/insert paths require"}
+{"type":"text","text":"valid literal indices; dynamic vector extract/insert requires a prior guard."}
+{"type":"text","text":"Dynamic indexing of an array value uses an owned Function temporary initialized"}
+{"type":"text","text":"once at the source point, then a guarded pointer access. Temporaries are declared"}
+{"type":"text","text":"at function entry but initialized on each dynamic execution, including loops."}
+{"type":"break"}
+{"type":"text","text":"Canonical constructible target types may carry the single validated layout;"}
+{"type":"text","text":"no second uniform offset calculation exists. Wrap fixed resource roots in a"}
+{"type":"text","text":"synthetic Block with one member at offset0 as needed; reflection exposes the"}
+{"type":"text","text":"source root. Runtime-array resources use a direct runtime member in the target"}
+{"type":"text","text":"Block. A runtime-tail root struct is itself the root Block variant, never nested"}
+{"type":"text","text":"under another struct containing a runtime array. Such types cannot be by-value,"}
+{"type":"text","text":"so they need no general logical-to-memory aggregate copy workaround. Function,"}
+{"type":"text","text":"Uniform and StorageBuffer pointer variants remain typed and separately interned."}
+{"type":"text","text":"Any unavoidable distinct memory/value type variant must have a checked explicit"}
+{"type":"text","text":"conversion plan and independent tests; SPIR-V1.4-only OpCopyLogical is not an"}
+{"type":"text","text":"available shortcut under the retained1.3 target."}
+{"type":"break"}
+{"type":"text","text":"OpConstantNull handles typed zero without element expansion. Nonzero composites"}
+{"type":"text","text":"use checked operand spans and shared child constants. A repeated component uses"}
+{"type":"text","text":"repeated IDs only when actually serializing the required target instruction."}
+{"type":"text","text":"Do not flatten a giant source array just to get an indexable constant. Operations"}
+{"type":"text","text":"may preserve vector shapes natively; a scalarized safety operation is bounded by"}
+{"type":"text","text":"width<=4 and must preserve scalar numerical guarantees per lane. No eager"}
+{"type":"text","text":"invalid lane operation followed by OpSelect. No new math accuracy claims."}
+{"type":"break"}
+{"type":"text","text":"Whole-aggregate OOB paths use the exact result type in OpPhi with a typed zero."}
+{"type":"text","text":"Labels/dominance and current block tracking must survive nested robust accesses,"}
+{"type":"text","text":"short-circuit branches and helper calls; preserve M7-M9 termination/continuing"}
+{"type":"text","text":"rules. Runtime array bounds use OpArrayLength on the correct root Block member,"}
+{"type":"text","text":"not array length from another binding or an arbitrary struct child."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"8. Legacy projection and CLI"}
+{"type":"break"}
+{"type":"text","text":"Preserve old header files byte-for-byte and old exported function signatures."}
+{"type":"text","text":"Old successful scalar programs retain their semantics/reflection/diagnostics"}
+{"type":"text","text":"and admission with their historical capacities. Identical admitted source must"}
+{"type":"text","text":"produce identical SPIR-V across API modes where the existing contract promises"}
+{"type":"text","text":"it and in ABI4 output selections; this does NOT add a cross-release SPIR-V byte-"}
+{"type":"text","text":"identity promise for every historical source. Preserve actual frozen identity"}
+{"type":"text","text":"requirements without broadening them."}
+{"type":"break"}
+{"type":"text","text":"ABI1 represents only its original storage runtime-array u32/f32 resources and"}
+{"type":"text","text":"no declared structs/uniforms. V2/job represent only the old flat u32/f32 structs"}
+{"type":"text","text":"and original resource shapes within existing field widths/counts. A scalar"}
+{"type":"text","text":"store-root or i32/vec2 storage is not disguised as an old scalar array. Preserve"}
+{"type":"text","text":"all-declared-struct reflection in declaration order, even when unused/local-only."}
+{"type":"text","text":"For unrepresentable successful semantic input return UNSUPPORTED with an"}
+{"type":"text","text":"original-source diagnostic beginning `legacy reflection projection cannot"}
+{"type":"text","text":"represent`, naming the first offending declaration. Perform this check before"}
+{"type":"text","text":"emission publication; invalid source still fails its real earlier validation."}
+{"type":"text","text":"Legacy failure keeps word_count/reflection zero and every output word unchanged."}
+{"type":"break"}
+{"type":"text","text":"Local vectors/arrays, vector operators and aggregate helper signatures with"}
+{"type":"text","text":"representable declaration/resource reflection are allowed by the SAME grammar."}
+{"type":"text","text":"Unused newly nested struct declarations fail legacy projection, not syntax."}
+{"type":"text","text":"Pressure is a proposed old-job/v2 witness if its actual limits fit, not ABI1"}
+{"type":"text","text":"because it has Config. Divergence/project require typed reflection for vector"}
+{"type":"text","text":"storage. No-reflection CLI must not accidentally retain the old-v2 projection"}
+{"type":"text","text":"limit simply because current cli.c calls compile_job internally."}
+{"type":"break"}
+{"type":"text","text":"Propose binary-only CLI use ABI4 with WORDS only; no name/record/JSON allocations"}
+{"type":"text","text":"when absent. Keep `--shader-path/--out` protocol and existing file rollback."}
+{"type":"text","text":"`--reflection` and `--reflection-v2` keep exact old schemas, headers and admission"}
+{"type":"text","text":"projection. No `--reflection-v4` JSON option is selected for M10; typed native"}
+{"type":"text","text":"reflection supplies the new projection without another schema surface."}
+{"type":"break"}
+{"type":"text","text":"Binary-only CLI uses LEDGER's explicit ABI4 profile: source65536,T8192,S1024,"}
+{"type":"text","text":"E4096,W65536,depth32/16,Q256,M1024,R32,X5121,K1024,L4096,I24577,O4096,D7744,"}
+{"type":"text","text":"V1281,type-syntax-depth32. These are reviewed limits, not every-source coverage."}
+{"type":"text","text":"CLI queries workspace, measures selected counts, allocates caller buffers,"}
+{"type":"text","text":"recompiles and publishes only when both calls succeed. No automatic growth in"}
+{"type":"text","text":"response to failing cases. Existing reflection modes retain old adapter profiles."}
+{"type":"text","text":"Every allocation/I/O failure keeps visible failure and owned cleanup/no-clobber"}
+{"type":"text","text":"rollback; no process-crash atomicity claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"9. Author-proposed acceptance outline (not independent obligations)"}
+{"type":"break"}
+{"type":"field","key":"Before freeze","space":" ","value":"independently review this header/record contract, old projection"}
+{"type":"text","text":"choice, literal/vector operator table, mixed dependency cycles, per-operation"}
+{"type":"text","text":"capacity ledger, profile values/frames and natural/uniform layout rules. Use"}
+{"type":"text","text":"the now-accepted M9 source/artifacts named in section1. Acceptance must preserve original"}
+{"type":"text","text":"suites and explicitly list intentional former rejection lifts, not relax whole"}
+{"type":"text","text":"classes or edit historical receipts. An author-proposed list is not independent"}
+{"type":"text","text":"acceptance and no count is fixed here as a substitute for coverage."}
+{"type":"break"}
+{"type":"text","text":"A. **Small decisive vertical case.** Native C client measures and compiles a"}
+{"type":"text","text":"nested struct containing vec3+scalar and a fixed array, copies it through a helper,"}
+{"type":"text","text":"updates a dynamic element and writes a storage result. Independently packed raw"}
+{"type":"text","text":"bytes and an instruction interpreter must establish correct fields/layout, not"}
+{"type":"text","text":"read expected arithmetic from candidate reflection. Apply a valid wrong-offset,"}
+{"type":"text","text":"wrong-stride, wrong-TypeId and wrong-guard mutant; each must be detected."}
+{"type":"break"}
+{"type":"text","text":"B. **Three unchanged witness sources.** Pressure, divergence and project from"}
+{"type":"text","text":"`bench/kernels/`, through fresh source build, native library consumption and the"}
+{"type":"text","text":"unchanged emitter-consumer protocol. Verify Config's eight fields/extent32,"}
+{"type":"text","text":"vector storage stride8, helper snapshots, grid edges, width/height1, varied"}
+{"type":"text","text":"non-square dimensions and padded dispatch, unequal resource lengths, signed"}
+{"type":"text","text":"edge offsets and output sentinels. Preserve the input source hashes and each"}
+{"type":"text","text":"stage's status. They do not prove arrays, nested structs or full type coverage."}
+{"type":"break"}
+{"type":"text","text":"C. **General language semantics.** Width2/3/4 and each leaf kind; explicit/inferred,"}
+{"type":"text","text":"zero/splat/mixed-component/conversion constructors; abstract intermediate errors,"}
+{"type":"text","text":"array inference/length equivalence, nominal non-equivalence, recursive and mixed"}
+{"type":"text","text":"const/type cycles, shadowing, forward names, duplicate/missing members; locals,"}
+{"type":"text","text":"let/const stages, nested aggregate formals/results, caller/callee snapshots,"}
+{"type":"text","text":"constructor/call evaluation order, mutation during indices/RHS, loops/repeated"}
+{"type":"text","text":"calls, all returns and dead-code validation. Reject invalid arity/shape,"}
+{"type":"text","text":"aggregate arithmetic, runtime-sized values, mixed swizzle alphabets, multi-write"}
+{"type":"text","text":"swizzles and every expressly separate family. Exercise all lifted old negatives."}
+{"type":"break"}
+{"type":"text","text":"D. **Layout/target validity.** Independent natural packing for vectors/arrays/"}
+{"type":"text","text":"nested structs/explicit attributes; shared types in both address spaces; uniform"}
+{"type":"text","text":"rejects unpadded scalar arrays/nested structs instead of repacking; explicit"}
+{"type":"text","text":"padding makes the intended examples valid. Bool host-shareability, illegal"}
+{"type":"text","text":"runtime-tail nesting/non-tail placement, size/stride/offset overflow, large"}
+{"type":"text","text":"counts, integer literal boundaries and declaration-order independence. Compare"}
+{"type":"text","text":"reflection, actual SPIR-V decorations and interpreted memory independently."}
+{"type":"text","text":"Run actual Vulkan1.1 spirv-val on emitted bytes, including mutated valid modules."}
+{"type":"text","text":"No claim from opcode existence, module magic or nonempty output alone."}
+{"type":"break"}
+{"type":"text","text":"E. **Robustness and identity.** Each reference step: first/last/one-past, negative,"}
+{"type":"text","text":"INT_MIN, UINT_MAX, empty logical tail, truncating partial ranges, fixed/vector"}
+{"type":"text","text":"index constant versus runtime; whole aggregate zeros and discard stores; nested"}
+{"type":"text","text":"index load from another resource; OOB LHS still evaluates RHS; rvalue temporary"}
+{"type":"text","text":"snapshot; writable/read-only/immutable categories; cross-helper resource effects."}
+{"type":"text","text":"Interpret original-source-independent initialized bytes; inspect forbidden pointer"}
+{"type":"text","text":"formation before guards, resource identity and unaffected siblings/tails."}
+{"type":"break"}
+{"type":"text","text":"F. **Native/CLI ownership.** C and C++ consumers; unchanged old headers/symbols/"}
+{"type":"text","text":"size/offset/status/JSON contracts plus exactly the two new exports; all selected"}
+{"type":"text","text":"output modes; typed graph/name ownership after source/workspace overwrite; unused"}
+{"type":"text","text":"structs included; old projection failure atomicity. Exact/short/zero/misaligned/"}
+{"type":"text","text":"NULL/overflow capacities for each pool and each output independently, output"}
+{"type":"text","text":"redzones/canaries, ABI-size no-write checks, measure versus compile count equality,"}
+{"type":"text","text":"repeated workspace reuse after each failure and parallel independent workspaces."}
+{"type":"text","text":"Measure-only never publishes bulk bytes. Insufficient scratch never claims exact"}
+{"type":"text","text":"output counts. API makes no allocation; CLI fails each allocation and I/O step"}
+{"type":"text","text":"with owned cleanup/no-clobber rollback. Probe errno/FP state on all exits."}
+{"type":"break"}
+{"type":"text","text":"G. **Bounded-cost safety.** ASan/UBSan, malformed-source fuzzing, very long named"}
+{"type":"text","text":"type/const dependency chains without host stack recursion, huge zero arrays"}
+{"type":"text","text":"without leaf expansion, nested materialization DAG sharing, SPIR-V maximum"}
+{"type":"text","text":"instruction-width boundary, target-ID/word capacity independence. Record actual"}
+{"type":"text","text":"private record sizes, workspace, per-function/combined-stack bounds, fresh and"}
+{"type":"text","text":"incremental native build/test cost and artifact size. Bounds are frozen BEFORE"}
+{"type":"text","text":"implementation; a failure requests an explicit amendment, never silent growth."}
+{"type":"break"}
+{"type":"text","text":"H. **Historical and corpus ledger.** Rerun all accepted historical checks plus"}
+{"type":"text","text":"independently accepted M9 cases, source-bound. Same98 paths/91 unique sources,"}
+{"type":"text","text":"separate source/admission/emission/validation/instruction/native/backend columns."}
+{"type":"text","text":"No converting EMIT-SKIP into a pass, no source substring coverage arithmetic,"}
+{"type":"text","text":"no qualification transferred between duplicate hashes. Expected new witnesses"}
+{"type":"text","text":"are three paths only; any additional actual admission must earn its own evidence."}
+{"type":"text","text":"Workgroup/barrier/dot/floor/matrix/graphics/extension rejections remain named."}
+{"type":"break"}
+{"type":"text","text":"Frozen deliverables should name responsible implementation files/owners, exact"}
+{"type":"text","text":"public exports and unchanged old JSON schemas, independent obligations and negative controls,"}
+{"type":"text","text":"source/artifact hashes, tool versions/commands, status taxonomy, source-bound"}
+{"type":"text","text":"consumer outcome and retained licensing. This planning pass supplies none of the"}
+{"type":"text","text":"execution evidence and does not authorize acceptance or production promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"10. Freeze identity and implementation gate"}
+{"type":"break"}
+{"type":"text","text":"The exact semantic/API tables, compatibility profiles, record-layout probe,"}
+{"type":"text","text":"operation ledger and independent high-level obligations were reviewed before"}
+{"type":"text","text":"this freeze. The final narrow parser-stack correction counts globally active"}
+{"type":"text","text":"expression and type-syntax transitions; it changes no public record or ceiling."}
+{"type":"text","text":"Planning revision2 and its original seal remain preserved. The implementation"}
+{"type":"text","text":"must independently establish actual behavior, record sizes, frames, call-graph"}
+{"type":"text","text":"bounds and consumer evidence before acceptance. No candidate implementation or"}
+{"type":"text","text":"execution result follows from this contract."}
+{"type":"break"}
+{"type":"text","text":"The sealed independent obligations originated from planning draft SHA-256"}
+{"type":"text","text":" d3e65bf7624b56716ee9f6805d900f19c119f267bfec6ffbd35b119060fb5c9b"}
+{"type":"text","text":"and ledger SHA-256"}
+{"type":"text","text":" 1554280166112044d815dc5bbd2660241298b28006bfab603b98a8351cf37fb7."}
+{"type":"text","text":"The reviewed parser-stack row above is the only subsequent semantic safety"}
+{"type":"text","text":"precision; all other changes at repository installation are status/navigation."}
+{"type":"text","text":"CONTRACT_10.sha256 binds this contract, ledger, additive header, unchanged legacy"}
+{"type":"text","text":"headers, independent obligations, reproducible layout probe and real witnesses."}
+{"type":"break"}
+{"type":"text","text":"The reusable next seam after acceptance is matrix shape/column-layout support in"}
+{"type":"text","text":"this same TypeId/layout/access owner, not a second aggregate parser. It remains a"}
+{"type":"text","text":"separate numerical/target/reflection acceptance increment. Full runtime metadata"}
+{"type":"text","text":"allocation/clone/cache publication and native binding/lifetime integration remain"}
+{"type":"text","text":"separate traced consumers, not discharged by standalone reflection."}

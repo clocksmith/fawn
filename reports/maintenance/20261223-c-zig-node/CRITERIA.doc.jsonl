@@ -1,0 +1,76 @@
+{"type":"document","version":1,"sha256":"478f9ea9fee84d0551db5f2d918e71ae2d71698939fab8c682dcc955bc4e1abf","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C against Zig on Linux and Windows, Node package: rules fixed before any run"}
+{"type":"break"}
+{"type":"text","text":"Written 2026-12-23 before either library was built or timed on these machines."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Same script, cases, groups and pass rules as `../20261223-m3-c-zig-node`: all cases"}
+{"type":"text","text":"  at most 1.10; upload, pipeline and completion groups at most 1.15 each; no single"}
+{"type":"text","text":"  case over 1.5x and 20 microseconds slower; peak memory at most 1.10x; every output right."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Zig is `9ccf435e90` built with `zig build dropin -Doptimize=ReleaseFast`. C is"}
+{"type":"text","text":"  `5a4b4337d6`, built optimized by the project's own package builder."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both arms use the same physical AMD GPU, checked from the adapter each process"}
+{"type":"text","text":"  reports. A process that reports another adapter, or a software one, fails its arm."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe's shader cache and the driver's on-disk shader cache are off in both arms"}
+{"type":"text","text":"  where the driver allows it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Eight processes per arm, in the order C, Zig, Zig, C, one GPU process at a time."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"On Linux the kernel log is read after every process. Any new GPU timeout or reset"}
+{"type":"text","text":"  stops the run, and the run counts as unfinished, not as a pass or a fail."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A failed rule stays failed. A fix to C starts a new, separately reported round."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linux round 1 (15:12 UTC-5) failed the upload group and rule 3 on `pipeline_large_new`"}
+{"type":"text","text":"  and `readback_4b`. The large shader ended in `s != s`. Zig emits an ordered compare"}
+{"type":"text","text":"  for it, which is always false, so the driver deleted the shader's work: 13 machine"}
+{"type":"text","text":"  instructions against 941 for C. From round 2 the shader adds"}
+{"type":"text","text":"  `select(0u, 1u, s > 1.0e30)` to its result, so its work cannot be dropped. (A first"}
+{"type":"text","text":"  try still paired that test with an index check that Zig's bounds guard made provably"}
+{"type":"text","text":"  false on Metal.) Both sides then give 941 machine instructions on RADV, and equal"}
+{"type":"text","text":"  build and run times in Metal. No rule changed. The Mac comparison used the"}
+{"type":"text","text":"  same shader and is repeated with this one."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"With equal shaders the driver work is equal, but Zig does it at first use and C at"}
+{"type":"text","text":"  creation. MIGRATION.md asks that a harness measure its declared scope in both arms,"}
+{"type":"text","text":"  so from round 2 every pipeline case runs from creation through its first completed"}
+{"type":"text","text":"  use. Limits are unchanged. This version of the script is used on all three machines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linux round 2 (corrected shader, pipelines timed through first use) failed the upload"}
+{"type":"text","text":"  group (1.333) and rule 3 on `readback_4b` (2.47x). Before round 3 three things changed,"}
+{"type":"text","text":"  none of them a rule: the Node addon spins by time and not by call count before it"}
+{"type":"text","text":"  sleeps, for both runtimes; C no longer wakes its idle progress thread each time a call"}
+{"type":"text","text":"  ends; and C no longer builds an error record for each successful write."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linux round 3 failed only the upload group (1.181 against 1.15). Before round 4 one"}
+{"type":"text","text":"  thing changed: C writes to an idle Vulkan queue under one lock and returns, instead of"}
+{"type":"text","text":"  going through the general path. This replaces round 3's error-record change."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linux round 4 passed every rule. It is confirmed by one more round built from the"}
+{"type":"text","text":"  committed code; both must pass. The withdrawn Mac result is repeated as Mac round 3,"}
+{"type":"text","text":"  with this script and the same committed code."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Windows, set before any Zig timing there was seen: both sides use explicit bind group"}
+{"type":"text","text":"  layouts, because Zig's D3D12 backend rejects automatic ones. Linux and Mac keep automatic"}
+{"type":"text","text":"  layouts. Every process starts in a fresh working folder with the shader cache off."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Found before any Windows round, while setting one up: Zig ignores DOE_SHADER_CACHE_DIR"}
+{"type":"text","text":"  and has been writing its own shader translation cache under HOME in every Mac and Linux"}
+{"type":"text","text":"  round so far, while C's cache was off. The rule above says both are off, so those rounds"}
+{"type":"text","text":"  do not count, including Linux round 4, whichever way they went. From here each process"}
+{"type":"text","text":"  calls both runtimes' own switch, doeNativeDeviceDisablePersistentCache, and stops"}
+{"type":"text","text":"  unless it reports success. Each round also checks that neither runtime added a cache"}
+{"type":"text","text":"  file. No limit changes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The judged code is one commit for all three platforms. It adds the short write path to"}
+{"type":"text","text":"  Metal, because Mac round 3 missed the upload limit (1.160 against 1.15)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Windows round 1 failed: peak memory was 1.132 times Zig's against a limit of 1.10. It"}
+{"type":"text","text":"  stays failed. The cause was in the shared Node package, not in either runtime:"}
+{"type":"text","text":"  onSubmittedWorkDone returned at once after a queue write, because only submissions"}
+{"type":"text","text":"  counted as pending. C sends D3D12 writes later, so its uploads were neither waited for"}
+{"type":"text","text":"  nor paced. The upload times of that round are not like for like either."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fixed in the package, for both runtimes. This changes the upload cases on every"}
+{"type":"text","text":"  platform, since they now ask the runtime to finish, so Mac round 4 and Linux round 5"}
+{"type":"text","text":"  are repeated with the final commit. No limit changes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Final rounds: Mac 5, Linux 6, Windows 2 (written 2026-12-23 before any of them ran)"}
+{"type":"break"}
+{"type":"field","key":"Sources","space":" ","value":"Fawn tree c2b086da6a11 for C, the addon and the package (adds the layout-release and timestamp fixes; still written before any final round ran); the same pinned Zig libraries as before."}
+{"type":"field","key":"Why new rounds","space":" ","value":"the package fix (queue writes count as submitted work) changes what every upload case"}
+{"type":"text","text":"measures on every platform, so Mac 4 and Linux 5 passed on a different test and Windows 1 failed on memory."}
+{"type":"field","key":"Also new since those rounds","space":" ","value":"C closes its idle Vulkan instance with the last adapter, and the subgroup"}
+{"type":"text","text":"language check. Neither is in a measured case."}
+{"type":"field","key":"Unchanged","space":" ","value":"bench.mjs, judge.mjs, all limits (1.10 all, 1.15 per group, no case over 1.5x and 20 us,"}
+{"type":"text","text":"memory 1.10x), disk caches off in both arms, 8 processes per arm in the order CZZC CZZC CZZC CZZC,"}
+{"type":"text","text":"explicit layouts on Windows only."}
+{"type":"text","text":"One round per platform. A failed rule stays failed and is reported."}
+{"type":"text","text":"Correctness, same commit: every package integration test on C and Zig on each platform. A test that passes"}
+{"type":"text","text":"on Zig and fails on C blocks removal on that platform."}

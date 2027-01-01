@@ -1,0 +1,24 @@
+{"type":"document","version":1,"sha256":"a22e434b41fe7888a6a5b2b547e8bc0cdf60d88e9be208a6161fc5f6221a4bb9","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"HoloScript LIF determinism oracle"}
+{"type":"break"}
+{"type":"text","text":"The pinned upstream oracle is"}
+{"type":"text","text":"`packages/snn-webgpu/src/paper/__tests__/LIFTwinTest.test.ts` at HoloScript"}
+{"type":"text","text":"commit `337a39a869a552c814933c587fe65b34a0a2c95d`."}
+{"type":"break"}
+{"type":"text","text":"For each frozen case, the harness uses the unchanged exported"}
+{"type":"text","text":"`CPUReferenceSimulator`, `generateSynapticInput`, `LIFSimulator`, default or"}
+{"type":"text","text":"declared LIF parameters, and production `lif_step` WGSL shader. It accepts a"}
+{"type":"text","text":"case only when:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"maximum membrane absolute difference is below `5e-5`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"maximum membrane relative difference is below `1e-4`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every final spike decision matches exactly."}
+{"type":"break"}
+{"type":"text","text":"The separate canonical determinism probe must produce one membrane hash across"}
+{"type":"text","text":"three independent simulators. Seed `43` and tick count `10` must each differ"}
+{"type":"text","text":"from the canonical seed-`42`, 100-tick hash so a stable no-op cannot pass."}
+{"type":"break"}
+{"type":"text","text":"Provider identity, physical adapter evidence, shader identity, dispatch count,"}
+{"type":"text","text":"synchronization, and both readbacks are required. Same-provider repetition on"}
+{"type":"text","text":"one AMD adapter is not cross-vendor byte-identity evidence. CPU membrane"}
+{"type":"text","text":"tolerance and exact spike parity are separate from raw GPU membrane hashes."}

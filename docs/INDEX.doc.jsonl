@@ -1,0 +1,131 @@
+{"type":"document","version":1,"sha256":"b9dc80ad8740600b6b9e44f3756755e4056dc0575a156d4274b10ac3e34dfb90","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn and Doe documentation index"}
+{"type":"break"}
+{"type":"text","text":"Use this page to find the owner of a subject. Live measurements and mutable"}
+{"type":"text","text":"state belong in artifacts, schemas, and status front doors—not copied prose."}
+{"type":"break"}
+{"type":"text","text":"The root [`README.md`](../README.md) is the project orientation and first"}
+{"type":"text","text":"entry point. This index is for finding detail after the project shape and"}
+{"type":"text","text":"evidence boundaries are clear."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Canonical strategy"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`../GOALS.md`](../GOALS.md): product goals, constraints, and exclusions"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`../INTENT.md`](../INTENT.md): enforceable system invariants"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`../CATSCAN.md`](../CATSCAN.md): root component ownership and acceptance boundaries"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`../AGENTS.md`](../AGENTS.md): contributor instructions and canonical-policy discovery"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`component-index.md`](component-index.md): generated recursive component map"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`component-charters.md`](component-charters.md): charter placement,"}
+{"type":"text","text":"  precedence, required shape, validation, and handoff protocol"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`thesis.md`](thesis.md): technical rationale and the three proofs that select"}
+{"type":"text","text":"  current work"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`product-strategy-contract.md`](product-strategy-contract.md): the technical"}
+{"type":"text","text":"  strategy contract, its schema migrations, and validation"}
+{"type":"break"}
+{"type":"text","text":"Keep each governing rule at its owner and link it from other front doors."}
+{"type":"text","text":"Architecture, installation guides, and contracts retain concrete implementation"}
+{"type":"text","text":"and usage details. Reports retain evidence and rejected experiments; consolidation"}
+{"type":"text","text":"of repeated prose does not delete them."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cross-project documentation authority, the commercial plan, and the ordered"}
+{"type":"text","text":"  roadmap are maintained in the owner's private strategy repository; Doe remains"}
+{"type":"text","text":"  canonical for Doe behavior and measurements"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`csl-quarantine.md`](csl-quarantine.md): parked CSL scope, the removed command-line tools and how to build them from history"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Product and project contracts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`problems-addressed.md`](problems-addressed.md): user problems and proof required"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`runtime-ownership-decision.md`](runtime-ownership-decision.md): four-lane"}
+{"type":"text","text":"  DoeProof-versus-DoeRuntime attribution, operational trust, ownership cost,"}
+{"type":"text","text":"  application tiers, and expansion admission"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`architecture.md`](architecture.md#technical-diagrams): compiler/runtime ownership, native submission, prepared-resource lifetimes, and system surfaces"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`implementation-language-assessment.md`](implementation-language-assessment.md):"}
+{"type":"text","text":"  candidate tradeoffs and preparation/execution hypothesis; not a migration decision"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`implementation-peers.md`](implementation-peers.md): generated implementation"}
+{"type":"text","text":"  inventory, compiler identities, provider IDs and tracking pointers"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`process.md`](process.md): stage, gate, and release law"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`status.md`](status.md): concise current-status routing"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`repo-taxonomy.md`](repo-taxonomy.md): repository ownership"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`glossary.md`](glossary.md): product names and qualified legacy terms"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`licensing.md`](licensing.md): licensing and third-party boundaries"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`upgrade-policy.md`](upgrade-policy.md): compatibility and migrations"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Package, support, and claims"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`node-bun-developer-wedge.md`](node-bun-developer-wedge.md): package and"}
+{"type":"text","text":"  downstream promotion contract; not a separate strategy"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`doe-support-matrix.md`](doe-support-matrix.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`package-model.md`](package-model.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`doe-gpu-node-runtime-scope.md`](doe-gpu-node-runtime-scope.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`runtime-surface-boundary.md`](runtime-surface-boundary.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`internal-tooling.md`](internal-tooling.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`public-claim-boundary.md`](public-claim-boundary.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`backend-evidence-matrix.md`](backend-evidence-matrix.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`config-schema-enforcement.md`](config-schema-enforcement.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`ecosystem.md`](ecosystem.md): actor research, scoring, adoption evidence,"}
+{"type":"text","text":"  downstream release promotion, and evidence routing"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Workloads, performance, and operations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`workload-system.md`](workload-system.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`benchmark-taxonomy.md`](benchmark-taxonomy.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`performance-strategy.md`](performance-strategy.md): measurement and"}
+{"type":"text","text":"  comparison contract; not a separate strategy"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`operator-runbook.md`](operator-runbook.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`amd-vulkan-rerun-runbook.md`](amd-vulkan-rerun-runbook.md): uncontended Strix Halo drop-in phase, unchanged Doppler generation, and graphics rerun sequence"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`concurrency-strategy.md`](concurrency-strategy.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`numeric-stability.md`](numeric-stability.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`metal-macos-proof-bundle-runbook.md`](metal-macos-proof-bundle-runbook.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`apple-metal-runtime-release.md`](apple-metal-runtime-release.md)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Compiler and TSIR"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`shader-compiler-architecture.md`](shader-compiler-architecture.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`tsir-contract.md`](tsir-contract.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`lean-bounds-elimination-design.md`](lean-bounds-elimination-design.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`doppler-ingest.md`](doppler-ingest.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`gpu-math-api-proposal.md`](gpu-math-api-proposal.md): parked proposal"}
+{"type":"text","text":"  (owner, 2026-12-10); not a shipped contract"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`research/browser-control-failures/claims-boundary.md`](research/browser-control-failures/claims-boundary.md):"}
+{"type":"text","text":"  inspection/replay prior art and independently tested capture, control and planning boundaries"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`research/browser-control-failures/README.md`](research/browser-control-failures/README.md):"}
+{"type":"text","text":"  structured local and public browser-control failures, upstream dispositions,"}
+{"type":"text","text":"  and proposed reproductions; research, not qualification or a roadmap change"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`fawn-browser-product-requirements-proposal.md`](fawn-browser-product-requirements-proposal.md):"}
+{"type":"text","text":"  Fawn browser scope note: WebGPU-focused, with daily-driver replacement, sync and"}
+{"type":"text","text":"  general-purpose agent automation out of scope; not acceptance evidence or"}
+{"type":"text","text":"  release approval"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`python-browser-scripting-incubation.md`](python-browser-scripting-incubation.md):"}
+{"type":"text","text":"  parked Python-native scripting stretch goal; documentation only"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`fawn-workspace-contract.md`](fawn-workspace-contract.md): Gammatron's adopted"}
+{"type":"text","text":"  workspace requirements and acceptance rules; stock Chrome by default, with"}
+{"type":"text","text":"  optional explicitly selected Fawn builds"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`status/fawn-workspace.md`](status/fawn-workspace.md): implemented and qualified"}
+{"type":"text","text":"  Gammatron behavior and remaining gates, independent of artwork and runtime integration"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`browser-lane.md`](browser-lane.md): optional Chromium runtime integration,"}
+{"type":"text","text":"  retained A/B/C/D attribution, and the separate Cloudflare Kitesurf K0"}
+{"type":"text","text":"  external-product comparator"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`fawn-fork-maintenance-policy.md`](fawn-fork-maintenance-policy.md):"}
+{"type":"text","text":"  conditional Doe Chromium-lane maintenance policy; not Fawn product direction"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cerebras and CSL"}
+{"type":"break"}
+{"type":"text","text":"Not in the current selection; these pages describe the lane. See [`cerebras.md`](cerebras.md) for the admission rule."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`cerebras.md`](cerebras.md): lane front door"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`csl-architecture.md`](csl-architecture.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`csl-quickstart.md`](csl-quickstart.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`csl-layer-block-self-check.md`](csl-layer-block-self-check.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`cerebras-hardware-runbook.md`](cerebras-hardware-runbook.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`cerebras-model-ledgers.md`](cerebras-model-ledgers.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`claim-discipline.md`](claim-discipline.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`cerebras-evidence-bundle.md`](cerebras-evidence-bundle.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`cerebras-evidence-bundle-pointer.md`](cerebras-evidence-bundle-pointer.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`hardware-validation-appendix.md`](hardware-validation-appendix.md)"}
+{"type":"break"}
+{"type":"text","text":"Formal browser contracts, generated bundle sources, and status archives retain"}
+{"type":"text","text":"their directory-local indexes and should not be duplicated here."}

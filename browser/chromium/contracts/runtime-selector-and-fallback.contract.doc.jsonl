@@ -1,0 +1,227 @@
+{"type":"document","version":1,"sha256":"fb0b36460a404666f07b59cefdf72e7c6d61459ba2143179068d71beb0cb2a40","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Runtime selector and fallback contract"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Define deterministic runtime selection for Chromium WebGPU execution:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`dawn` path."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`doe` path."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`auto` policy path."}
+{"type":"break"}
+{"type":"text","text":"Ensure immediate fallback with explicit reasons and no hidden behavior switches."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"text","text":"In scope:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Runtime selection controls."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Kill switch policy."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Adapter/profile denylist policy."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Fallback reason taxonomy."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Fallback-to-evidence-blocker mapping."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Required observability fields."}
+{"type":"break"}
+{"type":"text","text":"Out of scope:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Browser process-model changes."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Non-WebGPU subsystem selection."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Implicit policy heuristics."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Schema-backed policy"}
+{"type":"break"}
+{"type":"text","text":"The runtime selector policy is"}
+{"type":"text","text":"[`config/browser-runtime-selector-policy.json`](../../../config/browser-runtime-selector-policy.json)"}
+{"type":"text","text":"and validates against"}
+{"type":"text","text":"[`config/browser-runtime-selector-policy.schema.json`](../../../config/browser-runtime-selector-policy.schema.json)."}
+{"type":"text","text":"The policy records the selection modes, control precedence, emergency kill"}
+{"type":"text","text":"switch, auto-mode preconditions, denylist reason, fallback taxonomy,"}
+{"type":"text","text":"fallback-to-evidence-blocker mapping, forced-Doe failure behavior, and required"}
+{"type":"text","text":"observability fields."}
+{"type":"text","text":"Chromium source adapter filtering must also carry denylist detail once adapter"}
+{"type":"field","key":"identity is available","space":" ","value":"`adapter_denylist_detail` includes"}
+{"type":"text","text":"`profile_denylisted`, vendor/device IDs, adapter/backend type, and the"}
+{"type":"text","text":"blocklist reason before the adapter is rejected."}
+{"type":"break"}
+{"type":"text","text":"The C forced-selector CPU prerequisite config is"}
+{"type":"text","text":"[`config/doe-chromium-proc-surface.c.json`](../../../config/doe-chromium-proc-surface.c.json),"}
+{"type":"text","text":"validated by its [version 2 schema](../../../config/doe-chromium-proc-surface.c.schema.json)."}
+{"type":"text","text":"The mandatory procedure set is parsed from the exact hash-bound required loads in"}
+{"type":"text","text":"`dawn-doe-runtime.patch`; a changed selector requires an explicit config update."}
+{"type":"text","text":"Every generated Dawn table slot remains in the report with actual availability,"}
+{"type":"text","text":"export and OS-loaded-image locality. Optional NULL slots are unsupported, never"}
+{"type":"text","text":"advertised capabilities or permission for an unconditional caller to use them."}
+{"type":"text","text":"The selected C library must resolve every required name, with both explicit and"}
+{"type":"text","text":"terminated lengths, to that same C image's matching export. Unknown names reject."}
+{"type":"text","text":"The checker separately audits the actual C resolver and error-object/IOSurface/"}
+{"type":"text","text":"shared-buffer owners, exercises CPU-only unsupported buffer rejection, and creates"}
+{"type":"text","text":"and releases an instance. These prerequisites do not establish descriptor ABI,"}
+{"type":"text","text":"GPU output, presentation, lifetime, security or browser milestone acceptance."}
+{"type":"text","text":"Those independent checks remain required."}
+{"type":"text","text":"The separate descriptor gate is `python3 -m bench.tools.check_chromium_c_abi"}
+{"type":"text","text":"--header <the selected build's generated dawn/webgpu.h> --out <fresh directory>`."}
+{"type":"text","text":"It freezes the C public headers and actual Dawn header, then compiles independent"}
+{"type":"text","text":"host probes for every same-named public struct, including shared-memory and"}
+{"type":"text","text":"external-texture descriptors. Complete field order, size, alignment, member size"}
+{"type":"text","text":"and offsets must agree; constants and the selector-required declared signatures"}
+{"type":"text","text":"are checked separately. It retains all inputs and raw probe/compiler output and"}
+{"type":"text","text":"rejects source drift. Passing it is a CPU ABI prerequisite, not GPU or browser"}
+{"type":"text","text":"acceptance. The final candidate must use a runtime rebuilt from the repaired"}
+{"type":"text","text":"headers and must still pass actual page, presentation and lifetime controls."}
+{"type":"text","text":"In particular, a name/address pass does"}
+{"type":"text","text":"not convert an incompatible descriptor or reachable optional call into support."}
+{"type":"text","text":"C source audits are never discharged by a foreign fallback."}
+{"type":"text","text":"C shared-buffer imports remain explicit NULL/Error; Metal shared texture and"}
+{"type":"text","text":"shared-event imports use their native owners and require separate platform proof."}
+{"type":"text","text":"Chromium texture mailbox paths must use the loaded"}
+{"type":"text","text":"Doe proc table and raw `WGPUTexture` handles rather than generated Dawn C++"}
+{"type":"text","text":"wrapper calls when forced Doe is active; active-Doe present teardown must end Doe"}
+{"type":"text","text":"shared texture access before clearing the association. Chromium buffer mailbox"}
+{"type":"text","text":"paths must fail closed before wire injection when forced Doe is active and no"}
+{"type":"text","text":"native buffer handle source is available."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Control surfaces"}
+{"type":"break"}
+{"type":"text","text":"Candidate control surfaces (precedence high -> low):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Emergency global kill switch."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Explicit command-line/runtime override (`dawn` or `doe`)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Enterprise/policy override (if present in integration target)."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Auto selection policy based on adapter/profile support."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Default baseline (`dawn`) when none provided."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selection modes"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`dawn`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"force incumbent runtime; no fallback is allowed or reported."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`doe`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"force Doe path; initialization failure is a Doe failure, not a Dawn"}
+{"type":"text","text":"     fallback."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`auto`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"diagnostic policy mode. The browser runners attempt Doe only when the"}
+{"type":"text","text":"     runtime artifact is available and the emergency kill switch is inactive;"}
+{"type":"text","text":"     otherwise they select Dawn and emit a typed fallback reason."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Auto mode preconditions"}
+{"type":"break"}
+{"type":"text","text":"Every entry of `autoModePreconditions` in the"}
+{"type":"text","text":"[policy](../../../config/browser-runtime-selector-policy.json) is required."}
+{"type":"text","text":"`wire_proc_table_available` includes local resolution of the required browser"}
+{"type":"text","text":"interop procs."}
+{"type":"break"}
+{"type":"text","text":"If any precondition fails, select `dawn` with explicit fallback reason."}
+{"type":"text","text":"The current Playwright diagnostic selector implements the emergency-disable,"}
+{"type":"text","text":"runtime-artifact-availability, and explicit profile-denylist checks. Later"}
+{"type":"text","text":"Chromium-integrated selectors must fill in runtime load, symbol, capability,"}
+{"type":"text","text":"and adapter-derived profile checks before auto output can support claim"}
+{"type":"text","text":"language."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback reason taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The reasons are the `fallbackReasons` entries of the"}
+{"type":"text","text":"[policy](../../../config/browser-runtime-selector-policy.json)."}
+{"type":"break"}
+{"type":"text","text":"No free-form fallback reasons in reporting; reasons must be typed from this taxonomy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence blocker mapping"}
+{"type":"break"}
+{"type":"text","text":"Each fallback reason in the browser policy must map through"}
+{"type":"text","text":"`evidenceBlockerMap` to a shared code from"}
+{"type":"text","text":"[`config/evidence-blocker-taxonomy.json`](../../../config/evidence-blocker-taxonomy.json)."}
+{"type":"text","text":"Browser reports keep the browser-specific `fallbackReasonCode`, while Doe"}
+{"type":"text","text":"receipts and gates can interpret the same state through the shared blocker"}
+{"type":"text","text":"vocabulary. Forced-Doe failures must never map to `none`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required observability fields"}
+{"type":"break"}
+{"type":"text","text":"Per runtime session:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`selectionMode` (`dawn|doe|auto`)"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`selectedRuntime` (`dawn|doe`)"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`forcedMode` (`dawn|doe` for forced claim lanes)"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`fallbackApplied` (boolean)"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`fallbackReasonCode` (taxonomy value or empty when not applicable)"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`hiddenFallbackAllowed` (boolean)"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"`profile`:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`vendor`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`api`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`deviceFamily`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`driver`."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"`adapterDenylist`:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`matched`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`reasonCode`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`profileId`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`vendor`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`api`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`deviceFamily`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`driverPattern`."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"`selectorVersion`"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"`artifactIdentity`:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`browserExecutablePath`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`browserExecutableSha256`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawnRuntimePath`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawnRuntimeSha256`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`doeLibPath`,"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`doeLibSha256`."}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"`launchArgsHash`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Trace and report contract"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Selection fields are emitted in run metadata and trace meta."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Fallback events are emitted once per session and linked to run identity."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Selection logs must be deterministic for identical profile and controls."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure policy"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Selector failures must fail closed to `dawn` unless explicit forced mode says otherwise."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Forced `doe` mode must fail fast with actionable error if runtime cannot initialize."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"No silent mode mutation after first successful runtime selection in a session."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gating requirements"}
+{"type":"break"}
+{"type":"text","text":"Blocking before promotion:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Schema gate for new selection fields."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Correctness gate for mode precedence behavior."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace gate for selection event and reason consistency."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Drop-in gate when artifact lane depends on drop-in ABI."}
+{"type":"break"}
+{"type":"text","text":"Advisory:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Performance and reliability trend tracking."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Negative tests"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Missing artifact -> deterministic fallback with `runtime_artifact_missing`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Missing required symbols -> deterministic fallback with `symbol_surface_incomplete`."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Denylisted profile -> deterministic fallback with `profile_denylisted`"}
+{"type":"text","text":"   in `auto` mode and an `adapterDenylist` detail row in forced modes."}
+{"type":"text","text":"   Chromium source selection must emit equivalent adapter denylist detail at"}
+{"type":"text","text":"   adapter filtering time."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Global kill switch -> deterministic fallback with `global_disable_active`."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Forced `doe` with failed init -> explicit hard failure, not silent Dawn selection."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Forced `doe` with a runtime artifact that cannot create a Doe"}
+{"type":"text","text":"   `WGPUInstance` -> explicit `runtime_initialization_failed` hard failure."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Forced `doe` with a missing browser-facing WGPU proc -> explicit"}
+{"type":"text","text":"   `symbol_surface_incomplete` hard failure."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Forced `doe` with a missing local browser interop proc mapping -> explicit"}
+{"type":"text","text":"   `wire_proc_table_incomplete` hard failure before native fallback can satisfy"}
+{"type":"text","text":"   the generated wire proc table."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rollback contract"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Rollback can be executed via global kill switch without rebuild."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Rollback event must include reason and timestamp in run metadata."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Rollback does not alter schema or artifact history contracts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Control-surface precedence implemented and tested."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Fallback taxonomy implemented and schema-backed."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Fallback-to-evidence-blocker mapping implemented and schema-backed."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Required observability fields present in artifacts."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Required negative tests pass in CI for target matrix."}

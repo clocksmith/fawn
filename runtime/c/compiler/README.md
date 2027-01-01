@@ -14,23 +14,23 @@ WASI/Windows core source inventory; host integration is not GPU qualification.
 
 The retained M13 milestone introduced all-entry compute modules, explicit NONE/AUTO/NAME
 selection and source-static resource/workgroup interfaces to the
-[accepted M12 owner](MILESTONE_12_RESULTS.md). Focused developer checks are passing;
-independently sealed integrated qualification remains pending. The [frozen M13 contract](MILESTONE_13.md) and
-[semantic-Walk liveness amendment](MILESTONE_13_AMENDMENT_01.md) describe this boundary.
+[accepted M12 owner](MILESTONE_12_RESULTS.doc.jsonl). Focused developer checks are passing;
+independently sealed integrated qualification remains pending. The [frozen M13 contract](MILESTONE_13.doc.jsonl) and
+[semantic-Walk liveness amendment](MILESTONE_13_AMENDMENT_01.doc.jsonl) describe this boundary.
 
 M12 extends one shared WGSL compiler
 with typed scalar/vector numeric builtin overloads, preserving workgroup storage,
 uniformity, aggregates, calls, checked layout and caller-owned reflection. The four retained
 public headers remain unchanged; ABI5 is additive. This is an isolated
-[C migration](../../../docs/c-migration/MIGRATION.md), not complete WGSL,
+[C migration](../../../docs/c-migration/MIGRATION.doc.jsonl), not complete WGSL,
 production replacement, native runtime adoption or physical GPU qualification.
 
-The additive [texture/sampler family](TEXTURES.md) and [vertex/fragment interfaces](STAGES.md)
+The additive [texture/sampler family](TEXTURES.doc.jsonl) and [vertex/fragment interfaces](STAGES.doc.jsonl)
 now have focused software checks. ABI7 uses explicit interface pools; unchanged
 compute layouts remain available. Native graphics orientation, pipeline admission
 and physical execution are not inherited from SPIR-V validation.
 
-The additive [ABI13 override contract](SPECIALIZATION.md) separates whole-module
+The additive [ABI13 override contract](SPECIALIZATION.doc.jsonl) separates whole-module
 validation from selected-entry specialization through the same semantic owner.
 Uninitialized overrides remain deferred until a pipeline supplies values; earlier
 compiler ABI admission and layouts remain unchanged. Focused host/target controls
@@ -56,7 +56,7 @@ changed by this builtin addition.
 
 Explicit depth sampling now includes `textureSampleLevel` and
 `textureSampleCompareLevel` for depth 2D/array/cube/cube-array handles, including
-constant offsets where WGSL permits them. The [texture contract](TEXTURES.md#explicit-depth-sampling)
+constant offsets where WGSL permits them. The [texture contract](TEXTURES.doc.jsonl#explicit-depth-sampling)
 records exact overloads, comparison direction, target mapping and remaining scope.
 `make depth-sampling-check` checks all public target adapters; target SDK validation
 and public CPU execution remain distinct evidence.
@@ -64,12 +64,12 @@ and public CPU execution remain distinct evidence.
 Implicit `textureSample` and `textureSampleCompare` now use the same image owner
 with transitive fragment-only and default derivative-uniformity validation.
 `make implicit-sampling-check` covers public target admission, helper/control-flow
-restrictions and preserved explicit-level behavior. The [texture contract](TEXTURES.md#implicit-fragment-sampling)
+restrictions and preserved explicit-level behavior. The [texture contract](TEXTURES.doc.jsonl#implicit-fragment-sampling)
 records exact scope and the independent fragment pixel fixture; actual execution
 and target validation remain separate evidence.
 
 Core `all` and `any` now reduce bool scalar/vector inputs through the shared
-builtin registry, constant DAG and unary IR path. [Boolean reductions](LOGICAL_BUILTINS.md)
+builtin registry, constant DAG and unary IR path. [Boolean reductions](LOGICAL_BUILTINS.doc.jsonl)
 records exact admission, eager operand semantics and the unchanged retained and
 literal-oracle fixtures. `make all-any-check sanitize-all-any` checks the public
 target adapters and failure/state boundaries; actual execution remains separate.
@@ -208,11 +208,11 @@ Its C/C++ ABI checks, all-entry SPIR-V validation and selected-body instruction
 execution are not the independently sealed acceptance suite. It includes the
 semantic-Walk overlap regression and does not run the expensive retained witness.
 
-The current independent [source-only gate](independent_tests_m12/PORTABLE_USAGE.md)
+The current independent [source-only gate](independent_tests_m12/PORTABLE_USAGE.doc.jsonl)
 provides exact build, semantic, corpus and native commands using an existing
 validator and accepted source history. Its retained M11 shared-memory witness is expensive:
 the recorded eight-dispatch case took about 85 minutes. M12 carries its exact
-target proof forward; a shorter run is not equivalent acceptance. The retained [M10 instructions](independent_tests_m10/REPRODUCE_FINAL.md)
+target proof forward; a shorter run is not equivalent acceptance. The retained [M10 instructions](independent_tests_m10/REPRODUCE_FINAL.doc.jsonl)
 remain historical, not a command to apply obsolete expectations to current source.
 
 Use fresh private output paths. The gate verifies exact source before/after and
@@ -231,7 +231,7 @@ platform build recipes derive their linker lists from it. Retained ABIs 1–7,
 [ABI11 HLSL](include/doe_compiler_hlsl.h), and
 [ABI12 Metal bindings](include/doe_compiler_metal.h) share one typed pipeline.
 See [ABI4](include/doe_compiler_typed.h), the
-[frozen numeric semantics](MILESTONE_12.md) and [lowering ledger](MILESTONE_12_LEDGER.md)
+[frozen numeric semantics](MILESTONE_12.doc.jsonl) and [lowering ledger](MILESTONE_12_LEDGER.doc.jsonl)
 for retained storage ownership.
 
 - ABI1, v2 and job retain their layouts and real capacity/projection limits.
@@ -353,15 +353,15 @@ ABI5 reports logical per-entry bytes, not physical allocation or runtime obligat
 
 The admitted overload families now include min/max/clamp/exp/tanh/sqrt and
 dot/length/distance/normalize/cross. Constant and runtime stages remain distinct;
-[AbstractInt dot interpretation](contracts/m12_numeric_interpretation.md) is explicit.
+[AbstractInt dot interpretation](contracts/m12_numeric_interpretation.doc.jsonl) is explicit.
 
-The subsequent [experimental subgroup extension](SUBGROUPS.md) adds eleven typed
+The subsequent [experimental subgroup extension](SUBGROUPS.doc.jsonl) adds eleven typed
 arithmetic/bitwise reduction and scan builtins, four subgroup inputs and separate
 subgroup/workgroup uniformity analysis. Its actual SPIR-V words and ABI5 metadata
 have focused developer checks; collective execution and device feature admission
 remain pending. `make test-subgroups` runs these checks.
 
-The [resource-family increment](TEXTURES.md) adds typed texture/sampler handles,
+The [resource-family increment](TEXTURES.doc.jsonl) adds typed texture/sampler handles,
 real guarded image loads/stores/queries and explicit-level sampling. ABI6 publishes
 sparse handle metadata without inventing buffer layout for image resources.
 `make test-resources` runs its focused C/C++ and target checks.
@@ -514,8 +514,8 @@ pool accounting and ceilings; future growth requires an explicit reviewed change
 - compile.c: preflight, diagnostics, environment ownership and atomic publication.
 - cli.c / cli_json.c: caller allocations, old JSON and owned file publication.
 
-[Style](STYLE.md), [provenance](PROVENANCE.md), immutable milestone results and
-[remaining-owner roadmap](../../../docs/c-migration/COMPILER_ROADMAP.md) preserve
+[Style](STYLE.doc.jsonl), [provenance](PROVENANCE.doc.jsonl), immutable milestone results and
+[remaining-owner roadmap](../../../docs/c-migration/COMPILER_ROADMAP.doc.jsonl) preserve
 historical evidence and the full compiler migration gates.
 
 The final full-feature50% source-reduction goal includes the complete delivery
@@ -847,17 +847,17 @@ they do not qualify physical execution or close f16/full-language migration.
 
 ## Binary16 developer surface
 
-See [binary16 semantics, focused checks and remaining gates](F16.md) for the
+See [binary16 semantics, focused checks and remaining gates](F16.doc.jsonl) for the
 shared native C f16 path. Native-device admission remains feature-scoped; target
 validation does not establish physical backend qualification.
 
-[ABI16 sampling relationships](SAMPLING.md) adds explicit, failure-atomic
+[ABI16 sampling relationships](SAMPLING.doc.jsonl) adds explicit, failure-atomic
 per-entry texture/sampler pairs to specialization without changing frozen records.
 
-[Floating decomposition](DECOMPOSITION.md) covers the shared `frexp`, `modf` and
+[Floating decomposition](DECOMPOSITION.doc.jsonl) covers the shared `frexp`, `modf` and
 `ldexp` semantics and focused target/constant controls.
 
-[ABI17 translation metadata and native builtins](TRANSLATION.md) describes
+[ABI17 translation metadata and native builtins](TRANSLATION.doc.jsonl) describes
 immediate-data layout, reserved target bindings and focused developer checks.
 
 Optional graphics interfaces retain one typed semantic owner: `clip_distances`
@@ -889,6 +889,6 @@ the named external target control checks MSL/HLSL text and validated SPIR-V,
 including mixed external/ordinary helper signatures, not physical video output.
 
 Global WGSL diagnostic controls and additive ABI18 nonfatal module notices are
-specified in [DIAGNOSTICS.md](DIAGNOSTICS.md). The shared shader/native route
+specified in [DIAGNOSTICS.doc.jsonl](DIAGNOSTICS.doc.jsonl). The shared shader/native route
 retains warning/info messages; old ABI layouts and the CLI's lack of a nonfatal
 output channel remain explicit rather than silently equating warnings with off.

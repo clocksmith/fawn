@@ -1,0 +1,15 @@
+{"type":"document","version":1,"sha256":"eba30279c14f743aa9dcbd380d006c4962db6a8a9fbeddba46e602055446beaa","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Final review revalidation"}
+{"type":"break"}
+{"type":"text","text":"The final diff inspection removed a duplicated `pending_submit_batches` predicate"}
+{"type":"text","text":"from `NativeD3D12Runtime.on_submitted_work_done`. Both occurrences were read-only"}
+{"type":"text","text":"OR terms in the same expression. Removing the duplicate preserves all admission,"}
+{"type":"text","text":"flush, completion, error and ownership behavior; no other input changed after the"}
+{"type":"text","text":"first records were drafted. The runtime source fingerprint changed, so scopes"}
+{"type":"text","text":"that bind it were revalidated with explicit successor entries. Earlier entries"}
+{"type":"text","text":"remain intact. This grants no new file or relationship coverage."}
+{"type":"break"}
+{"type":"text","text":"The complete host suite was rerun after the cleanup; see"}
+{"type":"text","text":"[aggregate-revalidation.log](aggregate-revalidation.log). Existing native bridge,"}
+{"type":"text","text":"format, ReleaseFast and Windows compile evidence still describes the unchanged"}
+{"type":"text","text":"underlying implementations. Physical backend validation remains outstanding."}

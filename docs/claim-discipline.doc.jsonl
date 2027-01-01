@@ -1,0 +1,439 @@
+{"type":"document","version":1,"sha256":"ca459cc4b138f9b963144c53ca6486f254cc70efb88751ea331b99f7a43eb2a0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe + Gemma-4 + Cerebras claim discipline"}
+{"type":"break"}
+{"type":"text","text":"This document codifies what the repository can honestly claim today for"}
+{"type":"text","text":"the Doppler→Doe→Cerebras Gemma-4 lane, keyed to artifacts, and names"}
+{"type":"text","text":"the gates that unlock each stronger claim."}
+{"type":"break"}
+{"type":"text","text":"It is narrower than `docs/numeric-stability.md`. That doc covers"}
+{"type":"text","text":"Doe's numeric-fragility story. This doc covers the E2B/31B"}
+{"type":"field","key":"Cerebras-execution story","space":" ","value":"what the simulator and WebGPU evidence"}
+{"type":"text","text":"supports, and what still needs external input."}
+{"type":"break"}
+{"type":"text","text":"If you catch marketing or a PR description claiming something not"}
+{"type":"text","text":"listed in \"allowed claims today,\" revise it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Target lane"}
+{"type":"break"}
+{"type":"text","text":"The useful Cerebras-facing Gemma-4 path is single-program portability from the"}
+{"type":"text","text":"production Doppler INT4 PLE RDRR WebGPU inference path to Doe-emitted CSL. The"}
+{"type":"text","text":"source program is a closed, Doppler-owned portable program bundle: manifest"}
+{"type":"text","text":"identity, execution graph, deterministic WebGPU command-producing JS entrypoint,"}
+{"type":"text","text":"declared WGSL modules and digests, runtime profile, artifact identities, and"}
+{"type":"text","text":"reference transcript. Doe's job is to select that exported bundle, capture or"}
+{"type":"text","text":"ingest the supported command surface, lower the supported compute subset through"}
+{"type":"text","text":"Doe IR, and emit explicit Cerebras contracts: `HostPlan`, memory plan,"}
+{"type":"text","text":"stream/operation graph, SdkLayout/Python orchestration where needed, runtime"}
+{"type":"text","text":"config, CSL source, simulator receipts, and eventually hardware receipts. Doe"}
+{"type":"text","text":"configs must not become a second source of truth for Doppler kernels or"}
+{"type":"text","text":"execution behavior."}
+{"type":"break"}
+{"type":"text","text":"For the current Gemma-4 E2B work, the INT4 PLE RDRR artifact is the preferred"}
+{"type":"text","text":"source artifact for this lane. The direct LiteRT/TFLite `.task` path is useful"}
+{"type":"text","text":"source-shape evidence, but it is not the correctness-claim path until Doppler's"}
+{"type":"text","text":"catalog promotes it past the current numerical-correctness blocker. The"}
+{"type":"text","text":"existing Doe-side Doppler-equivalent WebGPU harness remains useful for smoke"}
+{"type":"text","text":"evidence, but it is not production Doppler inference parity."}
+{"type":"break"}
+{"type":"text","text":"Future additional source-artifact lanes may be admitted for the same Gemma-4"}
+{"type":"text","text":"portability story, but only as additive lanes. The most likely order is"}
+{"type":"text","text":"persisted direct-source `safetensors` first, then persisted direct-source"}
+{"type":"text","text":"`gguf`, after Doppler promotes those paths past the current experimental tier"}
+{"type":"text","text":"and they satisfy the same transcript and receipt discipline as the RDRR lane."}
+{"type":"field","key":"That future work does not change the present target lane","space":" ","value":"`RDRR` remains the"}
+{"type":"text","text":"primary production-artifact path until a direct-source lane clears the same"}
+{"type":"text","text":"governed proof gates."}
+{"type":"break"}
+{"type":"text","text":"Those future lanes still enter Doe through the same closed Program Bundle"}
+{"type":"text","text":"boundary. The portable-program contract is a materialized direct-source"}
+{"type":"text","text":"manifest plus normalized execution identity and transcript receipts, not raw"}
+{"type":"text","text":"`safetensors` or `gguf` parsing on the Doe side."}
+{"type":"break"}
+{"type":"text","text":"The first proof is not speed. The proof target is a bounded deterministic"}
+{"type":"text","text":"prefill+decode transcript for the same source artifact, manifest identity,"}
+{"type":"text","text":"graph or capture identity, weight identity, and prompt/input contract. Doppler"}
+{"type":"text","text":"WebGPU and Doe-emitted CSL must complete full prefill, run a fixed number of"}
+{"type":"text","text":"greedy decode steps, record per-step logits digests, select the same token IDs"}
+{"type":"text","text":"at every step, and keep logits within the declared numerical tolerance unless"}
+{"type":"text","text":"the reference export explicitly binds `sha256_exact`. KV/cache state must be"}
+{"type":"text","text":"real, not stubbed."}
+{"type":"text","text":"Unsupported captured operations must fail with explicit CSL taxonomy errors."}
+{"type":"text","text":"Hidden fallbacks do not promote the lane."}
+{"type":"break"}
+{"type":"text","text":"The parity contract already exists at"}
+{"type":"text","text":"`/home/x/deco/fawn/config/doe-csl-reference-parity.schema.json`. A full"}
+{"type":"text","text":"`final_logits` tensor receipt is a useful intermediate bring-up check, but it is"}
+{"type":"text","text":"not the portable model-execution proof by itself. The production Doppler export"}
+{"type":"text","text":"should grow from `doppler_int4ple_reference_export.json` into a bounded"}
+{"type":"text","text":"prefill+decode reference transcript with per-step logits and token IDs; named"}
+{"type":"text","text":"intermediate tensors can use one receipt per tensor or a future schema"}
+{"type":"text","text":"extension after the transcript path is green."}
+{"type":"break"}
+{"type":"text","text":"This target lane is not itself an allowed claim today. It becomes claimable only"}
+{"type":"text","text":"through the receipts and gates below."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Allowed claims today"}
+{"type":"break"}
+{"type":"text","text":"Each claim below is backed by a specific on-disk artifact or gate."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Doe lowers Doppler execution-v1 to executable Cerebras CSL"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"execution-v1 manifests at `bench/csl/examples/execution-v1/*.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"E2B + 31B host-plan, memory-plan, runtime-config, stream-graph at"}
+{"type":"text","text":"  `bench/out/e2b-full-graph/`, `bench/out/31b-full-graph/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"17-kernel CSL compile coverage recorded in each model-runtime receipt"}
+{"type":"break"}
+{"type":"text","text":"This is a compiler/runtime artifact claim. It is not a full-model"}
+{"type":"text","text":"execution claim."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"L1 synthetic E2B-shaped layer-block parity is evidenced"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doe-run/all-lanes-summary-L1.json` carries"}
+{"type":"text","text":"  `evidenceEligibility.claimable=true`,"}
+{"type":"text","text":"  `evidenceTier=synthetic_l1_layer_block`, and"}
+{"type":"text","text":"  `runtimeParityTolerance.rollupVerdict=all_within_tolerance`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The runtime-output lanes are `webgpu-wgsl`, `csl-sdklayout`, and"}
+{"type":"text","text":"  `csl-webgpu-emulator`; Metal/Vulkan rows are backend-identity"}
+{"type":"text","text":"  probes, not model-output parity lanes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The fixture behind the tolerance is"}
+{"type":"text","text":"  `config/gemma-4-e2b-real-weight-fixture.json`, but the current"}
+{"type":"text","text":"  run still uses synthetic seeded tensors."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"One synthetic Gemma-4 E2B-shaped layer block runs through browser"}
+{"type":"text","text":"  WebGPU, CSL simfabric, and the CSL WebGPU emulator within"}
+{"type":"text","text":"  `atol=1e-3`.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This proves the local compiler/runtime shape for one layer-block"}
+{"type":"text","text":"  contract, not real weights, not full E2B, and not hardware.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"L1 real-weight E2B smoke-contract parity is evidenced"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/extract_gemma4_e2b_weight_slices.py` materializes the"}
+{"type":"text","text":"  current smoke-contract `.f32` slices from the BF16 SafeTensors source"}
+{"type":"text","text":"  discoverable through Doppler's local int4ple origin metadata."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/weights-audit/gemma-4-e2b-weights-audit.json` passes and"}
+{"type":"text","text":"  matches the fixture-pinned `weightSetSha256` in"}
+{"type":"text","text":"  `config/gemma-4-e2b-real-weight-fixture.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/gemma-4-e2b-real-weight-parity-L1.json` reports"}
+{"type":"text","text":"  `verdict=parity_passed` for Doppler-equivalent WebGPU vs CSL"}
+{"type":"text","text":"  simfabric at L1. The output digests differ, but the per-layer"}
+{"type":"text","text":"  tolerance check passes under the fixture formula"}
+{"type":"text","text":"  `abs(a-b) <= atol + rtol * max(abs(a), abs(b))`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/e2b-full-graph/gemma-4-e2b-runtime-receipt.json` reports"}
+{"type":"text","text":"  `executionStatus=real_weight_layer_block_success` and carries the"}
+{"type":"text","text":"  real-weight parity summary."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The same model receipt carries `sdkLayoutModelExecutionEvidence`, which"}
+{"type":"text","text":"  promotes the generated E2B SdkLayout layer-block smoke into the model-level"}
+{"type":"text","text":"  receipt path with source hashes, stream execution plan hash, region/port/"}
+{"type":"text","text":"  stream graph, host I/O layout, send/receive counts, simulator artifact"}
+{"type":"text","text":"  links, `kernelIsStub=false`, `rt.stop()` completion, and parity status."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"The E2B L1 layer-block smoke contract now runs with BF16-derived"}
+{"type":"text","text":"  Gemma-4 weight slices in WebGPU and CSL simfabric, with output within"}
+{"type":"text","text":"  the declared tolerance policy.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"The generated E2B SdkLayout layer-block smoke is now promoted into the"}
+{"type":"text","text":"  E2B model runtime receipt for the L1 smoke contract.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This is real checkpoint-derived weight evidence for the L1 smoke"}
+{"type":"text","text":"  layer-block contract. It is not manifest-shape execution, not full"}
+{"type":"text","text":"  E2B inference, not 31B, not MoE, and not hardware.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Doppler RDRR/int4ple artifact structure is readable by Doe"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/gemma-4-e2b-doppler-rdrr-int4ple-fixture.json` pins the"}
+{"type":"text","text":"  local Doppler int4ple RDRR artifact root, manifest/origin hashes,"}
+{"type":"text","text":"  declared shard table, target shard index, Q4_K_M block constants, and"}
+{"type":"text","text":"  Gemma-4 layer-0 tensor list."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/probe_doppler_rdrr_artifact.py` validates the manifest,"}
+{"type":"text","text":"  declared shard sizes, selected shard hash, Gemma-4 int4 per-layer"}
+{"type":"text","text":"  embedding transform metadata, and target tensor byte spans."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doppler-rdrr/gemma-4-e2b-int4ple-rdrr-probe.json` reports"}
+{"type":"text","text":"  the structural verdict and explicitly keeps `dequantStatus.q4k` at"}
+{"type":"text","text":"  `blocked_not_implemented`."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"Doe can structurally read the local Doppler Gemma-4 E2B int4ple RDRR"}
+{"type":"text","text":"  artifact: manifest, declared shards, selected target shard hash,"}
+{"type":"text","text":"  target tensor spans, Q4_K_M packed-size formulas, and int4 PLE metadata.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This is a production-artifact readability proof. The structural probe"}
+{"type":"text","text":"  itself is not the Q4_K_M parity verdict, not Doppler production"}
+{"type":"text","text":"  inference output parity, and not full E2B execution from the RDRR"}
+{"type":"text","text":"  artifact.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Doppler RDRR Q4_K_M L1 smoke-contract parity is evidenced"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/extract_gemma4_e2b_rdrr_weight_slices.py` reads Q4_K_M"}
+{"type":"text","text":"  tensor spans from the local Doppler RDRR artifact and materializes"}
+{"type":"text","text":"  Doe's existing Gemma-4 E2B smoke-contract `.f32` slice files under"}
+{"type":"text","text":"  `bench/out/gemma-4-e2b-rdrr-int4ple-weights/`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doppler-rdrr/gemma-4-e2b-int4ple-q4k-extraction.json`"}
+{"type":"text","text":"  records the RDRR-derived slice materialization, the RDRR weight-set"}
+{"type":"text","text":"  hash, and diagnostic drift against the BF16-derived smoke slices."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doppler-rdrr/gemma-4-e2b-int4ple-q4k-parity.json`"}
+{"type":"text","text":"  reports the wrapper verdict, and"}
+{"type":"text","text":"  `bench/out/doppler-rdrr/gemma-4-e2b-int4ple-rdrr-l1-parity.json`"}
+{"type":"text","text":"  records the WebGPU-vs-CSL simfabric parity harness verdict using the"}
+{"type":"text","text":"  RDRR-derived weights with `weightSetPinMode=record-only`."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"Doe can dequantize the local Doppler Gemma-4 E2B int4ple RDRR"}
+{"type":"text","text":"  Q4_K_M spans into the L1 smoke-contract slice format and run the"}
+{"type":"text","text":"  WebGPU-vs-CSL simfabric parity harness within the declared tolerance.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This proves RDRR-derived L1 smoke-contract parity only. It is not"}
+{"type":"text","text":"  Doppler production inference output parity, not manifest-shape"}
+{"type":"text","text":"  execution, not full E2B, not 31B, not MoE, and not hardware.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Doppler production INT4 PLE reference is source-side only"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/export_doppler_int4ple_reference.mjs` runs the production"}
+{"type":"text","text":"  Doppler INT4 PLE RDRR WebGPU path and emits"}
+{"type":"text","text":"  `bench/out/doppler-reference/gemma-4-e2b-int4ple-production-final-logits/doppler_int4ple_reference_export.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/doppler-int4ple-reference-export.schema.json` requires manifest,"}
+{"type":"text","text":"  graph, weight, prompt, tokenized input, producer, synthetic-state, and"}
+{"type":"text","text":"  tolerance-policy fields. The current promotion target is"}
+{"type":"text","text":"  `referenceKind=prefill_decode_transcript`: final logits plus bounded"}
+{"type":"text","text":"  greedy transcript metadata with generated token IDs and per-step logits"}
+{"type":"text","text":"  digests."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/gates/doppler_int4ple_reference_export_gate.py` validates that the"}
+{"type":"text","text":"  source-side reference is complete when run with"}
+{"type":"text","text":"  `--require-output-ready --require-decode-transcript`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/doe-csl-int4ple-transcript.schema.json` and"}
+{"type":"text","text":"  `bench/gates/doe_csl_int4ple_transcript_gate.py` define the Doe CSL"}
+{"type":"text","text":"  transcript side of the same contract. Blocked receipts are allowed for"}
+{"type":"text","text":"  traceability, but strict success requires a simfabric transcript, matching"}
+{"type":"text","text":"  token IDs and early-stop reason, per-step logits, real KV/cache counters and"}
+{"type":"text","text":"  coverage, and a non-stub kernel."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doppler-reference/gemma-4-e2b-int4ple-doe-csl-reference-parity.pending.json`"}
+{"type":"text","text":"  binds the Doppler reference into the Doe CSL parity contract, but remains"}
+{"type":"text","text":"  pending until CSL emits the matching transcript."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"Doppler can emit a production INT4 PLE RDRR reference transcript for the"}
+{"type":"text","text":"  fixed prompt/input contract.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This is source-reference evidence only. It is not Doe CSL parity, not"}
+{"type":"text","text":"  Cerebras hardware execution, and not a performance claim.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"Promotion requires Doe CSL simfabric to emit the same bounded transcript"}
+{"type":"text","text":"  with exact generated-token parity, logits digest/tolerance evidence, real"}
+{"type":"text","text":"  KV/cache behavior, no stubs, and no synthetic inputs or weights.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Declared real-weight smoke diagnostics are local, not promoted"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/gemma-4-e2b-real-weight-parity-L{2,4,8,35}.json`"}
+{"type":"text","text":"  records BF16-derived WebGPU-vs-CSL simfabric diagnostic verdicts for"}
+{"type":"text","text":"  the declared smoke-chain depths. See the artifacts for current"}
+{"type":"text","text":"  tolerance metrics."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doppler-rdrr/gemma-4-e2b-int4ple-q4k-parity-L{2,4,8,35}.json`"}
+{"type":"text","text":"  records the parallel RDRR Q4_K_M diagnostic wrapper verdicts. See the"}
+{"type":"text","text":"  artifacts for current tolerance metrics."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C38 in `bench/tools/e2b_layer_block_self_check.py` treats these as"}
+{"type":"text","text":"  optional diagnostics and rejects any state that promotes them to"}
+{"type":"text","text":"  full-model or hardware evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/e2b-full-graph/gemma-4-e2b-runtime-receipt.json` now"}
+{"type":"text","text":"  carries `sdkLayoutDepthDiagnosticEvidence` for the BF16-derived and"}
+{"type":"text","text":"  RDRR-derived L35 smoke-chain diagnostics. The block is explicitly"}
+{"type":"text","text":"  `claimable=false` and records the remaining manifest-shape runtime,"}
+{"type":"text","text":"  Doppler production parity, and hardware blockers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C43 in `bench/tools/e2b_layer_block_self_check.py` requires the model"}
+{"type":"text","text":"  receipt to keep the full-depth smoke diagnostics non-claimable while"}
+{"type":"text","text":"  still hash-linking their parity and trace artifacts."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"Doe has local E2B smoke-chain diagnostics across declared depths for"}
+{"type":"text","text":"  both BF16-derived and RDRR-derived weight slices.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"The E2B model receipt now exposes the BF16 and RDRR L35 smoke-chain"}
+{"type":"text","text":"  diagnostics as non-claimable SdkLayout depth evidence.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"These diagnostics extend the depth of the smoke contract only. They"}
+{"type":"text","text":"  are not manifest-shape execution, not full E2B inference, not"}
+{"type":"text","text":"  promoted release evidence, not 31B, not MoE, and not hardware.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"E2B manifest-shape tensor contract is recorded"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/probe_gemma4_e2b_manifest_shape.py` reads the local raw"}
+{"type":"text","text":"  Gemma-4 E2B SafeTensors header and upstream text config without"}
+{"type":"text","text":"  loading tensor bytes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/manifest-shape/gemma-4-e2b-manifest-shape-probe.json`"}
+{"type":"text","text":"  records the upstream tensor contract: local `headDim=256`,"}
+{"type":"text","text":"  `globalHeadDim=512`, `numKeyValueHeads=1`, `numHeads=8`, and"}
+{"type":"text","text":"  layer-0 q/k/v/o/projection tensor shapes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C39 in `bench/tools/e2b_layer_block_self_check.py` requires Doe's"}
+{"type":"text","text":"  execution manifest fields to match the upstream tensor metadata."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"Doe has a schema-backed E2B manifest-shape tensor-contract artifact"}
+{"type":"text","text":"  that binds local `headDim=256`, `globalHeadDim=512`, and"}
+{"type":"text","text":"  `numKeyValueHeads=1` to the source checkpoint metadata.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This is not manifest-shape execution; it is the config/tensor"}
+{"type":"text","text":"  contract needed before that execution path can be implemented.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"E2B manifest-shape CPU execution oracle is recorded"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/run_gemma4_e2b_manifest_shape_execution.py` reads the"}
+{"type":"text","text":"  local raw Gemma-4 E2B BF16 SafeTensors checkpoint and executes a"}
+{"type":"text","text":"  text-only CPU/Numpy oracle."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/manifest-shape/gemma-4-e2b-manifest-shape-execution.json`"}
+{"type":"text","text":"  records the manifest-shape text-forward result, including embed, PLE,"}
+{"type":"text","text":"  all text decoder layers, final norm, tied lm-head top-k, finite-output"}
+{"type":"text","text":"  checks, and explicit blockers for Doe/CSL runtime and hardware."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C40 in `bench/tools/e2b_layer_block_self_check.py` requires this"}
+{"type":"text","text":"  artifact to stay scoped as `runtimeLane=cpu_numpy_oracle` with"}
+{"type":"text","text":"  `doeRuntimeExecuted=false`, `cslRuntimeExecuted=false`, and"}
+{"type":"text","text":"  `hardwareExecuted=false`."}
+{"type":"break"}
+{"type":"text","text":"Allowed wording:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"The raw BF16 Gemma-4 E2B text checkpoint has a schema-backed"}
+{"type":"text","text":"  CPU/Numpy manifest-shape execution oracle.\""}
+{"type":"item","indent":"","marker":"-","space":" ","text":"\"This is a full text-forward oracle at upstream tensor dimensions,"}
+{"type":"text","text":"  not a Doe/CSL runtime receipt, not hardware evidence, and not a"}
+{"type":"text","text":"  performance claim.\""}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"The CSL kernel implements the transformer layer-block shape"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`streamingExecutorPrimitivesEvidence.layerBlockKernelEvidence.kernelIsStub=false`"}
+{"type":"text","text":"  on both model receipts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The live CSL at"}
+{"type":"text","text":"  `bench/out/streaming-executor/e2b-layer-block-source/transformer_layer_shape.csl`"}
+{"type":"text","text":"  implements pre-attn RMSNorm, 8-head MHA with per-head vector Q/K/V"}
+{"type":"text","text":"  and multi-pair ROPE, residual, post-attn RMSNorm, and gated MLP with"}
+{"type":"text","text":"  `poly_c1` GELU"}
+{"type":"break"}
+{"type":"text","text":"This is still a layer-block kernel claim. It is not an end-to-end"}
+{"type":"text","text":"Gemma-4 inference claim."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"The CSL WebGPU emulator is a local debug lane"}
+{"type":"break"}
+{"type":"text","text":"Evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/tools/compare_csl_emulator_vs_simfabric_speed.py` emits"}
+{"type":"text","text":"  `doe_csl_emulator_speed_verdict` artifacts with matched"}
+{"type":"text","text":"  `manifestSha256` and `graphSha256` on both sides"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/doppler-reference/csl-emulator-speed-verdict-L1.json`"}
+{"type":"text","text":"  records the local debug speed ratio for the evidenced L1 synthetic"}
+{"type":"text","text":"  path."}
+{"type":"break"}
+{"type":"text","text":"This ratio measures local demo/debug ergonomics only. It is not"}
+{"type":"text","text":"Cerebras hardware performance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rejected claims"}
+{"type":"break"}
+{"type":"text","text":"None of the following are allowed yet, and each is gated on a specific"}
+{"type":"text","text":"unlock."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"Doppler's production Gemma-4 pipeline matches Doe's CSL output\""}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"Doppler-owned reference export (item #1 in the roadmap). The"}
+{"type":"text","text":"Doppler-equivalent Dawn shader here is a SEPARATE harness that matches"}
+{"type":"text","text":"the semantic contract but is not Doppler's browser inference path."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"Doe executes the full real Gemma-4 E2B/31B model with real weights\""}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"full graph and manifest-shape real-weight receipts. E2B L1"}
+{"type":"text","text":"smoke-contract real-weight parity and the generated SdkLayout layer-block"}
+{"type":"text","text":"promotion are now evidenced, but they are not a full-model Doe/CSL claim."}
+{"type":"text","text":"E2B now has a CPU/Numpy manifest-shape oracle, but the Doe runtime still"}
+{"type":"text","text":"needs embed, manifest-shape decoder blocks, unembed, KV/cache bookkeeping,"}
+{"type":"text","text":"and sampling. 31B still needs its own real-weight receipt."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"Doe executes the full Gemma-4 model end-to-end\""}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"full model execution (item #5). Current execution is the"}
+{"type":"text","text":"Doe/CSL transformer layer-block smoke path plus a separate CPU/Numpy"}
+{"type":"text","text":"manifest-shape oracle. A full Doe runtime receipt still needs embed,"}
+{"type":"text","text":"manifest-shape decoder blocks, unembed, KV cache bookkeeping, and"}
+{"type":"text","text":"sampling in the Doe execution path."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"L35 is a claimable full E2B parity pass\""}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"`bench/out/doe-run/all-lanes-summary-L35.json` must carry"}
+{"type":"text","text":"`evidenceEligibility.claimable=true`, the depth-coverage matrix"}
+{"type":"text","text":"must count L35 under `depthsClaimableWithinTolerance`, and the model"}
+{"type":"text","text":"receipt's `sdkLayoutDepthDiagnosticEvidence` must no longer be scoped"}
+{"type":"text","text":"as non-claimable smoke evidence. Today the claimable depth is L1"}
+{"type":"text","text":"synthetic only. Any L35 files on disk, including the model-receipt"}
+{"type":"text","text":"diagnostic block, are diagnostic until promoted by this policy."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"The 31B kernel runs at the manifest's production shape\""}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"manifest-shape 31B execution (item #6). Current 31B runs use"}
+{"type":"text","text":"the smoke shape (`num_heads=8, head_dim=8, kv_len=4, size=1024`), same"}
+{"type":"text","text":"as E2B. Manifest is `num_heads=32, head_dim=160`; production streaming"}
+{"type":"text","text":"and memory budgets are unverified."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"Doe runs Gemma 4 on real Cerebras hardware\""}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"hardware receipt (item #8). Runner supports `--cmaddr` and"}
+{"type":"text","text":"`bench/csl/tools/csl_appliance_driver.py` exists, but no"}
+{"type":"text","text":"`hardware_success` receipt has been produced."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Any hardware performance or efficiency claim"}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"hardware receipt + governed benchmark methodology. Simfabric"}
+{"type":"text","text":"timing is not hardware performance. Until a hardware receipt lands,"}
+{"type":"text","text":"claim **portability and parity** for hardware, not performance. The"}
+{"type":"text","text":"narrow exception is the local emulator-vs-simfabric debug-path"}
+{"type":"text","text":"comparison above, which is explicitly scoped to \"local debug ergonomics\""}
+{"type":"text","text":"by `compare_csl_emulator_vs_simfabric_speed.py`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"\"Gemma 4 26B / A4B MoE runs on Cerebras\" (or on CSL, simfabric, WSE)"}
+{"type":"break"}
+{"type":"field","key":"Gate","space":" ","value":"MoE-specific receipts. The existing E2B + 31B-dense receipts do"}
+{"type":"text","text":"NOT unlock 26B MoE claims — MoE has distinct machinery (router"}
+{"type":"text","text":"logits, top-k expert selection, token-to-expert dispatch, shared"}
+{"type":"text","text":"expert execution, expert output combine, per-expert batching) and"}
+{"type":"text","text":"needs its own evidence set. Until `doe_moe_*_receipt` artifacts exist"}
+{"type":"text","text":"under `bench/out/` OR a Gemma-4-26B/A4B model-runtime receipt"}
+{"type":"text","text":"promotes past `not_attempted`, `bench/gates/claim_discipline_gate.py`"}
+{"type":"text","text":"rejects any text asserting the MoE is running/working/operational on"}
+{"type":"text","text":"a Cerebras or Doe lane. The 31B-dense-first target order documented"}
+{"type":"text","text":"in `docs/hardware-validation-appendix.md` is the binding policy:"}
+{"type":"text","text":"26B/A4B MoE is explicitly the efficiency-story follow-up, not the"}
+{"type":"text","text":"first-validation target."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion rules"}
+{"type":"break"}
+{"type":"text","text":"Each rejected claim has a single-command unlock path in the repo."}
+{"type":"break"}
+{"type":"columns","cells":[" Rejected claim "," Unlock command or external dep "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Production Doppler pipeline parity "," Doppler commits their WGSL shader into their pipeline and emits `activation_out.f32` matching the CSL runner's seeded-RNG inputs "]}
+{"type":"row","cells":[" Full real-weight model execution "," Extend from the evidenced E2B L1 smoke-contract receipt and CPU/Numpy manifest-shape oracle to Doe/CSL manifest-shape/full-depth receipts; 31B needs its own real-weight parity verdict "]}
+{"type":"row","cells":[" L2/L4/L8/L35 claimable depth "," `summarize_doe_run_lanes.py` emits `evidenceEligibility.claimable=true` for that depth and `emit_depth_coverage_matrix.py` counts it under `depthsClaimableWithinTolerance` "]}
+{"type":"row","cells":[" Full E2B simulator "," Make `bench/tools/run_doe_csl_int4ple_transcript.py` lower the production INT4 PLE graph with production-bound CSL kernels, then pass `bench/gates/doe_csl_int4ple_transcript_gate.py --require-simulator-success` "]}
+{"type":"row","cells":[" Manifest-shape 31B "," Extend the generator/kernel to `head_dim=160, num_heads=32`; validate memory budget + streaming "]}
+{"type":"row","cells":[" Hardware receipt "," `e2b_layer_block_smoke.py --cmaddr <addr>` against a reachable CS endpoint, or appliance via `csl_appliance_driver.py` "]}
+{"type":"row","cells":[" Performance claim "," Hardware receipt + governed benchmark at fixed workload "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Where to look first"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Current receipts: `bench/out/e2b-full-graph/`, `bench/out/31b-full-graph/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cross-runtime evidence: `bench/out/doppler-reference/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Self-check: `python3 bench/tools/e2b_layer_block_self_check.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Status shard: `docs/status/cerebras-csl.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Broader numeric-stability boundary: `docs/numeric-stability.md`"}

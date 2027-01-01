@@ -1,0 +1,15 @@
+{"type":"document","version":1,"sha256":"737f250f010cb3f62a3fc81c6899d5fbadddc26469771cd92c05920f2d412ca5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Gemma 270M Electron qualification oracle"}
+{"type":"break"}
+{"type":"text","text":"The W0 and D0 lanes load the same hash-bound Q4 manifest, tokenizer, prompt,"}
+{"type":"text","text":"shader set, Electron main-process application, and sampling contract. Each lane"}
+{"type":"text","text":"must execute the requested prefill and every requested decode step on the"}
+{"type":"text","text":"declared physical AMD Vulkan tuple without provider substitution."}
+{"type":"break"}
+{"type":"text","text":"The blocking numerical oracle compares every captured logits vector with the"}
+{"type":"text","text":"declared absolute-or-relative tolerance and requires identical selected token"}
+{"type":"text","text":"IDs. KV evidence must cover real cache buffers with a positive sequence length"}
+{"type":"text","text":"and at least one key or value digest that differs from an all-zero buffer of the"}
+{"type":"text","text":"same length. Promotion additionally requires checkpoint coverage for embedding,"}
+{"type":"text","text":"RMSNorm, QKV, RoPE, attention, KV, MLP, and logits. Text readability is not an"}
+{"type":"text","text":"oracle."}

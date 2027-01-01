@@ -1,0 +1,39 @@
+{"type":"document","version":1,"sha256":"3cf7a4409c73eb75781d8fe385e68e4882e0b3c9363bc9abad441f9c405454c1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CSL C port, test results"}
+{"type":"break"}
+{"type":"text","text":"not run, per user instruction"}
+{"type":"break"}
+{"type":"text","text":"Behavioral parity tests were NOT RUN in this pass. No test counts are claimed."}
+{"type":"text","text":"No emitter was executed, no CSL was compiled, nothing was run on GPU or physical"}
+{"type":"text","text":"Cerebras hardware, and no macOS, Windows, aggregate, or production-wiring test was run."}
+{"type":"break"}
+{"type":"text","text":"Compile-only checks reported by workers (parsing only, NOT behavioral passes):"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR CSL: Linux gcc -fsyntax-only, -std=c11 -Wall -Wextra -Wpedantic -Werror -I src,"}
+{"type":"text","text":"  over all new TSIR C files plus the test driver, re-run after the simplification refactor"}
+{"type":"text","text":"  and after the KV write/read export-list fix, exit 0. This proves parsing only."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"emit/csl: Linux gcc compile, -std=c11 -Wall -Wextra -Wpedantic -Werror, all 24 object"}
+{"type":"text","text":"  files (22 previous new files plus csl_emit_common.c and shared csl_text.c), 0 failures,"}
+{"type":"text","text":"  no duplicate exported symbols, after the simplification refactor. This proves the"}
+{"type":"text","text":"  refactored code compiles under strict flags; it does not prove parity or that emitted"}
+{"type":"text","text":"  text is unchanged."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"spatial/csl: Linux gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -fsyntax-only,"}
+{"type":"text","text":"  over all csl_spatial_*.c plus csl_text.c and the test file, no diagnostics, after the"}
+{"type":"text","text":"  simplification refactor. This proves parsing only."}
+{"type":"break"}
+{"type":"text","text":"Test drivers present but UNRUN, neither compiled nor executed as behavioral tests"}
+{"type":"text","text":"(except as noted above for syntax-only parsing where a worker included a test file"}
+{"type":"text","text":"in its syntax check):"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tests/csl_emit_smoke.c (34 lines, UNRUN, neither compiled nor executed by emit worker)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tests/csl_spatial_tests.c (280 lines, UNRUN-marked)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tests/tsir_csl_tests.c (283 lines, UNRUN driver)"}
+{"type":"break"}
+{"type":"field","key":"Coordinator verification in this pass (not a test run)","space":" ","value":"file presence and line counts"}
+{"type":"text","text":"on disk (78 src files, 9,827 lines, all under 999 lines per file, SPDX MIT in first"}
+{"type":"text","text":"three lines of every src file/header), remote head read-back confirming clocksmith/fawn"}
+{"type":"text","text":"main is still d25e075341219fc398dedb9286c2669a1b966221, and confirmation that nothing"}
+{"type":"text","text":"was pushed or committed. That verification does not prove behavior."}
+{"type":"break"}
+{"type":"text","text":"Next test step, before any parity claim: compile and run the three test drivers, then"}
+{"type":"text","text":"run the per-file behavioral parity tests defined in parity-test.md (Zig emitter vs C"}
+{"type":"text","text":"emitter, line-for-line except documented parsed-value exceptions, plus error-code cases),"}
+{"type":"text","text":"then cslc compile, then reference-interpreter / simulator execution."}

@@ -1,0 +1,118 @@
+{"type":"document","version":1,"sha256":"a7bcf4e9de2e51d4d7763d079577046a72dd2d71ae02a37026b2473b9776416a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Label owner candidate 3: recovery qualification"}
+{"type":"break"}
+{"type":"text","text":"Unaccepted implementation of the frozen ABI 1 contract. The original contract"}
+{"type":"text","text":"packet is retained without rewriting its historical design-stage statements."}
+{"type":"text","text":"Independent cases were sealed before this implementation; only their declared"}
+{"type":"text","text":"instrumentation interface was read by the author. Independent standalone semantics,"}
+{"type":"text","text":"C++ consumption, faults, concurrency and capacity passes were previously observed"}
+{"type":"text","text":"on candidate 1; their detailed temporary logs were lost. Fresh independent candidate-3 recovery qualification passes standalone semantics,"}
+{"type":"text","text":"C++, faults, concurrency, capacity, sanitizer and producer controls. The real"}
+{"type":"text","text":"native four-provider lifecycle comparison remains pending. The combined hybrid"}
+{"type":"text","text":"recipe has separate C/C++ no-adapter checks, not that full acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership and implementation"}
+{"type":"break"}
+{"type":"text","text":"`src/store.c` owns one typed open-addressed table with separately allocated byte"}
+{"type":"text","text":"copies, a half-full growth threshold and deletion by cluster reinsertion. Key"}
+{"type":"text","text":"hashing is only a locator; full pointer-token equality identifies entries."}
+{"type":"text","text":"Overflow preflight precedes growth allocation. Copies and replacement tables are"}
+{"type":"text","text":"private until all fallible allocation succeeds. Borrowed label bytes do not move"}
+{"type":"text","text":"on table growth. Every allocation/free pair carries the copied allocator tokens,"}
+{"type":"text","text":"exact extent and alignment. Unexpected synchronization/alignment failures diagnose"}
+{"type":"text","text":"and abort. Exclusive destroy retains all storage after a failed mutex destroy;"}
+{"type":"text","text":"closing-state probes reject inertly until the exclusive retry succeeds."}
+{"type":"break"}
+{"type":"text","text":"`src/native.c` binds that same store record and implementation to one static"}
+{"type":"text","text":"pthread-initialized, libc-allocated, hidden singleton. Its ELF destructor requires"}
+{"type":"text","text":"external quiescence, frees remaining labels/table and does not free static control"}
+{"type":"text","text":"storage. No registry, object refcount, lazy initialization or public testing hook"}
+{"type":"text","text":"is added. Test-only forced symbol-remapping headers can instrument the real"}
+{"type":"text","text":"allocation and pthread boundaries without changing the normal source."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build and verification"}
+{"type":"break"}
+{"type":"field","key":"From this directory","space":" ","value":"`make check BUILD=/tmp/doe-labels-author-20261023/build`."}
+{"type":"text","text":"Outputs are the standalone `libdoe_labels.a` and hidden PIC native"}
+{"type":"text","text":"`libdoe_labels_native.a`, with separate JSON receipts. The producer invokes only"}
+{"type":"text","text":"existing GCC/GNU tools, with fixed strict flags. It records complete compile"}
+{"type":"text","text":"commands, compiler/backend/assembler/linker/archiver identities, source/producer"}
+{"type":"text","text":"hashes and actual compiler header dependencies. Verification independently"}
+{"type":"text","text":"rediscovers dependency names/hashes, checks exact archive membership/member bytes,"}
+{"type":"text","text":"ELF machine/type, hidden owner symbol sets and relevant PIC relocations. Receipt"}
+{"type":"text","text":"commands are data, never executed. Native build admission must pass"}
+{"type":"text","text":"`--require-native`; instrumented/sanitizer archives are not normal-profile inputs."}
+{"type":"text","text":"Receipts detect stale/mismatched artifacts, not a malicious signer able to forge"}
+{"type":"text","text":"all evidence. The independent evaluator supplies the separate adversarial tests."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Installed integration and inherited bug"}
+{"type":"break"}
+{"type":"text","text":"`integration/selected-seam.patch` and `PATCH_INPUTS.json` retain the original"}
+{"type":"text","text":"reviewed patch inputs. The lead released the shared seam and that patch is now"}
+{"type":"text","text":"applied. Its patch/input hashes survive, but the temporary full before/after"}
+{"type":"text","text":"snapshots were lost. The facade is selection only;"}
+{"type":"text","text":"its adapter explicitly handles statuses and retains the existing three exports."}
+{"type":"text","text":"The new option defaults off, validates the external archive and attaches that"}
+{"type":"text","text":"verification to ordinary selected artifacts as well as selected tests. All three"}
+{"type":"text","text":"build-options records and the existing independently created selected suites are"}
+{"type":"text","text":"included. Browser WASM rejects selection. The original Zig store stays unchanged."}
+{"type":"text","text":"The staged bridge/test files retain their review snapshot; their installed"}
+{"type":"text","text":"counterparts now exist under runtime/zig/. Both copies are charged."}
+{"type":"break"}
+{"type":"text","text":"`integration/surface-final-label-cleanup.patch` is a separate one-call finalizer"}
+{"type":"text","text":"repair. It was applied only after the evaluator reported its preserved old-source"}
+{"type":"field","key":"failure","space":" ","value":"the final surface key incorrectly retained nine bytes while the instance"}
+{"type":"text","text":"key cleared. The reviewed surface decision hash was refreshed. Runtime passes on"}
+{"type":"text","text":"the repaired source remain pending. No GPU/device/backend success, package/browser adoption, default"}
+{"type":"text","text":"replacement or complete migration is claimed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Developer evidence and size accounting"}
+{"type":"break"}
+{"type":"text","text":"Strict C/C++ developer checks exercise copies, aliases, allocator identity and"}
+{"type":"text","text":"extent, failure atomicity, growth/deletion, unrelated-key borrowed pointers,"}
+{"type":"text","text":"threaded mutation, failed initialization, cleanup retry and fatal pthread errors."}
+{"type":"text","text":"Fresh candidate 3 ASan+UBSan checks pass with LeakSanitizer explicitly disabled"}
+{"type":"text","text":"after a newly recorded ptrace-related LSan runtime failure. Fresh separate TSan"}
+{"type":"text","text":"checks pass. These new logs are durable; the original candidate 1/2 sanitizer"}
+{"type":"text","text":"logs are lost. These are author checks, not independent acceptance or retained-Zig"}
+{"type":"text","text":"sanitizer coverage. The original temporary binaries, receipts and manifest files were"}
+{"type":"text","text":"lost during an observed executor reset at about 15:59 UTC. Previously reported"}
+{"type":"text","text":"results remain observations, not recoverable raw evidence. Candidate 3 starts"}
+{"type":"text","text":"fresh qualification from durably snapshotted current sources; its new receipts"}
+{"type":"text","text":"and logs are checkpointed to shared evidence, not presented as recovered originals."}
+{"type":"break"}
+{"type":"text","text":"Candidate physical lines, including comments/blanks: production C 298; private"}
+{"type":"text","text":"layout header 32; public/private API headers 121; Makefile/receipt producer 327;"}
+{"type":"text","text":"transitional Zig facade/adapter 54; C/C++ developer tests 356; Python verifier regression 43; staged native test"}
+{"type":"item","indent":"","marker":"39.","space":" ","text":"The shared build/inventory patch and generated suite must also be charged at"}
+{"type":"text","text":"integration. Patch/staged review copies and docs are additional delivery material,"}
+{"type":"text","text":"not silently excluded from repository footprint. Original retained store: 71"}
+{"type":"text","text":"physical lines, plus its Zig standard-library map/mutex/allocator implementation."}
+{"type":"text","text":"The C owner adds an independently usable allocator/status/cleanup API and explicit"}
+{"type":"text","text":"standalone evidence. This architecture/stdlib/API difference is not a reduction"}
+{"type":"field","key":"claim","space":" ","value":"candidate 1 does not establish the prospective 50% whole-Doe size target."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preserved candidate 1 verifier defect"}
+{"type":"break"}
+{"type":"text","text":"Normal candidate 1 artifacts were observed as genuine PIC, but its direct ELF"}
+{"type":"text","text":"inspection accepted a default-PIE object with an external `stderr` PC32 relocation."}
+{"type":"text","text":"A real shared link rejected that object. The compact independent PIC-gap receipt"}
+{"type":"text","text":"survives, as does the compact independent old-surface failure receipt. Author/raw"}
+{"type":"text","text":"first-failure logs, candidate 1/2 snapshots and archive receipts were lost in the"}
+{"type":"text","text":"reset; they are not claimed preserved. Candidate 2, retained by candidate 3, rejects"}
+{"type":"text","text":"external-undefined PC32 relocations outside debug sections and adds a regression"}
+{"type":"text","text":"that compares genuine PIC with actual default-PIE objects and the real linker."}
+{"type":"text","text":"No store/native/header semantics changed. Fresh candidate 3 developer checks,"}
+{"type":"text","text":"including this regression, pass with newly checkpointed receipts and logs. The"}
+{"type":"text","text":"evaluator must separately admit the current verifier bytes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Candidate 3 recovery boundary"}
+{"type":"break"}
+{"type":"text","text":"Candidate 3 preserves candidate 2 C, header, producer and test bytes; only this"}
+{"type":"text","text":"status document changes. The independent evaluator retained candidate 1 source"}
+{"type":"text","text":"hashes and confirms current core/header equality. Original candidate 1/2 manifest"}
+{"type":"text","text":"files and binary identities remain lost; reported old manifest digests alone do"}
+{"type":"text","text":"not recreate them. A new durable source manifest is sealed before fresh builds."}
+{"type":"text","text":"The separately retained independent surface-failure and PIC-gap summaries remain"}
+{"type":"text","text":"original evidence. No heavy native build, GPU, package or default-provider claim"}
+{"type":"text","text":"is implied by the recovery checks."}

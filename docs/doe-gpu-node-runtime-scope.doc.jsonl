@@ -1,0 +1,199 @@
+{"type":"document","version":1,"sha256":"b0a135c152b47e0f3a0da8f831152071f3512893184a3b857b4e3d70b8f34017","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe Node WebGPU and Program Bundle contracts"}
+{"type":"break"}
+{"type":"text","text":"Doe owns device acquisition, compute helpers, and lifecycle. Doppler owns the"}
+{"type":"text","text":"portable Program Bundle. The boundary between them consists of two versioned,"}
+{"type":"text","text":"fail-closed contracts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ordinary shader execution"}
+{"type":"break"}
+{"type":"text","text":"The Node adapter submits the caller's shader, entry point, bindings, and dispatch"}
+{"type":"text","text":"to the native runtime. It does not recognize clear, fill, or texture-dimension"}
+{"type":"text","text":"source patterns to manufacture results. Buffer readback obtains native bytes;"}
+{"type":"text","text":"writable mapped ranges stage those bytes and flush changes into the mapped"}
+{"type":"text","text":"native allocation on unmap. Staging is not an execution implementation."}
+{"type":"break"}
+{"type":"text","text":"Package execution policy version 2 adds the required `ordinaryExecution` contract"}
+{"type":"text","text":"in `config/package-execution-policy.json`. Its only admitted values require native"}
+{"type":"text","text":"shader semantics and native-buffer readback, with host shader substitution"}
+{"type":"text","text":"forbidden. This is a fixed ownership requirement, not a runtime mode selector."}
+{"type":"text","text":"Existing write-batching and workload readback-mode policies retain their meaning."}
+{"type":"text","text":"No WebGPU descriptors, exported API names, or trace fields change. The native"}
+{"type":"text","text":"identity row schema admits zero workgroup dimensions as a backward-compatible"}
+{"type":"field","key":"correction to version 1","space":" ","value":"`dispatch_encoded` records an encoded command, not a"}
+{"type":"text","text":"promise of shader invocations. Negative dimensions remain invalid, and empty"}
+{"type":"text","text":"dispatches still require submission evidence. Historical"}
+{"type":"text","text":"receipts keep their original bytes and cannot inherit corrected execution evidence."}
+{"type":"break"}
+{"type":"text","text":"Vulkan bind groups retain their layout until final release, including automatic"}
+{"type":"text","text":"pipeline layouts. Failed construction releases every acquired reference. Native"}
+{"type":"text","text":"dispatch recording accepts zero workgroup counts while keeping pipeline and"}
+{"type":"text","text":"command-buffer checks. Acceptance is exercised by"}
+{"type":"text","text":"`packages/doe-gpu/test/integration/test-integration-shader-semantics.js` and the"}
+{"type":"text","text":"registered native bind-group lifetime and descriptor-collection tests."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V emission makes a storage struct containing a runtime-sized array the"}
+{"type":"text","text":"block itself, preserving its member offsets and array-length indexing. Affected"}
+{"type":"text","text":"shader binaries change identity and require recompilation; their WGSL meaning"}
+{"type":"text","text":"and public buffer layout remain unchanged. Retained native shader artifacts are"}
+{"type":"text","text":"checked with `spirv-val` in addition to numerical application tests."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Provider v1"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Completion after explicit destruction"}
+{"type":"break"}
+{"type":"text","text":"The package execution policy's `ordinaryExecution.queueCompletionAfterDestroy`"}
+{"type":"text","text":"requires the host queue to settle prior completion without accessing released"}
+{"type":"text","text":"native objects. `onSubmittedWorkDone()` after explicit device destruction waits"}
+{"type":"text","text":"for an already requested completion, or resolves when none exists. A completion"}
+{"type":"text","text":"that resumes after destruction skips native bookkeeping. New submissions remain"}
+{"type":"text","text":"invalid, and live-device completion failures still propagate. This correction"}
+{"type":"text","text":"adds a fixed contract field within policy version 2, not a selectable mode."}
+{"type":"break"}
+{"type":"text","text":"The [queue cleanup report](../reports/maintenance/20261010-queue-completion/README.md)"}
+{"type":"text","text":"retains failure, unit ordering checks, physical Vulkan checks and unchanged"}
+{"type":"text","text":"Doppler generation. It does not qualify arbitrary driver loss or every pending"}
+{"type":"text","text":"callback ordering."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Opening a provider"}
+{"type":"break"}
+{"type":"text","text":"Import the provider contract from `doe-gpu/node-webgpu`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { openNodeWebGPU } from 'doe-gpu/node-webgpu';"}
+{"type":"code","text":""}
+{"type":"code","text":"const session = await openNodeWebGPU({"}
+{"type":"code","text":"  providers: [{"}
+{"type":"code","text":"    id: 'selected-provider',"}
+{"type":"code","text":"    kind: 'module',"}
+{"type":"code","text":"    module: 'webgpu',"}
+{"type":"code","text":"    gpu: {"}
+{"type":"code","text":"      kind: 'factory',"}
+{"type":"code","text":"      path: 'create',"}
+{"type":"code","text":"      args: [['enable-dawn-features=allow_unsafe_apis']],"}
+{"type":"code","text":"    },"}
+{"type":"code","text":"    globals: {"}
+{"type":"code","text":"      GPUBufferUsage: 'globals.GPUBufferUsage',"}
+{"type":"code","text":"      GPUShaderStage: 'globals.GPUShaderStage',"}
+{"type":"code","text":"      GPUMapMode: 'globals.GPUMapMode',"}
+{"type":"code","text":"      GPUTextureUsage: 'globals.GPUTextureUsage',"}
+{"type":"code","text":"    },"}
+{"type":"code","text":"  }],"}
+{"type":"code","text":"  adapterOptions: null,"}
+{"type":"code","text":"  globals: { mode: 'replace' },"}
+{"type":"code","text":"});"}
+{"type":"code","text":""}
+{"type":"code","text":"try {"}
+{"type":"code","text":"  const device = await session.adapter.requestDevice();"}
+{"type":"code","text":"  // Use the device."}
+{"type":"code","text":"} finally {"}
+{"type":"code","text":"  await session.close();"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The caller supplies an ordered `providers` array. A module provider names one"}
+{"type":"text","text":"exact export or factory path, its exact argument array, an optional result path,"}
+{"type":"text","text":"and the exact enum bindings. Provider v1 does not guess factory signatures or"}
+{"type":"text","text":"discard initialization failures. Each attempt appears in the receipt with its"}
+{"type":"text","text":"stage, typed error code, and selected provider identity."}
+{"type":"break"}
+{"type":"text","text":"`session.close()` restores every global descriptor changed by the session."}
+{"type":"text","text":"`globals.mode` is explicit:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`none` leaves globals untouched;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`install-missing` fills absent globals only;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`replace` installs the selected provider and later restores prior values."}
+{"type":"break"}
+{"type":"text","text":"Compatibility helpers remain available, but new integrations should use"}
+{"type":"text","text":"`openNodeWebGPU(...)` and own the returned session."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Provider-neutral program observation"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/observe` wraps an already selected provider without selecting or"}
+{"type":"field","key":"changing it. It records the public JavaScript WebGPU surface","space":" ","value":"attempted WGSL,"}
+{"type":"text","text":"returned shader-compilation messages, pipeline/resource descriptors, writes,"}
+{"type":"text","text":"command shape, dispatches, draws, submissions, synchronization, and"}
+{"type":"text","text":"mapped-readback digests. Its hash-bound artifact schema is exported as"}
+{"type":"text","text":"`doe-gpu/transparent-webgpu-observation.schema.json`."}
+{"type":"break"}
+{"type":"text","text":"Callback-level `runGovernedNodeWebGPU` can enable the same observer with"}
+{"type":"text","text":"`observeProgram`. Unchanged-process `runGovernedNodeWebGPUProcess` and the"}
+{"type":"text","text":"declarative CLI contract transport checkpoints from the fail-closed loader to"}
+{"type":"text","text":"the parent over an explicit IPC channel. The parent validates and binds the"}
+{"type":"text","text":"final observation into the receipt and replay identity. Under"}
+{"type":"text","text":"`node-permission-read-only`, the channel does not require a child filesystem"}
+{"type":"text","text":"write. Direct loader use cannot request observation without the governed"}
+{"type":"text","text":"parent channel."}
+{"type":"break"}
+{"type":"text","text":"Observer checkpoints are emitted after returned or thrown compilation-info"}
+{"type":"text","text":"queries, mapped readbacks, normal process completion, and uncaught exceptions."}
+{"type":"text","text":"This preserves the last valid public command snapshot when an unchanged child"}
+{"type":"text","text":"fails after shader creation and diagnosis; it does not convert a failed process"}
+{"type":"text","text":"into a successful execution receipt."}
+{"type":"break"}
+{"type":"text","text":"This observation is program evidence, not a native-driver trace, syscall log,"}
+{"type":"text","text":"dependency closure, runtime-ownership verdict, or application promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Closed Program Bundle execution"}
+{"type":"break"}
+{"type":"text","text":"Import Doe's consumer from `doe-gpu/program-bundle`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { runProgramBundle } from 'doe-gpu/program-bundle';"}
+{"type":"code","text":""}
+{"type":"code","text":"const receipt = await runProgramBundle({"}
+{"type":"code","text":"  programBundlePath: '/absolute/path/to/program-bundle.json',"}
+{"type":"code","text":"  providerOptions,"}
+{"type":"code","text":"  execution: {"}
+{"type":"code","text":"    hostBridge,"}
+{"type":"code","text":"    input,"}
+{"type":"code","text":"  },"}
+{"type":"code","text":"});"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Doe packages an exact byte mirror of Doppler's generated JSON Schema. The"}
+{"type":"text","text":"consumer verifies that schema, checks every bundle-relative WGSL and constrained"}
+{"type":"text","text":"host-JS file against its declared SHA-256 and byte size, compiles only the"}
+{"type":"text","text":"declared WGSL entrypoint, and optionally invokes the packaged host entrypoint"}
+{"type":"text","text":"through a caller-supplied bridge."}
+{"type":"break"}
+{"type":"text","text":"The result separates four facts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`schemaValid`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`providerAvailable`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`transcriptMatched`"}
+{"type":"break"}
+{"type":"text","text":"Compile-only execution cannot report transcript parity. Schema validation does"}
+{"type":"text","text":"not imply provider availability. Provider availability does not imply that the"}
+{"type":"text","text":"host program executed."}
+{"type":"break"}
+{"type":"text","text":"There is no adjacent Doppler checkout lookup, ambient model discovery, prompt"}
+{"type":"text","text":"default, token-count default, provider fallback outside the declared order, or"}
+{"type":"text","text":"implicit host execution. The package contains source bytes required by the"}
+{"type":"text","text":"Program Bundle itself; model and weight artifacts remain separately hash-bound"}
+{"type":"text","text":"artifacts under the Doppler contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Schema synchronization"}
+{"type":"break"}
+{"type":"text","text":"Doppler generates `src/config/schema/program-bundle.schema.json`. Doe mirrors"}
+{"type":"text","text":"those exact bytes into:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/doe-doppler-program-bundle.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`packages/doe-gpu/assets/program-bundle.schema.json`"}
+{"type":"break"}
+{"type":"text","text":"Synchronization is explicit and never searches for a sibling checkout:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"node packages/doe-gpu/scripts/sync-program-bundle-schema.js \\"}
+{"type":"code","text":"  --source /path/to/doppler/src/config/schema/program-bundle.schema.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Use `--check` to verify both mirrors without writing them."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CLI evidence surface"}
+{"type":"break"}
+{"type":"text","text":"`bench/tools/run_doe_webgpu_program_bundle_inference.mjs` requires an explicit"}
+{"type":"text","text":"mode. `validate` checks closed package bytes. `compile` additionally requires a"}
+{"type":"text","text":"provider-v1 JSON config. `execute` additionally requires an explicit host bridge"}
+{"type":"text","text":"module. The tool never imports Doppler or infers a sibling repository."}

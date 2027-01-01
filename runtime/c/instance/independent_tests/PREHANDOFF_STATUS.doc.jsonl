@@ -1,0 +1,64 @@
+{"type":"document","version":1,"sha256":"8ee4ea44fc61ee0dc960c2b4582908766621de87edf3fe09809b55dec629391d","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent evaluator pre-handoff status"}
+{"type":"break"}
+{"type":"text","text":"2026-10-23 09:53 UTC. Candidate implementation has not been read or executed."}
+{"type":"text","text":"Native Zig builds are paused at the lead's request. This is not a candidate"}
+{"type":"text","text":"acceptance verdict and not an all-case pass."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ready"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Independently authored concrete case inventory was sealed before implementation"}
+{"type":"text","text":"  admission. It binds32 C/public/native/build groups and exact observations."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public C owner/fault/strict C++ fixtures, full GCC/Zig ABI probes, actual"}
+{"type":"text","text":"  direct/proc/native C/C++ DSO consumers and13 focused native Zig test groups"}
+{"type":"text","text":"  are authored. Latest executable fixture seal is FIXTURES_SEAL_V5.sha256."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public sources passed syntax checks against only frozen public headers."}
+{"type":"text","text":"  Native test source was formatted, not compiled against candidate code."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GCC/Zig probes against the frozen public header agree on all emitted scalar"}
+{"type":"text","text":"  widths, sizes, alignments, fields, enums and C typedef representations."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fresh accepted futures GCC bridge and callback archives have been source-built."}
+{"type":"text","text":"  Retained future developer tests and independent53-command suite passed, including"}
+{"type":"text","text":"  ASan+UBSan and TSan. Callback developer C/C++ tests passed. These are prerequisite"}
+{"type":"text","text":"  regressions, not proof that the new native value-view integration works."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The new actual C/C++ public consumer passes against the exact known accepted"}
+{"type":"text","text":"  historical futures-only DSO3277a65ce5c440f46557966c390fe9e70f035d6202cfd73db59b13493d2f972b."}
+{"type":"text","text":"  This is explicit prebuilt baseline characterization; it does not replace fresh"}
+{"type":"text","text":"  same-candidate Z/F/FC/FCI source builds required for acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preserved corrections and limitations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Original complete v1 test sources/seal remain intact under"}
+{"type":"text","text":"  pre-surface-repair-v1/. Later changed originals and each seal also remain."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual retained typed-layout facts required larger invalid-device/readable"}
+{"type":"text","text":"  storage. No fake valid device was introduced. Actual live surface-as-wrong-kind"}
+{"type":"text","text":"  instance is valid for the C prefix path only, not old F/FC typed instance casts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Baseline DSO execution caught the fixture's wrong proc-target assumption."}
+{"type":"text","text":"  Actual resolveLocalProc takes precedence over the native proc manifest. The"}
+{"type":"text","text":"  corrected test demands exact public wrapper pointer identity and separately"}
+{"type":"text","text":"  exercises direct native exports. Original first failures are retained."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A disclosed author-approved test-only surface allocator hook is used to realize"}
+{"type":"text","text":"  the already frozen actual allocation-OOM case. No production policy changed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native layout compile-probe first link attempt lacked actual backend link"}
+{"type":"text","text":"  dependencies; a following probe lacked includes. Both failures and final"}
+{"type":"text","text":"  typed compile-log diagnostic are retained. This was compile-time layout"}
+{"type":"text","text":"  inspection of an accepted predecessor snapshot, not GPU execution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Active C compiler/M10 work, implementation sources and repository commits"}
+{"type":"text","text":"  were not edited. No downloaded/installed tools or deleted artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Remaining after exact source handoff"}
+{"type":"break"}
+{"type":"text","text":"Run new instance C/fault/ABI/sanitizer fixtures; bind private count-boundary tests;"}
+{"type":"text","text":"compile/run actual native fixture and all adapted/prior obligations; independently"}
+{"type":"text","text":"build all four canonical controls and consume their exact exports in C/C++; test"}
+{"type":"text","text":"build rejection closure, source/layout/import/format/charter/inventory gates and"}
+{"type":"text","text":"perform complete ownership/free/error/route source audit. Separately consume any"}
+{"type":"text","text":"author prebuilt artifacts with hashes; never substitute those for source builds."}
+{"type":"break"}
+{"type":"field","key":"Timing observations","space":" ","value":"task start09:15:58; concrete case seal09:21:26; executable"}
+{"type":"text","text":"fixture seal1 at09:34:48. These are single discovery/test-authoring observations,"}
+{"type":"text","text":"not comparative maintainability or runtime-performance evidence. Exact command"}
+{"type":"text","text":"elapsed times and outputs remain in baseline-receipts. No candidate clean/build"}
+{"type":"text","text":"or incremental measurements exist yet."}
+{"type":"break"}
+{"type":"text","text":"Physical success/device/pipeline/resource/texture/configured-surface/GPU and"}
+{"type":"text","text":"package/browser adoption gates remain unexecuted and cannot inherit these tests."}

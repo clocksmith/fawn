@@ -1,0 +1,22 @@
+{"type":"document","version":1,"sha256":"3b4297a435249b0e06e5ae7379c191978d807f149796ba85816bba69b95d8212","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Futures C implementation style"}
+{"type":"break"}
+{"type":"text","text":"Follow the repository native adapter subset and the frozen ABI/lifetime contract."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use C11 typed queue/completion state and explicit status values. The only erased"}
+{"type":"text","text":"  domain pointer is callback userdata; storage pointers exist solely at init."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep caller allocation separate from synchronization ownership. Track each"}
+{"type":"text","text":"  initialized pthread member until its destroy succeeds. Recovery admits only"}
+{"type":"text","text":"  exclusive deinit and never discards a still-owned member."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hold the queue mutex for list/identity/delivery state, never foreign callbacks."}
+{"type":"text","text":"  Keep the active operation counted across each unlocked callback or wait. Save"}
+{"type":"text","text":"  callback inputs before dispatch and never touch its potentially freed node again."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat the caller lifetime/external-exclusion requirements as real preconditions;"}
+{"type":"text","text":"  mutexes cannot protect freed nodes or queues. Do not imply cancellation support."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Check namespace and timespec arithmetic before mutation or narrowing. Preserve"}
+{"type":"text","text":"  the source's per-selection ordering, issuance boundary and timeout race result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep production limits exact. Exhaustion testing may change only private build"}
+{"type":"text","text":"  constants behind DOE_FUTURES_TESTING, never add a public mutation API."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Retain first failures separately from repaired results. Native API tests use"}
+{"type":"text","text":"  caller storage and the built static library; instrumentation wraps platform"}
+{"type":"text","text":"  boundaries without implementing a second completion queue."}

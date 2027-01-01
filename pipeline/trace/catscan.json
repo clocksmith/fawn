@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Trace and replay",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Pipeline](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Preserve execution identity and first-failure evidence in deterministic traces that can be compared and replayed."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns trace envelopes, receipt helpers, dispatch comparison, and replay tooling.\n- Does not own runtime truth, output-oracle truth, benchmark claims, or fallback policy."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Trace contract: [`README.md`](README.md).\n- Runtime and workload artifacts supplied by governed executors.\n\nOutputs:\n- Hash-linked traces, replay results, receipt fragments, and dispatch comparisons."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Trace and replay artifacts bind their source modules, operations, and inputs.\n- Replay cannot strengthen the claim class of the original execution.\n- Missing or inconsistent trace state fails explicitly."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Python and JavaScript trace tooling preserve deterministic receipt and replay behavior.\n- Evidence: [`test_trace_tools.py`](test_trace_tools.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Treating observed traces as independent semantic oracles."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

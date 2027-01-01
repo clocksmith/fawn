@@ -1,0 +1,45 @@
+{"type":"document","version":1,"sha256":"d4b10537f767885b086782d13ab8099b2c46b1c2cd4676580e3d707cdcfaed2f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Package and browser ORT fairness audit"}
+{"type":"break"}
+{"type":"field","key":"Audience","space":" ","value":"Doe benchmark operators evaluating Node, Bun, and browser ORT WebGPU comparisons."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"text","text":"This audit covers the repo-only ORT WebGPU compare lanes under `bench/native-compare/` and their executor ids in `bench/native_compare_modules/executor_registry.py`:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Node package lanes comparing `tjs_ort_node_doe` with `tjs_ort_node_webgpu_package`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bun package lanes comparing `tjs_ort_bun_doe` with `tjs_ort_bun_webgpu_package`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser lanes comparing `browser_ort_webgpu_doe` with `browser_ort_webgpu_dawn`."}
+{"type":"break"}
+{"type":"text","text":"These are not public `packages/doe-gpu/` contract claims unless a promoted artifact and claim report says so."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Findings"}
+{"type":"break"}
+{"type":"text","text":"The current package and browser ORT lanes are narrower than native Apple Metal Dawn-vs-Doe lanes. They compare provider stacks through the host runtime harness and use process-wall timing where the harness contract requires whole-process or host-mediated measurements. The existing artifacts and configs should be treated as local, host-specific evidence unless a claim report passes strict comparability, report-level comparability coherence, structural equivalence, and the claimability gate."}
+{"type":"break"}
+{"type":"text","text":"No package or browser ORT lane is allowed to inherit the Apple Metal pipeline archive advantage implicitly. Native Apple Metal default executors now disable the archive by default; package/browser lanes that reach native Metal through Doe must still rely on emitted runtime telemetry and the compare report to prove cache state before a claim can be accepted."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Contract exemptions by surface"}
+{"type":"break"}
+{"type":"text","text":"The canonical comparability contract lives in `bench/native_compare_modules/` (`comparability.py`, `comparability_runtime.py`, `compare_assessment.py`, `claimability.py`). Not every compare surface enforces every layer of that contract. The table below records which layer applies to which surface and the reason for any exemption. Any new compare surface MUST be added to this table before promotion."}
+{"type":"break"}
+{"type":"columns","cells":[" Contract layer "," Native GPU (`bench/cli.py compare`) "," Package (Node/Bun) "," Browser "," Ad-hoc CPU-only (Tint compilation) "," Ad-hoc GPU (subgroup kernels) "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" Comparability mode (`strict` / `warn` / `off`) "," Required; `strict` for release lanes "," Required "," Required "," N/A — no native backend lanes "," N/A — construction-validated parity "]}
+{"type":"row","cells":[" Report-level comparability coherence "," Required, default-on in `run_blocking_gates.py` "," Required "," Required "," N/A — emits `.claim.json` directly "," N/A — emits `.claim.json` directly "]}
+{"type":"row","cells":[" Execution-shape parity (dispatch, submit, row, success counts) "," Required ([shared requirements](../../docs/performance-strategy.md#shared-comparability-requirements)) "," Required via package trace-meta "," Required via Playwright trace-meta "," Exempt — compilation has no GPU dispatch; parity is \"compiled once, compared once\" "," Exempt — dispatch count is hardcoded to 100 by script contract (`compare_subgroup_kernels.py`) "]}
+{"type":"row","cells":[" Phase-asymmetry gate (all-zero-vs-any-material) "," Required for every comparable row "," Required when both sides report GPU timestamps; see residual limits "," Required when both sides report GPU timestamps "," N/A — single-scope wall-time "," Exempt — single GPU-timestamp scope on both sides "]}
+{"type":"row","cells":[" Two-tier sample-floor (`minTimedSamples` / `smokeMinTimedSamples`) "," Required via `comparability_coherence` "," Required "," Required "," Required via `bench/lib/adhoc_claim_gating` (local=7, release=15) "," Required via `bench/lib/adhoc_claim_gating` "]}
+{"type":"row","cells":[" Required positive percentiles (p50 / p95 / p99) "," Required via `claimability.py` "," Required "," Required "," Required via `adhoc_claim_gating` "," Required via `adhoc_claim_gating` "]}
+{"type":"row","cells":[" Timer-overhead budget "," Claimability-scoped "," Claimability-scoped "," Claimability-scoped "," Gated via `ClaimPolicy.timer_overhead_budget_percent` "," Gated via `ClaimPolicy.timer_overhead_budget_percent` "]}
+{"type":"row","cells":[" Path-asymmetry (`pathAsymmetry` / note) "," Auto-disclosed via `metal_pipeline_cache_manifest` on Apple Metal; required on UMA-upload "," Required if surface inherits a Doe-side cache "," Required if surface inherits a Doe-side cache "," N/A — CPU-only compilation "," Required — subgroup script must declare if it probes a cached kernel "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Residual limits"}
+{"type":"break"}
+{"type":"text","text":"This audit closes the Linux-side contract review. It does not substitute for new Mac hardware evidence, and it does not promote Node, Bun, or browser ORT results to release-grade claims by itself. Release evidence still needs fresh artifacts from the target host, the configured sample floor, positive tail checks, and the blocking gates that apply to the selected surface."}
+{"type":"break"}
+{"type":"text","text":"Specific residual limits to watch on package and browser surfaces:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Phase-asymmetry gating assumes both sides report non-trivial GPU-timestamp samples. When a host falls back to pure wall-time timing on one side, the phase-asymmetry gate has no signal to fire on; the comparability coherence gate's sample-floor is the only line of defense. Any wall-time-only package or browser comparison MUST be marked `diagnostic` until both sides produce GPU-timestamp evidence."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Execution-shape parity depends on the JavaScript bridges surfacing dispatch, submit, row, and success counts into the run receipt's `traceMeta`. The package bridge emits actual submit counts for measured runs, and the browser ORT Playwright bridge emits timed-iteration WebGPU dispatch and submit counts when counter patching is available; any future bridge that cannot surface these fields must stay diagnostic until extended."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Ad-hoc GPU-execution scripts (the `subgroup kernels` family is the current example) pass structural parity by construction — both sides dispatch an equal fixed count and execute the same WGSL. New ad-hoc GPU scripts that do not carry this construction guarantee MUST route through `bench/cli.py compare` instead of emitting their own `.claim.json`, so the structural-equivalence gate applies."}

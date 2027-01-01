@@ -1,0 +1,65 @@
+{"type":"document","version":1,"sha256":"621bc182559a4a7a466959a56077b0adc3cfee461e48b252c2472047bcc2e98e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M12 independent evaluator: source-only portable front door"}
+{"type":"break"}
+{"type":"field","key":"Accepted source manifest","space":" ","value":"`73b51c7355912608f71f3f19c44b7f57f17ef3f8b05be9fbf05bccd5331aaaf4`."}
+{"type":"field","key":"Contract seal","space":" ","value":"`f3fef320194d5a81fa67d1cd394bd675c287e25b5ea492260758929bd1f274a4`."}
+{"type":"field","key":"Primary pre-candidate seal","space":" ","value":"`98a6656e0b3bf2bb2a6e74bb5977afabdab2ac2ac07c664468a8026dea43b281`."}
+{"type":"text","text":"`receipts/ACCEPTANCE.json` is the concise source-bound verdict. `receipts/FIRST_FAILURES.json` and the immutable exact correction records preserve evaluator errors; candidate1's actual measured stack-budget failure is retained separately. Nothing here treats an old failed expectation as a compiler defect or broadens a frozen negative."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Verify/import without rerunning acceptance"}
+{"type":"break"}
+{"type":"text","text":"Run `sha256sum -c IMPORT.sha256` from this directory, then:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"PYTHONDONTWRITEBYTECODE=1 python3 portable_eval.py --repo /ABSOLUTE/DOE --stage verify"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"This validates packaged source/seals and source-bound dependencies only. It does not load a candidate, build, invoke a shader or change the repository. Original accepted M10/M11 sources and historical recipes come from the repository; no old corpus is duplicated. The portable orchestration received identity/syntax/plan checks only, not a repeated heavy acceptance run."}
+{"type":"break"}
+{"type":"text","text":"This package contains Python/C/header/WGSL/Markdown/JSON/hash text only. Emitted SPIR-V, native executables, object files, libraries and observation archives remain external local evidence. Original temporary paths in immutable receipts are provenance, not mandatory replay locations. The front door relocates repository references explicitly and records the sole same98 metadata-path rewrite. It never edits original sealed bytes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit fresh replay paths and dependencies"}
+{"type":"break"}
+{"type":"text","text":"Use existing Python3 standard library, qualified GCC/G++14.2/Linux x86-64, binutils, pthread/libm and the approved installed `spirv-val` (`--target-env vulkan1.1`). No install/network/GPU/Zig step is implied. Native source-only package has its own `native/README.md` and `native/replay_native.py`; build once into a fresh external `B`, then use that build's artifact hashes. The legacy `m11` artifact basenames identify reused build tooling only, not source provenance."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`E`: this evaluator package."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`R`: repository containing accepted `runtime/c/compiler/independent_tests_m10` and `independent_tests_m11` plus unchanged benchmark inputs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`OWNER`: immutable candidate `runtime/c/compiler` source directory."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`MANIFEST`: its root-relative `SOURCE.sha256` file; `MH` is the verified digest above or an explicitly supplied later-candidate digest."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`LIB`, `LH`: fresh independent shared library and exact SHA256."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`CLI`, `CH`: fresh independent CLI and exact SHA256."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`VAL`: approved existing validator; `W` is a new output root outside source/evidence trees."}
+{"type":"break"}
+{"type":"text","text":"Every execution requires explicit `--execute`, candidate owner/manifest/digest and artifact hashes. Without `--execute`, each stage only verifies inputs and prints a plan. No stage performs automatic downloads, builds, source fixes or capacity retries."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"python3 \"$E/portable_eval.py\" --repo \"$R\" --stage primary --execute \\"}
+{"type":"code","text":"  --owner \"$OWNER\" --manifest \"$MANIFEST\" --manifest-sha256 \"$MH\" \\"}
+{"type":"code","text":"  --library \"$LIB\" --library-sha256 \"$LH\" --validator \"$VAL\" --out \"$W/primary\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Run the same command with stages `numeric-supplement`, `corrections`, `historical576`, `retained120`, `lowering-ledger`, and `witnesses`, always using fresh output children. `primary` and `numeric-supplement` apply only the two already-adjudicated exact source/hash status corrections, retaining original manifests unchanged. `corrections` separately executes the valid wider-conversion/nonfinite-runtime controls."}
+{"type":"break"}
+{"type":"text","text":"`witnesses` executes all five complete unchanged sources, four schedules and two poisoned repeats: 40 dispatches, with original instruction/event bounds and observable counters. Do not replace this with reduced dimensions, fewer reductions or a guessed timeout. `retained120` freshly compiles/validates all120 sources; it carries prior execution only after exact target identity, otherwise it runs the original full schedules. A changed historical target in `same98` remains an explicit unfinished/failed gate until the corresponding source-bound original oracle is run; validation is not execution."}
+{"type":"break"}
+{"type":"text","text":"For exact98 after completed witness execution:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"python3 \"$E/portable_eval.py\" --repo \"$R\" --stage same98 --execute \\"}
+{"type":"code","text":"  --owner \"$OWNER\" --manifest \"$MANIFEST\" --manifest-sha256 \"$MH\" \\"}
+{"type":"code","text":"  --cli \"$CLI\" --cli-sha256 \"$CH\" --validator \"$VAL\" \\"}
+{"type":"code","text":"  --witness-results \"$W/witnesses/results.json\" --out \"$W/same98\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"For `parser`, also supply `--baseline /ABSOLUTE/ACCEPTED_M11_LIBRARY --baseline-sha256 HASH`, independently source-bound to accepted M11. The qualification used baseline hash `5d301e813223c9602f7c7ad57634b0ad53a68ba8b752066fbfdce1e9f29b2553`. This is a control, not a replacement for fixed parser/status expectations. The exact type-depth one-short mapping preserves typed INPUT_ERROR1, pool19 and minimumN."}
+{"type":"break"}
+{"type":"text","text":"For independent native/sanitized output consumption, use stage `abi-targets` with `--target-manifest /ABSOLUTE/NEW_NATIVE/TARGET_MANIFEST.json`, candidate owner/manifest/digest, validator and new output. It validates and executes every emitted per-ABI artifact against fixed oracles, not merely across-adapter equality."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Accepted distinctions and limits"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"931 primary +31 numeric supplement +4 separately labelled valid controls: 966 effective fixtures,591 accepted/375 rejected;577 newly executed and14 validation-only in those manifests. Original two expectation errors and first results remain preserved."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Historical576 and retained120 pass;24 retained M11 execution targets carry accepted exact-target proof."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Exact98:67 validated,31 rejected,48 execution-qualified,19 validation-only. Candidate1 newly executed the five full sources/40 dispatches; candidate2 carried all48 source proofs after exact target identity, rather than claiming new dispatches. This is +15 validated sources over M11, not +17."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fresh native retained74, numeric200 and ASan/UBSan128 commands pass. All448 native and224 sanitizer targets independently validate/execute."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Complete strict-PIC stack graph: semantic SCC1488, other-frame sum16264. Complete unchanged-Makefile graph:1520 and16368. Limits remain1536 and16384; normal-profile margins are only16 bytes. All other ceilings/layout/ABI/pools remain unchanged. Requalify other compilers/flags instead of extrapolating."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No physical GPU/backend numeric, TSan, performance, whole-language/full migration or production/default Zig switch claim. N1 exact-final AbstractInt dot remains the selected interpretation with disclosed Tint disagreement/CTS gap, not settled upstream consensus."}

@@ -1,0 +1,79 @@
+{"type":"document","version":1,"sha256":"ee54d8972f2d461ecacb06443bdf7faa1a498313865ad60fdf6da736ae225b4e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"First compiler increment: accepted bounded coverage"}
+{"type":"break"}
+{"type":"text","text":"Accepted on 2026-10-23 against [the frozen contract](MILESTONE_1.md). The"}
+{"type":"text","text":"unchanged residual shader and the retained u32 seed compile through the C"}
+{"type":"text","text":"lexer, parser, semantic validation, typed IR and SPIR-V emitter. An independently"}
+{"type":"text","text":"source-built library is usable by ordinary GCC C and G++ C++ consumers without"}
+{"type":"text","text":"Zig at any build or execution step. This is experimental compiler coverage,"}
+{"type":"text","text":"not an accepted replacement of a production Zig owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent checks"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"612 API checks and 479 CLI checks pass."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Each path admits 117 shader variants and passes 117 external SPIRV-Tools"}
+{"type":"text","text":"  Vulkan 1.1 validations, for 234 validations in total."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Each path executes 15,399 instruction-level CPU trials, for 30,798 total."}
+{"type":"text","text":"  The interpreter checks actual emitted instructions and descriptor identity,"}
+{"type":"text","text":"  not a reflected operation label or source-template result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Empty and unequal buffer lengths, typed-zero OOB reads, discarded OOB stores,"}
+{"type":"text","text":"  nonzero output sentinels, untouched inputs/tails, in-place updates, u32 wrap,"}
+{"type":"text","text":"  binary32 rounding and special-value classification pass. These tests are not"}
+{"type":"text","text":"  hardware floating-point or driver qualification."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Parallel deterministic calls, explicit ABI/size mismatch, byte extents,"}
+{"type":"text","text":"  guard pages, 314 truncated source prefixes, repeated calls, and an allocation"}
+{"type":"text","text":"  interposer pass. No allocation/free calls were observed within compilation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Independently rebuilt C/C++ consumers, ASan/UBSan with 50,000 malformed"}
+{"type":"text","text":"  inputs plus limits/prefixes, and seven injected CLI write/close/link failures"}
+{"type":"text","text":"  pass. LeakSanitizer is disabled because it is unavailable in this environment."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Eleven oracle controls include seven deliberate emitted-module defects and"}
+{"type":"text","text":"  explicit unsupported-opcode handling. The source-only portable runner passes"}
+{"type":"text","text":"  all seventeen stages."}
+{"type":"break"}
+{"type":"text","text":"The independent [suite and reproduction commands](independent_tests/README.md)"}
+{"type":"text","text":"are retained beside the [developer tests](tests/). The runner requires a new"}
+{"type":"text","text":"evidence output directory and an already available validator; it installs"}
+{"type":"text","text":"nothing. Developer tests separately cover 10,244 API checks, 2,048 parallel"}
+{"type":"text","text":"compiles, fourteen named-constant cases, ABI layouts, C/C++ inclusion/linkage,"}
+{"type":"text","text":"exact ELF exports and hostile host-symbol interposition. Only the declared"}
+{"type":"text","text":"public API is exported from the shared library."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bound artifacts and provenance"}
+{"type":"break"}
+{"type":"field","key":"Baseline source","space":" ","value":"`665475907494d2095a760596218b4c2d363cb436`."}
+{"type":"text","text":"The contract/header were committed before implementation at `043c4cb` and their"}
+{"type":"text","text":"[hashes](CONTRACT.sha256) remain unchanged. Both residual WGSL files have SHA-256"}
+{"type":"text","text":"`75ba7169ecc1af5f1ee94a94e775c3229fb833e61c0cb16af36a3fc045a31c62`."}
+{"type":"break"}
+{"type":"text","text":"Final tested Linux x86-64 artifacts, built with GCC 14.2.0:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Shared library: `01af920edc146109366d3b92c53e32c2fe3baa1b121bba2acce02e33503524bd`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI: `94820809cb1b4d6d6ba03c61a04c2b087969ce240335b218689a757f8891cd05`."}
+{"type":"break"}
+{"type":"text","text":"Build flags and target commands are in the [Makefile](Makefile). The validator"}
+{"type":"text","text":"is Debian SPIRV-Tools 2025.1~rc1-1, invoked with `--target-env vulkan1.1`."}
+{"type":"text","text":"Original imported seed identities and MIT notices are in"}
+{"type":"text","text":"[provenance](PROVENANCE.md). Source, binaries and historical receipts from the"}
+{"type":"text","text":"prior language experiment remain unchanged."}
+{"type":"break"}
+{"type":"field","key":"First failures were retained rather than erased","space":" ","value":"a developer diagnostic"}
+{"type":"text","text":"expectation mismatch was corrected, and ELF review caught six unintended"}
+{"type":"text","text":"internal exports before final acceptance. A Linux linker map and a conflicting"}
+{"type":"text","text":"host-symbol regression close the latter. An independent evaluator's temporary"}
+{"type":"text","text":"ctypes result-lifetime bug was fixed in its harness and the invalid initial"}
+{"type":"text","text":"receipt retained; it was not attributed to the compiler."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Remaining gates"}
+{"type":"break"}
+{"type":"text","text":"This is Linux x86-64 ABI evidence only. The CLI handles ordinary I/O failures;"}
+{"type":"text","text":"its two-file rollback is not a crash-atomic transaction or a hostile-race proof."}
+{"type":"text","text":"The measured GCC static compile frame is 68,736 bytes, excluding callees and"}
+{"type":"text","text":"caller buffers. Full-compiler allocation and stack strategy remain explicit"}
+{"type":"text","text":"future owners, not a universal no-heap requirement."}
+{"type":"break"}
+{"type":"text","text":"The existing residual compilation benchmark consumes MSL, not this SPIR-V"}
+{"type":"text","text":"path. No application, source-to-GPU consumer, physical Vulkan/Metal/D3D12,"}
+{"type":"text","text":"runtime lifetime, full WGSL, compiler target parity or performance advantage is"}
+{"type":"text","text":"qualified here. Production replacement count is still zero. The"}
+{"type":"text","text":"[migration gates](../../../docs/c-migration/MIGRATION.md) remain open; the next"}
+{"type":"text","text":"increment expands real source coverage without wiring an unqualified runtime."}

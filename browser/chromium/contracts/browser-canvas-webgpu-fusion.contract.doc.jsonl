@@ -1,0 +1,75 @@
+{"type":"document","version":1,"sha256":"8a3217f3a355ae1a6270ef36f340823825dd9627a14959fcaf5935d2ff1b6931","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser canvas/WebGPU fusion contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define the probe artifact for visible canvas 2D, WebGPU, image-filter, and"}
+{"type":"text","text":"presentation graph sharing when Chromium exposes stable command boundaries."}
+{"type":"text","text":"Layout, accessibility, permissions, and origin policy remain browser-owned."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The fusion probe schema is"}
+{"type":"text","text":"[`config/browser-canvas-webgpu-fusion.schema.json`](../../../config/browser-canvas-webgpu-fusion.schema.json)."}
+{"type":"text","text":"The probe records:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime identity path"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"participating surfaces"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"responsibility-map entries"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"visible graph nodes and edges"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"output hashes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"timing scopes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"fallback reasons"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"origin-scoped privacy policy"}
+{"type":"break"}
+{"type":"text","text":"When `--runtime-identity-root` is supplied, the checker resolves"}
+{"type":"text","text":"`runtimeIdentity.runtimeIdentityPath` and requires its selected runtime and"}
+{"type":"text","text":"fallback state to match either a `browser_runtime_identity` artifact or the"}
+{"type":"text","text":"referenced browser smoke report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_canvas_webgpu_fusion_probe`. It is diagnostic"}
+{"type":"text","text":"until a browser-lane probe can produce the same shape from forced-Doe Chromium"}
+{"type":"text","text":"execution. The smoke builder derives the current graph, output hash, timing"}
+{"type":"text","text":"scopes, and fallback reasons from Playwright smoke output for the selected"}
+{"type":"text","text":"runtime mode."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_surface_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_surface_id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_node_id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_surface_reference`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_node_reference`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_output_hash`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_timing_scope`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_privacy_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime identity reference failures from the shared browser runtime-identity"}
+{"type":"text","text":"  reference checker"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Fallback reasons are explicit per surface. A probe with fallback reasons remains"}
+{"type":"text","text":"diagnostic unless browser claim policy accepts the fallback class."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-canvas-webgpu-fusion.py --report <browser-smoke.json> --mode doe --out <canvas-webgpu-fusion.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke runner hook:"}
+{"type":"text","text":"  `./browser/chromium/scripts/run-smoke.sh --mode doe --canvas-webgpu-fusion-out <canvas-webgpu-fusion.json> --canvas-webgpu-fusion-mode doe`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-canvas-webgpu-fusion.py --probe examples/browser-canvas-webgpu-fusion.sample.json --runtime-identity-root .`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires a generated Chromium artifact with the same graph shape,"}
+{"type":"text","text":"stable output hashes, declared timing scopes, and no hidden fallback."}

@@ -1,0 +1,66 @@
+{"type":"document","version":1,"sha256":"eb9db63cca8f4b8a9c449917459bcf779e2dfe6e0e98c6efedddf18eebc409ce","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native instance: accepted experimental CPU owner"}
+{"type":"break"}
+{"type":"text","text":"The independent [final report](independent_tests/FINAL_REPORT.md) accepts the"}
+{"type":"text","text":"frozen Linux x86-64 ReleaseFast CPU/host boundary. Default production selection"}
+{"type":"text","text":"remains Zig. Debug, physical GPU/device/pipeline/imported-texture/presentation,"}
+{"type":"text","text":"package/browser adoption and LeakSanitizer are **unqualified**. Native sanitizers"}
+{"type":"text","text":"instrument the seven named C owner/bridge units, not retained Zig/stubs/system"}
+{"type":"text","text":"libraries. This does not complete the runtime migration."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exercised ownership and consumers"}
+{"type":"break"}
+{"type":"text","text":"One C allocation owns the sole atomic reference count and accepted completion"}
+{"type":"text","text":"queue. Copied queue views borrow; full-call leases survive callbacks that free"}
+{"type":"text","text":"their payload and release the caller. Cleanup must complete before label removal"}
+{"type":"text","text":"and deallocation. Typed payload resources, surface/backend behavior and registry"}
+{"type":"text","text":"policy retain their existing separate owners."}
+{"type":"break"}
+{"type":"text","text":"Independent GCC C/C++ ownership, allocation/fault/concurrency and boundary tests"}
+{"type":"text","text":"pass. Fresh canonical Z/F/FC/FCI native DSOs and separately attributed author"}
+{"type":"text","text":"artifacts pass actual C/C++ export/proc consumers and empty instance capabilities."}
+{"type":"text","text":"Retained integration counts are F11, FC16 and FCI23; 24 unchanged default tests,"}
+{"type":"text","text":"12 independent native ownership cases and retained ABI crossing checks pass."}
+{"type":"text","text":"The 12 native cases also pass C-only ASan/UBSan and TSan. Thirteen incompatible"}
+{"type":"text","text":"build selections reject explicitly; compute/full roots are compile-only."}
+{"type":"text","text":"Metal-unavailable adapter callbacks and real unconfigured Linux surfaces are"}
+{"type":"text","text":"error/host-lifetime evidence, not successful device or GPU evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bound identity and failures"}
+{"type":"break"}
+{"type":"text","text":"The original eight-input contract seal remains"}
+{"type":"text","text":"`f224ddda8da7c7c0cea8b7dc2bbe4f5ad3771dce01fd6a65130d905037281919`."}
+{"type":"text","text":"The independent portable package seal is"}
+{"type":"text","text":"`ab42fe18001adb5b82d268356aed41654ca8818407dcfd0b9ab50979704ce6b1`."}
+{"type":"text","text":"Its [import manifest](independent_tests/IMPORT.sha256) binds fixture source,"}
+{"type":"text","text":"original cases, compact execution receipts and failure history. The original"}
+{"type":"text","text":"1,693 source inputs plus the separately disclosed 26 tracked Lean provenance"}
+{"type":"text","text":"inputs remain immutable; those files are hashed, not executed as Lean."}
+{"type":"break"}
+{"type":"text","text":"Preserved limitations include matched contemporaneous default/selected Debug"}
+{"type":"text","text":"getProcAddress crashes, unexplained compiler-child termination and a first FCI"}
+{"type":"text","text":"900-second timeout with unobserved descendant shutdown. A distinct supervised"}
+{"type":"text","text":"canonical FCI retry passed in 417.057 seconds and its process group was empty."}
+{"type":"text","text":"No OOM/root-cause, proven-uncontended, performance or Debug claim follows."}
+{"type":"text","text":"Fixture/closure/sanitizer-startup repairs and the earlier author logical trace-name"}
+{"type":"text","text":"fix remain explicitly attributed. No candidate implementation change followed"}
+{"type":"text","text":"the final independent handoff. All source snapshots and accepted outputs remain."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction and measurements"}
+{"type":"break"}
+{"type":"text","text":"Use [owner build instructions](README.md) and [independent portable commands](independent_tests/README.md)."}
+{"type":"text","text":"The explicit `NATIVE_ACCEPTANCE_INPUTS.sha256` rebinds only README/CATSCAN"}
+{"type":"text","text":"acceptance navigation from the immutable original 1,719-input manifest. The"}
+{"type":"text","text":"[exact delta](NATIVE_ACCEPTANCE_DELTA.json) identifies both old/new hashes; no"}
+{"type":"text","text":"implementation dependency changed. Existing approved toolchains are prerequisites;"}
+{"type":"text","text":"no installation is implicit. The lead also replayed all 37 portable normal public"}
+{"type":"text","text":"C/C++ commands from the imported driver; its receipt remains separate from the"}
+{"type":"text","text":"evaluator package."}
+{"type":"break"}
+{"type":"text","text":"Actual instance extents are Z40, F176, FC176 and FCI264 bytes. Observed successful"}
+{"type":"text","text":"canonical times were 58.766, 66.311, 66.368 and 417.057 seconds respectively, under"}
+{"type":"text","text":"different cache/resource conditions and with failed attempts preserved. These"}
+{"type":"text","text":"are task observations, not controlled language/performance comparisons. Exact"}
+{"type":"text","text":"artifact hashes, sizes, commands and C/adapter line extents are recorded in"}
+{"type":"text","text":"[measurements](independent_tests/MEASUREMENTS.json). No unmeasured edit-cost or"}
+{"type":"text","text":"maintainability gain is claimed."}

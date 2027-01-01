@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C drop-in policy",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own embedded-configuration interpretation and process-once native route decisions in independently usable C."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns behavior/ownership publication, environment capture, symbol ownership and route policy in the explicitly selected path.\n- Retained native manifest and backend declarations own identities; native resolver and diagnostics own proc loading and observations."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes the GCC-only owner, deterministic config generator and reversible native adapter defined by the frozen contract."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [contract](CONTRACT.doc.jsonl), [source identities](SOURCE_INPUTS.json) and [header](include/doe_dropin_policy.h).\n- Output: explicit route/status records without runtime Zig policy delegation."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Release and drop-in gates qualify the packaged C provider; evidence from the retired Zig runtime is never a passing substitute. No hidden fallback or duplicate selected policy state.\n- Borrowed descriptors are immutable for provider-image lifetime; no caller lookup pointer is retained.\n- Deliberate admission/failure differences remain explicit; CPU address lookup does not qualify hardware or cure an unproven Debug failure."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Independently sealed semantic, concurrency, generator and actual native consumer gates pass before acceptance.\n- Evidence: [acceptance obligations](ACCEPTANCE.doc.jsonl); current state: [README](README.md)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Native proc implementation, sidecar ownership, diagnostic storage, device lifetimes, or physical backend qualification."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any implementation is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

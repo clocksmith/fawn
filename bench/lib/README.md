@@ -12,7 +12,7 @@ Notable modules:
 - `comparability_coherence.py` — apples-to-apples checks for
   Dawn-vs-Doe compares (timing-phase symmetry, dispatch-count parity,
   hardware-path asymmetry detection) from the
-  [performance contract](../../docs/performance-strategy.md#shared-comparability-requirements).
+  [performance contract](../../docs/performance-strategy.doc.jsonl#shared-comparability-requirements).
 - `output_paths.py` — canonical-vs-scratch path routing
   (`bench/out/<lane>/` vs `bench/out/scratch/<timestamp>/`).
 - `benchmark_cube_reports.py`, `benchmark_cube_dashboard_html.py` — live

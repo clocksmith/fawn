@@ -1,0 +1,181 @@
+{"type":"document","version":1,"sha256":"491d71accbf54ddb2c972b46432e8a7178259bfeccbd6d82c48c4363cc2eee92","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"AMD Vulkan evidence handoff"}
+{"type":"break"}
+{"type":"text","text":"**Status: closed.** The cpp-ml rerun returned diagnostics on 2026-08-09 and"}
+{"type":"text","text":"2026-08-16 (`reports/ecosystem/electronicarts-cpp-ml-intro/*-amd-vulkan-*-diagnostic.json`)."}
+{"type":"text","text":"Keep this file for a cpp-ml rerun; current AMD Vulkan reruns follow"}
+{"type":"text","text":"[`docs/amd-vulkan-rerun-runbook.md`](../../docs/amd-vulkan-rerun-runbook.md)."}
+{"type":"break"}
+{"type":"text","text":"This runbook transfers the physical-Vulkan evidence work without transferring"}
+{"type":"text","text":"unreviewed claims. Start from a clean Doe checkout containing this file. Record"}
+{"type":"text","text":"the exact Doe commit used; do not substitute a branch name for that identity in"}
+{"type":"text","text":"the returned artifacts."}
+{"type":"break"}
+{"type":"text","text":"The AMD host has two jobs:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"rerun the pinned cpp-ml MNIST provider-swap harness on an accessible physical"}
+{"type":"text","text":"   AMD Vulkan adapter; and"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"run the canonical AMD Vulkan smoke lane to capture representative native"}
+{"type":"text","text":"   compute output for the recomposition evidence boundary."}
+{"type":"break"}
+{"type":"text","text":"Do not edit runtime, shader, command-registry, or provider code as part of this"}
+{"type":"text","text":"handoff. A failure is a diagnostic result to return with its receipts. It is"}
+{"type":"text","text":"not permission to patch the failing boundary or promote a public claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Host admission"}
+{"type":"break"}
+{"type":"text","text":"Required software and access:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linux x86-64 with an AMD Vulkan device and production AMD/RADV driver;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Node.js 22;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Python 3;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`git`, `npm`, `vulkaninfo`, and `sha256sum`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"read and write access to at least one `/dev/dri/renderD*` node; and"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a C and C++ compiler (`gcc` and `g++`)."}
+{"type":"break"}
+{"type":"text","text":"From the Doe checkout, set explicit paths and a stable run identifier:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export DOE_ROOT=/absolute/path/to/doe"}
+{"type":"code","text":"export DOE_RUN_ID=amd-vulkan-cpp-ml-01"}
+{"type":"code","text":"export DOE_CPP_ML_UPSTREAM=\"$DOE_ROOT/bench/out/external-projects/electronicarts-cpp-ml-intro/upstream\""}
+{"type":"code","text":"export DOE_AMD_VULKAN_ICD=/absolute/path/to/the/amd-only-icd.json"}
+{"type":"code","text":"export VK_ICD_FILENAMES=\"$DOE_AMD_VULKAN_ICD\""}
+{"type":"code","text":"cd \"$DOE_ROOT\""}
+{"type":"code","text":"test -r \"$DOE_AMD_VULKAN_ICD\""}
+{"type":"code","text":"sha256sum \"$DOE_AMD_VULKAN_ICD\""}
+{"type":"code","text":"git status --short"}
+{"type":"code","text":"git rev-parse HEAD"}
+{"type":"code","text":"node --version"}
+{"type":"code","text":"gcc --version"}
+{"type":"code","text":"vulkaninfo --summary"}
+{"type":"code","text":"ls -l /dev/dri/renderD*"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Use an ICD manifest that exposes only the intended AMD driver; do not include a"}
+{"type":"text","text":"software ICD in `VK_ICD_FILENAMES`. Stop admission if the Doe worktree is dirty,"}
+{"type":"text","text":"the device is CPU/llvmpipe, `vulkaninfo` does not identify the AMD adapter and"}
+{"type":"text","text":"driver, or no render node is both readable and writable. Preserve the command"}
+{"type":"text","text":"output as diagnostic host evidence instead of running comparisons."}
+{"type":"break"}
+{"type":"text","text":"Create the run directory and capture the host's Vulkan identity:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"mkdir -p \"$DOE_ROOT/bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID\""}
+{"type":"code","text":"vulkaninfo --summary > \"$DOE_ROOT/bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/vulkaninfo-summary.txt\" 2>&1"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The summary must name a physical GPU. That proves host eligibility, not a"}
+{"type":"text","text":"representative compute output."}
+{"type":"break"}
+{"type":"text","text":"The canonical end-to-end command is:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/cli.py external reproduce \\"}
+{"type":"code","text":"  --actor electronicarts-cpp-ml-intro \\"}
+{"type":"code","text":"  --harness mnist-webgpu-demo \\"}
+{"type":"code","text":"  --run-id \"$DOE_RUN_ID\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"It executes the schema-backed bootstrap, tool-version capture, hardware probe,"}
+{"type":"text","text":"pinned checkout, dependency installation, Doe build, policy gates, workload,"}
+{"type":"text","text":"and evidence hashing. It writes `preparation.json`, `reproduction.json`, and"}
+{"type":"text","text":"complete process logs under the run directory. The manual commands below are"}
+{"type":"text","text":"the inspectable boundaries behind that orchestration and remain useful for"}
+{"type":"text","text":"isolating a failure."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build and pin the external workload"}
+{"type":"break"}
+{"type":"text","text":"Build the exact runtime consumed by `packages/doe-gpu`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"cd \"$DOE_ROOT\""}
+{"type":"code","text":"python3 bench/tools/stage_doe_c_package.py"}
+{"type":"code","text":"make -C runtime/c/compiler test"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Create or verify the ignored upstream clone at the manifest-pinned commit:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"git clone https://github.com/electronicarts/cpp-ml-intro.git \"$DOE_CPP_ML_UPSTREAM\""}
+{"type":"code","text":"git -C \"$DOE_CPP_ML_UPSTREAM\" checkout --detach c46a47b4fcee5ec48dbda7321210b1287b262b06"}
+{"type":"code","text":"test \"$(git -C \"$DOE_CPP_ML_UPSTREAM\" rev-parse HEAD)\" = c46a47b4fcee5ec48dbda7321210b1287b262b06"}
+{"type":"code","text":"npm install --prefix bench --no-save --no-package-lock webgpu@0.4.0 pngjs@7.0.0"}
+{"type":"code","text":"python3 bench/gates/schema_gate.py"}
+{"type":"code","text":"python3 bench/gates/ecosystem_registry_gate.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"If the clone already exists, omit `git clone`; the detached-checkout and exact"}
+{"type":"text","text":"commit assertion remain mandatory."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run cpp-ml"}
+{"type":"break"}
+{"type":"text","text":"Run the reviewed diagnostic boundary first:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"node bench/external-projects/electronicarts-cpp-ml-intro/run-suite.mjs \\"}
+{"type":"code","text":"  --upstream \"$DOE_CPP_ML_UPSTREAM\" \\"}
+{"type":"code","text":"  --run-id \"$DOE_RUN_ID\" \\"}
+{"type":"code","text":"  --clean-process-runs 3 \\"}
+{"type":"code","text":"  --require-all-pass"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`--require-all-pass` must remain enabled. A nonzero exit is expected while the"}
+{"type":"text","text":"known Doe Presentation-WGSL failure remains; the runner still writes:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/external-projects/electronicarts-cpp-ml-intro/<run-id>/raw-suite.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/external-projects/electronicarts-cpp-ml-intro/<run-id>/receipt-summary.json`"}
+{"type":"break"}
+{"type":"text","text":"Accept the physical run only when both provider probes have matching provider"}
+{"type":"text","text":"identity and `hardwareEligible=true`, no software fallback is present, and the"}
+{"type":"text","text":"paired `vulkaninfo` output supplies a complete AMD"}
+{"type":"text","text":"adapter/driver identity, and the recorded `VK_ICD_FILENAMES` contains only the"}
+{"type":"text","text":"hashed AMD ICD. Correctness requires both providers to complete all ten inputs"}
+{"type":"text","text":"in every clean process, match the independent CPU argmax, emit finite outputs,"}
+{"type":"text","text":"stay within the oracle error bound, and report no native compiler/runtime"}
+{"type":"text","text":"diagnostic."}
+{"type":"break"}
+{"type":"text","text":"If that boundary passes, repeat with `--clean-process-runs 30` under a new run"}
+{"type":"text","text":"ID. This satisfies only the clean-process floor. It does not supply the warm,"}
+{"type":"text","text":"concurrency, teardown, stress, memory-growth, replay, production-installation,"}
+{"type":"text","text":"or receipt-overhead evidence required by"}
+{"type":"text","text":"`config/external-project-promotion-policy.json`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run the canonical native Vulkan smoke lane"}
+{"type":"break"}
+{"type":"text","text":"`vulkaninfo` does not execute a representative kernel. Use the same native smoke command as the self-hosted AMD workflow:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"cd \"$DOE_ROOT\""}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py \\"}
+{"type":"code","text":"  --config bench/native-compare/compare.config.amd.vulkan.smoke.gpu.json \\"}
+{"type":"code","text":"  --report bench/out/dawn-vs-doe.amd.vulkan.smoke.gpu.compute.json \\"}
+{"type":"code","text":"  --strict-amd-vulkan \\"}
+{"type":"code","text":"  --local-vulkan-lane vulkan_doe_comparable \\"}
+{"type":"code","text":"  --verify-smoke-report bench/out/dawn-vs-doe.amd.vulkan.smoke.gpu.compute.json \\"}
+{"type":"code","text":"  --verify-smoke-require-comparable"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Return the report, its run workspace, trace/receipt artifacts, and the strict"}
+{"type":"field","key":"preflight output. Passing preflight is not enough","space":" ","value":"the reviewed evidence must bind physical adapter and"}
+{"type":"text","text":"driver identity to successful representative output. Metal and D3D12 remain"}
+{"type":"text","text":"separate host obligations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Return bundle and review boundary"}
+{"type":"break"}
+{"type":"text","text":"Hash every result before transfer:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"sha256sum \\"}
+{"type":"code","text":"  \"bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/raw-suite.json\" \\"}
+{"type":"code","text":"  \"bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/receipt-summary.json\" \\"}
+{"type":"code","text":"  \"bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/vulkaninfo-summary.txt\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The receiving reviewer needs the exact Doe commit, clean-worktree assertion,"}
+{"type":"text","text":"tool versions, `vulkaninfo` summary, render-node permissions, raw cpp-ml suite,"}
+{"type":"text","text":"receipt summary, AMD ICD path and hash, native smoke"}
+{"type":"text","text":"report/workspace, process exit codes, and SHA-256 values. Keep generated evidence under"}
+{"type":"text","text":"`bench/out/`; promote only a reviewed schema-backed summary under"}
+{"type":"text","text":"`reports/ecosystem/`. Do not add a claim-index entry unless all correctness,"}
+{"type":"text","text":"equivalence, reliability, physical-hardware, and claim gates pass."}

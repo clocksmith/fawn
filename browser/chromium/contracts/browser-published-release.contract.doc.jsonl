@@ -1,0 +1,398 @@
+{"type":"document","version":1,"sha256":"4f2235fbc745ba93a658eacbc57aa0c0ffcbbaf404f3174a4a5527982ead5515","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser published release contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Define the public browser artifact required before Doe can claim Chromium"}
+{"type":"text","text":"WebGPU execution evidence. The package surface is not enough for this claim."}
+{"type":"text","text":"The proof surface is a downloadable Chromium-family browser build with Doe wired"}
+{"type":"text","text":"into the WebGPU runtime path."}
+{"type":"break"}
+{"type":"text","text":"The release name may be `Doe Browser` or `Fawn Doe`, but the artifact must make"}
+{"type":"text","text":"the active runtime visible and verifiable. Both names identify the forced-Doe"}
+{"type":"text","text":"Chromium archive, not Fawn's durable workspace service above stock Chromium."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required release artifact"}
+{"type":"break"}
+{"type":"text","text":"A release-candidate browser bundle must include:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"a browser zip for a platform declared by"}
+{"type":"text","text":"   `config/browser-release-platform-policy.json`, with a public HTTPS download"}
+{"type":"text","text":"   URL,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"a SHA-256 for the zip and the browser executable inside it,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"the Doe runtime library hash,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"the Dawn fallback runtime hash,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"the shader compiler/toolchain hash,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"the Chromium patch manifest hash,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"the browser runtime selector policy hash,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"the browser release artifact bundle receipt,"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"the public download receipt for the hosted archive,"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"the release archive manifest receipt,"}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"the browser release launch receipt,"}
+{"type":"item","indent":"","marker":"12.","space":" ","text":"the browser release clean-install check,"}
+{"type":"item","indent":"","marker":"13.","space":" ","text":"the Chromium source checkout/runtime-selector gate receipt,"}
+{"type":"item","indent":"","marker":"14.","space":" ","text":"the browser runtime frontier bundle receipt."}
+{"type":"break"}
+{"type":"text","text":"The governed platform policy currently admits macOS arm64 and Linux x64 as"}
+{"type":"text","text":"independent release-candidate lanes. Each platform must satisfy this complete"}
+{"type":"text","text":"artifact contract before it supports a browser claim; evidence from one"}
+{"type":"text","text":"platform does not promote another."}
+{"type":"break"}
+{"type":"text","text":"Linux release candidates must include every package member declared by the"}
+{"type":"text","text":"platform policy. The package preflight fails candidate eligibility when ICU,"}
+{"type":"text","text":"V8 snapshot, resource, locale, crash-handler, sandbox, or scale-resource files"}
+{"type":"text","text":"are absent or when a required executable lacks execute permission. Packaging a"}
+{"type":"text","text":"Linux release candidate requires that passing preflight. Compact diagnostic"}
+{"type":"text","text":"archives are explicitly not installable release candidates."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must name the browser executable member path inside"}
+{"type":"text","text":"the zip and verify that member's SHA-256 against the `browserBinary` artifact"}
+{"type":"text","text":"hash. A zip hash without the executable member binding is not sufficient release"}
+{"type":"text","text":"evidence."}
+{"type":"text","text":"With file verification enabled, the named browser executable archive member"}
+{"type":"text","text":"must also carry executable permissions. A packaged browser binary that cannot be"}
+{"type":"text","text":"run is not a credible downloadable-browser artifact."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must also carry a `releaseArchiveManifest` artifact"}
+{"type":"text","text":"for the packaged zip. That manifest must bind the archive path, archive"}
+{"type":"text","text":"SHA-256, archive byte length, browser product identity, platform tuple,"}
+{"type":"text","text":"required packaged member paths, required member hashes, member byte lengths,"}
+{"type":"text","text":"and executable-bit state. With file verification enabled, the manifest must"}
+{"type":"text","text":"match the actual zip member metadata. A release candidate with a local zip but"}
+{"type":"text","text":"no matching manifest is not reproducible release evidence."}
+{"type":"text","text":"When archive creation is driven by a packageability preflight, the manifest"}
+{"type":"text","text":"must also carry `sourcePackageInputs` with the preflight path, hash, and"}
+{"type":"text","text":"artifact kind so the packageability receipt remains connected to the archive"}
+{"type":"text","text":"manifest it produced."}
+{"type":"text","text":"Release-candidate artifact bundles must also carry `packageInputs` with the"}
+{"type":"text","text":"preflight path, hash, and artifact kind, and the checker must compare its"}
+{"type":"text","text":"product/platform, component paths, component hashes, and packaged member paths"}
+{"type":"text","text":"against the bundle."}
+{"type":"text","text":"If both the bundle and archive manifest bind package inputs, those artifact"}
+{"type":"text","text":"references must identify the same preflight report."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must also name packaged Doe and Dawn runtime member"}
+{"type":"text","text":"paths inside the zip and verify those members' SHA-256 values against"}
+{"type":"text","text":"`doeRuntime` and `dawnFallbackRuntime`. A zip that hash-binds the browser"}
+{"type":"text","text":"executable but omits the packaged Doe runtime is not evidence of a downloadable"}
+{"type":"text","text":"Doe-integrated browser. A release candidate without the Dawn fallback runtime"}
+{"type":"text","text":"hash and archive member binding is not rollback-complete release evidence."}
+{"type":"break"}
+{"type":"text","text":"The `releaseArchive` artifact must carry the hosted HTTPS download URL for the"}
+{"type":"text","text":"published browser archive. A release candidate with only a local archive path"}
+{"type":"text","text":"or hash is not public-download-complete release evidence."}
+{"type":"field","key":"The URL host must be public release infrastructure","space":" ","value":"localhost, single-label"}
+{"type":"text","text":"hosts, non-global IP literals, and reserved or test suffixes such as `.local`,"}
+{"type":"text","text":"`.localhost`, `.test`, `.example`, and `.invalid`, plus the reserved"}
+{"type":"text","text":"`example.com` family, do not satisfy this requirement."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must also carry a `publicDownloadReceipt` artifact"}
+{"type":"text","text":"for the hosted archive. That receipt must bind the public URL, HTTP method,"}
+{"type":"text","text":"successful status code, served content length, served content SHA-256, release"}
+{"type":"text","text":"archive path, release archive manifest path, release archive manifest hash,"}
+{"type":"text","text":"platform tuple, executable member path, and observation identity."}
+{"type":"text","text":"The served SHA-256 must match `releaseArchive.sha256`; a URL without this"}
+{"type":"text","text":"receipt is only a pointer, not download evidence."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must carry a `proofSurface` artifact that verifies"}
+{"type":"text","text":"the local diagnostics proof page, checked capture policy, active Doe runtime"}
+{"type":"text","text":"identity, required gallery categories, linked receipt payloads, and paired"}
+{"type":"text","text":"Dawn-vs-Doe comparison receipts. With file verification enabled, the proof page"}
+{"type":"text","text":"and at least one gallery page must visibly expose each comparison ID, workload"}
+{"type":"text","text":"ID, comparison artifact, and both Dawn/Doe receipt payloads. A release"}
+{"type":"text","text":"candidate without the proof surface is not browser-proof-complete release"}
+{"type":"text","text":"evidence."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must carry a `browserLaunchReceipt` artifact for"}
+{"type":"text","text":"release candidates. That receipt must prove the packaged browser was launched"}
+{"type":"text","text":"from the release archive, selected Doe, disabled hidden fallback, exposed"}
+{"type":"text","text":"WebGPU, loaded the proof page, loaded at least one hosted gallery page, and"}
+{"type":"text","text":"observed the proof/gallery receipt IDs. It must also bind the same-page"}
+{"type":"text","text":"Dawn/Doe comparison row from the proof surface and observe the paired Dawn and"}
+{"type":"text","text":"Doe receipt IDs. The launch receipt must bind the same browser product,"}
+{"type":"text","text":"platform, release archive, release archive manifest, proof surface, and"}
+{"type":"text","text":"packaged executable/app/runtime member paths as the release bundle. A release"}
+{"type":"text","text":"candidate that only hashes a zip without a launch receipt is not evidence that"}
+{"type":"text","text":"the downloadable browser actually runs the proof surface."}
+{"type":"break"}
+{"type":"text","text":"Release-candidate and release launch receipts must bind a passing"}
+{"type":"text","text":"`browser_release_clean_install_check`. The check must safely extract the zip to"}
+{"type":"text","text":"a fresh temporary directory, use no borrowed members, run the extracted"}
+{"type":"text","text":"browser launch probe, and run strict forced-Dawn and forced-Doe WebGPU smoke"}
+{"type":"text","text":"using the browser and Doe library from that extraction. It must bind the"}
+{"type":"text","text":"archive, manifest, product, platform, browser hash, and Doe runtime hash, and it"}
+{"type":"text","text":"must reject runtime fallback. A launch receipt assembled from declared facts"}
+{"type":"text","text":"without this observational check is not release-candidate evidence."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must carry a `chromiumSourceCheckout` artifact for"}
+{"type":"text","text":"release candidates. That artifact must be a passing"}
+{"type":"text","text":"`chromium_source_checkout_check` report with `requireRuntimeSelector=true` and"}
+{"type":"text","text":"no missing required checks, proving the Chromium source checkout carried the"}
+{"type":"text","text":"runtime-selector markers before the downloadable browser is promoted."}
+{"type":"break"}
+{"type":"text","text":"For release candidates, the proof surface `runtimeIdentityPath` must load a"}
+{"type":"text","text":"runtime identity whose `provider.artifactIdentity` or"}
+{"type":"text","text":"`runtimeSelection.artifactIdentity` hashes match the same release bundle"}
+{"type":"text","text":"`browserBinary`, `doeRuntime`, and `dawnFallbackRuntime` hashes. A proof page"}
+{"type":"text","text":"that reports Doe active but points at different packaged browser/runtime bytes"}
+{"type":"text","text":"is not evidence for the downloadable archive."}
+{"type":"break"}
+{"type":"text","text":"Release-candidate proof-page diagnostics must also bind the visible"}
+{"type":"text","text":"`compilerPath` back to the release bundle `shaderCompiler.path`. A diagnostics"}
+{"type":"text","text":"page that reports a compiler path unrelated to the shipped compiler artifact is"}
+{"type":"text","text":"not compiler-path evidence for the downloadable archive."}
+{"type":"break"}
+{"type":"text","text":"The release artifact bundle must also carry a `runtimeFrontierBundle` artifact."}
+{"type":"text","text":"That frontier receipt must summarize the checked release bundle path, the same"}
+{"type":"text","text":"release bundle `bundleId`, the same release status, a claim-promotion receipt"}
+{"type":"text","text":"path present in the release bundle `promotionReceipts`, and a runtime identity"}
+{"type":"text","text":"path matching the proof surface `runtimeIdentityPath`; release-candidate"}
+{"type":"text","text":"evidence must also report verified release artifact files and"}
+{"type":"text","text":"`claimabilityStatus=claimable` with no frontier claim blockers or failures, and"}
+{"type":"text","text":"its runtime identity, promotion, and release-bundle component summaries must"}
+{"type":"text","text":"pass with promotion status `promotable`. A frontier receipt for another release"}
+{"type":"text","text":"bundle, promotion receipt, runtime identity, blocked/failed frontier, or"}
+{"type":"text","text":"non-promotable component is not browser frontier evidence for this downloadable"}
+{"type":"text","text":"archive."}
+{"type":"break"}
+{"type":"field","key":"The proof page must also bind release provenance","space":" ","value":"browser product identity,"}
+{"type":"text","text":"platform tuple, release archive path, release archive SHA-256, hosted download"}
+{"type":"text","text":"URL, release archive manifest path, release archive manifest hash, public"}
+{"type":"text","text":"download receipt hash, and packaged executable/app/runtime member paths. The"}
+{"type":"text","text":"proof-page diagnostic receipt must carry matching release provenance, so"}
+{"type":"text","text":"`about:doe` diagnostics cannot be reused across a different downloadable"}
+{"type":"text","text":"browser archive. The release artifact bundle checker must compare that"}
+{"type":"text","text":"proof-page release provenance against the release bundle itself."}
+{"type":"break"}
+{"type":"text","text":"Downloadable release artifacts must also declare `browserProduct` identity."}
+{"type":"text","text":"The product must be either `doe-browser` / `Doe Browser` or `fawn-doe` /"}
+{"type":"text","text":"`Fawn Doe`, include a version string, and use a channel matching the release"}
+{"type":"text","text":"bundle status. The public download receipt must bind the same product identity"}
+{"type":"text","text":"as the release bundle."}
+{"type":"text","text":"The public download receipt producer must reject missing receipt ID,"}
+{"type":"text","text":"observation identity, release archive path, release archive manifest path/hash,"}
+{"type":"text","text":"browser product identity, platform identity, or packaged executable/app/runtime"}
+{"type":"text","text":"member paths before emitting the receipt."}
+{"type":"break"}
+{"type":"text","text":"For macOS release archives, the bundle must name the packaged `Info.plist`"}
+{"type":"text","text":"member path. That plist must bind the same display name, bundle identifier,"}
+{"type":"text","text":"version, package type, and executable name as the release bundle product and"}
+{"type":"text","text":"browser executable member."}
+{"type":"break"}
+{"type":"text","text":"For non-macOS release archives, the bundle must name a packaged"}
+{"type":"text","text":"browser metadata JSON member. That metadata must bind the same browser product,"}
+{"type":"text","text":"platform tuple, executable member path, Doe runtime member path, and Dawn"}
+{"type":"text","text":"fallback runtime member path as the release bundle."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Standalone replacement qualification"}
+{"type":"break"}
+{"type":"text","text":"Run the following check from the Fawn checkout with Python 3.11+ and Python Playwright."}
+{"type":"text","text":"Supply two trusted release archives and their manifests for the same product and"}
+{"type":"text","text":"platform. The tool launches the executable from each extracted package."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 -m bench.tools.check_browser_archive_upgrade \\"}
+{"type":"code","text":"  --old-archive previous.zip --old-manifest previous.manifest.json \\"}
+{"type":"code","text":"  --new-archive candidate.zip --new-manifest candidate.manifest.json \\"}
+{"type":"code","text":"  --out /tmp/fawn-archive-upgrade.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The checker installs the first package, replaces it with the candidate at the"}
+{"type":"text","text":"same path, then reinstalls the candidate. On macOS it extracts each bundle with"}
+{"type":"text","text":"Apple’s `ditto` and checks the executable permissions on disk. Each launch uses a temporary home and"}
+{"type":"text","text":"the same disposable profile. It verifies navigation, the page's Content Security"}
+{"type":"text","text":"Policy, and persistence of a value across both replacements. The receipt records"}
+{"type":"text","text":"whether the Chromium version advanced. A same-version pair exercises package"}
+{"type":"text","text":"replacement only. WebGPU execution, enterprise policies, and upstream security"}
+{"type":"text","text":"updates require separate evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Per-run receipts"}
+{"type":"break"}
+{"type":"text","text":"Every WebGPU run in the published browser proof lane must emit a receipt that"}
+{"type":"text","text":"binds:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"source shader text and source shader hash,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"source-to-IR-to-backend lowering path,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"selected backend,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"driver and device identity,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"command graph or flight-recorder artifact reference,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"output hash or frame hash,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"timing class and timing phases,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"runtime selector state,"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"fallback state and reason code,"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"receipt ID."}
+{"type":"break"}
+{"type":"text","text":"Receipts with hidden fallback, missing source text, missing source hash,"}
+{"type":"text","text":"missing output identity, or missing runtime identity remain diagnostic. Browser"}
+{"type":"text","text":"execution receipts must include inline `sourceShader.source`, not only a source"}
+{"type":"text","text":"hash, so public browser evidence preserves the shader source body that was"}
+{"type":"text","text":"lowered. Source hash fields must match the inline source bytes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Comparison Mode"}
+{"type":"break"}
+{"type":"text","text":"The published browser must expose a comparison mode that runs the same page"}
+{"type":"text","text":"workload through Dawn and forced Doe, then emits side-by-side receipts. The"}
+{"type":"text","text":"comparison is claimable only when both sides prove the same workload identity,"}
+{"type":"text","text":"adapter/device policy, timing scope, command coverage, and output hash policy."}
+{"type":"text","text":"The public comparison surface must bind a runner whose page artifact is one of"}
+{"type":"text","text":"the gallery pages, whose execution scope is `same_page`, whose modes are Dawn"}
+{"type":"text","text":"then Doe, and whose side-by-side receipt emission is explicit. That runner page"}
+{"type":"text","text":"must link the side-by-side comparison artifact and both underlying execution"}
+{"type":"text","text":"receipt payloads."}
+{"type":"text","text":"The proof-surface producer must reject comparison rows whose runner page"}
+{"type":"text","text":"artifact is not one of the gallery artifacts it hash-links."}
+{"type":"break"}
+{"type":"text","text":"The comparison receipt must also carry an explicit comparison policy declaring"}
+{"type":"text","text":"same workload ID, same source shader identity, same adapter/device identity,"}
+{"type":"text","text":"same timing scope, exact command coverage match, output hash/frame hash policy,"}
+{"type":"text","text":"and no hidden fallback. The proof-surface gate must reject policy fields that"}
+{"type":"text","text":"drift from the paired receipt payloads."}
+{"type":"text","text":"Before emitting a comparison receipt, the producer must also validate the"}
+{"type":"text","text":"comparison artifact as a strict Dawn+Doe Chromium WebGPU smoke report with a"}
+{"type":"text","text":"valid hash chain."}
+{"type":"text","text":"The checker must bind each comparison artifact mode result back to the linked"}
+{"type":"field","key":"Dawn or Doe execution receipt","space":" ","value":"runtime selector fields, driver identity, and"}
+{"type":"text","text":"declared adapter/device identity cannot drift between the side-by-side smoke"}
+{"type":"text","text":"artifact and the receipt payloads it publishes."}
+{"type":"break"}
+{"type":"text","text":"For browser proof comparisons, same adapter/device identity includes matching"}
+{"type":"text","text":"driver identity and matching device identity across the Dawn and Doe receipts."}
+{"type":"text","text":"The proof-surface producer must reject paired receipts that drift on either"}
+{"type":"text","text":"field before declaring `same_device_identity`."}
+{"type":"break"}
+{"type":"text","text":"The proof-surface producer must also reject comparison entries whose paired"}
+{"type":"text","text":"receipts do not identify Dawn and Doe respectively, whose receipt workload IDs"}
+{"type":"text","text":"or comparison-row workload ID drift, or whose command coverage differs before"}
+{"type":"text","text":"declaring `same_workload_id` or `exact_match`."}
+{"type":"break"}
+{"type":"text","text":"Before a published proof-surface manifest hash-links any execution receipt, the"}
+{"type":"text","text":"producer must reject receipts that are missing lowering path, backend,"}
+{"type":"text","text":"driver/device identity, command evidence, complete command coverage, output"}
+{"type":"text","text":"identity, clean runtime selector state, clean fallback state, or timing phases."}
+{"type":"text","text":"That producer-side receipt check must run before comparison policies can"}
+{"type":"text","text":"declare `no_hidden_fallback` or `exact_match`."}
+{"type":"break"}
+{"type":"text","text":"Auto mode can be useful for diagnostics, but it cannot support browser"}
+{"type":"text","text":"replacement claim language."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public Test Gallery"}
+{"type":"break"}
+{"type":"text","text":"The release must link to hosted gallery pages that exercise:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"compute kernels,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"rendering and presentation,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"tensor/model workloads,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"shader edge cases and diagnostics,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"benchmark traces."}
+{"type":"break"}
+{"type":"text","text":"Each gallery page must name the workload contract, expose workload IDs, emit"}
+{"type":"text","text":"receipt IDs, and link to the generated artifact paths. Demo pages without"}
+{"type":"text","text":"receipts are examples, not browser proof."}
+{"type":"text","text":"The proof-surface producer must reject gallery page artifacts that do not"}
+{"type":"text","text":"visibly expose their category, workload contract path, workload IDs, receipt"}
+{"type":"text","text":"IDs, and receipt artifact links."}
+{"type":"break"}
+{"type":"text","text":"At least one gallery page for each published Dawn-vs-Doe comparison must expose"}
+{"type":"text","text":"the comparison ID, workload ID, comparison artifact, Dawn receipt payload, and"}
+{"type":"text","text":"Doe receipt payload on the same page."}
+{"type":"break"}
+{"type":"text","text":"Release-candidate proof surfaces must also provide a hosted HTTPS URL for each"}
+{"type":"text","text":"gallery page. Local gallery artifacts can back file/hash verification, but they"}
+{"type":"text","text":"do not satisfy the public gallery surface without the hosted URL. Gallery URLs"}
+{"type":"text","text":"use the same public-host rule as release archive download URLs."}
+{"type":"break"}
+{"type":"text","text":"Each hosted gallery page must also carry a `browser_public_gallery_receipt`"}
+{"type":"text","text":"artifact that binds the page URL, successful GET status, served content length,"}
+{"type":"text","text":"served content SHA-256, gallery artifact path, workload contract path,"}
+{"type":"text","text":"workload IDs, receipt IDs, receipt artifact paths, category, and observation"}
+{"type":"text","text":"identity. The served SHA-256 must match the hash-bound gallery artifact. A"}
+{"type":"text","text":"gallery URL without this receipt is only a pointer, not hosted demo evidence."}
+{"type":"text","text":"The proof-surface producer must reject gallery receipts that do not report a"}
+{"type":"text","text":"GET request, status code 200, a receipt ID, and observation identity before the"}
+{"type":"text","text":"gallery page can be hash-linked."}
+{"type":"text","text":"The public gallery receipt producer must reject missing receipt ID,"}
+{"type":"text","text":"observation identity, gallery artifact path, workload contract path, workload"}
+{"type":"text","text":"IDs, receipt IDs, or receipt artifact paths before emitting the receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Proof Page"}
+{"type":"break"}
+{"type":"text","text":"The browser must expose a local diagnostics page such as `about:doe` or an"}
+{"type":"text","text":"equivalent internal URL. The page must show:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"active runtime mode,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"active backend,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"compiler path,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"TSIR, HostPlan, and CSL status,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"fallback policy state,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"recent receipt IDs,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"links to per-run receipt payloads,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"comparison IDs, workload IDs, comparison artifacts, and paired Dawn/Doe"}
+{"type":"text","text":"   receipt payloads for recent comparison-mode runs."}
+{"type":"break"}
+{"type":"text","text":"For Doe proof surfaces, the proof-page `activeBackend` value must match the"}
+{"type":"text","text":"backend reported by at least one linked Doe execution receipt, so the"}
+{"type":"text","text":"diagnostics page cannot claim a generic WebGPU path while the receipt evidence"}
+{"type":"text","text":"names a different Doe backend."}
+{"type":"break"}
+{"type":"text","text":"The proof page is a diagnostics surface, not a permission bypass. It must obey"}
+{"type":"text","text":"the browser capture policy and redact or hash page data that should not leave"}
+{"type":"text","text":"the origin boundary."}
+{"type":"break"}
+{"type":"text","text":"Release-candidate proof surfaces must carry a `browser_proof_page_receipt`"}
+{"type":"text","text":"artifact for the local diagnostics page. That receipt must bind the internal"}
+{"type":"text","text":"URL, load type, loaded status, served content SHA-256, served content length,"}
+{"type":"text","text":"proof artifact path, runtime identity path, diagnostics fields, recent receipt"}
+{"type":"text","text":"IDs, and observation identity. The served SHA-256 must match the hash-bound"}
+{"type":"text","text":"proof page artifact, and the diagnostics must match the proof surface"}
+{"type":"text","text":"diagnostics."}
+{"type":"text","text":"The proof-surface producer must reject proof-page receipts that do not report"}
+{"type":"text","text":"the expected load type, loaded status, receipt ID, diagnostics object, release"}
+{"type":"text","text":"provenance object, and observation identity before the proof page can be"}
+{"type":"text","text":"hash-linked."}
+{"type":"text","text":"The proof-surface producer must reject proof-page receipts whose"}
+{"type":"text","text":"`recentReceiptIds` are not backed by the execution receipt payloads linked from"}
+{"type":"text","text":"the same proof page."}
+{"type":"text","text":"Before writing a proof surface, the producer must also reject proof-page"}
+{"type":"text","text":"artifacts that do not visibly expose the active diagnostics values, release"}
+{"type":"text","text":"provenance fields, recent receipt IDs, linked receipt payload paths, and"}
+{"type":"text","text":"same-page Dawn-vs-Doe comparison evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim Boundary"}
+{"type":"break"}
+{"type":"text","text":"The public browser claim is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"download the browser,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"run a WebGPU workload,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"inspect the source-preserving Doe execution receipt,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"compare it against Dawn."}
+{"type":"break"}
+{"type":"text","text":"This contract does not claim that all Chromium WebGPU workloads are replaced by"}
+{"type":"text","text":"Doe, that Doe is globally faster than Dawn, or that package/browser-wrapper"}
+{"type":"text","text":"execution proves browser runtime replacement."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate Coverage"}
+{"type":"break"}
+{"type":"text","text":"The published release contract depends on:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"browser claim methodology,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"runtime selector and fallback policy,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"browser GPU flight recorder,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"browser shader links,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"browser benchmark superset,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"browser release artifact bundle,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"browser runtime frontier bundle,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Chromium patch manifest,"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"browser artifact identity coverage,"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"browser unsupported/fallback reason taxonomy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Criteria"}
+{"type":"break"}
+{"type":"text","text":"This contract can move out of draft only after a release-candidate browser"}
+{"type":"text","text":"bundle verifies all referenced files and hashes, the downloadable archive and"}
+{"type":"text","text":"gallery pages expose hosted HTTPS URLs, the downloadable archive and every"}
+{"type":"text","text":"hosted gallery page have matching public served-byte receipts, the comparison"}
+{"type":"text","text":"gallery emits paired Dawn/Doe receipts from one page, and the proof page exposes"}
+{"type":"text","text":"active runtime identity and comparison receipt links without hidden fallback"}
+{"type":"text","text":"through a matching diagnostics page receipt."}

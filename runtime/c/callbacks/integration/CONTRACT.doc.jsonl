@@ -1,0 +1,220 @@
+{"type":"document","version":1,"sha256":"6b777ba9ebbfae62bdc282a173126dc3b569ad419a7e38512bc5441a84db0e00","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Callback payloads: retained-consumer seam"}
+{"type":"break"}
+{"type":"text","text":"Frozen after independent contract review, not implemented or accepted. Baseline is native queue integration"}
+{"type":"text","text":"`6b9fea1d581f4d78a7a86a76beddd5a43ff1a965`. This contract complements the"}
+{"type":"text","text":"[plain-C ownership contract](../CONTRACT.md) and preserves the accepted"}
+{"type":"text","text":"[futures integration](../../futures/integration/CONTRACT.md). Independent review,"}
+{"type":"text","text":"lead freeze and evaluator inventory precede implementation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exact production and test edits proposed"}
+{"type":"break"}
+{"type":"text","text":"Paths in this section are repository-relative. No edit has happened at these"}
+{"type":"text","text":"seams yet. Additional production changes require a source trace and review before"}
+{"type":"text","text":"implementation, not post-hoc scope expansion."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Add `runtime/zig/src/native/support/doe_callback_owner.zig`, a selection facade."}
+{"type":"text","text":"   Default `ready`, `publish` and `instanceForDevice` use the original"}
+{"type":"text","text":"   `doe_callback_delivery.zig`; its implementation AND two inline tests stay"}
+{"type":"text","text":"   byte-identical. The facade exposes `Publication` and `markReady` as the sole"}
+{"type":"text","text":"   publication-token boundary. Default Publication is the existing selected"}
+{"type":"text","text":"   future owner's Completion. C-selected Publication is the opaque C event."}
+{"type":"text","text":"   No extra allocated or borrowed Zig Completion wrapper surrounds a C event."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Add `runtime/zig/src/native/support/doe_callback_c_adapter.zig`, containing only"}
+{"type":"text","text":"   the typed Context assignment/deliver thunks, copied Allocator hooks, copied"}
+{"type":"text","text":"   native queue lease binding, publisher thunk and exact status/error mapping."}
+{"type":"text","text":"   It creates a mutable local Context for C's ownerless path. C alone decides"}
+{"type":"text","text":"   mode/admission/ownerless delivery and owns the allocation/registration/cleanup."}
+{"type":"text","text":"   `instanceForDevice` can remain an alias to the unchanged retained helper;"}
+{"type":"text","text":"   do not duplicate device/adapter topology or move typed resources into C."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Change only the callback-delivery import to the new facade in these five files:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`runtime/zig/src/native/lifecycle/doe_instance_device_native.zig`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`runtime/zig/src/native/resource/doe_buffer_ops_native.zig`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`runtime/zig/src/native/queue/doe_queue_lifecycle.zig`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`runtime/zig/src/dropin/wgpu_dropin_ext_a_exports.zig`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`runtime/zig/src/dropin/wgpu_dropin_ext_b.zig`"}
+{"type":"text","text":"   Keep their typed Reply/deliver/catch bodies and public WebGPU signatures intact."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"In `doe_queue_lifecycle.zig` only, additionally change publishMetalWorkDone and"}
+{"type":"text","text":"   its task-pool job's token cast from `*future_ids.Completion` to"}
+{"type":"text","text":"   `*callback_delivery.Publication`, and call facade markReady. The task pool,"}
+{"type":"text","text":"   allocator, dispatch predicate, exactly-once submit/fallback and queue resource"}
+{"type":"text","text":"   release stay unchanged. Do not cast C event storage to a Zig Completion."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Add `pub fn borrowedQueue(self: *PendingCompletions) *c.doe_future_queue` in"}
+{"type":"text","text":"   `runtime/zig/src/native/support/doe_future_c_adapter.zig`. It returns the actual"}
+{"type":"text","text":"   initialized accepted-C queue via the existing guarded queue() function. The"}
+{"type":"text","text":"   callback adapter requires the actual instance pending.lease to be non-NULL and"}
+{"type":"text","text":"   copies its context/retain/release identities into the public C"}
+{"type":"text","text":"   owner record. No inferred offsets, second queue, lease removal or ordinary"}
+{"type":"text","text":"   native object/refcount rewrite. Crossing this real queue to its opaque C handle"}
+{"type":"text","text":"   is not a cast between unrelated completion layouts. All existing future"}
+{"type":"text","text":"   markReady/wait/pump full-call leases remain intact for every other producer."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Update `runtime/zig/build.zig` with the explicitly default-off callback archive"}
+{"type":"text","text":"   option and selected test step below. Existing main/compute/full source modules"}
+{"type":"text","text":"   and their native artifact closures must receive matching options/includes/link"}
+{"type":"text","text":"   dependencies together. Unsupported combinations reject instead of selecting"}
+{"type":"text","text":"   unlinked modules or hidden fallback."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"In `runtime/zig/tests/c_futures_integration_test.zig`, import the new delivery"}
+{"type":"text","text":"   facade and use its Publication/markReady only for delivery-publisher variables"}
+{"type":"text","text":"   and worker function arguments. Preserve all eleven current tests/assertions;"}
+{"type":"text","text":"   direct future-adapter Completion tests for delayed dispatch, ordering and"}
+{"type":"text","text":"   ownerless completion cleanup stay on that actual future adapter. Run this"}
+{"type":"text","text":"   same adapted suite with futures-only and callbacks+futures selection. Do not"}
+{"type":"text","text":"   call these adaptations byte-identical legacy fixtures."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Add `runtime/zig/tests/c_callbacks_integration_test.zig`, register it in"}
+{"type":"text","text":"   `config/zig-test-inventory.json` and generate its suite root"}
+{"type":"text","text":"   `runtime/zig/test_suite_c_callbacks.zig` through the existing generator. Tests"}
+{"type":"text","text":"   execute actual instance exports, selected payload owner and task-pool transport."}
+{"type":"text","text":"   Any fixture observation owns no extra decisive reference and never substitutes"}
+{"type":"text","text":"   refcount/destruction logic. Prefer the existing deinit counter over a new"}
+{"type":"text","text":"   lifetime-observer framework."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"New C developer tests, archive/reproduction scripts and actual C ABI consumer"}
+{"type":"text","text":"   belong under `runtime/c/callbacks/`. Build outputs/evidence stay in separately"}
+{"type":"text","text":"   named campaign directories, not retained baseline paths. Keep the immutable"}
+{"type":"text","text":"   queue/core/header/bridge implementation and existing independent evaluator"}
+{"type":"text","text":"   sources unchanged. Document new acceptance only after actual evaluation."}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"For freeze/admission, update only applicable boundary/navigation records:"}
+{"type":"text","text":"    `runtime/c/callbacks/CATSCAN.md`, generated `docs/component-index.md`,"}
+{"type":"text","text":"    `docs/c-migration/MIGRATION.md` and new owner documentation. In"}
+{"type":"text","text":"    `runtime/zig/source-layout.json`, add the new callback adapter to the explicit"}
+{"type":"text","text":"    `architecture.specialRoles.ffi-boundary.globs` list beside the existing future"}
+{"type":"text","text":"    adapter, add source-bound small-module decisions for the two new production"}
+{"type":"text","text":"    paths, and refresh the changed future adapter's decision/hash after review."}
+{"type":"text","text":"    Native owner/layer prefix rules remain unchanged. Regenerate"}
+{"type":"text","text":"    `runtime/zig/src/README.md` with the existing generate_source_layout_docs.py"}
+{"type":"text","text":"    owner if its output changes. Do not edit original inventory counts or claim"}
+{"type":"text","text":"    new adapters are migrated C."}
+{"type":"break"}
+{"type":"text","text":"The two new Zig production-use paths are transitional migration debt; report"}
+{"type":"text","text":"actual source/line changes including them. Native callback policy has an actual"}
+{"type":"text","text":"C consumer only when this explicit selection passes independent acceptance."}
+{"type":"text","text":"Default production replacements remain zero. Device-loss and successful pipeline"}
+{"type":"text","text":"request ownership remain untouched, even though they share the accepted queue."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build selection and archive identity"}
+{"type":"break"}
+{"type":"text","text":"Proposed option:"}
+{"type":"text","text":"`-Dexperimental-c-callbacks-archive=/absolute/path/libdoe_callbacks.a`."}
+{"type":"text","text":"It is admitted only alongside the existing"}
+{"type":"text","text":"`-Dexperimental-c-futures-archive=/absolute/path/libdoe_futures_zig.a`."}
+{"type":"text","text":"Both archives must exist, be absolute, and target the accepted native Linux"}
+{"type":"text","text":"x86-64 build. Omitted callback option selects original payload ownership. Omitted"}
+{"type":"text","text":"both selects original Zig futures AND payloads with no C includes or symbols."}
+{"type":"text","text":"Callback selection without futures selection is an explicit build error."}
+{"type":"text","text":"The existing futures-only selected build remains supported and its queue behavior"}
+{"type":"text","text":"is unchanged. Non-native targets, browser Wasm and generic retained native suites"}
+{"type":"text","text":"retain the existing explicit selected-build rejection, not runtime fallback."}
+{"type":"break"}
+{"type":"text","text":"Build `libdoe_callbacks.a` with existing GCC C11, PIC, strict warnings/Werror and"}
+{"type":"text","text":"pthread-compatible flags. It contains callback-owner object code only. It calls"}
+{"type":"text","text":"the accepted public futures API and does not copy/link futures object files into"}
+{"type":"text","text":"that archive. Final artifacts link ONE accepted future implementation/domain."}
+{"type":"text","text":"The callback public header is the only new C header required by its typed adapter;"}
+{"type":"text","text":"private event size/layout is never exposed to Zig. Archive/header compatibility"}
+{"type":"text","text":"must be source-bound to the exact build. No tool download, install or Zig-as-C-"}
+{"type":"text","text":"compiler invocation belongs to the C path. Existing retained backend stubs may"}
+{"type":"text","text":"still be compiled by the unchanged Zig build and must be identified separately."}
+{"type":"break"}
+{"type":"text","text":"Add `test-c-callbacks-integration`, requiring both explicit archive flags, with a"}
+{"type":"text","text":"focused test name filter. Keep `test-c-futures-integration` available with either"}
+{"type":"text","text":"selected combination and run its existing eleven adapted cases in both. The"}
+{"type":"text","text":"headless `dropin` shared library is the actual native artifact under acceptance;"}
+{"type":"text","text":"compute/full closure wiring does not establish their executed qualification."}
+{"type":"text","text":"Default/selected artifacts, caches and receipts use different paths. Reversibility"}
+{"type":"text","text":"includes symbol audits and actual native consumption, not a source-text toggle."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Seven real callback families and their retained obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"RequestAdapter: native lifecycle lines593–617. AdapterReply owns callback info,"}
+{"type":"text","text":"   status, adapter result and static message view. A null foreign callback releases"}
+{"type":"text","text":"   a prepared adapter; pre-transfer failure releases it before native panic."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"RequestDevice: same owner lines657–686. DeviceReply similarly owns prepared"}
+{"type":"text","text":"   device transfer/null-callback cleanup. Its queue is the adapter's instance."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"BufferMapAsync: buffer owner lines302–359. MapReply retains buffer, status and"}
+{"type":"text","text":"   generation. Delivery rechecks destruction/generation/device destruction, emits"}
+{"type":"text","text":"   Aborted when required, invokes callback then releases buffer. Allocation failure"}
+{"type":"text","text":"   releases its acquired lease but does not reverse prior map-state mutation."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Owned QueueOnSubmittedWorkDone: queue owner lines339–382. QueueReply retains"}
+{"type":"text","text":"   queue; status is established by existing native flush. Delivery invokes callback"}
+{"type":"text","text":"   then releases queue, potentially releasing internal device ownership. The"}
+{"type":"text","text":"   no-instance global registry is a different owner, not this new C payload path."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Compute/render pipeline early errors: ext_a exports lines157–223. Typed Reply"}
+{"type":"text","text":"   retains internal device and immutable diagnostic slice. It delivers null pipeline"}
+{"type":"text","text":"   then releases device. Successful request snapshots, in-flight join and loss"}
+{"type":"text","text":"   state do not migrate. This family includes two typed public API instantiations."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"PopErrorScope: ext_a exports lines253–287. ScopeReply owns diagnostic bytes"}
+{"type":"text","text":"   inline with length and internal device lease. Copy the entire typed value, not"}
+{"type":"text","text":"   a borrowed pointer into its former stack buffer. Scope already popped before"}
+{"type":"text","text":"   publication. Deliverer retains exact status/errorType and release order."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"CompilationInfo: ext_b lines184–237. CompilationReply owns module lease and"}
+{"type":"text","text":"   callback info. Its deliverer constructs callback-local info/message ABI records"}
+{"type":"text","text":"   borrowing the retained module's message, invokes callback, then releases module."}
+{"type":"text","text":"   C must not flatten these local ABI structures or outlive their callback scope."}
+{"type":"break"}
+{"type":"text","text":"Foreign callback userdata remains caller-owned through delivery. C never guesses"}
+{"type":"text","text":"which fields are resource handles, clones slice referents, alters typed API"}
+{"type":"text","text":"statuses, adds a generic resource release table, or skips cleanup for null foreign"}
+{"type":"text","text":"callbacks. Retained API pre-transfer catch blocks keep their original error names"}
+{"type":"text","text":"and releases. A returned publication failure does not claim full API rollback."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Real headless native evidence, not a fabricated backend"}
+{"type":"break"}
+{"type":"text","text":"In a FRESH Linux process, set the existing `DOE_BACKEND=metal` before any adapter"}
+{"type":"text","text":"request. Backend selection is cached. Load the actual default or selected"}
+{"type":"text","text":"headless shared artifact and call exported wgpuCreateInstance followed by"}
+{"type":"text","text":"wgpuInstanceRequestAdapter. Its actual native implementation reaches the existing"}
+{"type":"text","text":"Linux `metal_bridge_stubs.c` default-device creation, which returns NULL; the"}
+{"type":"text","text":"existing constructor returns AdapterUnavailable before adapter allocation or"}
+{"type":"text","text":"Vulkan probing. Expected result is RequestAdapter status3 (Unavailable), NULL"}
+{"type":"text","text":"adapter and exact diagnostic `metal default device unavailable`."}
+{"type":"break"}
+{"type":"text","text":"This path really owns a native instance and allocates/registers/delivers/frees its"}
+{"type":"text","text":"AdapterReply through the selected payload owner. Exercise immediate0/spontaneous3,"}
+{"type":"text","text":"WaitAnyOnly1 and ProcessEvents2, callback-created follower requests, duplicate"}
+{"type":"text","text":"waits, self/other-thread wait where legal, and final-caller release with no observer"}
+{"type":"text","text":"lease hiding destruction. Default comparison freezes actual observed statuses"}
+{"type":"text","text":"rather than inventing them. A missing existing loader is a build/load blocker,"}
+{"type":"text","text":"not authorization to install or synthesize a device. This is actual failure-path"}
+{"type":"text","text":"ownership evidence; it is NOT successful adapter/device/backend/GPU execution."}
+{"type":"break"}
+{"type":"text","text":"Additional real native cases with no instance are explicitly ownerless:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"AdapterRequestDevice(NULL): Error3, NULL device, `invalid adapter handle`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"BufferMapAsync(NULL): Error3, `invalid buffer mapping`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"DevicePopErrorScope(NULL): Error3, NoError1, owned `no error scope to pop` bytes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ShaderModuleGetCompilationInfo(NULL): CallbackCancelled2, NULL info."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compute/render async with NULL device and a structurally invalid descriptor"}
+{"type":"text","text":"  rejected before snapshot allocation: ValidationError3, NULL pipeline, actual"}
+{"type":"text","text":"  `InvalidDescriptor`/`UnsupportedDescriptor` diagnostic. Supply valid memory with"}
+{"type":"text","text":"  an invalid count/pointer combination, never a dangling pointer."}
+{"type":"break"}
+{"type":"text","text":"Only modes0/3 use these allocation-free ownerless delivery paths. Modes1/2 reject"}
+{"type":"text","text":"under current native fail-fast wrappers; subprocesses establish errors safely."}
+{"type":"text","text":"Null-handle QueueWorkDone routes through the other legacy registry, so is NOT new"}
+{"type":"text","text":"payload-owner evidence. None of these null-handle cases proves event allocation,"}
+{"type":"text","text":"instance lifetime, deferred owned resource semantics or successful backend use."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Worker and regression boundary"}
+{"type":"break"}
+{"type":"field","key":"The actual Metal publisher uses the existing task pool","space":" ","value":"one Job holds the opaque"}
+{"type":"text","text":"token. Failed submit has not queued a job, so mark-ready fallback is exactly once."}
+{"type":"text","text":"Queued interval owns the event/instance; the typed QueueReply separately owns"}
+{"type":"text","text":"queue/device. Shutdown drains and joins; it does not abandon submitted tokens."}
+{"type":"text","text":"A real native instance + actual delivery.publish + retained task-pool job can"}
+{"type":"text","text":"check CPU transport lifetime and failure fallback without a device. Label it"}
+{"type":"text","text":"adapted owner integration, not physical QueueOnSubmittedWorkDone success."}
+{"type":"break"}
+{"type":"text","text":"Preserve original callback owner tests, six original future-owner tests, standalone"}
+{"type":"text","text":"C queue acceptance, accepted native instance consumer/setup/fatal-cleanup tests,"}
+{"type":"text","text":"and all eleven selected integration cases. Keep adjacent mapping-generation,"}
+{"type":"text","text":"shader diagnostics, queue global-registry/reentry, task-pool rollback/shutdown,"}
+{"type":"text","text":"async-pipeline request cleanup, device-loss and native lifecycle fixtures. Run"}
+{"type":"text","text":"focused affected checks; unrun adjacent/physical suites remain explicitly unrun,"}
+{"type":"text","text":"not implicitly passed. Do not replace assertions with a second model or relax"}
+{"type":"text","text":"qualifications after failures. The independent evaluator freezes its own cases."}
+{"type":"break"}
+{"type":"text","text":"Default and selected contracts must additionally prove copied allocator identity,"}
+{"type":"text","text":"over-alignment/overflow, failure-before-ID/reference, inline owned messages,"}
+{"type":"text","text":"publication/final-reference reentry, uncertain-status termination and no reads"}
+{"type":"text","text":"after synchronous free. Retain initial failures separately from repairs and name"}
+{"type":"text","text":"which C versus retained Zig code each sanitizer actually instruments. Preserve"}
+{"type":"text","text":"physical fixtures and their independent GPU requirements unchanged."}

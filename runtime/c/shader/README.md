@@ -224,7 +224,7 @@ zero notices. Fatal validation preserves the existing error and publishes no
 partial module; `doe_shader_create_module_diagnostics` optionally retains
 allocator-owned warning/info notices accumulated before a fatal source error
 (released via `doe_shader_diagnostics_release`) while still leaving `*out`
-untouched. See the compiler's [diagnostic contract](../compiler/DIAGNOSTICS.md)
+untouched. See the compiler's [diagnostic contract](../compiler/DIAGNOSTICS.doc.jsonl)
 for global and lexical policy semantics, source locations, and old-ABI transport
 limitations.
 

@@ -8,10 +8,13 @@ from typing import Any
 
 import jsonschema
 
+from bench.lib.document_records import read_document
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = Path("config/implementation-peers.json")
 SCHEMA_PATH = REGISTRY_PATH.with_suffix(".schema.json")
-DOC_PATH = Path("docs/implementation-peers.md")
+
+DOC_PATH = Path("docs/implementation-peers.doc.jsonl")
 
 
 def load_peers(root: Path = REPO_ROOT) -> list[dict[str, Any]]:
@@ -113,7 +116,7 @@ def validate_peer_document(root: Path = REPO_ROOT) -> list[str]:
     """Return actionable registry or generated-document failures for the gate."""
     try:
         expected = render_peers(load_peers(root))
-        if (root / DOC_PATH).read_text(encoding="utf-8") != expected:
+        if read_document(root / DOC_PATH) != expected:
             return [f"{DOC_PATH}: stale; run python3 -m "
                     "bench.tools.render_implementation_peers"]
     except (OSError, UnicodeError, ValueError) as exc:

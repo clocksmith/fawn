@@ -1,0 +1,133 @@
+{"type":"document","version":1,"sha256":"df3091691b3aa6b603df25f4d19f865fc0e22d4bcf8b6c112ac1a04d57b9f817","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Module validation and pipeline overrides"}
+{"type":"break"}
+{"type":"text","text":"[ABI13](include/doe_compiler_specialization.h) separates complete module validation"}
+{"type":"text","text":"from selected-entry specialization. Earlier ABI1–12 calls retain their layouts,"}
+{"type":"text","text":"workspace queries and rejection of `override` declarations."}
+{"type":"text","text":"There is one WGSL parser, declaration graph, numeric owner and set of serializers."}
+{"type":"break"}
+{"type":"text","text":"`doe_compiler_validate_module` checks every declaration, initializer type, function"}
+{"type":"text","text":"and entry interface. It publishes copied override names/types/IDs and entry"}
+{"type":"text","text":"names/stages. Uninitialized overrides, override-dependent expressions and outer"}
+{"type":"text","text":"workgroup array extents remain typed, deferred facts. So does a private variable"}
+{"type":"text","text":"whose initializer names an override; an entry that uses the variable needs that"}
+{"type":"text","text":"override's value. This result contains no"}
+{"type":"text","text":"executable code, fabricated value, array layout or workgroup dimension. Const"}
+{"type":"text","text":"requirements still apply to resource bindings, structure footprints and other"}
+{"type":"text","text":"creation-time attributes. `@id` takes a checked const expression from 0 through 65535;"}
+{"type":"text","text":"duplicate IDs and declaration dependency cycles reject."}
+{"type":"break"}
+{"type":"text","text":"`doe_compiler_specialize` takes a real AUTO/NAME entry selection and exact key"}
+{"type":"text","text":"spans with double values. A declaration with `@id` uses its canonical decimal ID;"}
+{"type":"text","text":"other declarations use their names. Unknown/duplicate keys reject. Every supplied"}
+{"type":"text","text":"value is converted, including unused declarations: integers must be finite,"}
+{"type":"text","text":"integral and in range; f32 must remain finite; bool uses zero/nonzero. Only the"}
+{"type":"text","text":"existing admitted concrete scalar types are accepted; this does not add f16."}
+{"type":"break"}
+{"type":"text","text":"The complete module first validates symbolically. A bounded traversal then"}
+{"type":"text","text":"collects selected functions, workgroup roots and static override dependencies."}
+{"type":"text","text":"Initializer dependencies remain statically accessed even when an outer override"}
+{"type":"text","text":"is supplied, so a missing required dependency still rejects. Supplied and"}
+{"type":"text","text":"unrequired initializer expressions are not evaluated during specialization."}
+{"type":"text","text":"The same parser reconstructs syntax from the unchanged source into the caller's"}
+{"type":"text","text":"workspace. Selected syntax identities are compacted before concrete semantic"}
+{"type":"text","text":"analysis; no source text is rewritten and no second evaluator is involved."}
+{"type":"break"}
+{"type":"text","text":"The result describes exactly one selected entry at index 0, with its original"}
+{"type":"text","text":"declared name/stage and source diagnostics. Resource declaration ordinals remain"}
+{"type":"text","text":"unchanged. Selected workgroup counts, byte sizes, initialization and workgroup"}
+{"type":"text","text":"dimensions are concrete compiler results; unrelated deferred workgroup types"}
+{"type":"text","text":"cannot leak into executable reflection. SPIR-V uses the existing ABI9 records,"}
+{"type":"text","text":"Metal the ABI12 dense entry records, and HLSL the ABI11 register records. No target"}
+{"type":"text","text":"fallback or additional native specialization policy exists. Existing workgroup"}
+{"type":"text","text":"dimensions and their product must fit positive u32 values; device limits remain"}
+{"type":"text","text":"a native pipeline obligation. Numeric binding limits follow the explicit semantic flags. Caller capacities and a charged override work limit bound analysis."}
+{"type":"break"}
+{"type":"text","text":"Const, override and runtime stages remain distinct after values become known."}
+{"type":"text","text":"For example, `sqrt(n)` can produce a pipeline error for a negative override value,"}
+{"type":"text","text":"while `let x=n; sqrt(x)` remains a runtime expression. Original module/source"}
+{"type":"text","text":"identity and each independently owned specialization belong to the shader owner;"}
+{"type":"text","text":"the allocation-free compiler retains no pointers or handles."}
+{"type":"break"}
+{"type":"text","text":"The requirements query appends explicit override records and bounded traversal"}
+{"type":"text","text":"state to the selected target workspace. Measurement and publication perform the"}
+{"type":"text","text":"same work. All fallible semantic, capacity, target and floating-point restoration"}
+{"type":"text","text":"steps finish before bulk output publication. Exact public descriptor/record sizes,"}
+{"type":"text","text":"errno preservation and caller rounding/exception restoration apply on failure too."}
+{"type":"text","text":"Internal deferred IR is rejected by every executable target."}
+{"type":"break"}
+{"type":"text","text":"[ABI14](include/doe_compiler_module_specialization.h) adds"}
+{"type":"text","text":"`doe_compiler_specialize_module` and its matching requirements query. It specializes"}
+{"type":"text","text":"all shader entries in their source order, including compute and graphics siblings,"}
+{"type":"text","text":"and emits one module or target bundle through the same output owners. Required"}
+{"type":"text","text":"functions, workgroup roots and overrides are the union of all entry closures."}
+{"type":"text","text":"Unreachable functions and deferred workgroup roots remain excluded. Every entry"}
+{"type":"text","text":"keeps its own interfaces, resource references, workgroup dimensions and storage"}
+{"type":"text","text":"bytes; module reflection reports no single selected entry. A module without a"}
+{"type":"text","text":"shader entry rejects. Caller records and workspace layouts are the ABI13 records;"}
+{"type":"text","text":"ABI13 still accepts only AUTO/NAME selection and rejects NONE."}
+{"type":"break"}
+{"type":"text","text":"The retained `--mode vulkan-compute-runtime` spelling does not filter graphics"}
+{"type":"field","key":"entries","space":" ","value":"its preparation pass only conditionally performs compute float fusion."}
+{"type":"text","text":"An actual mixed-stage retained module emits compute, fragment and compute entries"}
+{"type":"text","text":"in source order. ABI14 preserves that coverage. It also keeps C's existing strict"}
+{"type":"field","key":"required-override validation across all entries","space":" ","value":"the retained Zig runtime accepted"}
+{"type":"text","text":"a missing fragment-only override in this fixture; ABI14 rejects it instead of"}
+{"type":"text","text":"inventing an executable value. The focused artifact contains two compute entries"}
+{"type":"text","text":"with independent 2/3-element workgroup arrays and a fragment sibling. Both compute"}
+{"type":"text","text":"entries execute from the same SPIR-V module on explicit CPU Vulkan and produce"}
+{"type":"text","text":"five literal expected words; this is not physical GPU qualification."}
+{"type":"break"}
+{"type":"text","text":"Focused host controls:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make -C runtime/c/compiler test-overrides test-specialization"}
+{"type":"code","text":"make -C runtime/c/compiler sanitize-overrides"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The first control covers whole-module admission, typed deferred values, IDs,"}
+{"type":"text","text":"invalid const uses, initializer cycles, untouched outputs and caller FP state."}
+{"type":"text","text":"The second covers all three target adapters, selected compute/graphics closures,"}
+{"type":"text","text":"supplied/default/missing/unused values, conversion failures, default evaluation,"}
+{"type":"text","text":"exact three- and seven-element workgroup layouts, measure/fill symmetry and failure publication."}
+{"type":"text","text":"Its optional output-directory argument saves the unchanged WGSL and specialized"}
+{"type":"text","text":"SPIR-V/MSL/HLSL for external validators and consumers. Host, validator and SDK"}
+{"type":"text","text":"checks do not establish GPU semantics, native pipeline adoption or numerical"}
+{"type":"text","text":"qualification. Public native end-to-end consumers remain a separate integration"}
+{"type":"text","text":"gate; old shader artifacts cannot substitute for a new specialized artifact."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Typed Metal fragment policy (ABI15)"}
+{"type":"break"}
+{"type":"text","text":"`doe_compiler_metal_pipeline.h` adds selected-fragment specialization with an"}
+{"type":"text","text":"exact-sized `uint32_t sample_mask` option. It reuses ABI13 Metal workspace and"}
+{"type":"text","text":"output layouts, selection, overrides and publication rules. Other stages reject."}
+{"type":"text","text":"The typed MSL wrapper calls the original fragment first, then intersects its"}
+{"type":"text","text":"sample-mask output with the fixed mask, or adds a target coverage field when the"}
+{"type":"text","text":"WGSL interface has none. Zero preserves shader effects; UINT32_MAX emits the"}
+{"type":"text","text":"existing wrapper unchanged. Public reflection remains the source interface."}
+{"type":"break"}
+{"type":"text","text":"The shader owner snapshots this policy before allocator callbacks and includes"}
+{"type":"text","text":"all mask bits in artifact identity. Native Metal uses it only for an existing"}
+{"type":"text","text":"fragment stage; absent fragment stages stay absent and unsupported partial masks"}
+{"type":"text","text":"there still reject. No source rewriting or synthetic public shader is introduced."}
+{"type":"text","text":"`test-metal-pipeline` checks measure/fill, coverage mappings, unchanged reflection,"}
+{"type":"text","text":"default output, stage rejection and FP state. The public `sample-mask` native"}
+{"type":"text","text":"fixture checks resolved pixels and atomic side effects with finite readback waits;"}
+{"type":"text","text":"SDK acceptance and a device run are separate from qualification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit HLSL profiles (ABI19)"}
+{"type":"break"}
+{"type":"text","text":"`doe_compiler_hlsl_profile_requirements` and `doe_compiler_specialize_hlsl_profile`"}
+{"type":"text","text":"reuse ABI17 caller budgets and the same selected typed transaction. The additive"}
+{"type":"text","text":"result carries an entry/stage/profile record; old ABI11 flags, language600 text,"}
+{"type":"text","text":"old APIs and workspace sizes remain unchanged. A positive501 profile covers the"}
+{"type":"text","text":"closed loop-free32-bit buffer-compute subset in `targets/hlsl/profile.c`, including"}
+{"type":"text","text":"actual emitted declarations/helpers and reachable functions. Unknown operations,"}
+{"type":"text","text":"types or insufficient certification work retain600; emitted native16 requires620."}
+{"type":"text","text":"The initial certificate excludes loops, runtime numeric conversions and signed"}
+{"type":"field","key":"division/remainder","space":" ","value":"their existing target forms provoke FXC warnings under the"}
+{"type":"text","text":"preserved strict policy."}
+{"type":"text","text":"This is a target-compiler requirement, separate from optimization/numeric policy."}
+{"type":"text","text":"Legacy flags0 is never a certificate. `test-hlsl-profile` checks legacy byte and"}
+{"type":"text","text":"workspace identity, measure/fill, publication failures, subgroup/half exclusions"}
+{"type":"text","text":"and optional exact-source corpus export for separate Windows SDK controls."}

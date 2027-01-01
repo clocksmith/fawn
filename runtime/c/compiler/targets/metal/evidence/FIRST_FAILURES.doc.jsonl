@@ -1,0 +1,17 @@
+{"type":"document","version":1,"sha256":"42309cab049d3a255a290bff85ef3901f9f58d84c8ffed20a3aca0a5158ec7f3","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Initial developer findings, 2026-10-23"}
+{"type":"break"}
+{"type":"text","text":"Preserved author findings, not independent acceptance findings:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Initial real-source layout fixture used reserved WGSL entry name `layout`."}
+{"type":"text","text":"   Shared sema rejected it; fixture renamed to `layout_test`. Admission unchanged."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Invalid binding mutation failed earlier at sized resource-root admission than"}
+{"type":"text","text":"   the initial expected diagnostic fragment. Test now checks that actual cause."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"A literal negative index was rejected by shared constant-index validation."}
+{"type":"text","text":"   Fixture changed to an immutable runtime-stage local to exercise robust indexing."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Enabling the full shared `-Wswitch-enum` warning set found non-exhaustive"}
+{"type":"text","text":"   emitter dispatch switches. Dispatch coverage was made explicit and the target"}
+{"type":"text","text":"   Makefile now retains the shared warning. No warning was suppressed."}
+{"type":"break"}
+{"type":"text","text":"Final strict checks and ASan/UBSan passed after these corrections. Original"}
+{"type":"text","text":"milestone tests, accepted receipts and shared admission code were not modified."}

@@ -1,0 +1,47 @@
+{"type":"document","version":1,"sha256":"48d4b97943e6f7e3f1941437265ce18c409a501921716a8f8fcec44439161ffb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe status: Cerebras and CSL"}
+{"type":"break"}
+{"type":"text","text":"This is the live status front door for the Doppler to Doe to Cerebras lane."}
+{"type":"text","text":"[GOALS.md](../../GOALS.md#strategic-constraints) selects work; this lane is not in"}
+{"type":"text","text":"the current selection, so the blockers below are its open items, not selected work."}
+{"type":"text","text":"Do not copy launch counts, verdicts, hashes, or transcript results into this"}
+{"type":"text","text":"file."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current boundary"}
+{"type":"break"}
+{"type":"text","text":"HostPlan schema version 3 adds optional integer `compileParams` to each compile"}
+{"type":"text","text":"target. Version 2 fixtures migrate by changing only `schemaVersion` when they"}
+{"type":"text","text":"do not need per-target parameters; emitters and validators now reject"}
+{"type":"text","text":"non-integer parameter values."}
+{"type":"break"}
+{"type":"text","text":"The five Zig-built CSL command-line tools were removed on 2026-12-23. Version 2"}
+{"type":"text","text":"of the quarantine manifest replaces its build-step list with `removedTools`;"}
+{"type":"text","text":"[the quarantine page](../csl-quarantine.md) says what stops without the tools and"}
+{"type":"text","text":"how to build them from history."}
+{"type":"break"}
+{"type":"text","text":"The generated snapshot is the current status surface:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/r3-cerebras-status/snapshot.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/r3-cerebras-status/snapshot.md`"}
+{"type":"break"}
+{"type":"text","text":"Refresh it with the command in [the lane guide](../cerebras.md). For Gemma and"}
+{"type":"text","text":"Qwen bring-up, record missing launch or blocker facts in the underlying receipt"}
+{"type":"text","text":"and link it from the snapshot."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Active blockers"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Complete real-session token, logits, and KV transcript evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Close the live TSIR-to-CSL execution wiring rather than relying on parallel"}
+{"type":"text","text":"  classifier/template paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Produce hardware receipts before making hardware execution, parity,"}
+{"type":"text","text":"  performance, or efficiency claims."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep model-specific acceptance bars in"}
+{"type":"text","text":"  [`../cerebras-model-ledgers.md`](../cerebras-model-ledgers.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ground truth"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Lane front door: [`../cerebras.md`](../cerebras.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hardware procedure: [`../cerebras-hardware-runbook.md`](../cerebras-hardware-runbook.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claim rules: [`../claim-discipline.md`](../claim-discipline.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Historical entries:"}
+{"type":"text","text":"  [lane and runtime bring-up records](https://github.com/clocksmith/fawn/tree/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive)"}

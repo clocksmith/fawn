@@ -1,0 +1,95 @@
+{"type":"document","version":1,"sha256":"fa7ba7589e99d6c6f0ea9d82f1e2e8391c3170add14bbe534e7920d58ea74876","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent futures evaluation: expectations frozen before candidate review"}
+{"type":"break"}
+{"type":"text","text":"Frozen 2026-10-23; independent evaluator has read the public draft contract/header,"}
+{"type":"text","text":"retained owner, native callback/lifecycle contracts and wrappers, not candidate C."}
+{"type":"field","key":"Contract SHA256","space":" ","value":"d5c6432492adc2525e64ae66ad999a0f68a1d365e5a5f3acd5917b3aeb19b9e9."}
+{"type":"field","key":"Header SHA256","space":" ","value":"0e4d9d8c7db3edca4303aa1fcaa126eaf97d0dcf4f8dea0cf34e5d5e3903f223."}
+{"type":"field","key":"Retained owner SHA256","space":" ","value":"be44acc738915f39412cfc4108f8204e31acbe59551fbc92c613d67d9ad59e92."}
+{"type":"text","text":"The six existing Zig tests are separate source characterization, never a linked"}
+{"type":"text","text":"oracle or hidden fixture dependency. No implementation has been read or executed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Frozen case inventory and independently predicted outcomes"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Requirements/version: ABI 1 reports positive power-of-two alignment and size;"}
+{"type":"text","text":"unsupported versions and NULL outputs reject without changing provided output."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Queue/completion init: invalid version, NULL storage/out, insufficient size,"}
+{"type":"text","text":"misalignment, invalid mode reject; supplied handle output becomes NULL. Guard"}
+{"type":"text","text":"bytes outside allocation remain unchanged. Valid malloc/aligned_alloc storage"}
+{"type":"text","text":"can initialize, deinitialize and initialize again. Declared arrays are not used."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Failed mutex/condition-attribute/setclock/condition initialization returns"}
+{"type":"text","text":"SYSTEM_ERROR, rolls back only successfully initialized resources, leaves handle"}
+{"type":"text","text":"NULL and permits reuse. Faults are injected at linker symbols, not source edits."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"IDs start sequence 1, increase, have clear high bit; two owners never collide;"}
+{"type":"text","text":"legacy IDs set high bit. Reinit receives a new instance namespace, never reused."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Registration rejects zero, foreign, future IDs and active duplicates; BUSY"}
+{"type":"text","text":"queue/completion deinit does not alter the live obligation. Reuse uses new ID."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"An issued but absent ID is complete; retired ID remains complete. Zero-count"}
+{"type":"text","text":"wait succeeds; unknown input clears visited flags only, leaves later flags intact."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Unready registered IDs poll TIMED_OUT, stay registered and eventually settle."}
+{"type":"text","text":"Timeout is not retirement; pending deinit remains BUSY."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Modes 0 and 3 dispatch synchronously on publisher thread; 1 only in wait; 2"}
+{"type":"text","text":"in wait or owning pump. Other queue cannot dispatch; ownerless mark-ready calls"}
+{"type":"text","text":"callback immediately. NULL dispatch readiness rejects, manual retirement works."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"Reverse registration/publication and shuffled wait spans deliver lowest ready"}
+{"type":"text","text":"eligible ID at each serial selection. Duplicate wait entries cause one dispatch."}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"A wait containing an absent complete ID and a ready registered ID dispatches"}
+{"type":"text","text":"the latter before returning success; all completed flags then match retirement."}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"Pump boundary is issuance, not readiness: callback can ready older ID and it"}
+{"type":"text","text":"runs in same pump; newly issued follower does not run until later pump."}
+{"type":"item","indent":"","marker":"12.","space":" ","text":"Recursive pump is a fresh boundary and can deliver newly issued follower."}
+{"type":"item","indent":"","marker":"13.","space":" ","text":"Same-thread self-wait succeeds while another thread poll stays TIMED_OUT"}
+{"type":"text","text":"until finish. Manual begin cannot begin twice; no lock remains across callback."}
+{"type":"item","indent":"","marker":"14.","space":" ","text":"Callback finish/deinit/free is legal; outer pump, wait and immediate publish"}
+{"type":"text","text":"must not touch completion afterward. ASan explicitly exercises all three paths."}
+{"type":"item","indent":"","marker":"15.","space":" ","text":"Callback may finish/free last node, then reentrant queue deinit still BUSY;"}
+{"type":"text","text":"callback may reenter issuance/wait/pump. Outer call return permits later deinit."}
+{"type":"item","indent":"","marker":"16.","space":" ","text":"Callback without finish remains registered/delivering; no repeat dispatch;"}
+{"type":"text","text":"other-thread wait remains pending and deinit BUSY. Explicit later finish settles."}
+{"type":"item","indent":"","marker":"17.","space":" ","text":"Infinite waiter is observed entering a condition wait before a publisher"}
+{"type":"text","text":"publishes mode 1 readiness; waiter wakes, dispatches once, returns success."}
+{"type":"item","indent":"","marker":"18.","space":" ","text":"Finite waiter and external finish use observed wait-entry handshake, checked"}
+{"type":"text","text":"thread creation/join, and yield success when finish wins without timeout."}
+{"type":"item","indent":"","marker":"19.","space":" ","text":"Two concurrent pumps overlap callbacks through a pthread-condition gate;"}
+{"type":"text","text":"each eligible node dispatches once, without assuming global callback ordering."}
+{"type":"item","indent":"","marker":"20.","space":" ","text":"A blocked callback and concurrent wait/pump/readiness are genuinely overlapped;"}
+{"type":"text","text":"other-thread wait stays pending for delivering node until its finish. All threads"}
+{"type":"text","text":"join; queue destruction while callback has freed node remains BUSY."}
+{"type":"item","indent":"","marker":"21.","space":" ","text":"Concurrent ID issuers receive unique monotonically partitioned identities;"}
+{"type":"text","text":"no unsupported registration/publication/free race or stale pointer is attempted."}
+{"type":"item","indent":"","marker":"22.","space":" ","text":"Monotonic finite wait uses one absolute deadline across spurious wakes;"}
+{"type":"text","text":"zero timeout may dispatch; callback time can consume deadline without preemption"}
+{"type":"text","text":"and scan-complete wins after callback. UINT64_MAX uses indefinite condition wait."}
+{"type":"item","indent":"","marker":"23.","space":" ","text":"Injected CLOCK_MONOTONIC failure/condition failure reports SYSTEM_ERROR;"}
+{"type":"text","text":"near native time_t maximum deadline addition returns TIME_OVERFLOW without wrap."}
+{"type":"item","indent":"","marker":"24.","space":" ","text":"Injected ETIMEDOUT while another thread settles before lock reacquisition"}
+{"type":"text","text":"still returns TIMED_OUT; later poll sees complete. No fabricated lost completion."}
+{"type":"item","indent":"","marker":"25.","space":" ","text":"Agreed explicit test-only small namespace endpoints exercise last valid ID,"}
+{"type":"text","text":"EXHAUSTED, unchanged outputs and saturation, not billions of operations."}
+{"type":"item","indent":"","marker":"26.","space":" ","text":"Independent strict C11 and C++17 -fno-exceptions -fno-rtti consumers use only"}
+{"type":"text","text":"public header/static archive. Public ABI enum values/layout and C linkage agree;"}
+{"type":"text","text":"archive/source provenance, symbol list and undefined deps show no Zig dependency"}
+{"type":"text","text":"or allocator use. Caller allocates/frees; library does not."}
+{"type":"item","indent":"","marker":"27.","space":" ","text":"Source-bound optimized, ASan/UBSan and TSan checks run once where installed"}
+{"type":"text","text":"runtime supports them. Runtime probe failure is reported, not called a pass."}
+{"type":"item","indent":"","marker":"28.","space":" ","text":"Source-only portable suite plans/imports/smokes after packaging without a"}
+{"type":"text","text":"second full campaign. Exact source manifests and commands bind all receipts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rules and stopping conditions"}
+{"type":"break"}
+{"type":"text","text":"Use independent static archive compilation, never candidate test runner or Zig."}
+{"type":"text","text":"Freeze candidate commit and source hashes before building. Preserve first failures,"}
+{"type":"text","text":"then report exact failing case and ask parent for corrected sealed candidate."}
+{"type":"text","text":"Do not weaken expectations after failures. Contract changes require a separate"}
+{"type":"text","text":"explicitly recorded review, never retroactive receipt edits. Original files and"}
+{"type":"text","text":"prior receipts remain unchanged. Only evaluator evidence directory is writable."}
+{"type":"text","text":"No sleeps establish concurrency; pthread condition handshakes/barriers and joins"}
+{"type":"text","text":"establish overlap, bounded subprocess timeouts merely catch hangs. The suite does"}
+{"type":"text","text":"not claim exhaustive concurrency, stale-pointer safety, GPU execution, payload or"}
+{"type":"text","text":"instance/device lease qualification, production integration or performance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Attribution"}
+{"type":"break"}
+{"type":"text","text":"Original Doe owner and public API are MIT, copyright 2026 Doe contributors."}
+{"type":"text","text":"New evaluator tests are original independent tests derived from the above public"}
+{"type":"text","text":"contracts and retained source semantics, not copies of candidate implementation."}

@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Published reports",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Publish stable, reviewable evidence summaries whose claims remain bound to governed raw artifacts."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns reviewed claim indexes, ecosystem summaries, parity receipts, and retained benchmark reports intended for review.\n- Does not own raw run generation, strategy, support policy, or unreviewed diagnostic promotion."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Claim boundary: [`../docs/public-claim-boundary.doc.jsonl`](../docs/public-claim-boundary.doc.jsonl).\n- Benchmark evidence law: [`../bench/README.md`](../bench/README.md).\n\nOutputs:\n- Public claim index: [`claim-index.json`](claim-index.json).\n- Stable reviewed reports linked to their source evidence."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Claim-indexed, diagnostic, status-only, and scaffolded evidence never conflate.\n- Reports retain workload, provider, hardware, oracle, and source-artifact identity.\n- A summary cannot strengthen the claim class of its inputs.\n- Retention follows [README.md](README.md); routine output and reusable harnesses\n  belong in ignored run storage and owning test/tool directories respectively."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Claim-index entries and referenced sidecars pass semantic admission.\n- Evidence: [`../bench/gates/claim_index_gate.py`](../bench/gates/claim_index_gate.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Serving as an ungoverned dump of temporary runs or hand-edited current status."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

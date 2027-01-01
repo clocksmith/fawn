@@ -1,0 +1,275 @@
+{"type":"document","version":1,"sha256":"d587e018bca8b640a9592e1e74778a979a042ba312322378aff0cc3f0270c959","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Ecosystem registry"}
+{"type":"break"}
+{"type":"text","text":"This page defines registry governance only. Product strategy and the"}
+{"type":"text","text":"commercial plan are maintained in the owner's private strategy repository;"}
+{"type":"text","text":"[`thesis.md`](thesis.md) owns the technical rationale."}
+{"type":"break"}
+{"type":"text","text":"Doe keeps ecosystem research as governed evidence rather than a sales"}
+{"type":"text","text":"spreadsheet. The canonical actor records live in"}
+{"type":"text","text":"[`../config/ecosystem-registry.json`](../config/ecosystem-registry.json), and"}
+{"type":"text","text":"their shape is enforced by"}
+{"type":"text","text":"[`../config/ecosystem-registry.schema.json`](../config/ecosystem-registry.schema.json)."}
+{"type":"text","text":"This page explains how to interpret and update that registry; it does not copy"}
+{"type":"text","text":"its actor inventory, scores, or benchmark results."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actors and independent scores"}
+{"type":"break"}
+{"type":"text","text":"Implementation-family identities and their tracking links live in the separate"}
+{"type":"text","text":"[implementation peers registry](implementation-peers.md). Its generated view"}
+{"type":"text","text":"does not assign actor scores or imply adoption. This registry continues to own"}
+{"type":"text","text":"actor evaluations, including evaluations of individual package bindings."}
+{"type":"break"}
+{"type":"text","text":"A registry subject is an **actor** with an explicit type: project, package,"}
+{"type":"text","text":"company, foundation, or runtime. Projects and packages remain separate from"}
+{"type":"text","text":"their owning organizations so one company's repositories can have different"}
+{"type":"text","text":"workloads, evidence, and relationships to Doe."}
+{"type":"break"}
+{"type":"text","text":"The versioned scoring vocabulary lives in"}
+{"type":"text","text":"[`../config/ecosystem-scoring-policy.json`](../config/ecosystem-scoring-policy.json):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Doe Leverage** measures how materially Doe could improve correctness,"}
+{"type":"text","text":"  reliability, performance, installation, or diagnosis."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Existing Capability Coverage** measures how much runtime-adjacent work the"}
+{"type":"text","text":"  actor already owns, including shaders, orchestration, provider setup, code"}
+{"type":"text","text":"  generation, diagnostics, or runtime implementation."}
+{"type":"break"}
+{"type":"text","text":"Relationship labels are derived from both scores by the scoring policy. They"}
+{"type":"text","text":"are never stored on actors. A score revision names its policy version,"}
+{"type":"text","text":"registry revision, reviewer, review status, changed observations, and"}
+{"type":"text","text":"evidence-backed reasons. Initial source assessments remain provisional until"}
+{"type":"text","text":"an upstream source review and a measured harness produce a reviewed report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"State boundaries"}
+{"type":"break"}
+{"type":"text","text":"Relationship hypotheses, engagement, evidence, adoption, and release promotion"}
+{"type":"text","text":"are independent:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"engagement: discovered -> researched -> harness-ready -> measured"}
+{"type":"code","text":"            -> outreach-ready -> integrated"}
+{"type":"code","text":""}
+{"type":"code","text":"evidence:   source-only -> diagnostic -> comparable -> claimable"}
+{"type":"code","text":""}
+{"type":"code","text":"adoption:   none -> validation-workload -> adopter -> design-partner"}
+{"type":"code","text":"            -> supported-integration"}
+{"type":"code","text":""}
+{"type":"code","text":"promotion:  not-promoted -> candidate -> promoted"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`retired` is an engagement terminal state, not an evidence verdict. A source"}
+{"type":"text","text":"review does not imply measurement. A comparable report does not imply a"}
+{"type":"text","text":"public claim. Outreach readiness requires either a reproducible win or a"}
+{"type":"text","text":"concrete receipt-explained failure in a reviewed report."}
+{"type":"break"}
+{"type":"text","text":"`adoptionStage` records an evidenced external relationship, not a relationship"}
+{"type":"text","text":"hypothesis derived from scores. A measured application can become a"}
+{"type":"text","text":"`validation-workload` without becoming an adopter. `adopter` or later requires"}
+{"type":"text","text":"an integrated engagement and a validated production provider substitution."}
+{"type":"text","text":"`promotionStatus` answers a separate release-engineering question: whether"}
+{"type":"text","text":"Doe releases must run and pass that actor's harness."}
+{"type":"break"}
+{"type":"text","text":"The versioned promotion floor lives in"}
+{"type":"text","text":"[`../config/external-project-promotion-policy.json`](../config/external-project-promotion-policy.json)."}
+{"type":"text","text":"A promoted harness requires claimable evidence on physical GPU hardware,"}
+{"type":"text","text":"unchanged application and shader source, validated installation, concurrency,"}
+{"type":"text","text":"teardown, stress, bounded memory growth, p50/p95/p99 performance evidence,"}
+{"type":"text","text":"receipt replay, and a blocking release command. A diagnostic workload cannot"}
+{"type":"text","text":"be promoted by changing its registry label. Promotion additionally requires a"}
+{"type":"text","text":"predeclared runtime-ownership plan and reviewed attribution showing whether the"}
+{"type":"text","text":"application should use DoeRuntime or DoeProof after the governed incumbent"}
+{"type":"text","text":"controls and ownership costs are considered."}
+{"type":"break"}
+{"type":"text","text":"The current vGPU diagnostic completes its required `I0`, `I1`, `W0`, and `D0`"}
+{"type":"text","text":"execution matrix, including application-level replay and its retained"}
+{"type":"text","text":"post-destroy lifecycle regression. DoeRuntime and the governed incumbent pass"}
+{"type":"text","text":"the same exercised lifecycle outcome, so the reviewed decision assigns no"}
+{"type":"text","text":"runtime-ownership credit and keeps vGPU diagnostic. A complete lane matrix is"}
+{"type":"text","text":"evidence; it is not a promotion when the material outcome fails."}
+{"type":"break"}
+{"type":"text","text":"The HoloScript tropical-SpMV diagnostic also completes its required `I0`,"}
+{"type":"text","text":"`I1`, `W0`, and `D0` matrix. All lanes pass the four exact frozen topologies,"}
+{"type":"text","text":"and governed Dawn and Doe reproduce their hash-bound application evidence."}
+{"type":"text","text":"Because W0 exposes no defect, conditional `P0` is unnecessary; because D0 does"}
+{"type":"text","text":"not exceed W0, the reviewed decision assigns no runtime-ownership credit and"}
+{"type":"text","text":"keeps HoloScript diagnostic."}
+{"type":"break"}
+{"type":"text","text":"The subsequent"}
+{"type":"text","text":"[HoloScript public process-observer admission](../reports/ecosystem/holoscript-snn-webgpu/holoscript-doeproof-process-observer-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"replaces repository-only command evidence with the exported"}
+{"type":"text","text":"`doe-gpu/node-webgpu-process` observation contract. The unobserved control and"}
+{"type":"text","text":"both observed provider lanes pass the unchanged application oracle; Dawn and"}
+{"type":"text","text":"Doe share normalized command and mapped-output identities, and Doe replays"}
+{"type":"text","text":"exactly. This admits the public evidence surface while preserving the terminal"}
+{"type":"text","text":"no-ownership and no-promotion decision."}
+{"type":"break"}
+{"type":"text","text":"The separately reviewed"}
+{"type":"text","text":"[HoloScript LIF determinism result](../reports/ecosystem/holoscript-snn-webgpu/holoscript-lif-determinism-2026-08-15-diagnostic.json)"}
+{"type":"text","text":"extends that conclusion to the upstream neuron simulation. Across three frozen"}
+{"type":"text","text":"input cases, all `I0`, `I1`, `W0`, and `D0` processes pass the CPU membrane"}
+{"type":"text","text":"tolerances and exact spike oracle. `W0` and `D0` replay exactly, and both"}
+{"type":"text","text":"providers produce identical GPU membrane and spike bytes on the declared AMD"}
+{"type":"text","text":"Vulkan adapter. The governed incumbent therefore closes the outcome without a"}
+{"type":"text","text":"patch; the workload is retained as a diagnostic regression with no ownership"}
+{"type":"text","text":"or promotion credit."}
+{"type":"break"}
+{"type":"text","text":"The current-runtime"}
+{"type":"text","text":"[HoloScript Electron main-process successor](../reports/ecosystem/holoscript-snn-webgpu/holoscript-electron-main-process-p0-current-runtime-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"exercises a distinct runtime-host boundary without reopening that Node decision."}
+{"type":"text","text":"The packaged"}
+{"type":"text","text":"incumbent fails at Electron's external-`ArrayBuffer` restriction while Doe"}
+{"type":"text","text":"passes the unchanged four-topology oracle. A source-built, two-file"}
+{"type":"text","text":"node-webgpu/Dawn mapped-buffer ownership patch was freshly reconstructed and"}
+{"type":"text","text":"also passes exactly and replays deterministically. Because that bounded"}
+{"type":"text","text":"incumbent correction still closes the gap,"}
+{"type":"text","text":"the Electron tuple likewise receives no DoeRuntime ownership or promotion"}
+{"type":"text","text":"credit and remains a retained regression plus an upstreamable patch."}
+{"type":"break"}
+{"type":"text","text":"The reviewed World Labs `consumer-execution-oracles` harness subsumes its"}
+{"type":"text","text":"older proposed `consumer-shader-compiles` lane. The measured workload already"}
+{"type":"text","text":"runs all six representative compilation assertions and the invalid-shader"}
+{"type":"text","text":"diagnostic oracle, then adds unchanged compute, render, synchronization,"}
+{"type":"text","text":"readback, and independent output checks. The compile-only proposal is retired"}
+{"type":"text","text":"because it would prove strictly less on the same pinned application source."}
+{"type":"break"}
+{"type":"text","text":"The later"}
+{"type":"text","text":"[World Labs runtime-ownership diagnostic](../reports/ecosystem/world-lab-runtime-webgpu/world-lab-runtime-ownership-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"closes the evidence gaps and reaches a terminal decision. A transparent,"}
+{"type":"text","text":"identical provider layer around Dawn and Doe records dynamic WGSL attempts,"}
+{"type":"text","text":"compute dispatches, render draws, submissions, and exact mapped readbacks."}
+{"type":"text","text":"All 12 I0/I1/W0/D0 processes pass; W0 and D0 reproduce the same complete"}
+{"type":"text","text":"semantic evidence and exact output identities. The governed incumbent therefore"}
+{"type":"text","text":"closes the frozen outcome without a patch. World Labs remains a permanent"}
+{"type":"text","text":"compiler/runtime regression and supplies no runtime-ownership or promotion"}
+{"type":"text","text":"credit."}
+{"type":"break"}
+{"type":"text","text":"The subsequent"}
+{"type":"text","text":"[public observer admission diagnostic](../reports/ecosystem/world-lab-runtime-webgpu/world-lab-package-observer-admission-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"replaces that application-specific proxy with `doe-gpu/observe`. Pinned Dawn"}
+{"type":"text","text":"and Doe again pass all 16 assertions and reproduce identical public command"}
+{"type":"text","text":"shape and mapped output identities. This admits the package evidence primitive"}
+{"type":"text","text":"for diagnostic real-application use; it does not reopen the terminal World"}
+{"type":"text","text":"Labs ownership decision or add performance, promotion, or release credit."}
+{"type":"break"}
+{"type":"text","text":"The later"}
+{"type":"text","text":"[source-bound compilation diagnostic](../reports/ecosystem/world-lab-runtime-webgpu/world-lab-package-compilation-observer-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"closes the public observer's negative-path evidence gap. Immediate"}
+{"type":"text","text":"compilation-info checkpoints preserve all eight upstream validation calls,"}
+{"type":"text","text":"including the compile-only worker. Dawn and Doe each bind exactly one error to"}
+{"type":"text","text":"the same invalid runtime shader source while retaining their distinct message"}
+{"type":"text","text":"and location detail. This is diagnostic evidence and does not alter the"}
+{"type":"text","text":"terminal runtime-ownership result."}
+{"type":"break"}
+{"type":"text","text":"The wgsl-fns independent-correction diagnostic executes all five required"}
+{"type":"text","text":"lanes. The pinned incumbent crashes, but DoeRuntime and the independently"}
+{"type":"text","text":"prepared `webgpu@0.3.10` plus no-isolation control both complete the frozen"}
+{"type":"text","text":"compilation corpus, exact `smoothStep` dispatch/readback, and deterministic"}
+{"type":"text","text":"replay. The cheaper wrapper-level correction closes the exercised outcome, so"}
+{"type":"text","text":"the reviewed decision assigns no runtime-ownership credit and keeps wgsl-fns"}
+{"type":"text","text":"diagnostic."}
+{"type":"break"}
+{"type":"text","text":"The later"}
+{"type":"text","text":"[wgsl-fns public compilation-observer admission](../reports/ecosystem/wgsl-fns/wgsl-fns-public-compilation-observer-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"binds the unchanged semantic workload's `getCompilationInfo()` call to its"}
+{"type":"text","text":"exact observed shader module. Dawn and Doe return identical empty diagnostics"}
+{"type":"text","text":"for the valid shader, then reproduce the same normalized command and exact"}
+{"type":"text","text":"mapped-output identities. This is public DoeProof failure-localization"}
+{"type":"text","text":"infrastructure, not a new DoeRuntime ownership or promotion result."}
+{"type":"break"}
+{"type":"text","text":"The cpp-ml MNIST independent-correction diagnostic also reaches a terminal"}
+{"type":"text","text":"ownership decision. Ambient Dawn, pinned Dawn, governed Dawn, and DoeRuntime"}
+{"type":"text","text":"each pass the same staged independent oracle; governed Dawn and DoeRuntime"}
+{"type":"text","text":"also reproduce their semantic evidence hashes. The owned runtime therefore"}
+{"type":"text","text":"receives no ownership credit for this frozen application outcome, while the"}
+{"type":"text","text":"passing graph remains a retained cross-provider correctness regression."}
+{"type":"break"}
+{"type":"text","text":"The correction-only"}
+{"type":"text","text":"[cpp-ml public DoeProof CLI diagnostic](../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-doeproof-cli-filesystem-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"then runs governed Dawn and Doe through the package `run`, `verify`, `inspect`,"}
+{"type":"text","text":"`compare`, and `replay` surface under Node read-only permissions. It fixes a"}
+{"type":"text","text":"native truncation that omitted compute bindings 16 and 17, passes twice with"}
+{"type":"text","text":"exact cross-provider output, and authorizes this public evidence boundary. It"}
+{"type":"text","text":"does not reopen the terminal ownership decision or grant performance,"}
+{"type":"text","text":"promotion, release, or OS dependency-closure credit."}
+{"type":"break"}
+{"type":"text","text":"The subsequent"}
+{"type":"text","text":"[cpp-ml clean-install DoeProof diagnostic](../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-doeproof-cli-clean-install-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"packs the wrapper, Linux x64 platform payload, pinned incumbent, and PNG"}
+{"type":"text","text":"dependency, installs them with lifecycle scripts disabled, copies the exact"}
+{"type":"text","text":"pinned application, and repeats the full command chain from two independent"}
+{"type":"text","text":"installation roots. Both providers and both replays pass the same oracle. The"}
+{"type":"text","text":"first frozen attempt also exposed and permanently records an installed-package"}
+{"type":"field","key":"resolution bug","space":" ","value":"package execution must prefer its installed platform payload"}
+{"type":"text","text":"before probing development-workspace paths. This closes the local-tarball"}
+{"type":"text","text":"application installation gap for Node/Linux x64/AMD Vulkan only; it does not"}
+{"type":"text","text":"promote cpp-ml or change its ownership decision."}
+{"type":"break"}
+{"type":"text","text":"The final distinct cpp-ml ownership hypothesis is now closed by the"}
+{"type":"text","text":"[persistent-performance-control diagnostic](../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-persistent-performance-control-amd-vulkan-2026-08-16-diagnostic.json)."}
+{"type":"text","text":"Pinned Dawn and Doe each pass 30 cold processes and 100 warm exact-oracle"}
+{"type":"text","text":"suites with one shared semantic output identity. Doe is slower at every frozen"}
+{"type":"field","key":"percentile","space":" ","value":"1.391x–1.521x on cold execution and 1.720x–1.768x on warm suites."}
+{"type":"text","text":"The result rejects both the 1.10x material-win gate and the 1.05x regression"}
+{"type":"text","text":"ceiling. cpp-ml therefore remains a clean-installed DoeProof and permanent"}
+{"type":"text","text":"compiler/runtime regression workload, not a DoeRuntime-owned application or a"}
+{"type":"text","text":"promotion candidate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence routing"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Checked-in harness manifests, minimal patches, immutable inputs, and reviewed"}
+{"type":"text","text":"  oracles live under [`../bench/external-projects/`](../bench/external-projects/)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fixed failures discovered by those applications have checked-in regression"}
+{"type":"text","text":"  records under `bench/external-projects/<actor-id>/failures/`. Each record"}
+{"type":"text","text":"  binds the original evidence to a minimized repro, implementation paths, and"}
+{"type":"text","text":"  permanent regression tests."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Generated clones, logs, raw samples, receipts, and run manifests live under"}
+{"type":"text","text":"  `bench/out/external-projects/<actor-id>/<run-id>/`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Stable reviewed summaries live under"}
+{"type":"text","text":"  [`../reports/ecosystem/`](../reports/ecosystem/)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public claims enter [`../reports/claim-index.json`](../reports/claim-index.json)"}
+{"type":"text","text":"  only after correctness, equivalence, reliability, and claim gates pass."}
+{"type":"break"}
+{"type":"text","text":"Generated evidence is preserved by run identity. Reviewed reports are added;"}
+{"type":"text","text":"they are not rewritten to erase earlier outcomes. Registry score changes point"}
+{"type":"text","text":"to the observation that changed the score and preserve earlier revisions in"}
+{"type":"text","text":"`scoreHistory`."}
+{"type":"break"}
+{"type":"text","text":"Prepare or execute a registered harness through the stable benchmark CLI:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/cli.py external prepare --actor <actor-id> --harness <harness-id>"}
+{"type":"code","text":"python3 bench/cli.py external reproduce --actor <actor-id> --harness <harness-id>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The preparation receipt binds the exact upstream commit, clean-source state,"}
+{"type":"text","text":"host and hardware identity, tool versions, contracts, and built provider"}
+{"type":"text","text":"artifacts. The reproduction receipt verifies and binds that preparation before"}
+{"type":"text","text":"running policy gates and workload evidence. A reviewed report proposed for"}
+{"type":"text","text":"promotion must reference a passing, hash-valid, claim-eligible preparation"}
+{"type":"text","text":"receipt for the same actor, harness, and upstream commit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Validation and views"}
+{"type":"break"}
+{"type":"text","text":"Run the blocking semantic checker:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/gates/ecosystem_registry_gate.py"}
+{"type":"code","text":"python3 bench/gates/external_project_release_gate.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The canonical release pipeline runs"}
+{"type":"text","text":"`bench/runners/run_external_project_release_suite.py`. It executes every"}
+{"type":"text","text":"promoted harness and fails the release on any nonzero result. Zero promoted"}
+{"type":"text","text":"harnesses is reported honestly rather than treated as downstream proof; use"}
+{"type":"text","text":"`--require-promoted` when auditing a release policy that must contain at least"}
+{"type":"text","text":"one promoted application."}
+{"type":"break"}
+{"type":"text","text":"Render a current view directly from JSON:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 -m bench.tools.render_ecosystem_registry --format markdown"}
+{"type":"code","text":"python3 -m bench.tools.render_ecosystem_registry --format json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Rendered views are disposable. The registry and referenced reports remain the"}
+{"type":"text","text":"source of truth."}

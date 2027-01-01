@@ -1,0 +1,132 @@
+{"type":"document","version":1,"sha256":"c91fa7eef31e1887b030ed353ea709436645d067a0cf347e152766f95d3c55a0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Author evaluation requirements, not independent cases"}
+{"type":"break"}
+{"type":"text","text":"No executable tests or candidate implementation exist for this owner. An"}
+{"type":"text","text":"independent evaluator must choose/seal its own observable cases from the reviewed"}
+{"type":"text","text":"contract/header and actual baseline before implementation begins. This list is"}
+{"type":"text","text":"required scope, not a substituted independent oracle or prewritten test program."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Smallest decisive checks"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Standalone strict C caller plus source-built C archive: set binary bytes,"}
+{"type":"text","text":"   change/free source, get exact bytes, fail a replacement allocation, verify old"}
+{"type":"text","text":"   pointer+bytes survive, remove, verify absent, reuse the same opaque key."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Actual native C caller dlopens a source-built DSO, creates a real instance,"}
+{"type":"text","text":"   sets/gets binary bytes, releases last reference, queries saved integer key and"}
+{"type":"text","text":"   observes absence. Repeat with a surface holding the last instance lease. This"}
+{"type":"text","text":"   uses the accepted callback rather than a test substitute."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Separate old-source regression labels the unconfigured surface itself through"}
+{"type":"text","text":"   wgpuSurfaceSetLabel; retain/release must preserve it until final release, then"}
+{"type":"text","text":"   the key must be absent. Demonstrate old-source failure before narrow repair."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Standalone semantics, ownership and adversarial well-typed inputs"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validation precedence, unsupported-version unreadable-tail guard, NULL output,"}
+{"type":"text","text":"  missing hooks and legal NULL allocator identity tokens. Outputs unchanged where"}
+{"type":"text","text":"  specified. Config overwritten after create proves copied allocator identities."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"NULL/absent keys, NULL data with nonzero len, non-NULL data with zero len,"}
+{"type":"text","text":"  no-op writes on an existing key, NULL get result/output handling. No data read,"}
+{"type":"text","text":"  lock or allocation on no-op set. Bytes include NUL, invalid UTF-8 and high bits;"}
+{"type":"text","text":"  no terminator allocation, trimming, strlen, encoding normalization or truncation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Distinct keys with common address bits, enough entries to grow/rehash and force"}
+{"type":"text","text":"  collisions, remove collision head/middle/tail and reuse keys. Test that unrelated"}
+{"type":"text","text":"  growth/removal preserves each still-live label pointer and data. Never use stale"}
+{"type":"text","text":"  object pointers as readable objects."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source alias to the existing label under exclusion; copy precedes old free."}
+{"type":"text","text":"  Replacement allocates new bytes before releasing old; getters see complete old"}
+{"type":"text","text":"  or new values under the admitted synchronization, never half-inserted state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fail every actual allocation ordinal on first set, overwrite and table growth."}
+{"type":"text","text":"  Track all allocator pointer/size/alignment/state/vtable pairs and balance; old"}
+{"type":"text","text":"  pointer/bytes unchanged, failed new key absent. Remove/get allocate nothing."}
+{"type":"text","text":"  Overflow must be detected before allocation/read/pointer formation. Capacity"}
+{"type":"text","text":"  overflow may use a reduced private build limit, never a public mutation API."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Two stores with identical keys remain isolated and use their own allocators."}
+{"type":"text","text":"  Repeated create/destroy frees every allocation, including remaining labels."}
+{"type":"text","text":"  C++17 consumer uses the public header and GCC archive without exceptions/RTTI."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Synchronization and fault recovery"}
+{"type":"break"}
+{"type":"text","text":"Use real pthread synchronization, not a second map implementation. Independent"}
+{"type":"text","text":"barriers fix schedules and observers live outside freed state. Shared-store"}
+{"type":"text","text":"concurrent writes/removes exercise collision domains and different keys. Same-key"}
+{"type":"text","text":"writers may race; read/dereference happens only after external exclusion or when"}
+{"type":"text","text":"writers are quiescent. An invalid read-after-unlock race is NOT a supported test"}
+{"type":"text","text":"or evidence of pointer safety. Test reentrant allocator use only as prohibited"}
+{"type":"text","text":"contract discussion, not an admitted operation that must avoid deadlock."}
+{"type":"break"}
+{"type":"text","text":"Fail control allocation and mutex init separately; no initialized sync resource"}
+{"type":"text","text":"or allocation may leak. Inject mutex-destroy failure without performing real"}
+{"type":"field","key":"destroy","space":" ","value":"all allocations retained, ordinary rejection-only probes defined, and exclusive"}
+{"type":"text","text":"retry succeeds and frees exactly once. In cleanup state, test set with NULL key,"}
+{"type":"text","text":"NULL data/nonzero length and non-NULL data/zero length, plus remove with NULL key:"}
+{"type":"text","text":"all return CLEANUP_REQUIRED without locking, reading source or invoking allocator"}
+{"type":"text","text":"hooks. Cleanup-state get with NULL out remains INVALID_ARGUMENT first, including"}
+{"type":"text","text":"an unreadable store argument that must not be inspected. Cleanup-state get with"}
+{"type":"text","text":"valid out and NULL/absent key returns CLEANUP_REQUIRED with pointer/length sentinels"}
+{"type":"text","text":"unchanged. NULL-store argument validation still precedes cleanup checks. Rejection"}
+{"type":"text","text":"probes do not recover storage; only exclusive destroy retry does. Lock/unlock fault"}
+{"type":"text","text":"subprocesses must diagnose and terminate, never report safe continuation or free uncertain state. Isolated"}
+{"type":"text","text":"misaligned-allocator failure checks must not silently turn into successful stores."}
+{"type":"break"}
+{"type":"text","text":"Normal, ASan+UBSan and TSan builds of the C units have separate exact provenance."}
+{"type":"text","text":"Record sanitizer scope/availability honestly. Native C instrumentation never"}
+{"type":"text","text":"qualifies retained Zig refcounts, allocators or complete DSO memory safety."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Real consumers, isolation and rollback"}
+{"type":"break"}
+{"type":"text","text":"Independently rebuild at least matched Z (retained labels/instance), L (C labels,"}
+{"type":"text","text":"retained instance), I (retained labels plus accepted C future/callback/instance),"}
+{"type":"text","text":"and IL (all those C owners plus labels), using identical frozen current sources"}
+{"type":"text","text":"and fresh output/cache paths. These four prove the label seam against both real"}
+{"type":"text","text":"instance lifetimes, not every unrelated provider combination. F-only/FC-only and"}
+{"type":"text","text":"combined drop-in-policy selections need their own compatible consumer checks if"}
+{"type":"text","text":"claimed; coordinate heavy native builds and do not race the active route lane."}
+{"type":"break"}
+{"type":"text","text":"Run the existing 64-lifetime native_labels.c against all four controls, then new"}
+{"type":"text","text":"independent cases for aliasing, no-op/replacement/remove, true C-instance callback"}
+{"type":"text","text":"cleanup, two-DSO singleton isolation, matched public ABI/procedure lookup, and the"}
+{"type":"text","text":"separately repaired surface release. Prove actual public wgpuSurfaceSetLabel"}
+{"type":"text","text":"reaches the same map as generic GetLabel and lifecycle remove. Setters for other"}
+{"type":"text","text":"object kinds require source-route inventory plus focused CPU seams when admitted;"}
+{"type":"text","text":"no fake GPU objects or GPU-success claim. External-texture/shared-buffer no-op"}
+{"type":"text","text":"setters and package device label stubs remain unqualified obligations."}
+{"type":"break"}
+{"type":"text","text":"Native allocator fault evidence should use test-only link/build instrumentation"}
+{"type":"text","text":"at this owner's real allocation boundary, never public test setter symbols or a"}
+{"type":"text","text":"substitute store. A private instrumented native binding can supply external"}
+{"type":"text","text":"allocator observations under DOE_LABELS_TESTING; it must not be present in ordinary"}
+{"type":"text","text":"archives/DSOs. Freeze that exact mechanism with the independent case seal."}
+{"type":"break"}
+{"type":"text","text":"Check archive members, source/header/toolchain/flag receipt, target and ELF hidden"}
+{"type":"text","text":"visibility; reject missing, stale, extra/wrong-owner, non-PIC or wrong-profile"}
+{"type":"field","key":"archives as declared. Check dlsym/nm/readelf","space":" ","value":"exactly existing public label exports,"}
+{"type":"text","text":"no helper/singleton/test hooks exported, no old label-store linkage in selected"}
+{"type":"text","text":"consumer, no C-label dependency when default-off. Two DSOs need actual address-"}
+{"type":"text","text":"isolation proof under the admitted loader modes. Quiescent native unload must free"}
+{"type":"text","text":"remaining table/labels and destroy sync; load/use/unload/reload must start absent."}
+{"type":"text","text":"Observe this with real allocator instrumentation and destructor retention, not"}
+{"type":"text","text":"just OS process-exit reclamation. No live object/API/dereference may cross unload."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Wrong-but-well-typed controls to be independently chosen"}
+{"type":"break"}
+{"type":"field","key":"Examples of meaningful rejected mutations","space":" ","value":"reverse empty-data condition; use wrong"}
+{"type":"text","text":"key; strlen/truncate at NUL; retain input instead of copy; free old before new"}
+{"type":"text","text":"allocation succeeds; publish an entry before table allocation succeeds; discard"}
+{"type":"text","text":"copy on overwrite; miss collision deletion; alias two stores/singletons; omit"}
+{"type":"text","text":"one facade import; export/preempt private singleton entrypoints; bypass the C"}
+{"type":"text","text":"instance remove-label hook; remove at nonfinal release; omit surface cleanup;"}
+{"type":"text","text":"free state after failed mutex destroy; silently ignore unlock failure; permit"}
+{"type":"text","text":"stale archive identity; load old Zig label owner on selected path. A rejected"}
+{"type":"text","text":"control must be caught by the assertion that tests its actual consequence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence and quality"}
+{"type":"break"}
+{"type":"text","text":"Bind contract/header/cases/source/producer hashes, compiler and linker versions,"}
+{"type":"text","text":"flags, dependency/archive membership, exact test commands/results and first"}
+{"type":"text","text":"failures. Before claim, recapture actively edited shared build/layout inputs with"}
+{"type":"text","text":"an explicit drift delta, never mutate historical accepted manifests. Record"}
+{"type":"text","text":"clean/incremental/focused-check wall time, files inspected/edited, owner discovery,"}
+{"type":"text","text":"first failure and passing-change time, allocation/request counts, installed bytes"}
+{"type":"text","text":"and production/test/transitional source subtotals. No LOC/performance claim from"}
+{"type":"field","key":"this 71-line Zig owner comparison","space":" ","value":"C glue, headers, build code and retained Zig"}
+{"type":"text","text":"must be charged. No GPU, complete migration, package or browser claim is possible."}

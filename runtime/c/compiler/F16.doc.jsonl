@@ -1,0 +1,63 @@
+{"type":"document","version":1,"sha256":"e30cdd29f37d81467b739de29c0765c5e5765e0261537fee14e65eda304386a2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Binary16 developer surface"}
+{"type":"break"}
+{"type":"text","text":"`enable f16;` selects binary16 scalar/vector/matrix semantics in the shared C"}
+{"type":"text","text":"pipeline. `f16`, `vecNh`, `matCxRh`, generic half vectors/matrices and `h`"}
+{"type":"text","text":"literals retain their own type and 16-bit constant payload; they are not f32"}
+{"type":"text","text":"aliases. Natural scalar size/alignment is two bytes. Vector, matrix, array and"}
+{"type":"text","text":"structure layouts derive from that scalar owner."}
+{"type":"break"}
+{"type":"text","text":"The constant owner rounds to nearest, ties to even; rejects nonfinite evaluated"}
+{"type":"text","text":"constants; preserves signed zero; and does not depend on the host `_Float16` ABI."}
+{"type":"text","text":"Decimal/hexadecimal literals use the existing bounded rational parser with"}
+{"type":"text","text":"binary16 precision. Automatic materialization remains distinct from explicit"}
+{"type":"text","text":"numeric conversion. Existing source-linked errors and unpublished failure"}
+{"type":"text","text":"outputs remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V emits Float16 and the 16-bit storage/uniform capabilities, half typed"}
+{"type":"text","text":"arithmetic, and explicit floating-width conversions. It does not request"}
+{"type":"field","key":"StorageInputOutput16","space":" ","value":"half stage interfaces use shared f32 native carriers and"}
+{"type":"text","text":"explicit boundary conversions while reflected shader types remain f16. MSL uses"}
+{"type":"text","text":"`half`. Cross-width half bitcasts preserve low-to-high lane order in the shared semantic"}
+{"type":"text","text":"owner and each target. HLSL uses explicit `float16_t` scalar/vector/matrix types, requiring an"}
+{"type":"text","text":"appropriate native-16-bit DXC policy. Half-containing HLSL storage uses native"}
+{"type":"text","text":"two-byte raw accesses and an exact logical binding-size table; see"}
+{"type":"text","text":"[translation metadata](TRANSLATION.md). Text emission is not SDK acceptance."}
+{"type":"break"}
+{"type":"text","text":"Device consumers pass `DOE_COMPILER_DISABLE_F16` unless the device requested"}
+{"type":"text","text":"ShaderF16. The compiler rejects the directive when that flag is set; standalone"}
+{"type":"text","text":"compilation without a device restriction admits the source extension. The flag"}
+{"type":"text","text":"is retained through module validation/specialization. Public typed reflection"}
+{"type":"text","text":"identifies half with `DOE_COMPILER_LEAF_F16` (7), leaving older scalar identities"}
+{"type":"text","text":"unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Focused verification"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make -j1 -C runtime/c/compiler test-f16 SPIRV_VAL=/path/to/spirv-val"}
+{"type":"code","text":"make -j1 -C runtime/c/compiler test-numeric-environment"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`test-f16` exercises every finite binary16 payload, tie-even/subnormal/overflow"}
+{"type":"text","text":"controls, device-disabled admission and untouched-output rejection. It compiles"}
+{"type":"text","text":"four unchanged `bench/inference-pipeline/kernels/matmul_logits*` half consumers"}
+{"type":"text","text":"to all three targets. Fresh SPIR-V is validated for Vulkan 1.1. Storage aggregates,"}
+{"type":"text","text":"compact uniform half loads (including exact 2–34-byte odd-half tails with dynamic"}
+{"type":"text","text":"indices), runtime interpolation/geometric builtins, cross-width bitcast roundtrips"}
+{"type":"text","text":"and half specialization values are separate controls. Python binary16 packing"}
+{"type":"text","text":"provides an independent literal and specialization oracle."}
+{"type":"break"}
+{"type":"text","text":"These are developer CPU/target-validation checks, not physical execution,"}
+{"type":"text","text":"performance, full-language or production-default qualification. Retained frozen"}
+{"type":"text","text":"milestone tests and source seals remain historical evidence; the compiler README"}
+{"type":"text","text":"explains their named derived acceptance routes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Remaining implementation/qualification gates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Half stage target carriers and canonical reflection are implemented; native"}
+{"type":"text","text":"  render-interface composition and actual rendering remain separate gates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Raw HLSL half storage and exact logical-size metadata are implemented; native"}
+{"type":"text","text":"  D3D12 ShaderF16 admission remains disabled until producer, descriptor and"}
+{"type":"text","text":"  logical-size table composition is exercised."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native MSL/DXC validation, physical backend execution and unchanged application"}
+{"type":"text","text":"  qualification remain separate from C compilation and SPIR-V validation."}

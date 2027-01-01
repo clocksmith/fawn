@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Pipeline",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Normalize upstream intelligence, traces, and proofs into deterministic inputs and evidence consumed by Doe components."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns mining, normalization, trace/replay, proof extraction, and pipeline-specific contracts.\n- Does not own runtime execution, product claims, or benchmark promotion."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Stage order: [`../docs/process.doc.jsonl`](../docs/process.doc.jsonl).\n- Repository goals: [`../GOALS.doc.jsonl`](../GOALS.doc.jsonl).\n\nOutputs:\n- Normalized quirks, trace artifacts, proof artifacts, and reproducible pipeline receipts."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Mine, Normalize, Verify, and Bind boundaries remain explicit.\n- Generated artifacts retain source provenance and deterministic regeneration paths.\n- Pipeline evidence cannot substitute for physical execution evidence."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Each child pipeline owns focused tests and evidence linked by its charter.\n- Evidence: [`agent/README.md`](agent/README.md)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- A second runtime, benchmark harness, or autonomous product roadmap."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

@@ -10,8 +10,8 @@ Chromium browser. The browser-agnostic **Gammatron** workspace service lives in
     (runtime selector flag ABI, GPU presentation oracle and capture harness in
     `bench/external-projects/webgpu-graphics-campaigns/`) and the evidence
     binding (see the [pointer](workspace/README.md)). The
-    [workspace contract](../docs/fawn-workspace-contract.md) owns its
-    requirements and [status](../docs/status/fawn-workspace.md) records what is
+    [workspace contract](../docs/fawn-workspace-contract.doc.jsonl) owns its
+    requirements and [status](../docs/status/fawn-workspace.doc.jsonl) records what is
     established.
 - `browser/chromium/`
   - optional Chromium runtime-integration contracts, scripts, and diagnostics,

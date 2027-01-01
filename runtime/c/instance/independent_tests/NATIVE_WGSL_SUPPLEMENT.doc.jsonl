@@ -1,0 +1,10 @@
+{"type":"document","version":1,"sha256":"73407a6c8f166d15f2441273ad0b3fcd6964cfdfd588bb5d94325790af0fdbbc","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"WGSL-language control supplement"}
+{"type":"break"}
+{"type":"text","text":"This post-handoff fixture realizes the presealed P06 requirement to keep WGSL"}
+{"type":"text","text":"language exports equal to the default control. It was not part of the blind"}
+{"type":"text","text":"executable fixture seal. It calls actual enumeration, known/unknown membership"}
+{"type":"text","text":"and free exports with a real instance, directly and using both proc-name length"}
+{"type":"text","text":"forms. Independent source-built Z observations are the comparison control for"}
+{"type":"text","text":"F, FC and FCI; author-prebuilt controls remain separately labelled. No changed"}
+{"type":"text","text":"WGSL expectation is learned from selected candidate output and no GPU is used."}

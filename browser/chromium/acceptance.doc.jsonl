@@ -1,0 +1,228 @@
+{"type":"document","version":1,"sha256":"701b2d799d65b826537187cc90ad30e3dfa5b6e604187204b43069bdd28e9ac5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Chromium integration acceptance"}
+{"type":"break"}
+{"type":"text","text":"This file owns browser integration acceptance. The milestone manifest"}
+{"type":"text","text":"[`bench/workflows/browser-milestones.json`](bench/workflows/browser-milestones.json)"}
+{"type":"text","text":"owns milestone state; [GOALS.md](../../GOALS.md) selects work and the"}
+{"type":"text","text":"`gpuFoundation` hierarchy in"}
+{"type":"text","text":"[`config/doe-product-strategy.json`](../../config/doe-product-strategy.json)"}
+{"type":"text","text":"records the broader unestablished objective. Chromium hooks and"}
+{"type":"text","text":"browser-runtime integration are added only when measured benefits justify their"}
+{"type":"text","text":"compatibility and maintenance costs; this file defines acceptance once that"}
+{"type":"text","text":"selection is made. Browser replacement cannot inherit native or package"}
+{"type":"text","text":"qualification. Fawn's durable workspaces above stock Chromium are governed"}
+{"type":"text","text":"separately by the [workspace contract](../../docs/fawn-workspace-contract.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integrate Doe at Chromium's WebGPU implementation seam."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve browser-owned process, sandbox, API, media, and security behavior."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep fallback explicit and disable it in forced-Doe evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bind source, runtime, browser, output, and receipt identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Admit wider GPU paths separately after tracing and proving their benefit;"}
+{"type":"text","text":"  page WebGPU evidence cannot establish ownership of them."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Product target"}
+{"type":"break"}
+{"type":"text","text":"The Chromium runtime integration is successful when a released Chromium-family"}
+{"type":"text","text":"archive runs an unchanged WebGPU application through forced Doe with"}
+{"type":"text","text":"independently verified output, real hardware identity, reliable lifecycle"}
+{"type":"text","text":"behavior, and a measured benefit that justifies the integration's compatibility"}
+{"type":"text","text":"and maintenance costs, with the maintainability acceptance below satisfied."}
+{"type":"text","text":"Browser benchmark rows are supporting evidence, not the"}
+{"type":"text","text":"product outcome."}
+{"type":"break"}
+{"type":"text","text":"The first promotion target is one exact-oracle application lane. Provider"}
+{"type":"text","text":"identity must come from the fail-closed runtime selector and bound runtime"}
+{"type":"text","text":"artifacts; `wgpuAdapterGetInfo` must retain the physical adapter identity. A Doe"}
+{"type":"text","text":"selection on AMD hardware therefore reports Doe as provider and AMD/Radeon as"}
+{"type":"text","text":"hardware, never a synthetic `Doe` GPU vendor."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Milestones"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"M0: contracts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Runtime selector, fallback, benchmark, claim, responsibility, and release"}
+{"type":"text","text":"  contracts exist with schemas and checkers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The milestone manifest names required artifacts and checks."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"M1: forced runtime"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Chromium launches in declared `dawn`, `doe`, and governed `auto` modes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Forced Doe fails closed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Runtime identity and fallback state appear in artifacts."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"M2: correctness and reliability"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Dawn and forced Doe run the same browser workload set."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Independent output oracles, CTS coverage, crash, hang, recovery, device-loss,"}
+{"type":"text","text":"  concurrency, and memory checks pass for the promoted platform."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Trace and replay identity is complete."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"M3: end-to-end performance"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both runtimes execute equivalent application work."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cold and warm user-visible operations report p50, p95, p99, memory, failures,"}
+{"type":"text","text":"  retries, and fallback state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A practical winning threshold larger than noise is release-blocking for any"}
+{"type":"text","text":"  promoted speed claim."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"M4: published WebGPU-focused release"}
+{"type":"break"}
+{"type":"text","text":"Paused (owner, 2026-12-10). Publication resumes only when the byline, licence"}
+{"type":"text","text":"and patch release are resolved. The criteria below are release qualification;"}
+{"type":"text","text":"meeting them does not by itself publish a release, and publication does not"}
+{"type":"text","text":"substitute for them."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A public HTTPS archive binds the browser, Doe runtime, Dawn fallback, and"}
+{"type":"text","text":"  compiler bytes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Download, proof-page, gallery, comparison, launch, finalizer, and candidate"}
+{"type":"text","text":"  receipts all pass their contracts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Installation and launch instructions work on the declared clean system."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The launch receipt binds a passing clean-install check produced from an"}
+{"type":"text","text":"  isolated extraction with no borrowed package members and strict forced-Dawn"}
+{"type":"text","text":"  and forced-Doe WebGPU smoke."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linux packages include every member required by"}
+{"type":"text","text":"  `config/browser-release-platform-policy.json`; compact diagnostic archives do"}
+{"type":"text","text":"  not satisfy this criterion."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reload, teardown, concurrency, recovery, and memory-growth receipts pass for"}
+{"type":"text","text":"  the promoted application lane."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Compiler obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run Doe and Tint over the same versioned WGSL corpus."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve source, IR, backend-output, validator, and compiler identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Close semantic, diagnostic, robustness, and backend-emission gaps exposed by"}
+{"type":"text","text":"  real browser and downstream-project shaders."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Publish only phase comparisons with equivalent boundaries and enough samples."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Link CTS shader evidence to the same source/output identity chain."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native runtime obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Require independent output oracles for promoted compute and render rows."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Match upload, command, submit, completion, and readback work against Dawn."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cover crash, hang, device loss, recovery, concurrency, teardown, and memory."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A smoke timeout retains completed steps and the first unknown operation, then"}
+{"type":"text","text":"  stops later GPU cases, artwork/lifecycle probes and providers. Successful"}
+{"type":"text","text":"  browser cleanup cannot turn unknown completion into accepted execution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Rejected completion after submitted work is also unknown. The versioned smoke"}
+{"type":"text","text":"  queue ledger requires bounded successful `onSubmittedWorkDone` for every used"}
+{"type":"text","text":"  owned queue before recording completion; a successful map or event-loop turn"}
+{"type":"text","text":"  cannot substitute for that queue evidence. Benchmark batches are marked"}
+{"type":"text","text":"  outside their timed loops."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve typed errors through C, Zig, browser, and JavaScript boundaries."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep cache, synchronization, fallback, and hardware shortcuts explicit."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Produce backend-specific Metal, Vulkan, and D3D12 evidence before broadening"}
+{"type":"text","text":"  platform claims."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Chromium seam obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Trace an ordinary webpage from device creation through shader/resource"}
+{"type":"text","text":"  creation, submission, completion, readback, canvas presentation and destruction"}
+{"type":"text","text":"  under Doe. Disabling Doe must make that page operation fail."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compare stock Chromium+Dawn and forced-Doe Chromium from the same pinned"}
+{"type":"text","text":"  source and build configuration except for the declared integration; preserve"}
+{"type":"text","text":"  ordinary application code and exclude Fawn workspace changes from attribution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Maintain explicit `dawn`, `doe`, and governed `auto` selection."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Make forced `doe` fail closed when Doe cannot initialize."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Record browser executable, Doe runtime, Dawn fallback, compiler, adapter,"}
+{"type":"text","text":"  driver, selector, and fallback identity in every promoted artifact."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve Chromium process, sandbox, renderer, media, accessibility, and"}
+{"type":"text","text":"  security boundaries outside the WebGPU implementation seam."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validate canvas, presentation, external texture, media, worker, recovery,"}
+{"type":"text","text":"  and device-loss behavior under forced Doe."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run browser CTS and application workloads under both forced runtimes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Maintainability acceptance"}
+{"type":"break"}
+{"type":"text","text":"Maintainability is required for accepting Doe as Chromium's GPU foundation,"}
+{"type":"text","text":"alongside correctness and application performance. Collect evidence during"}
+{"type":"text","text":"integration and revalidate it on each claimed upstream-version transition."}
+{"type":"text","text":"Before qualification, freeze the Chromium version sequence, supported host,"}
+{"type":"text","text":"patch scope, duplication baseline, commands, repetitions and numeric cost"}
+{"type":"text","text":"bounds in a versioned campaign contract. Missing bounds or evidence fail"}
+{"type":"text","text":"acceptance; qualitative descriptions such as \"small\" or \"easy to rebase\" do not"}
+{"type":"text","text":"pass. Existing milestone receipts do not establish these new requirements."}
+{"type":"break"}
+{"type":"columns","cells":[" Requirement "," Required evidence and acceptance "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Narrow Chromium patch set "," An ordered patch series bound to upstream revisions, touched components and diff size, with the reason and owner for each seam. It stays within the frozen scope and size bounds; unexplained unrelated browser changes fail. "]}
+{"type":"row","cells":[" Reproducible builds "," Independent clean builds from pinned source, dependencies, toolchains, arguments and patches. Retain commands, logs and artifact hashes. Declare any unavoidable nondeterministic metadata before building and verify normalized artifact equivalence without ignoring executable differences. Clean installation and the same functional gates pass for each build. "]}
+{"type":"row","cells":[" Chromium-version rebases "," A predeclared sequence of upstream version transitions, with retained conflicts, resolutions and patch changes. Every transition builds and passes page ownership, correctness, lifecycle and required performance regressions; a clean patch application alone does not pass. Retain failed attempts. "]}
+{"type":"row","cells":[" Reduced duplicated backend code "," A frozen inventory of duplicated responsibilities across Doe and Chromium adapters, source-bound before/after implementations and measured reduction. Name the remaining owner of each responsibility and retain behavior/regression evidence. Moving copies, dropping supported behavior or adding a shared layer without removing duplication does not pass. "]}
+{"type":"row","cells":[" Bounded build/test cost "," Clean and incremental build wall time, CPU, peak RSS and disk, plus focused development and qualification test costs, on the pinned host with declared cache state and repetitions. Both absolute budgets and regression limits must pass; reducing coverage to meet a bound fails. "]}
+{"type":"row","cells":[" Readable ownership and diagnostics "," A reviewed map from webpage API through integration, compiler, runtime and backend, naming lifetime and error ownership. Retained fault reproductions expose the failing boundary, provider, source/build identity and available source location. Unattributed faults remain explicit; hidden fallback, duplicate ownership or invented locations fail. "]}
+{"type":"break"}
+{"type":"text","text":"Qualification tooling must bind these receipts to the exact candidate and"}
+{"type":"text","text":"enforce the frozen bounds before a foundation claim. The strategy schema records"}
+{"type":"text","text":"required evidence and rejects a premature established assessment; it is not a"}
+{"type":"text","text":"physical build, rebase, cost or ownership validator. Until those validators and"}
+{"type":"text","text":"receipts exist, maintainability remains unestablished."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Upstream tracking and repair"}
+{"type":"break"}
+{"type":"text","text":"Fawn owns the browser-replacement implementation in this repository's browser"}
+{"type":"text","text":"tree; Doe owns the WebGPU implementation/compiler and its integration seams."}
+{"type":"text","text":"Private strategy is not a runtime dependency or evidence of implementation."}
+{"type":"text","text":"Use the existing [upstream intelligence](../../pipeline/upstream_intelligence/README.md)"}
+{"type":"text","text":"for bounded Dawn/Tint and linked Chromium issue intake. It preserves observations"}
+{"type":"text","text":"and review proposals; it is not an autonomous Chromium source repair engine."}
+{"type":"text","text":"The [pinned patch applicator](scripts/apply-runtime-patches.sh) checks revisions"}
+{"type":"text","text":"and conflicts before applying changes; application alone proves no repair."}
+{"type":"break"}
+{"type":"text","text":"Freeze the modern OS/GPU/API envelope from the [support matrix](../../docs/doe-support-matrix.md),"}
+{"type":"text","text":"upstream transition set, workload population and numeric acceptance bounds before"}
+{"type":"text","text":"historical replay or live qualification. A repair candidate must:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Bind detected upstream changes and unavailable/deferred coverage to exact"}
+{"type":"text","text":"   revisions, hashes and the configured intake bounds."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Retain a reproducible original failure and independent expected behavior;"}
+{"type":"text","text":"   minimize the reproduction without deleting the failing behavior."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Propose a bounded patch at the existing owner, retaining rejected proposals."}
+{"type":"text","text":"   No untrusted upstream text, model output or review receipt may mutate runtime"}
+{"type":"text","text":"   policy or the production browser by itself."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Pass unchanged build, output, lifecycle, security and matched Dawn comparison"}
+{"type":"text","text":"   gates for the declared envelope. Deleting failing tests, weakening validation"}
+{"type":"text","text":"   or sandboxing, and silently shrinking support or workloads invalidate repair."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Demonstrate rollback to the pinned prior browser/runtime and retain source,"}
+{"type":"text","text":"   binary, command, failure and qualification receipts for both outcomes."}
+{"type":"break"}
+{"type":"text","text":"Use the existing offline contract tests and isolated historical replay commands"}
+{"type":"text","text":"in the intake README before any live repair loop. Required repair measurements"}
+{"type":"text","text":"are detection-to-reproduction and reproduction-to-verified-repair latency,"}
+{"type":"text","text":"accepted repairs / attempted transitions, false successes / claimed successes,"}
+{"type":"text","text":"human intervention count and reason, and patch files/lines/seams. Record failures"}
+{"type":"text","text":"and the full denominator; an intake backlog or successful patch application is"}
+{"type":"text","text":"not a successful repair. Freeze thresholds with the maintainability campaign;"}
+{"type":"text","text":"missing bounds, rollback evidence or any known false success block promotion."}
+{"type":"break"}
+{"type":"text","text":"These are acceptance obligations, not a claim of an implemented reliable"}
+{"type":"text","text":"self-healer. Existing intake tests do not validate browser patch synthesis,"}
+{"type":"text","text":"physical rebase qualification or repair metrics. Implement those missing checks"}
+{"type":"text","text":"at their existing owners before describing the loop as reliable."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Published-browser obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Produce a downloadable, hash-bound Chromium-family archive."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bind the browser binary, Doe runtime, Dawn fallback, and compiler artifacts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Publish a successful HTTPS download receipt."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Provide a proof page that exposes active runtime, fallback state, and recent"}
+{"type":"text","text":"  receipt links."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Provide hosted application pages and same-workload Dawn/Doe comparison"}
+{"type":"text","text":"  receipts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Pass the published-release, proof-surface, launch, finalizer, and"}
+{"type":"text","text":"  release-candidate contracts under `browser/chromium/contracts/`."}
+{"type":"break"}
+{"type":"text","text":"Until these obligations pass, browser evidence remains diagnostic."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion rule"}
+{"type":"break"}
+{"type":"text","text":"Milestones are cumulative. Missing M2 evidence cannot be offset by M3 timing,"}
+{"type":"text","text":"and local M3 evidence cannot substitute for M4 distribution proof."}
+{"type":"break"}
+{"type":"text","text":"Until M4 passes for a declared platform, the browser lane remains diagnostic."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Archived work"}
+{"type":"break"}
+{"type":"text","text":"Track B internal-module proposals are retired. Historical contracts may remain"}
+{"type":"text","text":"for reference, but they are not active milestones or product surfaces."}

@@ -1,0 +1,87 @@
+{"type":"document","version":1,"sha256":"9f4ea9acfdbc2a17c70b9ed2aa2ceab48c89d76343bd83ea9e9fabdde1f60833","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Read-map audit: retain snapshot isolation"}
+{"type":"break"}
+{"type":"text","text":"This [source-bound control](c-native-dawn-read-map-control.json) prevents an"}
+{"type":"text","text":"unsafe response to the [measured transfer losses](c-native-dawn-package-diagnostic.md)."}
+{"type":"text","text":"Its consumer is the C readback performance audit, not a superiority claim."}
+{"type":"break"}
+{"type":"text","text":"The unchanged provider-neutral"}
+{"type":"text","text":"[`test-read-map-discard.js`](../../../packages/doe-gpu/test/integration/test-read-map-discard.js)"}
+{"type":"text","text":"writes `[42,43,44,45]`, maps READ, changes the first returned word to 999, unmaps,"}
+{"type":"text","text":"then maps READ again. It also checks detachment of both returned ArrayBuffers."}
+{"type":"text","text":"The [WebGPU READ contract](https://gpuweb.github.io/gpuweb/#dom-gpumapmode-read)"}
+{"type":"text","text":"requires local modifications to be discarded, including for later mappings."}
+{"type":"break"}
+{"type":"text","text":"Observed on the same CPU Vulkan driver and Node 24.22.1:"}
+{"type":"break"}
+{"type":"columns","cells":[" Hashed provider "," Remapped values "," Exit "," Detachment "]}
+{"type":"alignment","cells":[" --- "," --- "," ---: "," --- "]}
+{"type":"row","cells":[" C native "," `[42,43,44,45]` "," 0 "," Both detached "]}
+{"type":"row","cells":[" Retained Zig "," `[999,43,44,45]` "," 1 "," Both detached "]}
+{"type":"row","cells":[" npm Dawn 0.4.0 "," `[999,43,44,45]` "," 1 "," Both detached "]}
+{"type":"break"}
+{"type":"text","text":"This is a narrow C correctness improvement relative to these two artifacts,"}
+{"type":"text","text":"not evidence of complete parity or general Dawn invalidity. The original"}
+{"type":"field","key":"performance plans do not mutate READ mappings","space":" ","value":"their slower C timings remain"}
+{"type":"text","text":"valid observations and are not erased by this additional control."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Copies, allocations and synchronization"}
+{"type":"break"}
+{"type":"text","text":"The C path is explicit and source-traced:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`native/src/backend_buffers.c` creates two host-visible Vulkan allocations"}
+{"type":"text","text":"   for the exact transfer plan. `backends/vulkan/src/resources.c` requires"}
+{"type":"text","text":"   HOST_VISIBLE|HOST_COHERENT, maps each allocation persistently, and zeroes its"}
+{"type":"text","text":"   logical extent. For this plan, initialization writes 2 MiB in total."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"The public queue write copies the 1 MiB input into the source allocation;"}
+{"type":"text","text":"   the encoded buffer copy transfers 1 MiB into the readback allocation."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`native/src/buffers.c:wgpuBufferMapAsync` allocates a 1 MiB mapping snapshot,"}
+{"type":"text","text":"   settles dependent buffer uses, then `native_buffer_read` copies 1 MiB from"}
+{"type":"text","text":"   the coherent backing allocation. The callback/resource owners protect the"}
+{"type":"text","text":"   allocation through completion, cancellation and public release."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Node addon `doe_buffer_get_mapped_range` normally creates an external"}
+{"type":"text","text":"   ArrayBuffer over this snapshot without copying. A host which prohibits"}
+{"type":"text","text":"   external buffers uses the explicit owned-copy fallback; that branch is not"}
+{"type":"text","text":"   established by this ordinary Node run."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Forced `mapAsync-host-copy` takes one additional 1 MiB JavaScript slice for"}
+{"type":"text","text":"   capture, on both providers. C detaches returned ranges and frees its"}
+{"type":"text","text":"   snapshot on unmap; READ changes are never written back to native memory."}
+{"type":"break"}
+{"type":"text","text":"Thus C's ordinary readback uses a snapshot allocation/copy and a capture"}
+{"type":"text","text":"allocation/copy. Returning the persistent Vulkan allocation directly would"}
+{"type":"text","text":"violate the mutation-discard control. No safe redundant copy was established."}
+{"type":"text","text":"The npm Dawn binary's internal allocation count is **not known** from outward"}
+{"type":"text","text":"API timing; the observed mutation leak does not prove its entire implementation."}
+{"type":"break"}
+{"type":"text","text":"The addon optionally invokes `doeNativeQueueFlush` before mapping, but this C"}
+{"type":"text","text":"artifact does not export that legacy function. Its pointer is null. C instead"}
+{"type":"text","text":"polls completion and waits only while the mapped Vulkan buffer has recorded"}
+{"type":"text","text":"pending uses. No second blocking global flush was found in this path."}
+{"type":"break"}
+{"type":"text","text":"From the already retained 16-sample exact-1-MiB round (C / Dawn median ms):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Buffer creation: 1.526 / 0.107."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Encoder finish: 0.400 / 0.017; queue submit: 0.568 / 0.088."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Map: 0.573 / 0.472; get mapped range: 0.196 / 0.020."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Capture copy: 0.301 / 0.371; unmap: 0.175 / 0.020."}
+{"type":"break"}
+{"type":"text","text":"The mapping delta is about 0.10 ms, not the entire operation loss. Eager buffer"}
+{"type":"text","text":"allocation/zero-initialization and command construction remain larger measured"}
+{"type":"text","text":"questions. Lazy initialization would require a proved shared range-initialization"}
+{"type":"text","text":"owner and unchanged zero/readback/lifetime oracles; it is not implemented here."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduce"}
+{"type":"break"}
+{"type":"text","text":"Use the same scoped native-library/ICD selectors described by the campaign."}
+{"type":"text","text":"Set `MESA_SHADER_CACHE_DISABLE=true`, `LP_NUM_THREADS=1`, and writable HOME."}
+{"type":"text","text":"No shader, timing threshold or output tolerance is involved:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-read-map-discard.js"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-read-map-discard.js \"$DAWN_MODULE_URL\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The default module is Doe; `DOE_WEBGPU_LIB` selects the exact C or retained Zig"}
+{"type":"text","text":"library. An explicit module URL selects the independent comparator. Adapter"}
+{"type":"text","text":"absence is a failure, not a skip. Preserve the comparator's nonzero result."}
+{"type":"text","text":"Physical GPU, browser and other npm Dawn versions remain untested by this fixture."}

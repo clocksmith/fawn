@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Lean verification",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Pipeline](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Reference evidence: prove properties of the Doe models and of the comparability tooling. Never gates the shipped C build."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns Lean models, theorems, extraction, proof artifacts, and proof-level classification.\n- Does not own runtime implementation, application correctness, hardware claims, or abstract theorem counts as product value."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Verification boundary: [`README.md`](README.md).\n- Named runtime or artifact obligations selected by configuration.\n\nOutputs:\n- Reproducible proof artifacts and extracted conditions consumed by gates."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Every promoted proof has a named executable or artifact consumer.\n- Lean gates only consumers whose source a theorem mirrors; it never becomes a hot-path interpreter.\n- Proof evidence and physical execution evidence remain separate."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- The proof pipeline builds, tests, extracts, and validates its tracked artifacts.\n- Evidence: [`test_proof_pipeline.py`](test_proof_pipeline.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Replacing sandboxing, deployment security, numerical testing, or hardware validation."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

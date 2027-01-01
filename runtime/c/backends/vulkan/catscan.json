@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C Vulkan backend",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Execute admitted Vulkan independently in C under resource/completion obligations."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns Vulkan loading, native allocations, descriptors, pipelines, recording, submission, retirement, selected Linux surfaces and fd imports.\n- Excludes WGSL meaning, public WebGPU validation, provider selection and qualification."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Private backend ABI and focused tests."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: compiler-validated SPIR-V, typed resource/commands: [ABI](include/doe_vk.h).\n- Indirect arguments use the [shared normalizer](../../common/include/doe_draw_guard.h); native bounds/retirement stay here.\n- Output: native statuses, capabilities and completion-backed readback.\n- Lifecycle: [system invariants](../../../../intent.json)."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Unknown completion retains every resource; timeout is not completion.\n- State publishes at accepted `vkQueueSubmit`; refusal poisons it (owner-authorized 2026-10-24).\n- No interpreter, silent backend substitution or production default change.\n- Adapter resource policy uses one rule\n  (`doe_vk_resource_profile_select`: AMD vendor for descriptor blocks; AMD plus a\n  >= 4 GiB CPU-writable device-local heap for device-local host writes; owner-authorized\n  2026-10-31); other adapters keep DEFAULT unchanged.\n- Pinned ABI verification, software execution and physical qualification stay distinct.\n- Caller serialization/ownership transfer stay explicit.\n- Acquisition/presentation fences differ from command completion; unsupported WSI never fabricates surfaces.\n- Presented handles stay stale and retain their swapchain generation; replacements share one platform-surface owner and retire independently."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- [Host checks](Makefile) verify ABI, rollback, invalid input and submission lifetime.\n- [Native test](tests/native_compute.c) checks actual Vulkan output and early caller release.\n- Physical backend/complete retained-consumer parity require separate gates.\n- Evidence: [focused terminal receipt](TERMINAL_RECEIPT.txt)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- WebGPU validation or promotion through compilation."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Internal algorithms may vary."
+    }
+  ]
+}

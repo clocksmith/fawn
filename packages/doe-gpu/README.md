@@ -42,7 +42,7 @@ The claim index identifies results qualified for a particular workload and
 backend. Diagnostic results can help explain a measurement. Implemented, wired,
 enabled by default, and verified on hardware remain distinct states.
 [Claim index](https://github.com/clocksmith/fawn/blob/main/reports/claim-index.json) ·
-[Evidence definitions](https://github.com/clocksmith/fawn/blob/main/docs/public-claim-boundary.md).
+[Evidence definitions](https://github.com/clocksmith/fawn/blob/main/docs/public-claim-boundary.doc.jsonl).
 
 ## Install
 
@@ -52,7 +52,7 @@ node node_modules/doe-gpu/examples/node-first-kernel.mjs
 ```
 
 Prebuilt native libraries install automatically on supported platforms. See the
-[support matrix](https://github.com/clocksmith/fawn/blob/main/docs/doe-support-matrix.md)
+[support matrix](https://github.com/clocksmith/fawn/blob/main/docs/doe-support-matrix.doc.jsonl)
 for exact operating system, architecture and backend coverage.
 
 ## Quick start
@@ -101,7 +101,7 @@ per-tuple. Deno is experimental and tested on macOS only.
 
 The complete list, the governed-execution and receipt APIs, the `doe-proof-node`
 CLI, and build-from-source instructions are in
-[REFERENCE.md](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/REFERENCE.md).
+[REFERENCE.doc.jsonl](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/REFERENCE.doc.jsonl).
 
 ## Choosing the runtime
 
@@ -114,7 +114,7 @@ DOE_WEBGPU_RUNTIME=js node app.js
 
 An unknown name, or a runtime that cannot start, is an error; Doe never
 switches to the other one.
-[C or JavaScript](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/RUNTIMES.md)
+[C or JavaScript](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/RUNTIMES.doc.jsonl)
 says how to set it up, what works on each platform and what JavaScript still
 lacks.
 

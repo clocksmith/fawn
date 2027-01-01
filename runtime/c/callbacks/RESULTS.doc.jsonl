@@ -1,0 +1,32 @@
+{"type":"document","version":1,"sha256":"ef0536b304bca382eacdc20c5532563d7568cc91662222b18c1862d68ede4da8","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Callback payload owner acceptance"}
+{"type":"break"}
+{"type":"field","key":"Component","space":" ","value":"experimental callback allocation/publication/retirement owner."}
+{"type":"text","text":"Intent preserved. Independent CPU/headless acceptance passes; production-default"}
+{"type":"text","text":"replacement count remains zero. The exact [independent report](independent_tests/REPORT.md)"}
+{"type":"text","text":"is authoritative, with [portable reproduction](independent_tests/REPRODUCE.md)."}
+{"type":"break"}
+{"type":"text","text":"The GCC-only C owner passes source and prebuilt C/C++ consumers, ownership and"}
+{"type":"text","text":"allocation-fault checks, callback reentry, final-reference destruction, ASan/UBSan"}
+{"type":"text","text":"and C-only TSan. The selected retained native consumers pass nine independently"}
+{"type":"text","text":"authored cases plus actual exported C/C++ RequestAdapter error-path checks."}
+{"type":"text","text":"Fresh independent selected and futures-only canonical shared libraries pass;"}
+{"type":"text","text":"the current author-built default library is separately independently consumed."}
+{"type":"text","text":"Original owner tests and the accepted queue regression remain intact."}
+{"type":"break"}
+{"type":"text","text":"The first native candidate mishandled a stateless allocator's unused pointer."}
+{"type":"text","text":"Candidate2 fixes its reconstruction without changing the C core; a separately"}
+{"type":"text","text":"sealed deferred-allocator regression passes. Original failures and the exact"}
+{"type":"text","text":"blindness boundary are preserved in the report, not erased by final acceptance."}
+{"type":"break"}
+{"type":"text","text":"Real native evidence exercises the existing Linux Metal-unavailable response,"}
+{"type":"text","text":"not adapter success or GPU execution. Typed API deliverers, successful resource"}
+{"type":"text","text":"and device paths, backend parity, physical GPU completion, other platforms,"}
+{"type":"text","text":"performance and release qualification remain open. C instrumentation does not"}
+{"type":"text","text":"qualify retained Zig allocations or reference counts. LeakSanitizer is unqualified"}
+{"type":"text","text":"because this executor rejected it under ptrace."}
+{"type":"break"}
+{"type":"text","text":"Only callback/futures selection and ownership transfer changed at the native"}
+{"type":"text","text":"boundary. Default selection still uses retained Zig without C-owner linkage;"}
+{"type":"text","text":"selected C callbacks require the accepted C queue, never a second queue domain."}
+{"type":"text","text":"See [provenance](PROVENANCE.md#acceptance) for exact source-manifest handling."}

@@ -1,0 +1,82 @@
+{"type":"document","version":1,"sha256":"e6be3412ccfeabd499468c4c3df337b153b956cd0ca3db9a864e774c0f4be8dd","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Global and lexical diagnostic controls and ABI18 notices"}
+{"type":"break"}
+{"type":"text","text":"The canonical parser admits module-level `diagnostic(severity, rule);` controls"}
+{"type":"text","text":"before declarations and lexical `@diagnostic(severity, rule)` attributes on"}
+{"type":"text","text":"functions, compound statements (`{ ... }`, including function, `switch`, `case`,"}
+{"type":"text","text":"`loop`, and `continuing` bodies), and `if`, `switch`, `for`, `while`, and `loop`"}
+{"type":"text","text":"statements. `error`, `warning`, `info`, and `off` apply to"}
+{"type":"text","text":"`derivative_uniformity` and `subgroup_uniformity`. Matching duplicate global"}
+{"type":"text","text":"controls are permitted; conflicting global controls reject. Duplicate rules"}
+{"type":"text","text":"within a single `@diagnostic` attribute list reject even when severities match."}
+{"type":"text","text":"An optional trailing comma is accepted. Well-formed unrecognized single-token or"}
+{"type":"text","text":"vendor-qualified rules do not disable another rule. The first unrecognized rule"}
+{"type":"text","text":"produces one warning for the implementation's **unrecognized diagnostic rule**"}
+{"type":"text","text":"trigger; this is not a promise to enumerate every distinct unknown rule."}
+{"type":"break"}
+{"type":"text","text":"Semantics follow [WGSL, 21 October 2026, diagnostics](https://www.w3.org/TR/2026/CRD-WGSL-20261021/#diagnostics)."}
+{"type":"text","text":"The retained Zig parser accepted global directives by skipping their contents;"}
+{"type":"text","text":"this C implementation validates both global directives and lexical `@diagnostic`"}
+{"type":"text","text":"attributes, stamps active lexical severities into existing `Expression` tail"}
+{"type":"text","text":"padding without growing any workspace, and applies the rule policy at each"}
+{"type":"text","text":"originating builtin trigger without letting caller filters descend into callees."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"One analysis owner"}
+{"type":"break"}
+{"type":"text","text":"Unmodified error policies use the existing uniformity fast path. Changed policies"}
+{"type":"text","text":"reuse that same analysis for each enabled filterable builtin trigger, preserving"}
+{"type":"text","text":"its source location through function and pointer-parameter summaries. Mandatory"}
+{"type":"text","text":"barrier requirements are analyzed separately and cannot be filtered. `off`"}
+{"type":"text","text":"discards only its named rule; warning/info remain recorded diagnostics, not"}
+{"type":"text","text":"aliases for disabling unrelated validation."}
+{"type":"break"}
+{"type":"text","text":"All runs share the existing uniformity work budget. Unknown-rule conflict checks"}
+{"type":"text","text":"reuse the control parser and charge revisited tokens and compared identifier"}
+{"type":"text","text":"bytes against that budget. Large filtered modules may exhaust this explicit"}
+{"type":"text","text":"analysis budget; there is no hidden unbounded retry. Policy state lives in the"}
+{"type":"text","text":"per-call source context; expression notice markers use existing syntax padding."}
+{"type":"text","text":"The private fixed workspace sizes and ceiling are unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Additive transport"}
+{"type":"break"}
+{"type":"text","text":"`doe_compiler_diagnostics.h` adds ABI18"}
+{"type":"text","text":"`doe_compiler_validate_module_diagnostics`. It shares ABI13's validation owner and"}
+{"type":"text","text":"workspace requirements, while preserving every ABI1–17 public structure and"}
+{"type":"text","text":"entrypoint. Measure returns exact metadata/notice requirements. Fill validates"}
+{"type":"text","text":"all capacities before publishing either metadata or notices. Wrong ABI or"}
+{"type":"text","text":"record/descriptor sizes leave the result untouched; input, capacity, and FP"}
+{"type":"text","text":"restoration failures publish no bulk outputs. On a WGSL parse, semantic, or"}
+{"type":"text","text":"unsupported-feature failure, `validation.diagnostic` retains the fatal error,"}
+{"type":"text","text":"module metadata outputs stay untouched, `required_notices` reports nonfatal"}
+{"type":"text","text":"warning/info notices accumulated before the failure, and callers supplying"}
+{"type":"text","text":"sufficient `notice_capacity` receive those notices (`published_notices == required_notices`)."}
+{"type":"break"}
+{"type":"text","text":"Notices own severity, rule, source byte offset/length, line/column, and message"}
+{"type":"text","text":"text. They borrow no source pointers. Modules report nonfatal"}
+{"type":"text","text":"filterable triggers and the first unknown-rule warning accumulated before any"}
+{"type":"text","text":"fatal error. Older compiler APIs and"}
+{"type":"text","text":"the current CLI apply policies but have no nonfatal-record output channel; this"}
+{"type":"text","text":"change does **not** claim warning/info stderr reporting for that CLI."}
+{"type":"break"}
+{"type":"text","text":"The shader owner stores notices in the immutable module allocation. Its"}
+{"type":"text","text":"`doe_shader_get_diagnostics` accessor borrows records while the artifact remains"}
+{"type":"text","text":"retained; specialized artifacts retain their source module. Native"}
+{"type":"text","text":"`GPUCompilationInfo` projects these records into warning/info messages and pins"}
+{"type":"text","text":"the module through the existing callback resource lease. Source mutation and"}
+{"type":"text","text":"public shader release do not invalidate an admitted deferred callback."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Focused controls"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/compiler test-diagnostics`: four severities, distinct rule"}
+{"type":"text","text":"  policies, mandatory barriers, helper/pointer source attribution, unknown and"}
+{"type":"text","text":"  conflicting controls, exact counts, output atomicity and ABI preflight."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/shader test`: module notices, all-target specialization,"}
+{"type":"text","text":"  source snapshots, retained-module lifetime and allocation-failure rollback."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native compilation-diagnostics controls exercise public deferred callbacks,"}
+{"type":"text","text":"  caller-source overwrite, early release, location/type/count, and projection"}
+{"type":"text","text":"  allocation failure. These host/CPU controls do not qualify physical GPUs."}
+{"type":"break"}
+{"type":"text","text":"The compiler/shader diagnostics ASan/UBSan controls use leak detection disabled"}
+{"type":"text","text":"on the host where LeakSanitizer cannot run under ptrace. Explicit allocator"}
+{"type":"text","text":"controls check their owned allocations; no universal leak qualification is"}
+{"type":"text","text":"implied."}

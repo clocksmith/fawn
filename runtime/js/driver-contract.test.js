@@ -2,7 +2,8 @@
 // everything the module does.
 //   node --test driver-contract.test.js
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readDocument } from '../../scripts/document-view.mjs';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
   COMMAND, COMMAND_TABLE, DRIVER_ERROR, DRIVER_METHODS, DRIVER_TRAITS, OPTIONAL_DRIVER_METHODS, checkAdapter,
@@ -74,7 +75,7 @@ test('commands decode to their operands, with dynamic offsets behind SET_BIND_GR
 });
 
 test('DRIVER.md names every command, method, trait and error code', () => {
-  const text = readFileSync(new URL('./DRIVER.md', import.meta.url), 'utf8');
+  const text = readDocument(fileURLToPath(new URL('./DRIVER.md', import.meta.url)));
   const names = [
     ...COMMAND_TABLE.map(([name]) => name), ...DRIVER_METHODS, ...OPTIONAL_DRIVER_METHODS,
     ...Object.keys(DRIVER_TRAITS), ...Object.keys(DRIVER_ERROR),

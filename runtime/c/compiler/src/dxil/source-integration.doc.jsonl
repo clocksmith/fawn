@@ -1,0 +1,93 @@
+{"type":"document","version":1,"sha256":"449c9812c7dbba981c89388fc7bb4b4bfc5158f38ac250f589fec8cc5a56d278","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Shared C DXIL source ownership"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Two explicit target paths"}
+{"type":"break"}
+{"type":"text","text":"Both source translation paths use the canonical C parser, semantic/type owner,"}
+{"type":"text","text":"module validation, override declarations and numeric environment. There is no"}
+{"type":"text","text":"second WGSL parser or Zig fallback in this directory."}
+{"type":"break"}
+{"type":"text","text":"`dxil_translate_toolchain*` uses `dxil_source_hlsl`, the shared module-validation"}
+{"type":"text","text":"and selected-entry specialization APIs, and production `targets/hlsl`. It"}
+{"type":"text","text":"validates the complete module, selects the first source entry, resolves its"}
+{"type":"text","text":"required default overrides, and passes the actual emitted entry metadata to"}
+{"type":"text","text":"DXC. The native16 requirement selects shader model 6.2 and"}
+{"type":"text","text":"`-enable-16bit-types`; ordinary entries retain model 6.0 and the legacy argv."}
+{"type":"text","text":"This requirement comes from typed metadata, not generated-text scanning."}
+{"type":"break"}
+{"type":"text","text":"`dxil_translate*` without a toolchain calls `dxil_analyze`, which projects the"}
+{"type":"text","text":"same typed owner into the bounded native `DxilIrModule`. The projection retains"}
+{"type":"text","text":"functions, complete statement/switch scopes, graphics IO, aggregate initializer"}
+{"type":"text","text":"trees, override IDs/defaults, typed expression categories, packed lowering and"}
+{"type":"text","text":"checked index bounds. Constant evaluation and concrete runtime folds call the"}
+{"type":"text","text":"existing compiler numeric owner; alias/identity rewrites preserve effectful"}
+{"type":"text","text":"subtrees and are not a separate evaluator. The native backend still has retained Zig's"}
+{"type":"text","text":"zero/no-store/control-flow placeholders and is not a production shader backend."}
+{"type":"break"}
+{"type":"text","text":"The low-level `dxil_hlsl_emit` entry accepts caller-built native IR. Its checked"}
+{"type":"text","text":"structural view, stage wrappers, pointer snapshots, atomic/numeric/texture helpers"}
+{"type":"text","text":"and array guards serialize the current IR on every invocation. It does not"}
+{"type":"text","text":"re-analyze saved WGSL or claim to replace canonical source semantic admission."}
+{"type":"text","text":"Float-pack definitions and finite decimal formatting have one shared owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Lifetimes, diagnostics and limits"}
+{"type":"break"}
+{"type":"text","text":"Source is borrowed synchronously. Both adapters free temporary compiler"}
+{"type":"text","text":"workspaces before returning. The HLSL adapter owns its exact text/reflection"}
+{"type":"text","text":"allocations; the native analyzer module and copied source names remain in caller storage."}
+{"type":"text","text":"The native translate wrapper and emitter scratch use bounded heap allocations,"}
+{"type":"text","text":"not a multi-megabyte automatic module; allocation failure is explicit."}
+{"type":"text","text":"Generated builtin names may instead refer to immutable static strings. No"}
+{"type":"text","text":"pointer into a temporary compiler workspace escapes. Source analysis restores"}
+{"type":"text","text":"`errno` and the floating-point environment."}
+{"type":"break"}
+{"type":"text","text":"The public allocation-free compiler ABI and broad diagnostic status/text are"}
+{"type":"text","text":"unchanged. Private typed cause metadata lets native compatibility diagnostics"}
+{"type":"text","text":"retain categories such as unknown identifier/type, duplicate symbol and type"}
+{"type":"text","text":"mismatch without parsing diagnostic strings. Source failures precede DXC"}
+{"type":"text","text":"configuration checks; the low-level module emitter checks configuration before"}
+{"type":"text","text":"module lowering. Native and toolchain wrappers publish bytes and `written`"}
+{"type":"text","text":"only after successful emission, capacity checks and structural validation."}
+{"type":"break"}
+{"type":"text","text":"Host source is capped at 2 MiB and each compiler workspace at 256 MiB. Only"}
+{"type":"text","text":"reported typed pool exhaustion triggers bounded growth. Canonical depth limits"}
+{"type":"text","text":"and the explicit native tables in `dxil_ir.h` remain checked admission budgets;"}
+{"type":"text","text":"no truncation or dummy output substitutes for exhaustion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Process and file boundary"}
+{"type":"break"}
+{"type":"text","text":"A per-invocation exclusively created directory owns the UTF-8 input/output"}
+{"type":"text","text":"paths. Existing cache entries are not reused or removed. Input write/close,"}
+{"type":"text","text":"output read/close, maximum output size, container validation and cleanup all"}
+{"type":"text","text":"participate in success. Cleanup preserves earlier errors; cleanup failure after"}
+{"type":"text","text":"otherwise successful compilation prevents publication."}
+{"type":"break"}
+{"type":"text","text":"POSIX drains stdout/stderr concurrently with bounded retention and handles"}
+{"type":"text","text":"closed standard descriptors. Windows uses the existing wide-character process"}
+{"type":"text","text":"owner and UTF-8 filesystem conversion. Neither platform invokes a shell."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Checks and qualification"}
+{"type":"break"}
+{"type":"text","text":"From `runtime/c/compiler`, serialize builds, use `-j1`, and bound execution:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make test-dxil-source test-dxil-io test-dxil-hlsl-complete -j1"}
+{"type":"code","text":"make test-dxil-tsir-partial -j1"}
+{"type":"code","text":"make test-dxil-tsir-sanitize PARTIAL_SANITIZERS=undefined -j1"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The native projection tests cover forward types, global constant trees,"}
+{"type":"text","text":"override IDs/default dependencies, for/continuing/switch scopes, graphics IO,"}
+{"type":"text","text":"matrix/member assignment types, nested arguments, lexical shadowing, reference"}
+{"type":"text","text":"categories, packed operations, runtime/fixed-array bounds and diagnostic causes."}
+{"type":"text","text":"The process tests use controlled child executables, not a real DXC substitute."}
+{"type":"text","text":"Windows-target object compilation establishes compile portability only. A bounded"}
+{"type":"text","text":"POSIX child also exercises native translation with a one-MiB stack; this does not"}
+{"type":"text","text":"substitute for actual Windows execution."}
+{"type":"break"}
+{"type":"text","text":"Real DXC compilation of this full source route, actual Windows execution,"}
+{"type":"text","text":"D3D12/device behavior and release qualification require separate platform"}
+{"type":"text","text":"receipts. Structural container validation does not certify executable shader"}
+{"type":"text","text":"semantics. Retained Zig comparisons must keep actual admission/category/byte"}
+{"type":"text","text":"mismatches visible; the shared compiler must not regress to copy a retained"}
+{"type":"text","text":"frontend limitation. See [gaps.md](gaps.md) for remaining compatibility limits."}

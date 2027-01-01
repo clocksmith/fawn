@@ -1,0 +1,60 @@
+{"type":"document","version":1,"sha256":"12a3caf976cc49dff49f874bf94e3fd7c39bc964583672c1a1928279aa2aca7f","eol":"\n"}
+{"type":"text","text":"Local bench output mirror"}
+{"type":"break"}
+{"type":"text","text":"Most of this directory is intentionally ignored by git. Local A/B runs,"}
+{"type":"text","text":"timestamped workspaces, bulky NDJSON, and harvested benchmark corpora should"}
+{"type":"text","text":"stay local unless they are deliberately promoted."}
+{"type":"break"}
+{"type":"text","text":"Promoted evidence should have a clear source command and a durability reason"}
+{"type":"text","text":"such as a release, claim, reproducibility contract, or small fixture needed by"}
+{"type":"text","text":"tests. Prefer curated reports or manifests over committing entire timestamped"}
+{"type":"text","text":"workspaces."}
+{"type":"break"}
+{"type":"text","text":"Tracked stable mirrors have historically lived under `bench/out/cube/latest/`"}
+{"type":"text","text":"and `bench/out/visualization/latest/`. Treat any new tracked `bench/out/`"}
+{"type":"text","text":"content as an explicit exception, not the default."}
+{"type":"break"}
+{"type":"text","text":"Layout"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`apple-metal-full-greedy-16step/`"}
+{"type":"text","text":"  Mirrored archive copy from `models2`. Treat as read-only."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`apple-metal-sample-only-tie-break/20260328T190156Z-reviewed/`"}
+{"type":"text","text":"  Historical Apple Metal seatbelt determinism evidence bundle with Doe"}
+{"type":"text","text":"  `stable-token`, `stable-choice`, and `reviewed-choice` receipts plus paired"}
+{"type":"text","text":"  Doe/Dawn sample-only replay artifacts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`apple-metal-dawn-full-greedy-16step/`"}
+{"type":"text","text":"  Mirrored archive copy from `models2`. Treat as read-only."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`apple-metal-webkit-full-greedy-16step/`"}
+{"type":"text","text":"  Mirrored archive copy from `models2`. Treat as read-only."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`amd-vulkan-full-greedy-16step/`"}
+{"type":"text","text":"  Mirrored archive copy from `models2`. Treat as read-only. This tree contains historical reruns for some batches."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`amd-vulkan-*/`, `apple-metal-*.json`"}
+{"type":"text","text":"  Mirrored analysis artifacts and operator-level receipts copied from `models2`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`_wip/amd-vulkan-dawn-full-greedy-16step-partial-20260403/`"}
+{"type":"text","text":"  Quarantined partial local rerun for `AMD Dawn / gemma270m / 16step`. Not part of the canonical mirrored archive set."}
+{"type":"break"}
+{"type":"text","text":"Current intent"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep the mirrored archive roots stable for analysis and blog work."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep partial or failed reruns under `_wip/`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"If `AMD Dawn / 16step` is rerun cleanly, write it to `amd-vulkan-dawn-full-greedy-16step/` at the top level and then move or delete the partial `_wip/` copy."}
+{"type":"break"}
+{"type":"text","text":"Shared provider custody"}
+{"type":"break"}
+{"type":"text","text":"The September Linux compute-program matrices retain their shared providers at:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`compute-program/20260907-linux-application-matrix/wgpu.bceb5b6a6239b0b010418406d8c77a508f67cf4337d94288f1c19fe71304aab0.provider.bin`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`compute-program/20260907-linux-application-matrix/dawn.fbfe599055b469963e4c9bfc900a702843db962dcaba0799b3c81ae33fa43db1.provider.bin`"}
+{"type":"break"}
+{"type":"text","text":"Other matrices using those exact bytes retain relative symlinks at their original"}
+{"type":"text","text":"provider paths. Receipt paths and hashes remain unchanged; the existing"}
+{"type":"text","text":"`bench.lib.hash_utils.file_sha256` reader verifies the resolved bytes."}
+{"type":"break"}
+{"type":"text","text":"Within these matrices, a `doe-recorded.<hash>.provider.bin` whose bytes match"}
+{"type":"text","text":"the adjacent `doe-webgpu.<hash>.provider.bin` links to that file. Each run retains"}
+{"type":"text","text":"its own WebGPU provider binary, and recorded-mode receipts keep their original"}
+{"type":"text","text":"provider names and execution-mode metadata."}
+{"type":"break"}
+{"type":"text","text":"Preserve the canonical providers alongside these matrices. Check out Git symlinks"}
+{"type":"text","text":"as links when replaying this Linux evidence. This consolidation reduces checkout"}
+{"type":"text","text":"storage; it does not remove historical Git objects or qualify a new execution."}

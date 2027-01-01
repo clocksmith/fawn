@@ -1,0 +1,206 @@
+{"type":"document","version":1,"sha256":"a1eac38bae32335ed95de446aea92ad134cfba76ed421c3a8b5c94d10db49cc2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe performance contract"}
+{"type":"break"}
+{"type":"text","text":"This page defines measurement and comparison mechanics only. Performance's"}
+{"type":"text","text":"place in the product priority order and downstream-application strategy lives"}
+{"type":"text","text":"only in [`thesis.md`](thesis.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Purpose"}
+{"type":"break"}
+{"type":"text","text":"Performance is part of the promoted Node/Bun product contract. A speed claim is"}
+{"type":"text","text":"eligible only after correctness, structural equivalence, runtime identity, and"}
+{"type":"text","text":"failure checks pass."}
+{"type":"break"}
+{"type":"text","text":"`config/gates.json` classifies performance as advisory repository-wide. Each"}
+{"type":"text","text":"promoted developer-wedge workload must additionally declare a blocking"}
+{"type":"text","text":"performance decision in its promotion contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Measurement order"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Validate both outputs with an independent oracle."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Prove both sides executed the same declared work."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Verify provider, backend, adapter, driver, cache, and fallback identity."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Verify timing-scope symmetry."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Measure the complete user-visible operation."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Evaluate latency, memory, failures, retries, and fallbacks together."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Emit compare and claim artifacts."}
+{"type":"break"}
+{"type":"text","text":"Failure at an earlier step makes timing diagnostic."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"User-visible operations"}
+{"type":"break"}
+{"type":"text","text":"Promoted Node/Bun evidence should include cold and warm forms of:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"inference prefill and decode;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"embeddings and vector operations;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upload through readback;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"shader and pipeline creation;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"prepared pipeline reuse;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"process and device memory."}
+{"type":"break"}
+{"type":"text","text":"Internal phase timing remains useful for diagnosis. It cannot rescue an"}
+{"type":"text","text":"end-to-end loss."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Comparison classes"}
+{"type":"break"}
+{"type":"text","text":"Declare the comparison class before freezing a workload. Equivalent application"}
+{"type":"text","text":"work does not require identical internal implementation work. Missing required"}
+{"type":"text","text":"execution invalidates a comparison; verified elimination of unnecessary work may"}
+{"type":"text","text":"constitute the advantage."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Unchanged-application replacement"}
+{"type":"break"}
+{"type":"text","text":"Require identical application inputs, requested work, output and numerical"}
+{"type":"text","text":"requirements, validation obligations, hardware/driver environment, and complete"}
+{"type":"text","text":"timing boundaries. Preserve upload visibility, ordering, completion, readback,"}
+{"type":"text","text":"resource lifetime, and failure semantics. Keep the application and its shaders"}
+{"type":"text","text":"unchanged. Internal allocations, copies, native submissions, cache strategies,"}
+{"type":"text","text":"and generated GPU programs may differ when they preserve these obligations."}
+{"type":"break"}
+{"type":"text","text":"Record actual internal paths and explain eliminated work with execution and"}
+{"type":"text","text":"independent output evidence. Different readback mechanisms or shared-memory"}
+{"type":"text","text":"access replacing staging can be a legitimate advantage on the qualified hardware;"}
+{"type":"text","text":"they do not establish a portable or isolated operation-speed claim. A missing"}
+{"type":"text","text":"internal phase may reflect elimination, but a zero value alone never proves it."}
+{"type":"text","text":"Absent required dispatch, completion, or readback remains an invalid comparison."}
+{"type":"break"}
+{"type":"text","text":"Give both implementations equivalent application-level reuse opportunities,"}
+{"type":"text","text":"initial state, input history, warmup policy, and cache population opportunities."}
+{"type":"text","text":"Measure cold initialization and preparation separately from declared resident"}
+{"type":"text","text":"operations, retain both, and prohibit one-sided precomputation or costs moved"}
+{"type":"text","text":"outside the declared boundary. Identical internal cache layouts are not required."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Fixed-operation or shader experiments"}
+{"type":"break"}
+{"type":"text","text":"Freeze the command/dispatch shape, repetitions, effective paths, preparation and"}
+{"type":"text","text":"cache conditions needed to isolate the named transformation. Declare exactly"}
+{"type":"text","text":"which compiler or runtime behavior may change; generated instructions need not"}
+{"type":"text","text":"be identical when code generation is the treatment. Matching effective readback"}
+{"type":"text","text":"paths is required when readback implementation is a control. A path difference"}
+{"type":"text","text":"outside the declared treatment is diagnostic, not an isolated operation win."}
+{"type":"text","text":"Selected operation timing owns an operation-speed claim; switching to wall time"}
+{"type":"text","text":"after a loss cannot rescue it. A component win does not establish application value."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shared comparability requirements"}
+{"type":"break"}
+{"type":"text","text":"Both classes require independent oracles, actual provider/backend identity,"}
+{"type":"text","text":"explicit fallback, complete timing scopes, matched sampling and normalization,"}
+{"type":"text","text":"raw samples, lifecycle checks, and predeclared acceptance thresholds. Audit"}
+{"type":"text","text":"unexplained zero phases and implausible wins before accepting any result. Do not"}
+{"type":"text","text":"invent symmetric costs for a verified eliminated phase, or hide a required phase"}
+{"type":"text","text":"because instrumentation did not capture it. Retain failures and adverse tails."}
+{"type":"text","text":"Normalized workload-unit wall must contain selected operation timing for each"}
+{"type":"text","text":"side; a negative gap is a normalization or scope failure."}
+{"type":"break"}
+{"type":"text","text":"This clarification is prospective. Existing frozen contracts, executable gates,"}
+{"type":"text","text":"thresholds, and historical verdicts retain their meaning. A new campaign must"}
+{"type":"text","text":"encode its class and treatment in its versioned workload contract and have gates"}
+{"type":"text","text":"that verify those obligations before claiming a result. If an existing gate only"}
+{"type":"text","text":"supports fixed-operation parity, extend that contract and its checks in the new"}
+{"type":"text","text":"campaign; prose is not permission to bypass a failing gate or relabel old results."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Timing and fairness audits"}
+{"type":"break"}
+{"type":"text","text":"Host kernel/pipeline prewarm is diagnostic overhead outside selected execution"}
+{"type":"text","text":"timing unless the contract declares another timing class. Retain its cost and"}
+{"type":"text","text":"provenance; complete-application boundaries cannot hide preparation. If selected"}
+{"type":"text","text":"operation timing and workload-unit wall disagree on claim sign, audit and retain"}
+{"type":"text","text":"both. Neither establishes the other's claim. Encode-only cannot compare with"}
+{"type":"text","text":"setup+encode+submit+wait, and rendering without required GPU completion is"}
+{"type":"text","text":"incomparable."}
+{"type":"break"}
+{"type":"text","text":"Inspect raw `baselineStatsMs` and `comparisonStatsMs`, calculate their speed"}
+{"type":"text","text":"ratio, and verify actual work before accepting `claimStatus=claimable`. Speedups"}
+{"type":"text","text":"at or above `reliability.suspiciousSpeedupRatio` in"}
+{"type":"text","text":"`config/benchmark-methodology-thresholds.json`, or near `+90%` under"}
+{"type":"text","text":"percent-of-comparison, trigger a fairness audit. Flag suspicious results"}
+{"type":"text","text":"immediately even when current gates label them comparable. Check omitted work,"}
+{"type":"text","text":"unexplained zero dispatches or phases, hidden fallback, asymmetric warmup or"}
+{"type":"text","text":"precomputation, cache/prepared-session opportunities, stale artifacts, and"}
+{"type":"text","text":"setup/upload/submit/readback costs moved outside measurement. Keep the result"}
+{"type":"text","text":"diagnostic until equivalent work or verified elimination is established."}
+{"type":"break"}
+{"type":"text","text":"Record effective readback paths and required `pathAsymmetry` fields. A"}
+{"type":"text","text":"hardware-specific elimination needs explicit hardware and transferability caveats;"}
+{"type":"text","text":"it cannot become a general hardware claim. Reports disclose every methodology"}
+{"type":"text","text":"deviation. Directional runs remain non-comparable; strict mode fails closed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Benchmark recording and upload scope"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Outputs conform to the trace-meta schema, including module identity, hash chain,"}
+{"type":"text","text":"  timing source, and timing class."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Warm up before timed runs and exclude warmup from reported metrics. Use shared"}
+{"type":"text","text":"  statistics for percentiles and outlier filtering, with matched repeat accounting"}
+{"type":"text","text":"  and sampling. Policy and regression thresholds come from versioned config."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Upload comparisons explicitly record first-operation handling, buffer usage"}
+{"type":"text","text":"  flags, submit cadence, and per-operation normalization divisors."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Upload timing sources and ignore-first adjustments must describe the same"}
+{"type":"text","text":"  operation scope; mixed scopes are diagnostic."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claimable speed results require strict comparability, the configured sample"}
+{"type":"text","text":"  floor, and positive p50/p95 tails, plus p99 for release claims."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Statistical requirements"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Report p50, p95, and p99 for release claims."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use enough independent samples for the declared tail percentile and disclose"}
+{"type":"text","text":"  the estimator and variance."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Set a practical winning margin larger than observed benchmark noise."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Repeat evidence across independent process runs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat unusually large speedups as fairness-audit triggers."}
+{"type":"break"}
+{"type":"text","text":"The sample floors and reliability policy belong in"}
+{"type":"text","text":"`config/benchmark-methodology-thresholds.json`, not prose. A configured floor"}
+{"type":"text","text":"that cannot support its declared percentile must fail methodology review."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim artifacts"}
+{"type":"break"}
+{"type":"text","text":"Every promoted result must retain:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"raw run artifacts for both products;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparison and claim sidecars;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload and config hashes;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"output-oracle result;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime and hardware identity;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"timing-scope and structural-equivalence verdicts;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"memory and failure summaries;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"fallback and retry state."}
+{"type":"break"}
+{"type":"text","text":"Public prose should link `reports/claim-index.json`, not transcribe percentages."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Optimization loop"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Reproduce one named end-to-end loss."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Attribute it with phase receipts and profiles."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Change one runtime or compiler contract."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"rerun correctness and reliability gates;"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"rerun the matched comparison;"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"retain the change only when the user-visible result and tails remain valid."}
+{"type":"break"}
+{"type":"text","text":"Dated investigations belong in status archives, not this contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Tuned numbers"}
+{"type":"break"}
+{"type":"text","text":"Numbers in the two runtimes that trade speed against memory or against holding up"}
+{"type":"text","text":"the program. `git log -1 COMMIT` has the measurement. \"Not measured\" means that the"}
+{"type":"field","key":"value is a judgement","space":" ","value":"measure before relying on it, and record the result here when"}
+{"type":"text","text":"changing it. Limits that a graphics API or WebGPU sets are not in this list."}
+{"type":"break"}
+{"type":"columns","cells":[" Number "," C "," JavaScript "," Measured "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" Dispatches and draws in one recording, Metal "," 4 "," 4 "," `bb72e97199`, applications on an Apple M3 "]}
+{"type":"row","cells":[" The same, Direct3D 12 "," 16 "," 16 "," `b7e1a3d602`, applications on a Radeon 680M "]}
+{"type":"row","cells":[" The same, Vulkan "," 128 "," 16 "," The commit of this table, 16 to 256 in C and 4 to 128 in JavaScript on Intel "]}
+{"type":"row","cells":[" Time that one recording may take "," 50 ms "," 50 ms "," The same commit, 20 to 100 ms in C: no clear best. Drivers end a recording after 2 s or more "]}
+{"type":"row","cells":[" Wait of an open recording for more work "," 4 ms "," the turn of the program, 0.1 ms between submissions "," The same commit, 0.1 to 4 ms in JavaScript: no clear best. C: not measured "]}
+{"type":"row","cells":[" Items in a recording before any work has finished "," 8 "," 8 "," Not measured "]}
+{"type":"row","cells":[" Watching for the end of short work before sleeping "," 200 µs "," 200 µs, 50 µs on Vulkan "," Not measured "]}
+{"type":"row","cells":[" Copy between idle Metal buffers by the processor "," 4 MiB "," 4 MiB "," `metal-host-copies.js`, 1 to 32 MiB on an Apple M3 "]}
+{"type":"row","cells":[" Threads that compile, at most one fewer than the cores "," 8 "," 8 "," `1782780cc4`, one to eight on a Radeon 680M: no gain above four "]}
+{"type":"row","cells":[" Command allocators kept, Direct3D 12 "," 4 "," all "," `a5b49f87ed`, one against four "]}
+{"type":"row","cells":[" Queue writes held for the next submission "," 16 MiB "," 32 MiB "," C: Dawn's threshold, `9a430708e1`. JavaScript: not measured "]}
+{"type":"row","cells":[" Upload chunk "," 64 KiB "," 1 MiB "," Not measured "]}
+{"type":"row","cells":[" Idle upload memory kept, Vulkan "," "," 64 MiB "," Not measured "]}
+{"type":"row","cells":[" First and later memory blocks, Vulkan "," 256 KiB and 4 MiB "," 4 and 64 MiB "," Not measured "]}
+{"type":"row","cells":[" Memory of unmapped ranges kept "," "," 64 MiB, for 1 s "," Not measured "]}
+{"type":"row","cells":[" Shader cache on disk "," 64 MiB "," 64 MiB, one for both "," A budget "]}
+{"type":"row","cells":[" Delay before the shader cache is written "," next free thread "," 1 s "," `91b481283c`, no delay against 1 s on Windows "]}

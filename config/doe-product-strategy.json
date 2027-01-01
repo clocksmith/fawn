@@ -4,10 +4,10 @@
   "strategyVersion": "8.0.1",
   "artifactKind": "doe-product-strategy",
   "authority": {
-    "goals": "GOALS.md",
-    "strategy": "docs/thesis.md",
-    "runtimeOwnership": "docs/runtime-ownership-decision.md",
-    "support": "docs/doe-support-matrix.md",
+    "goals": "GOALS.doc.jsonl",
+    "strategy": "docs/thesis.doc.jsonl",
+    "runtimeOwnership": "docs/runtime-ownership-decision.doc.jsonl",
+    "support": "docs/doe-support-matrix.doc.jsonl",
     "currentClaims": "reports/claim-index.json"
   },
   "independenceBoundary": {
@@ -26,8 +26,8 @@
       "job": "Provide independently usable WGSL analysis and target lowering. Evaluate compilation latency, diagnostics, supported shader semantics and generated-program performance separately from runtime execution.",
       "promotionGate": "A concrete external compiler consumer verifies its declared outcome against independent controls and retains use without requiring DoeRuntime. New campaigns need explicit opportunity selection; closed browser transformations stay closed.",
       "authorityPaths": [
-        "runtime/c/compiler/CATSCAN.md",
-        "docs/status/compiler-and-webgpu.md"
+        "runtime/c/compiler/catscan.json",
+        "docs/status/compiler-and-webgpu.doc.jsonl"
       ]
     },
     {
@@ -35,8 +35,8 @@
       "job": "Become Chromium's superior GPU execution foundation: own WebGPU validation, resources, submission, completion, memory, synchronization and selected browser GPU integration. Preserve independently useful native execution and compiler adoption.",
       "promotionGate": "The gpuFoundation hierarchy requires unchanged application wins, full page WebGPU ownership, separately qualified wider GPU paths and explicit maintainability acceptance. A frozen non-Doppler application advantage remains necessary for independent runtime adoption; declared-program changes are disclosed, and external adoption and repeat retention remain independently evidenced.",
       "authorityPaths": [
-        "docs/runtime-ownership-decision.md",
-        "docs/doe-support-matrix.md"
+        "docs/runtime-ownership-decision.doc.jsonl",
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -44,8 +44,8 @@
       "job": "Record evidence of provider identity, correctness, fallback, replay, lifecycle, and release admissibility without requiring runtime replacement.",
       "promotionGate": "Record incumbent and DoeRuntime evidence impartially with independent output validation, provider identity, explicit fallback, and replay; this feature does not itself prove runtime adoption.",
       "authorityPaths": [
-        "docs/workload-system.md",
-        "docs/runtime-ownership-decision.md"
+        "docs/workload-system.doc.jsonl",
+        "docs/runtime-ownership-decision.doc.jsonl"
       ]
     },
     {
@@ -53,9 +53,9 @@
       "job": "Provide durable browser workspaces where agents work, above Chromium: one shared service for durable authority, versioned observation, trusted action dispatch, recovery and reusable workflow adapters.",
       "promotionGate": "A shared implemented service passes authority, uncertainty and workflow fault tests and demonstrates complete-task value against competent stock Chromium/Playwright. Documentation, artwork and GPU/browser receipts do not establish workspace acceptance.",
       "authorityPaths": [
-        "docs/fawn-workspace-contract.md",
+        "docs/fawn-workspace-contract.doc.jsonl",
         "browser/workspace/README.md",
-        "docs/status/fawn-workspace.md"
+        "docs/status/fawn-workspace.doc.jsonl"
       ]
     },
     {
@@ -68,7 +68,7 @@
     }
   ],
   "comparisonLaw": {
-    "authorityPath": "docs/runtime-ownership-decision.md",
+    "authorityPath": "docs/runtime-ownership-decision.doc.jsonl",
     "lanes": [
       {
         "id": "I0",
@@ -106,7 +106,7 @@
       "incumbent",
       "dual"
     ],
-    "measurementAuthorityPath": "docs/performance-strategy.md",
+    "measurementAuthorityPath": "docs/performance-strategy.doc.jsonl",
     "classes": [
       "unchanged-application-replacement",
       "fixed-operation-or-shader"
@@ -115,7 +115,7 @@
       {
         "id": "provider-attribution",
         "comparison": "Doppler+Doe versus Doppler+Dawn",
-        "authorityPath": "docs/runtime-ownership-decision.md",
+        "authorityPath": "docs/runtime-ownership-decision.doc.jsonl",
         "isolatesProvider": true
       },
       {
@@ -131,7 +131,7 @@
       "id": "workload-contract",
       "canonicalJob": "Freeze application work, inputs, executor, output, and comparison scope.",
       "ownerPaths": [
-        "docs/workload-system.md"
+        "docs/workload-system.doc.jsonl"
       ]
     },
     {
@@ -139,14 +139,14 @@
       "canonicalJob": "Declare provider selection, fallback, backend, timing, and admissibility policy.",
       "ownerPaths": [
         "config/governed-lanes.json",
-        "docs/process.md"
+        "docs/process.doc.jsonl"
       ]
     },
     {
       "id": "independent-oracle",
       "canonicalJob": "Judge application output independently of the executor under test.",
       "ownerPaths": [
-        "docs/workload-system.md",
+        "docs/workload-system.doc.jsonl",
         "runtime/c/runtime-cli/src/oracle_execute.c"
       ]
     },
@@ -155,7 +155,7 @@
       "canonicalJob": "Bind source, lowered program, backend artifact, command graph, and execution identity.",
       "ownerPaths": [
         "runtime/c/native/src/programs.c",
-        "docs/runtime-ownership-decision.md"
+        "docs/runtime-ownership-decision.doc.jsonl"
       ]
     },
     {
@@ -171,7 +171,7 @@
       "canonicalJob": "Retain immutable inputs and hashes required to reproduce the declared execution.",
       "ownerPaths": [
         "runtime/c/runtime-cli/src/trace.c",
-        "docs/operator-runbook.md"
+        "docs/operator-runbook.doc.jsonl"
       ]
     },
     {
@@ -187,7 +187,7 @@
       "order": 1,
       "id": "amd-vulkan",
       "purpose": "Current engineering focus; bounded Vulkan installation, correctness and consumer-led improvement batches.",
-      "supportAuthorityPath": "docs/doe-support-matrix.md",
+      "supportAuthorityPath": "docs/doe-support-matrix.doc.jsonl",
       "inheritsPromotion": false,
       "initialQualificationTarget": {
         "label": "initial qualification target",
@@ -207,21 +207,21 @@
       "order": 2,
       "id": "apple-metal",
       "purpose": "Selected for the current Metal confirmation only (roadmap proof 2); existing regressions do not open an optimization campaign.",
-      "supportAuthorityPath": "docs/doe-support-matrix.md",
+      "supportAuthorityPath": "docs/doe-support-matrix.doc.jsonl",
       "inheritsPromotion": false
     },
     {
       "order": 3,
       "id": "windows-d3d12",
       "purpose": "Selected for bounded correctness, quality and matched-performance qualification alongside Vulkan and Metal, but not qualified. The published Windows package is a reason to test, not evidence of a pass; D3D12 is not a release gate until the shipped C build passes on physical Windows hardware. Synchronized source and compiler checks do not confer qualification.",
-      "supportAuthorityPath": "docs/doe-support-matrix.md",
+      "supportAuthorityPath": "docs/doe-support-matrix.doc.jsonl",
       "inheritsPromotion": false
     }
   ],
   "gpuFoundation": {
     "objective": "Doe becomes Chromium's superior GPU execution foundation.",
     "workloadRole": "Compute is one proving lane alongside graphics. Node, Bun, Doppler and ONNX supply workloads, integration surfaces and regressions; they do not define the product.",
-    "acceptanceAuthorityPath": "browser/chromium/acceptance.md",
+    "acceptanceAuthorityPath": "browser/chromium/acceptance.doc.jsonl",
     "admissionRule": "All hierarchy obligations must pass for the foundation claim. Collect maintainability evidence throughout integration. Freeze measurable bounds and version sequences before qualification; missing validators, bounds or bound receipts prevent admission. Existing roadmapProofs campaigns and their frozen contracts retain their verdicts and cannot alone establish this hierarchy.",
     "hierarchy": [
       {
@@ -339,7 +339,7 @@
     "currentStateAuthority": "reports/claim-index.json"
   },
   "reusableProgram": {
-    "contractPath": "docs/reusable-compute-programs.md",
+    "contractPath": "docs/reusable-compute-programs.doc.jsonl",
     "descriptorSchemaPath": "config/compute-program.schema.json",
     "evaluationPolicyPath": "config/compute-program-evaluation.json",
     "initialScope": "Explicit fixed-shape buffer compute; source and shape changes invalidate affected state.",
@@ -354,8 +354,8 @@
     "engineeringRule": "Keep compiler, backends and host adapters independently testable. Reuse, refactoring and agent assistance serve the selected technical work; avoid abstractions that add execution overhead."
   },
   "fawnWorkspace": {
-    "contractPath": "docs/fawn-workspace-contract.md",
-    "statusPath": "docs/status/fawn-workspace.md",
+    "contractPath": "docs/fawn-workspace-contract.doc.jsonl",
+    "statusPath": "docs/status/fawn-workspace.doc.jsonl",
     "charterPath": "browser/workspace/README.md",
     "implementationRepository": "clocksmith/gamma",
     "implementationRevision": "4f7a1d34eda391f49385b1ee7c8da89c6399c20a",

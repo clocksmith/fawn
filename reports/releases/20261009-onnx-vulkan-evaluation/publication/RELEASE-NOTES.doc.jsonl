@@ -1,0 +1,61 @@
+{"type":"document","version":1,"sha256":"8b1a56bd3cac382f1a276fed2d68135c2d3e1fff8763ab1cbde088e0d990eff6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe ONNX Vulkan evaluation 0.1.0-eval.1"}
+{"type":"break"}
+{"type":"text","text":"This evaluation distribution contains the retained ONNX Runtime integration evaluated at"}
+{"type":"text","text":"commit `55c937e4605e04b9828ff8ba5ebc8ae572169452`. The qualified binaries were not"}
+{"type":"text","text":"rebuilt for publication. It preserves ONNX Runtime's existing WebGPU operators,"}
+{"type":"text","text":"the SqueezeNet model, original input generation, and frozen full-output oracle."}
+{"type":"text","text":"Doppler, Reploid, browser integration, and npm are not required."}
+{"type":"break"}
+{"type":"text","text":"Download `doe-onnx-vulkan-0.1.0-eval.1-linux-x64.tar.gz`, `SHA256SUMS`, and"}
+{"type":"text","text":"`OPERATOR.txt` from the commit-pinned repository distribution. Check the archive before extracting executable"}
+{"type":"text","text":"bootstrap scripts. The supplied `INSTALL.txt` is the original bundled guide;"}
+{"type":"text","text":"`onnx-vulkan-installation.md` explains the integration and its limits."}
+{"type":"text","text":"`OPERATOR.txt` provides commands and the evidence return checklist."}
+{"type":"break"}
+{"type":"text","text":"The files are distributed directly from Git at a pinned commit, using existing"}
+{"type":"text","text":"repository hosting. This is not a GitHub Releases API release or a claim of"}
+{"type":"text","text":"GitHub-enforced release immutability. Exact commit URLs and SHA-256 verification"}
+{"type":"text","text":"bind the distributed bytes. See the installation guide's acquisition section."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Supported evaluation configuration"}
+{"type":"break"}
+{"type":"text","text":"Linux x86_64, Python 3.11 or newer, bubblewrap, compatible glibc/libstdc++, and"}
+{"type":"text","text":"an accessible AMD Vulkan GPU with its installed driver. Each additional"}
+{"type":"text","text":"hardware/driver configuration requires its own passing qualification. The"}
+{"type":"text","text":"retained host and loaded dependency identities are in `qualification.json` and"}
+{"type":"text","text":"`evidence.tar.gz`; they do not qualify every AMD device or driver."}
+{"type":"break"}
+{"type":"text","text":"The archive pins ONNX core 1.24.4, the source-built external-Dawn WebGPU provider,"}
+{"type":"text","text":"its context patch, the procedure-table bridge, and the qualified Doe library."}
+{"type":"text","text":"`package-manifest.json` binds the exact components, ABI, provider revision,"}
+{"type":"text","text":"qualification settings, and file inventory. Arbitrary stock ONNX wheels cannot"}
+{"type":"text","text":"replace these components. Drivers and system libraries remain host dependencies."}
+{"type":"break"}
+{"type":"text","text":"Installation and execution need no repository checkout, compiler, Python package,"}
+{"type":"text","text":"model download, or network. The embedded example's header and C++ source show"}
+{"type":"text","text":"explicit provider registration and ownership against the pinned ONNX core."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Established evidence and limits"}
+{"type":"break"}
+{"type":"text","text":"The retained delivery establishes deterministic archive reconstruction, isolated"}
+{"type":"text","text":"local installation, numerical agreement, observed Doe dispatch/submission,"}
+{"type":"text","text":"initialization rejection/retry, named callback/lifecycle paths, settled cleanup,"}
+{"type":"text","text":"and sensitivity to missing-native and corrupted-reference controls."}
+{"type":"break"}
+{"type":"text","text":"This is delivery evidence. The earlier matched performance campaign rejected"}
+{"type":"text","text":"material application advantage; its verdict is unchanged. External reproduction,"}
+{"type":"text","text":"independent application adoption, retained use, broader compatibility, and runtime"}
+{"type":"text","text":"superiority remain unestablished. The producer's supplied qualification files"}
+{"type":"text","text":"must not be submitted as another operator's results."}
+{"type":"break"}
+{"type":"text","text":"Real driver loss, instance abandonment, arbitrary concurrent API use, submitted"}
+{"type":"text","text":"GPU-work interruption, Metal, D3D12, browser switching, and general WebGPU"}
+{"type":"text","text":"conformance remain outside this release. A timeout is not permission to free"}
+{"type":"text","text":"resources still owned by submitted GPU work. Keep libraries loaded through process"}
+{"type":"text","text":"exit; release sessions before provider unregister and settle GPU ownership before"}
+{"type":"text","text":"teardown. Upgrade by selecting a separate version in a new process."}
+{"type":"break"}
+{"type":"text","text":"See the retained [delivery report](https://github.com/doerun/doe/tree/55c937e4605e04b9828ff8ba5ebc8ae572169452/reports/releases/20261009-onnx-vulkan-evaluation)"}
+{"type":"text","text":"for the original evidence and the [installation guide](https://github.com/doerun/doe/blob/55c937e4605e04b9828ff8ba5ebc8ae572169452/docs/onnx-vulkan-installation.md)"}
+{"type":"text","text":"for the qualified contract."}

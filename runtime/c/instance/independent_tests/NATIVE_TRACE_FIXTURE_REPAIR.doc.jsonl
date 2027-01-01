@@ -1,0 +1,9 @@
+{"type":"document","version":1,"sha256":"65b1fceec7ca742f44b7043450589a971753aea6d2d1abf2329ac547ac1a02e1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Trace runner setup repair"}
+{"type":"break"}
+{"type":"text","text":"First author-prebuilt Z public C consumer passed, but the supplementary trace"}
+{"type":"text","text":"checker found no output file. This is runner setup, not an owner failure: pinned"}
+{"type":"text","text":"appendLocked uses openFile(write_only), never createFile. The caller must create"}
+{"type":"text","text":"the trace destination first. The original successful consumer receipt and missing"}
+{"type":"text","text":"trace outcome are retained; new explicitly tracefix-labelled runs precreate fresh"}
+{"type":"text","text":"empty destinations. No source or acceptance assertion was changed."}

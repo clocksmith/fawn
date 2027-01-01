@@ -1,0 +1,61 @@
+{"type":"document","version":1,"sha256":"6a4e1061fdd18a653948dcf73d6213c457ad0e1b353199a946df422982ea3eea","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser CTS subset contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define browser-level CTS subset artifacts for paired Dawn and forced-Doe lanes."}
+{"type":"text","text":"The contract keeps CTS browser evidence separate from package/native CTS"}
+{"type":"text","text":"evidence and rejects hidden fallback in forced-Doe rows."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The subset schema is"}
+{"type":"text","text":"[`config/browser-cts-subset.schema.json`](../../../config/browser-cts-subset.schema.json)."}
+{"type":"text","text":"Each artifact declares CTS source, revision, Dawn artifact path,"}
+{"type":"text","text":"forced-Doe artifact path, query rows, parity status, and fallback policy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_cts_subset`. Sample artifacts are diagnostic and"}
+{"type":"text","text":"use `not_run` rows until Chromium browser CTS runs generate Dawn and forced-Doe"}
+{"type":"text","text":"evidence."}
+{"type":"break"}
+{"type":"text","text":"`browser/chromium/scripts/build-browser-cts-subset.py` converts paired"}
+{"type":"text","text":"Playwright smoke output into a browser CTS subset diagnostic. The builder is"}
+{"type":"text","text":"not a CTS runner; it projects existing smoke evidence into the same bucket"}
+{"type":"text","text":"contract so Dawn/forced-Doe browser lanes have a schema-backed paired artifact"}
+{"type":"text","text":"until real browser CTS runs replace the diagnostic source."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_browser_lane`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_cts_bucket`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_artifact_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_reason_code`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`cts_parity_status_mismatch`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. Diagnostic or mismatch rows must carry a"}
+{"type":"text","text":"reason code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-cts-subset.py --report <browser-smoke-both.json> --out <browser-cts-subset.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-cts-subset.py --subset examples/browser-cts-subset.sample.json`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires generated browser CTS artifacts for both Dawn and forced Doe,"}
+{"type":"text","text":"runtime-selector identity, no hidden fallback, and CTS rows covering the"}
+{"type":"text","text":"declared browser-visible buckets."}

@@ -1,0 +1,81 @@
+{"type":"document","version":1,"sha256":"1ec9ab9ce8e733703ed284fbf999e2ddb57c7409eef16c10a152ea41fbcc4cdb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Preserved fixture changes"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Surface/readable-storage v2, before candidate source handoff"}
+{"type":"break"}
+{"type":"text","text":"Original complete executable fixture package and original seal remain under"}
+{"type":"text","text":"pre-surface-repair-v1/. No original assertion result or candidate failure was"}
+{"type":"text","text":"removed. Candidate code remains unread/unexecuted as of this amendment."}
+{"type":"break"}
+{"type":"text","text":"Author disclosed its own too-small invalid-device fixture failure on 2026-10-23."}
+{"type":"text","text":"Evaluator independently checked accepted predecessor source and emitted typed"}
+{"type":"text","text":"layout diagnostics from a fresh Git archive of that predecessor. FC layout is:"}
+{"type":"text","text":"DoeDevice size42736/alignment8/magic42720; DoeInstance size176/alignment8/magic168;"}
+{"type":"text","text":"DoeSurface size96/alignment8/magic80. These are fixture precondition facts, not a"}
+{"type":"text","text":"C-instance layout contract. Two failed attempts (missing full link dependencies,"}
+{"type":"text","text":"then missing C-import includes) and the successful compile-log layout diagnostic"}
+{"type":"text","text":"are retained in baseline-receipts. No hardware call occurred."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native invalid-device fixture now supplies initialized zeroed bytes with exact"}
+{"type":"text","text":"  @sizeOf(DoeDevice) and @alignOf(DoeDevice). No valid device is fabricated."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public legacy invalid-handle storage is65536 readable bytes/alignment8 instead"}
+{"type":"text","text":"  of64, sufficient for these pinned recognizers. All bytes at actual markers are"}
+{"type":"text","text":"  nonmatching. Device rejection still exercises actual post-retain cleanup."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual live surface-as-wrong-kind-instance is tested only in FCI, whose C-prefix"}
+{"type":"text","text":"  recognizer can legally inspect its live first bytes. It is not called on F/FC"}
+{"type":"text","text":"  because their retained typed recognizer would read beyond the96-byte surface."}
+{"type":"text","text":"  This restriction respects the original readable-storage precondition; it does"}
+{"type":"text","text":"  not fix or hide a newly introduced candidate behavior."}
+{"type":"break"}
+{"type":"text","text":"The separately authorized INSTRUMENTATION.md clarification at commit"}
+{"type":"text","text":"1aa0114489c0962108b71cbbde422b45c64053d3 supplies test_surface_allocator, only under"}
+{"type":"text","text":"builtin.is_test and stable through all live surfaces. Two additional native tests"}
+{"type":"text","text":"realize the already sealed pre-retain OOM and matched surface destruction cases."}
+{"type":"text","text":"This hook-name supplement is disclosed after author input, not blind API discovery."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pre-candidate self-review strengthening v3"}
+{"type":"break"}
+{"type":"text","text":"Before any candidate source handoff, evaluator self-review noticed C02 test code"}
+{"type":"text","text":"used one state address with distinct vtables despite the inventory promising"}
+{"type":"text","text":"distinct object/wait state identities. Wait allocation now uses its own typed"}
+{"type":"text","text":"WaitState address, checks its binding, and preserves the same observation object."}
+{"type":"text","text":"The wrapper can now explicitly inject alignment0, already required by C17, rather"}
+{"type":"text","text":"than treating zero only as disabled injection. Prior test source and v2 seal are"}
+{"type":"text","text":"retained under pre-allocator-strengthening-v2/. No candidate result motivated"}
+{"type":"text","text":"these corrections and no expected observation was weakened."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Accepted-baseline proc target correction v4"}
+{"type":"break"}
+{"type":"text","text":"Before candidate handoff, the new consumer was compiled and run against the exact"}
+{"type":"text","text":"accepted historical F DSO3277a65c... (separately labelled, not current source-build"}
+{"type":"field","key":"evidence). It caught an incorrect test assumption","space":" ","value":"the native proc manifest is"}
+{"type":"text","text":"not the first lookup decision. The actual retained resolveLocalProc maps every"}
+{"type":"text","text":"instance API exercised here to its public wrapper before manifest/native lookup."}
+{"type":"text","text":"The first assertion and a diagnostic-only rerun are preserved in baseline-receipts."}
+{"type":"text","text":"Immutable predecessor source confirms the exact public targets. The corrected"}
+{"type":"text","text":"fixture now requires stronger exact public function identity for all those entries,"}
+{"type":"text","text":"including surface creation/release, and adds a separate explicit native-export"}
+{"type":"text","text":"pass instead of mistaking proc lookup for native pointer equality. Earlier test"}
+{"type":"text","text":"source and seal remain in pre-proc-resolution-v3/. This is a baseline-oracle test"}
+{"type":"text","text":"repair, not candidate acceptance relaxation; the frozen inventory required the"}
+{"type":"text","text":"actual local resolver target all along."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pre-candidate exact wait pairing strengthening v5"}
+{"type":"break"}
+{"type":"text","text":"Self-review while candidate handoff was pending added an external, mutex-protected"}
+{"type":"text","text":"allocation observation list for wait records. Every wait free now checks the exact"}
+{"type":"text","text":"original pointer, state, vtable, requested extent and alignment even during nested"}
+{"type":"text","text":"and other-thread waits. This realizes the already sealed matching-allocator"}
+{"type":"text","text":"expectation without inspecting object internals or owning an instance reference."}
+{"type":"text","text":"The previous fixture and V4 seal remain in pre-wait-pairing-v4/."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"First native compilation, after exact handoff"}
+{"type":"break"}
+{"type":"field","key":"The sealed fixture failed to compile before executing any test","space":" ","value":"four vtable-token"}
+{"type":"text","text":"comparisons required explicit optional-anyopaque pointer casts; callback publisher"}
+{"type":"text","text":"requires a comptime choice, so the fixed two-mode loop is now inline; generated"}
+{"type":"text","text":"WGPUStringView data is a C pointer, not an optional pointer. These are six"}
+{"type":"text","text":"mechanical fixture type fixes only. Assertions, modes, data and expected outcomes"}
+{"type":"text","text":"are unchanged. All original V5 files and seal are in pre-native-compile-v5/, and"}
+{"type":"text","text":"the original failed native-focused-fixtures receipt remains. No candidate source"}
+{"type":"text","text":"was changed."}

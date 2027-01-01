@@ -1,0 +1,149 @@
+{"type":"document","version":1,"sha256":"e87de34c7167ee97fca5071a3fd58bf8492f16a63e60150aca72f4519b8e182b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler milestone 4: typed scalar expressions and immutable locals"}
+{"type":"break"}
+{"type":"text","text":"Contract frozen before implementation on 2026-10-23 against accepted M3 commit"}
+{"type":"text","text":"`82002022979511efc434f56eab4295327f267db2`, before implementation. This is a"}
+{"type":"text","text":"compiler language-owner increment, not source-specific recognition, a complete"}
+{"type":"text","text":"WGSL frontend, runtime migration or hardware qualification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selection and real sources"}
+{"type":"break"}
+{"type":"text","text":"The [M3 corpus ledger](../../../docs/c-migration/corpus-coverage-m3.json) records"}
+{"type":"field","key":"98 paths / 91 unique contents","space":" ","value":"one unique residual source admitted, 87 lexical"}
+{"type":"text","text":"and nine parser first failures. Later phases for rejected sources are not reached."}
+{"type":"text","text":"Source inspection groups prerequisites into expressions/locals, entry interfaces,"}
+{"type":"text","text":"struct/uniform layout, loops/mutable locals, helpers, workgroup synchronization,"}
+{"type":"text","text":"graphics/textures and separately gated subgroups. First errors do not exhaust"}
+{"type":"text","text":"missing features. This increment selects scalar value expressions and immutable"}
+{"type":"text","text":"local values because they are foundational and admit two distinct real compute"}
+{"type":"text","text":"families without pretending that lexing more operators implements those others:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/kernels/compilation-corpus/simple_scale_f32.wgsl`, SHA-256"}
+{"type":"text","text":"  `21f18f6bad8c79bd9246f27b0eb25b714f666b7c8ffbd4f56ae0841589d4cab3`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/kernels/compilation-corpus/simple_relu.wgsl`, SHA-256"}
+{"type":"text","text":"  `a79c6bb744a3c13f734f1e17a2f9f617c05aac7ae3d64f67c9cc98945f459acc`."}
+{"type":"break"}
+{"type":"text","text":"Compile both unchanged and consume their fresh output through the existing emitter"}
+{"type":"text","text":"consumer. This is source coverage, not adoption by their existing MSL benchmarks."}
+{"type":"text","text":"Preserve the M3 binary/library and failing diagnostics before implementation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Admitted expression and local-value surface"}
+{"type":"break"}
+{"type":"text","text":"Retain all M1/M2/M3 positive behavior, public ABI/version/limits, CLI contracts,"}
+{"type":"text","text":"reflection, source diagnostics, checked output publication and independent calls."}
+{"type":"text","text":"Add bounded scalar expression trees to storage-assignment RHS and scalar `let`"}
+{"type":"text","text":"initializers:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Primaries: existing robust storage loads and u32 literals/module constant;"}
+{"type":"text","text":"  scalar local names; direct invocation `.x`; decimal float literals below;"}
+{"type":"text","text":"  parenthesized admitted expressions; and `max(a, b)` with two same-type scalars."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Binary `*`, then left-associative `+` and `-`, with ordinary precedence."}
+{"type":"text","text":"  Operators accept matching u32 or f32 operands, with only the literal"}
+{"type":"text","text":"  materialization described below. u32 arithmetic wraps modulo 2^32."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Immutable `let name = expression;` or `let name: u32 = expression;` or"}
+{"type":"text","text":"  `let name: f32 = expression;` in the existing entry/block scopes. Evaluate once"}
+{"type":"text","text":"  at declaration, not again at each use. Reads and writes remain in source order."}
+{"type":"text","text":"  A previously loaded local therefore keeps its value after a storage write."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Local scope begins after its initializer, ends at the enclosing brace, and"}
+{"type":"text","text":"  does not escape a branch. Reject undefined/use-before-declaration, incompatible"}
+{"type":"text","text":"  annotations, writes to locals and duplicate declarations in one scope."}
+{"type":"text","text":"  Shadowing any visible user-declared name is explicitly unsupported in this increment;"}
+{"type":"text","text":"  disjoint sibling scopes may reuse a name. Local names must not collide with"}
+{"type":"text","text":"  retained module/resource/entry/invocation/legacy-alias names."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Scalar u32 locals may be index-base atoms in the retained M2 index/condition"}
+{"type":"text","text":"  grammar; offsets and comparison RHS remain literal/module constants. No"}
+{"type":"text","text":"  arbitrary expression index or new condition grammar is silently admitted."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Retain exactly the existing optional leading scalar alias `let name = PARAM.x;`"}
+{"type":"text","text":"  and its old name rules and statement accounting. It consumes neither a new"}
+{"type":"text","text":"  expression node nor one of the 16 body statements. Annotated/parenthesized"}
+{"type":"text","text":"  variants and further lets are ordinary counted scalar lets. No vector-valued"}
+{"type":"text","text":"  general lets are added."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Predeclared names are not user declarations for the no-shadowing limit. A new"}
+{"type":"text","text":"  local may use `max` or a contextual type name. Lookup must respect that scope:"}
+{"type":"text","text":"  a value named `max` does not become callable; an explicit `u32`/`f32` annotation"}
+{"type":"text","text":"  must reject if that type name is shadowed by a visible user value. Inferred"}
+{"type":"text","text":"  materialization does not require a spelled type-name lookup. Retain old alias"}
+{"type":"text","text":"  name behavior rather than retroactively imposing new-local restrictions."}
+{"type":"text","text":"  Builtin lookup must respect names: a value named `max` does not become callable."}
+{"type":"text","text":"  Other calls, constructors/casts, assignment operators, mutable locals, unary"}
+{"type":"text","text":"  operators, division, remainder, bit operations, structs, loops and new entry"}
+{"type":"text","text":"  interfaces remain explicitly unsupported."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decimal and numerical boundary"}
+{"type":"break"}
+{"type":"text","text":"Admit decimal float tokens `[0-9]+.[0-9]+` with an optional `f` suffix, at most"}
+{"type":"text","text":"nine total digits excluding the dot/suffix. No exponent, hexadecimal, leading-"}
+{"type":"text","text":"point/trailing-point, `h` suffix or larger digit form yet. Reject unsupported"}
+{"type":"text","text":"forms rather than splitting them into a different expression or truncating."}
+{"type":"text","text":"A decimal token denotes its exact nonnegative rational value. Direct"}
+{"type":"text","text":"materialization to f32 uses round-to-nearest, ties-to-even, independent of locale"}
+{"type":"text","text":"or host rounding mode (selected implementation policy, not mandated WGSL rounding); no ambient `strtof` or binary64 intermediate. This bounded"}
+{"type":"text","text":"range contains zero and normal finite binary32 values only. Existing u32 literals"}
+{"type":"text","text":"retain required `u` suffix and checked 32-bit range."}
+{"type":"break"}
+{"type":"text","text":"Unsuffixed floats are not eagerly substituted into abstract arithmetic. A lone"}
+{"type":"text","text":"float literal may materialize into an f32 store or f32 scalar let (including"}
+{"type":"text","text":"an inferred f32 let). An f32 arithmetic/max node must contain a runtime-typed"}
+{"type":"text","text":"operand at that node; a float-literal sibling materializes to that concrete type."}
+{"type":"text","text":"A scalar let is a runtime-typed value after its initializer. Constant-only f32"}
+{"type":"text","text":"arithmetic/max subtrees, including explicitly suffixed forms, are rejected as"}
+{"type":"text","text":"unsupported until constant-expression evaluation is owned. Thus `data[i] * 2.0`"}
+{"type":"text","text":"and `let x = 0.1; data[i] = x * 2.0;` are admitted, but"}
+{"type":"text","text":"`data[i] * (0.1 + 0.2)` is not silently evaluated with wrong abstract precision."}
+{"type":"text","text":"Also reject `data[i] * (16777217.0 - 16777216.0)`, whose inner value would"}
+{"type":"text","text":"incorrectly become zero under premature binary32 rounding instead of one."}
+{"type":"text","text":"Concrete u32-only arithmetic/max remains admitted with wrapping semantics."}
+{"type":"break"}
+{"type":"text","text":"Preserve expression grouping; do not reassociate or contract multiply/add in the"}
+{"type":"text","text":"compiler. For finite normal values and zero, max selects the larger numeric"}
+{"type":"text","text":"operand; equal operands may select either signed zero. Numerical acceptance uses"}
+{"type":"text","text":"finite exactly representable cases and independent operation-level binary32"}
+{"type":"text","text":"rounding tests. No new NaN, infinity, subnormal, signed-zero-bit-identity or"}
+{"type":"text","text":"physical-device numerical qualification is claimed. This is a declared subset"}
+{"type":"text","text":"of the [WGSL numerical/type rules](https://www.w3.org/TR/2026/CRD-WGSL-20261021/),"}
+{"type":"text","text":"not a replacement specification or universal binary32-hardware promise."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Representation, ownership and limits"}
+{"type":"break"}
+{"type":"text","text":"Use parsed expression nodes, typed value IDs and lexical local records; target"}
+{"type":"text","text":"emission consumes semantic operations, not names or source templates. Each load"}
+{"type":"text","text":"and store retains its own resource/index guard. Do not hoist a load across a"}
+{"type":"text","text":"branch, return or intervening write. Local values must dominate every emitted use;"}
+{"type":"text","text":"no Phi or pointer may refer to a dead or sibling block. Validate unreachable"}
+{"type":"text","text":"source even when the emitter omits it."}
+{"type":"break"}
+{"type":"text","text":"Bound the whole function to 64 RHS/initializer expression nodes, with expression"}
+{"type":"field","key":"depth at most 16","space":" ","value":"a primary has depth one, each binary/max node adds one"}
+{"type":"text","text":"to its deepest child, and each parenthesis adds one. Existing index representation"}
+{"type":"text","text":"is separate. Parentheses need not allocate a value node. Existing 16 statements and"}
+{"type":"text","text":"four nested-if levels remain. Derive and document a safe checked IR/value bound"}
+{"type":"text","text":"from these combined limits, replacing the old two-operand derivation. Check the"}
+{"type":"text","text":"4,096-word target cap and report exhaustion without output. Measure stack/frame"}
+{"type":"text","text":"growth and depth, not an unqualified no-allocation benefit. This increment keeps"}
+{"type":"text","text":"per-call bounded stack ownership and no mutable globals or retained pointers;"}
+{"type":"text","text":"full compiler allocation policy remains a later explicit job-storage owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance and bounded effort"}
+{"type":"break"}
+{"type":"text","text":"One implementation worker owns C owners and developer tests; one independent"}
+{"type":"text","text":"worker freezes black-box cases/oracle controls before inspecting changes. Parent"}
+{"type":"text","text":"reviews integration. No parallel full rewrites or extra toolchain installation."}
+{"type":"text","text":"Preserve current receipts and pinpoint intentionally lifted old negative cases;"}
+{"type":"text","text":"never broadly disable the retained suites or rewrite their historical outcomes."}
+{"type":"break"}
+{"type":"text","text":"Require unchanged real sources, renamed/declaration-order/comment variants,"}
+{"type":"text","text":"precedence/parentheses/associativity, u32 overflow, mixed-type rejection,"}
+{"type":"text","text":"local snapshot/scope/dominance, branch early returns, max operand order, unequal"}
+{"type":"text","text":"resource lengths, zero/last/first-OOB/UINT32_MAX invocation indices, unchanged"}
+{"type":"text","text":"inputs and deterministic reflection. Exercise decimal ties and neighboring values"}
+{"type":"text","text":"with an exact independent rational oracle and locale/rounding-mode independence."}
+{"type":"text","text":"Test unsupported literal forms and constant-only f32 subtrees explicitly."}
+{"type":"break"}
+{"type":"text","text":"Require API/CLI equivalence, native C/C++ source builds, explicit Vulkan 1.1"}
+{"type":"text","text":"validation, independent instruction execution with new opcode controls,"}
+{"type":"text","text":"concurrency, capacity boundaries, guard pages, malformed/mutated source and"}
+{"type":"text","text":"ASan/UBSan. Keep no-clobber CLI failure checks. Update the same corpus ledger with"}
+{"type":"text","text":"unique output paths and separate each phase; do not rerun full gate main or count"}
+{"type":"text","text":"old prebuilt modules as fresh source success. Stop at this bounded language owner,"}
+{"type":"text","text":"commit its accepted result locally, then select the next dependency from evidence."}
+{"type":"text","text":"Production/main, historical evidence and actual GPU/runtime gates stay unchanged."}

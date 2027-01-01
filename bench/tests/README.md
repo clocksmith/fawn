@@ -30,4 +30,4 @@ Categories:
 
 Tests must not embed counts, percentages, or benchmark numbers in
 assertion messages — reference the artifact path. See the
-"Documentation drift prevention" rule in [`CLAUDE.md`](../../CLAUDE.md).
+"Documentation drift prevention" rule in [`AGENTS.md`](../../AGENTS.md).

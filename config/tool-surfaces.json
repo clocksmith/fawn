@@ -59,7 +59,7 @@
       ],
       "docs": [
         "packages/doe-gpu/README.md",
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -79,7 +79,7 @@
       ],
       "docs": [
         "runtime/c/README.md",
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -139,8 +139,8 @@
       ],
       "docs": [
         "bench/README.md",
-        "docs/internal-tooling.md",
-        "docs/implementation-peers.md",
+        "docs/internal-tooling.doc.jsonl",
+        "docs/implementation-peers.doc.jsonl",
         "bench/external-projects/doppler-generation/README.md",
         "bench/external-projects/onnx-webgpu-substitution/README.md"
       ]
@@ -161,7 +161,7 @@
       ],
       "docs": [
         "browser/chromium/README.md",
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -181,7 +181,7 @@
       "docs": [
         "bench/cts/README.md",
         "bench/README.md",
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -201,7 +201,7 @@
       ],
       "docs": [
         "examples/README.md",
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -222,11 +222,11 @@
         "scripts/update-browser-spec-index.mjs"
       ],
       "docs": [
-        "docs/internal-tooling.md",
-        "docs/public-claim-boundary.md",
-        "docs/runtime-surface-boundary.md",
-        "docs/backend-evidence-matrix.md",
-        "docs/config-schema-enforcement.md"
+        "docs/internal-tooling.doc.jsonl",
+        "docs/public-claim-boundary.doc.jsonl",
+        "docs/runtime-surface-boundary.doc.jsonl",
+        "docs/backend-evidence-matrix.doc.jsonl",
+        "docs/config-schema-enforcement.doc.jsonl"
       ]
     },
     {
@@ -246,7 +246,7 @@
       ],
       "docs": [
         "demos/README.md",
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -288,7 +288,7 @@
         "pipeline/dawn-research/scripts/analyze_dawn_hotspots.py"
       ],
       "docs": [
-        "docs/internal-tooling.md"
+        "docs/internal-tooling.doc.jsonl"
       ]
     },
     {
@@ -306,7 +306,7 @@
         "bench/external-projects/onnx-vulkan-release/verify_evidence.py"
       ],
       "docs": [
-        "docs/onnx-vulkan-installation.md",
+        "docs/onnx-vulkan-installation.doc.jsonl",
         "bench/external-projects/onnx-vulkan-release/README.md"
       ]
     }

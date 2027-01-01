@@ -1,0 +1,553 @@
+{"type":"document","version":1,"sha256":"7cfb9a17d3d5d128c072c7a92cf6d29bfd6e4053b555073e5aa545d5cd1abb53","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe architecture"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Technical diagrams"}
+{"type":"break"}
+{"type":"text","text":"These views trace source at `49f6e0af0`: compiler ownership, native execution,"}
+{"type":"text","text":"and optional prepared-program lifetimes. They explain implementation boundaries;"}
+{"type":"text","text":"they do not extend the [qualified support matrix](doe-support-matrix.md)."}
+{"type":"text","text":"The README contains the graphical system overview and component map. This guide"}
+{"type":"text","text":"retains lifecycle diagrams, the submission sequence, and source contracts."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Compiler and runtime ownership"}
+{"type":"break"}
+{"type":"text","text":"[View this diagram in the README.](../README.md#compiler-and-runtime-ownership)"}
+{"type":"break"}
+{"type":"text","text":"Arrows represent calls or data flow, not unrestricted imports. The compiler can"}
+{"type":"text","text":"return target code without opening a Doe device. Native execution selects a"}
+{"type":"text","text":"backend rather than cascading through hidden fallback providers. Emission and"}
+{"type":"text","text":"backend implementation do not by themselves establish platform qualification."}
+{"type":"text","text":"Vulkan is the active engineering focus; other targets retain their own scope."}
+{"type":"break"}
+{"type":"text","text":"The browser wrapper uses the browser's existing WebGPU provider. It does not"}
+{"type":"text","text":"install this native runtime into ordinary Chrome. Browser compiler use and the"}
+{"type":"text","text":"experimental Chromium runtime integration are separate entry points. DoeProof"}
+{"type":"text","text":"evidence recording and DoeLab's offline improvement testing are outside the"}
+{"type":"text","text":"ordinary execution path."}
+{"type":"break"}
+{"type":"text","text":"The following links navigate the current default-selected C implementation."}
+{"type":"text","text":"The diagram pin above remains historical context, not qualification of current source."}
+{"type":"break"}
+{"type":"columns","cells":[" Boundary "," Implementation "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" JavaScript native provider "," [native.js](../packages/doe-gpu/src/native.js), [vendor WebGPU bindings](../packages/doe-gpu/src/vendor/webgpu/) "]}
+{"type":"row","cells":[" Native objects and command recording "," [native frontend](../runtime/c/native/README.md#actual-ownership-and-execution-path), [resource and command owner](../runtime/c/resources/README.md#owner-and-use) "]}
+{"type":"row","cells":[" Parse, type, and transform "," [C compiler owner map](../runtime/c/compiler/README.md#storage-and-owner-map) "]}
+{"type":"row","cells":[" Target lowering "," [SPIR-V](../runtime/c/compiler/src/spirv.c), [Metal](../runtime/c/compiler/targets/metal/README.md), [HLSL](../runtime/c/compiler/targets/hlsl/README.md) "]}
+{"type":"row","cells":[" Backend-private execution "," [Vulkan](../runtime/c/backends/vulkan/README.md), [Metal](../runtime/c/backends/metal/README.md), [D3D12](../runtime/c/backends/d3d12/README.md) "]}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Native compute submission and completion"}
+{"type":"break"}
+{"type":"text","text":"This follows ordinary native WebGPU compute through the Vulkan submission"}
+{"type":"text","text":"adapter. Host bindings translate the API calls; they do not interpret WGSL or"}
+{"type":"text","text":"implement the kernel's arithmetic."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"mermaid"}
+{"type":"code","text":"sequenceDiagram"}
+{"type":"code","text":"    participant A as Application / binding"}
+{"type":"code","text":"    participant N as Native object layer"}
+{"type":"code","text":"    participant C as WGSL compiler"}
+{"type":"code","text":"    participant V as Vulkan backend"}
+{"type":"code","text":"    participant G as Driver / GPU"}
+{"type":"code","text":"    A->>N: Create shader, layout, pipeline, buffers, bind group"}
+{"type":"code","text":"    N->>C: Analyze source and compile declared entry point / overrides"}
+{"type":"code","text":"    C-->>N: Target code and reflection, or diagnostic failure"}
+{"type":"code","text":"    N->>V: Prepare compatible pipeline and native resources"}
+{"type":"code","text":"    V->>G: Create device-specific pipeline and allocations"}
+{"type":"code","text":"    N-->>A: WebGPU handles, or reported creation failure"}
+{"type":"code","text":"    A->>N: Encode bindings, dispatch, and requested copies"}
+{"type":"code","text":"    N->>N: Validate and retain command resource references"}
+{"type":"code","text":"    A->>N: finish(), then queue.submit(commandBuffers)"}
+{"type":"code","text":"    N->>V: Replay recorded commands with validated bindings"}
+{"type":"code","text":"    V->>G: Submit GPU work and track completion"}
+{"type":"code","text":"    N-->>A: Submission returns before completion is guaranteed"}
+{"type":"code","text":"    A->>N: onSubmittedWorkDone() / mapAsync() as required"}
+{"type":"code","text":"    N->>V: Observe queue completion and mapping readiness"}
+{"type":"code","text":"    G-->>V: Completion or native failure"}
+{"type":"code","text":"    V-->>N: Settled status and requested output visibility"}
+{"type":"code","text":"    N-->>A: Deliver callback / mapping result or error"}
+{"type":"code","text":"    A->>N: Release handles when no longer needed"}
+{"type":"code","text":"    N->>V: Release owned resources under lifetime rules"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Recording, submission, completion, and readable output are distinct boundaries."}
+{"type":"text","text":"Command references retain their dependencies. A caller's timeout does not prove"}
+{"type":"text","text":"GPU completion or authorize early reuse. Device loss and submission failures"}
+{"type":"text","text":"must reach the caller; this sequence's successful path is not a claim that every"}
+{"type":"text","text":"failure or backend has passed physical acceptance."}
+{"type":"break"}
+{"type":"field","key":"Source owners in the default C runtime","space":" ","value":"[native frontend ownership and execution path](../runtime/c/native/README.md#actual-ownership-and-execution-path),"}
+{"type":"text","text":"[resource and command owner](../runtime/c/resources/README.md#owner-and-use), and"}
+{"type":"text","text":"[Vulkan backend ownership](../runtime/c/backends/vulkan/README.md#ownership-and-unsupported-work)."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Optional prepared-program resource lifetime"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/compute-program` adds explicit reuse for fixed-shape buffer computation."}
+{"type":"text","text":"Ordinary WebGPU does not require it. The diagram separates preparation, each"}
+{"type":"text","text":"invocation, completion, reuse, and final resource release. Prepare structural"}
+{"type":"text","text":"replacements before activation; failed preparation preserves the working program."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"mermaid"}
+{"type":"code","text":"flowchart TB"}
+{"type":"code","text":"    PREP[\"Prepare program and resources\"] --> READY[\"Ready\"]"}
+{"type":"code","text":"    READY --> SUBMIT[\"Submit invocation\"]"}
+{"type":"code","text":"    SUBMIT --> WAIT[\"Await GPU completion\"]"}
+{"type":"code","text":"    WAIT --> RESULT[\"Read result<br/>release invocation resources\"]"}
+{"type":"code","text":"    RESULT -->|reuse| READY"}
+{"type":"code","text":"    READY -->|close| FREE[\"Settle pending work<br/>release owned resources\"]"}
+{"type":"code","text":"    classDef contract fill:#f3edff,stroke:#7c3aed,color:#111827"}
+{"type":"code","text":"    classDef resource fill:#edf3ff,stroke:#2563eb,color:#111827"}
+{"type":"code","text":"    classDef compute fill:#fff0f3,stroke:#e11d48,color:#111827"}
+{"type":"code","text":"    class PREP contract"}
+{"type":"code","text":"    class READY,RESULT,FREE resource"}
+{"type":"code","text":"    class SUBMIT,WAIT compute"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The selectable modes are `webgpu`, `native-recorded`, and the supported Vulkan"}
+{"type":"text","text":"`gpu-recorded` path. A missing provider or incompatible native contract is an"}
+{"type":"text","text":"error, not permission to switch modes silently. Hashes identify candidates;"}
+{"type":"text","text":"compatible resource declarations and device ownership govern actual reuse."}
+{"type":"text","text":"Resident-state resets in the strict update contract require approval bound to"}
+{"type":"text","text":"the assessed edit. Cancellation does not interrupt already submitted GPU work."}
+{"type":"text","text":"Failures after submission can invalidate the program rather than make its"}
+{"type":"text","text":"resident state available for another successful run."}
+{"type":"break"}
+{"type":"text","text":"[compute-program.js](../packages/doe-gpu/src/compute-program.js) owns preparation,"}
+{"type":"text","text":"invocation, update, and close; [completion](../packages/doe-gpu/src/compute-program-completion.js)"}
+{"type":"text","text":"settles both queue and mapping promises; [residency](../packages/doe-gpu/src/compute-program-residency.js)"}
+{"type":"text","text":"owns resource leases; [update authorization](../packages/doe-gpu/src/compute-program-update.js)"}
+{"type":"text","text":"binds reset approval. The [reusable-program contract](reusable-compute-programs.md)"}
+{"type":"text","text":"defines supported shapes and mode limits."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"System surfaces"}
+{"type":"break"}
+{"type":"text","text":"Doe builds the environment where agents work. Fawn provides durable browser"}
+{"type":"text","text":"workspaces; DoeRuntime supplies independently useful GPU execution; DoeLab tests"}
+{"type":"text","text":"improvements; DoeProof records evidence. [The glossary](glossary.md) owns these"}
+{"type":"field","key":"names. This guide covers the GPU execution surfaces","space":" ","value":"DoeRuntime and the"}
+{"type":"text","text":"independently usable WGSL compiler. Either can earn adoption without requiring"}
+{"type":"text","text":"the other; their contributions need separate evidence."}
+{"type":"break"}
+{"type":"text","text":"DoeRuntime's current work is [proofs 1 and 2](thesis.md#three-proofs). The"}
+{"type":"text","text":"native installation front door is the"}
+{"type":"text","text":"[ONNX Vulkan evaluation package](onnx-vulkan-installation.md), with bounded"}
+{"type":"text","text":"[execution and installation evidence](../reports/releases/20261009-onnx-vulkan-evaluation/README.md)."}
+{"type":"text","text":"Optional integrations and qualification tooling support compilation and"}
+{"type":"text","text":"execution."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`runtime/c`"}
+{"type":"text","text":"   The native Doe runtime and compiler: WGSL pipeline, native objects, resource"}
+{"type":"text","text":"   admission, backend execution, runtime artifacts, and shared-library outputs."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`packages/doe-gpu`"}
+{"type":"text","text":"   The JavaScript package surface for Node.js, Bun, Deno, and browser-facing"}
+{"type":"text","text":"   wrappers."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`browser/chromium`"}
+{"type":"text","text":"   The experimental Chromium runtime-integration lane: integration contracts, release"}
+{"type":"text","text":"   packaging, clean-install verification, browser probes, and evidence gates."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`bench`"}
+{"type":"text","text":"   Compare harnesses, gates, and evidence workflows."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`pipeline/*` plus `config/*`"}
+{"type":"text","text":"   Quirk mining, proof artifacts, trace/replay contracts, schemas, and policy."}
+{"type":"break"}
+{"type":"text","text":"These surfaces are related, but they are not interchangeable."}
+{"type":"break"}
+{"type":"text","text":"They also sit at different maturity levels. Dawn remains the WebGPU runtime"}
+{"type":"text","text":"used in Chromium and much of the browser ecosystem. Doe's native/package lane"}
+{"type":"text","text":"has physical evidence; the optional Chromium runtime-integration lane has"}
+{"type":"text","text":"diagnostic browser evidence. Fawn's durable browser workspaces are separate: the"}
+{"type":"text","text":"shared service has passed scoped behavioral qualification and shows product"}
+{"type":"text","text":"advantage only on its frozen differentiation suite, without release"}
+{"type":"text","text":"qualification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Strategic decomposition"}
+{"type":"break"}
+{"type":"text","text":"Within GPU execution, Doe owns independently adoptable compiler and runtime"}
+{"type":"text","text":"surfaces. Controlled"}
+{"type":"text","text":"package/native hosts provide the compatibility entry; explicitly declared repeated programs expose"}
+{"type":"text","text":"work that can be prepared and retained. The decomposition is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Program identity preservation**"}
+{"type":"text","text":"   Source-preserving execution and multi-backend lowering are the same concern:"}
+{"type":"text","text":"   preserving source/program identity from input through every lowered artifact"}
+{"type":"text","text":"   and execution receipt. WGSL, Doe IR, TSIR, HostPlan, CSL, MSL, SPIR-V,"}
+{"type":"text","text":"   DXIL/HLSL, command graphs, and trace receipts must stay linked by explicit"}
+{"type":"text","text":"   hashes and contracts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Independent native runtime surface**"}
+{"type":"text","text":"   The native WebGPU runtime path remains its own product surface:"}
+{"type":"text","text":"   `runtime/c` (`libwebgpu_doe_c`, the command line runtime and the compiler), the"}
+{"type":"text","text":"   JavaScript package bindings, and native/drop-in lanes. Chromium integration"}
+{"type":"text","text":"   should prove this runtime in a browser process model; it should not collapse"}
+{"type":"text","text":"   the runtime product into a browser fork."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Evidence and trust discipline**"}
+{"type":"text","text":"   Receipt-backed claims and compiler/proof discipline are one trust system."}
+{"type":"text","text":"   A claim against Tint, Dawn, or Chromium is valid only when the relevant"}
+{"type":"text","text":"   compiler evidence, runtime trace, browser diagnostic, proof artifact, or"}
+{"type":"text","text":"   benchmark report satisfies the gate for that surface."}
+{"type":"break"}
+{"type":"text","text":"The shared execution unit for that trust system is a correctness-bearing"}
+{"type":"text","text":"workload. Pure transforms, native runtimes, browsers, and comparisons are"}
+{"type":"text","text":"executor adapters beneath one contract. The core ledger stays executor-neutral"}
+{"type":"text","text":"and binds specialized evidence through typed extensions; see"}
+{"type":"text","text":"[`workload-system.md`](workload-system.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Architectural law: Hexagonal inside, vertically integrated outside"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Inside the Native Runtime:** Decoupled, contract-governed, and acyclic"}
+{"type":"text","text":"   (`common`/`resources`/`compiler`/`native` -> leaf `backends` in `runtime/c`). No browser-specific globals, no direct"}
+{"type":"text","text":"   cross-backend imports."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Outside the Native Runtime:** Applications select `DoeRuntime` through the"}
+{"type":"text","text":"   package or native embedding. `DoeLab` tests improvements offline and"}
+{"type":"text","text":"   `DoeProof` records evidence. Compiler users may adopt WGSL processing and"}
+{"type":"text","text":"   target lowering independently. Browser replacement is optional and deferred,"}
+{"type":"text","text":"   requiring explicit selection, native wins, transfer, and separate qualification."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Cross-Layer Optimization:** Governed through explicit contracts"}
+{"type":"text","text":"   (`WorkloadProfile`, `SpecializationPolicy`, `PromotionReceipt`), never"}
+{"type":"text","text":"   through hidden runtime heuristics or implicit environment checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Product boundary rules"}
+{"type":"break"}
+{"type":"text","text":"The important boundary distinctions are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/c` is the native runtime and compiler implementation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/bridge/onnxruntime-ep` retains a historical repo-only plugin experiment and routes to the qualified existing-provider ONNX Vulkan integration"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe-gpu` is the package surface over that runtime"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe-gpu/browser` is a browser wrapper, not the Doe runtime running inside the browser"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser/chromium` owns the experimental Chromium runtime integration"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the durable workspace service above stock Chromium (Gammatron) lives in"}
+{"type":"text","text":"  [Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace); `browser/workspace` is a pointer and"}
+{"type":"text","text":"  [its status](status/fawn-workspace.md) records the admitted evidence"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench` owns evaluation tooling; its explicitly public ONNX evaluation distribution packages the supported integration without transferring runtime ownership"}
+{"type":"break"}
+{"type":"text","text":"Current scope:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Dawn is the comparison baseline"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe runs in Node.js, Bun, Deno, drop-in, and embedded/native lanes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pinned ONNX Runtime WebGPU operators execute through Doe's explicit proc-table integration; local installation and bounded lifecycle evidence are established"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"material ONNX replacement advantage, broader compatibility, external reproduction, and retained adoption remain unestablished"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser `navigator.gpu` replacement and browser optimization remain deferred"}
+{"type":"text","text":"  optional routes; Fawn workspace work above Chromium is selected independently"}
+{"type":"break"}
+{"type":"text","text":"That separation is deliberate. It keeps package ergonomics, runtime behavior,"}
+{"type":"text","text":"and browser integration from getting blurred together in docs or benchmarks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core module flow"}
+{"type":"break"}
+{"type":"text","text":"At a high level, Doe works like this:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`pipeline/upstream_intelligence` and `pipeline/agent`"}
+{"type":"text","text":"   Preserve versioned Gerrit and issue evidence, produce constrained review"}
+{"type":"text","text":"   packets, and independently mine checked-out source for quirk/workaround"}
+{"type":"text","text":"   signals."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`config`"}
+{"type":"text","text":"   Holds schemas, policies, workload contracts, and versioned control data."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`pipeline/lean`"}
+{"type":"text","text":"   Formalizes selected obligations and emits proof artifacts when enabled."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`runtime/c`"}
+{"type":"text","text":"   Owns the compiler, native objects, resource admission and backend execution."}
+{"type":"text","text":"   Authored backend code does not establish qualification."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`bench` and `pipeline/trace`"}
+{"type":"text","text":"   Verify correctness, comparability, replayability, and claimability from"}
+{"type":"text","text":"   emitted artifacts."}
+{"type":"break"}
+{"type":"text","text":"The current Lean theorem inventory is recorded in"}
+{"type":"text","text":"`pipeline/lean/artifacts/proven-conditions.json`; architecture docs should"}
+{"type":"text","text":"refer to that artifact rather than restating counts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Execution model"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Semantic and execution owners"}
+{"type":"break"}
+{"type":"text","text":"These are implementation obligations, not a declaration that every path has"}
+{"type":"text","text":"already passed its review or physical qualification."}
+{"type":"break"}
+{"type":"columns","cells":[" Owner "," Responsibility "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `packages/doe-gpu/` and native adapters "," Host values, public interfaces, callbacks, and error delivery "]}
+{"type":"row","cells":[" `runtime/c/common/include/` and `runtime/c/resources/include/` "," Shared command, resource, format, identity, and result meanings "]}
+{"type":"row","cells":[" `runtime/c/compiler/` "," Parsing, semantic validation, IR, transformations, and target shader emission "]}
+{"type":"row","cells":[" `runtime/c/native/` and `runtime/c/resources/` "," WebGPU objects, API validation, references, and command ownership "]}
+{"type":"row","cells":[" `runtime/c/backends/` "," Backend-private state, pipelines, recording, synchronization, submission, completion, and destruction "]}
+{"type":"row","cells":[" `bench/` and supporting tooling "," Independent evaluation and offline improvement proposals "]}
+{"type":"break"}
+{"type":"text","text":"Platform APIs and drivers still perform subsequent compilation and hardware"}
+{"type":"text","text":"execution. Host adapters must not implement a second interpretation of WGSL."}
+{"type":"text","text":"Ordinary WebGPU, command-oriented execution, and prepared package programs"}
+{"type":"text","text":"remain distinct entrypoints sharing applicable semantics. A universal command"}
+{"type":"text","text":"interpreter is not required for architectural symmetry."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Implementation language and native boundary"}
+{"type":"break"}
+{"type":"text","text":"The native runtime and compiler are written in C. The"}
+{"type":"text","text":"[recorded decision](../README.md#selected-direction-a-better-doe-in-c) says why."}
+{"type":"text","text":"[Owner and qualification gates](c-migration/MIGRATION.md) still apply: real"}
+{"type":"text","text":"consumer behavior, lifetime and each physical backend are gated separately."}
+{"type":"break"}
+{"type":"text","text":"Use one semantic owner with small typed operations, consistent representations,"}
+{"type":"text","text":"explicit ownership and failure contracts, and independently tested composition."}
+{"type":"text","text":"[Common C style](../runtime/c/STYLE.md) applies to new C work. Structural checks, boundary validation and independent"}
+{"type":"text","text":"semantic/lifetime evidence remain necessary. Neither C nor agents make those"}
+{"type":"text","text":"obligations disappear."}
+{"type":"break"}
+{"type":"text","text":"Small C++ adapters may bind upstream Chromium, Dawn, Skia or ONNX interfaces when"}
+{"type":"text","text":"required; C shims may provide loaders and procedure tables. An adapter translates"}
+{"type":"text","text":"host contracts and resource ownership, not a second compiler, backend policy or"}
+{"type":"text","text":"runtime state machine. JavaScript package contracts remain separately owned."}
+{"type":"text","text":"Count adapters, generators, serialization, schemas and necessary dependencies in"}
+{"type":"text","text":"the [complete delivery cost](c-migration/QUALITY_TARGET.md), not just C bodies."}
+{"type":"break"}
+{"type":"text","text":"The [implementation-language assessment](implementation-language-assessment.md)"}
+{"type":"text","text":"and [prior comparison proposal](https://github.com/doerun/doe/blob/665475907494d2095a760596218b4c2d363cb436/docs/architecture.md#language-evaluation-by-layer--proposed-investigation)"}
+{"type":"text","text":"retain their historical meaning. Their comparison-only/Zig-first selection does"}
+{"type":"text","text":"not govern this campaign. Existing measurements and failed trials are not rewritten."}
+{"type":"text","text":"Future per-owner decisions concern qualification, maintenance cost and actual"}
+{"type":"text","text":"engineering/product gains under [evaluation law](process.md#language-and-cleanup-evaluation),"}
+{"type":"text","text":"not reopening C selection by default. Unfamiliar changes, debugging, build cost,"}
+{"type":"text","text":"source/installed size and real consumer friction need representative evidence."}
+{"type":"break"}
+{"type":"text","text":"The [product proof sequence](../GOALS.md#technical-proof-sequence), backend-specific"}
+{"type":"text","text":"qualification and browser adoption gates remain unchanged. A native compiler or"}
+{"type":"text","text":"CPU lifecycle check cannot establish GPU suitability or browser replacement."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Reuse and completion obligations"}
+{"type":"break"}
+{"type":"text","text":"Keep immutable descriptions, device-specific prepared resources, and invocation"}
+{"type":"text","text":"inputs/completion separately owned. Reuse binds exact shader bytes, entrypoint,"}
+{"type":"text","text":"layout, effective compiler options and compiler identity, and device identity."}
+{"type":"text","text":"Hashes locate candidates; complete identity checks authorize reuse. Native"}
+{"type":"text","text":"allocation generations distinguish replacement allocations from recycled handles."}
+{"type":"break"}
+{"type":"text","text":"Compatible parameter updates may reuse resources. Structural changes prepare a"}
+{"type":"text","text":"replacement before activation; failure preserves the working program."}
+{"type":"text","text":"Incompatible resident-state changes require explicit application approval."}
+{"type":"text","text":"The public fixed-shape buffer-compute contract and distinct `webgpu`,"}
+{"type":"text","text":"`native-recorded`, and Vulkan `gpu-recorded` modes remain bounded by"}
+{"type":"text","text":"[reusable compute programs](reusable-compute-programs.md)."}
+{"type":"break"}
+{"type":"text","text":"Submission transfers lifetime obligations. Timeout means waiting stopped, not"}
+{"type":"text","text":"that GPU use ended. Unknown completion retains ownership and blocks unsafe"}
+{"type":"text","text":"reuse or destruction. Terminal failure still requires cleanup and error delivery;"}
+{"type":"text","text":"it never authorizes successful outputs or valid execution claims."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Enforcement and observation obligations"}
+{"type":"break"}
+{"type":"text","text":"Use structural checks, exhaustive decisions and checked boundaries to reject"}
+{"type":"text","text":"missing command decisions, incomplete adapters and unsupported snapshot shapes."}
+{"type":"text","text":"Generate immutable build choices from authoritative definitions, resolve hardware"}
+{"type":"text","text":"facts per device, and validate changing resources per invocation. Application"}
+{"type":"text","text":"WGSL received later still needs compilation. Follow"}
+{"type":"text","text":"[the applicable owner style](../runtime/c/STYLE.md) for explicit allocators, checked"}
+{"type":"text","text":"arithmetic, acquisition rollback, cache bounds, and backend-private ownership."}
+{"type":"text","text":"Structural checks do not prove ownership or semantic correctness; specialization"}
+{"type":"text","text":"needs runtime, binary-size, and build-cost evidence."}
+{"type":"break"}
+{"type":"text","text":"Diagnostics report the best established source location, validation rule,"}
+{"type":"text","text":"resource, command, submission, or native error. Unattributed hardware faults"}
+{"type":"text","text":"must not acquire invented WGSL locations. Detailed tracing is optional and"}
+{"type":"text","text":"artifact writing stays outside ordinary execution. Keep CPU work, allocations,"}
+{"type":"text","text":"retained capacity, transfers, application latency, and available GPU observations"}
+{"type":"text","text":"separate; requested GPU bytes are not residency."}
+{"type":"break"}
+{"type":"text","text":"Agents propose improvements offline against frozen tests and independent"}
+{"type":"text","text":"comparisons. Application requests execute selected versions without silently"}
+{"type":"text","text":"rewriting their compiler, runtime, or policy. Ordinary execution remains useful"}
+{"type":"text","text":"without the development system. Numerical correctness uses independent exact"}
+{"type":"text","text":"outputs where justified and declared tolerances elsewhere; artifact identity"}
+{"type":"text","text":"alone does not establish numerical agreement."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Existing execution contracts"}
+{"type":"break"}
+{"type":"text","text":"The command line runtime takes command names and their aliases from"}
+{"type":"text","text":"`runtime/c/runtime-cli/src/stream.c`, and `bench/gates/split_coverage_gate.py`"}
+{"type":"text","text":"checks them against the command coverage ledgers. Execution receipts and"}
+{"type":"text","text":"independent validation decide whether work ran; a command count is not proof of"}
+{"type":"text","text":"dispatch or completion."}
+{"type":"break"}
+{"type":"text","text":"Current C ownership is routed by the [component index](component-index.md),"}
+{"type":"text","text":"[C guide](../runtime/c/AGENTS.md), and the compiler, native and resource owner"}
+{"type":"text","text":"maps linked above. Applications exercise these owners rather than"}
+{"type":"text","text":"defining separate product subsystems. An"}
+{"type":"text","text":"image-processing integration supplies shaders, declared work, and acceptance"}
+{"type":"text","text":"tests; image-editor policy does not belong in resource management."}
+{"type":"break"}
+{"type":"text","text":"The optional `doe-gpu/compute-program` contract binds inline WGSL, fixed buffer"}
+{"type":"text","text":"sizes and roles, ordered dispatches, and a readback output. Preparation retains"}
+{"type":"text","text":"private allocations, shaders, pipelines, and bindings. Explicit `gpu-recorded`"}
+{"type":"text","text":"execution owns compiled Vulkan commands and their pipeline and descriptor"}
+{"type":"text","text":"lifetimes. `native-recorded` retains host commands and replays them through the native runtime;"}
+{"type":"text","text":"`webgpu` retains resources and encodes each invocation as an explicit control."}
+{"type":"text","text":"GPU recordings validate native buffer identities before submission and own"}
+{"type":"text","text":"private descriptor state. A device-local registry shares live Vulkan compute"}
+{"type":"text","text":"pipelines after checking SPIR-V, entry point, descriptor layout, and effective"}
+{"type":"text","text":"subgroup requirements. References outlive ordinary cache replacement and release"}
+{"type":"text","text":"the pipeline when the last state closes."}
+{"type":"break"}
+{"type":"text","text":"Invocation-local buffers use input snapshots and scratch/output clears."}
+{"type":"text","text":"Explicit program-lifetime buffers retain state between invocations."}
+{"type":"text","text":"An atomic update shares only resources with identical declaration keys, records"}
+{"type":"text","text":"the replacement plan, and closes the old program after successful preparation."}
+{"type":"text","text":"Source, shape, resource changes, and device loss therefore cannot silently reuse"}
+{"type":"text","text":"stale command assumptions. See [`reusable-compute-programs.md`](reusable-compute-programs.md)."}
+{"type":"break"}
+{"type":"text","text":"Keep immutable program descriptions, device-specific prepared resources, and"}
+{"type":"text","text":"mutable invocation state distinct. CPU scope exit cannot establish GPU"}
+{"type":"field","key":"completion","space":" ","value":"command recording, submission, completion, and final resource"}
+{"type":"text","text":"release must each preserve the owner's lifetime obligations. Updates prepare"}
+{"type":"text","text":"replacement state before publishing it, and failure preserves the old owner."}
+{"type":"text","text":"Opaque handles and callback addresses remain externally owned identities; copying"}
+{"type":"text","text":"them does not extend a resource lifetime."}
+{"type":"break"}
+{"type":"text","text":"Compatibility adapters translate host values, C layouts, callbacks, and errors"}
+{"type":"text","text":"at explicit interfaces. They consume native ownership rules and expose the"}
+{"type":"text","text":"cost and lifetime of host copies. Compiler transformations preserve source"}
+{"type":"text","text":"locations and operation identity; diagnostics belong to the compilation that"}
+{"type":"text","text":"produced them. Neither evidence collection nor workaround selection may become"}
+{"type":"text","text":"a competing execution implementation."}
+{"type":"break"}
+{"type":"text","text":"The native instance owns callback obligations and unique issued future identities."}
+{"type":"text","text":"Producers publish readiness; requested callback modes determine whether matching"}
+{"type":"text","text":"WaitAny, the owning ProcessEvents pump, or a spontaneous producer/worker may deliver."}
+{"type":"text","text":"Callbacks run outside the owner mutex with retained payload/resource leases. Request"}
+{"type":"text","text":"cleanup precedes settlement, and active wait/pump calls retain their instance through"}
+{"type":"text","text":"reentrant caller releases. The process-wide work-done registry remains for legacy"}
+{"type":"text","text":"calls without an instance. Callback userdata stays caller-owned through delivery;"}
+{"type":"text","text":"callback readiness does not substitute for native GPU completion. See the"}
+{"type":"text","text":"[bounded callback contract](native-callback-contract.md) for the qualified Vulkan"}
+{"type":"text","text":"paths and the [device lifecycle successor](native-device-lifecycle-contract.md)."}
+{"type":"text","text":"Application device references and internal cleanup leases are distinct. Explicit"}
+{"type":"text","text":"destruction and last external release invalidate GPU admission; an instance-owned"}
+{"type":"text","text":"loss event borrows a scoped device lease only during delivery. Abandonment and real"}
+{"type":"text","text":"driver loss remain separately qualified boundaries."}
+{"type":"break"}
+{"type":"text","text":"Resolve build configuration, device discovery, and invocation-dependent checks"}
+{"type":"text","text":"at their respective lifetimes. Toggle classifications are compiled from the"}
+{"type":"text","text":"versioned registry into immutable storage; physical GPU and driver matching"}
+{"type":"text","text":"remain runtime inputs. Device allocators, queues, caches, and resource identities"}
+{"type":"text","text":"retain device ownership. Future bounded scheduling belongs above those devices,"}
+{"type":"text","text":"with explicit transfers. Browser and application-engine adapters supply host"}
+{"type":"text","text":"requirements without adding browser or widget policy to shared GPU contracts."}
+{"type":"break"}
+{"type":"text","text":"The active journeys reuse the existing package qualification, declared-program"}
+{"type":"text","text":"applications, and compiler regressions. Their accepted behavior, physical"}
+{"type":"text","text":"support, failure cases, and measurements stay with those executable workloads."}
+{"type":"text","text":"Pure-logic and allocation-failure tests complement retained-binary tests across"}
+{"type":"text","text":"mapping, callbacks, submission, cancellation, and cleanup. Structural changes"}
+{"type":"text","text":"preserve behavior; arithmetic or synchronization changes require separately"}
+{"type":"text","text":"identified acceptance evidence."}
+{"type":"break"}
+{"type":"text","text":"Doe is designed around explicit runtime behavior:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"backend selection is policy/config driven"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"strict lanes do not silently fallback"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"unsupported capabilities fail with typed, actionable errors"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hot-path behavior stays in its qualified native owner unless proof/config can"}
+{"type":"text","text":"  safely remove the runtime work"}
+{"type":"break"}
+{"type":"text","text":"Current native backend identities are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe_metal`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe_vulkan`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe_d3d12`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dawn_delegate` as the Dawn-comparison lane"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Verification boundary"}
+{"type":"break"}
+{"type":"text","text":"Doe supports two broad modes:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Ahead-of-time verified execution"}
+{"type":"text","text":"   Selected invariants are proven offline and used to remove runtime work."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Runtime-checked execution"}
+{"type":"text","text":"   The selected implementation keeps necessary dynamic checks for untrusted inputs."}
+{"type":"break"}
+{"type":"text","text":"The design rule is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"implement deterministic behavior in the selected native owner"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"measure it"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"move conditions into proof/config only when that lets Doe delete runtime"}
+{"type":"text","text":"   branches safely"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser lane split"}
+{"type":"break"}
+{"type":"text","text":"There are two distinct browser-related paths:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`packages/doe-gpu/browser`"}
+{"type":"text","text":"   A JS shim that forwards to the browser's own WebGPU objects. No Doe native"}
+{"type":"text","text":"   runtime executes there."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`browser/chromium`"}
+{"type":"text","text":"   The Track A lane that aims to make browser `navigator.gpu` run on Doe"}
+{"type":"text","text":"   instead of Dawn."}
+{"type":"break"}
+{"type":"text","text":"Those paths answer different questions and should not be described as the same"}
+{"type":"text","text":"thing."}
+{"type":"break"}
+{"type":"text","text":"They also sit at different maturity levels. The browser shim is a present"}
+{"type":"text","text":"compatibility surface. The Chromium runtime integration is a retained"}
+{"type":"text","text":"experiment, deferred until measured benefits justify its compatibility and"}
+{"type":"text","text":"maintenance costs and it is explicitly selected. Its evidence remains diagnostic until a"}
+{"type":"text","text":"complete archive passes isolated clean install,"}
+{"type":"text","text":"forced-provider identity, an unchanged application oracle, and lifecycle gates."}
+{"type":"text","text":"This restriction concerns runtime replacement, not Fawn's workspace service."}
+{"type":"text","text":"Workspace authority and external-action recovery require their own implemented"}
+{"type":"text","text":"service and independent acceptance under [its contract](fawn-workspace-contract.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build and evidence outputs"}
+{"type":"break"}
+{"type":"text","text":"A useful Doe build/run can emit:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime artifact(s)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"run metadata"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"trace or trace-meta artifacts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a self-checking source-to-IR-to-backend execution identity receipt"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"benchmark reports"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"optional proof artifacts and hashes"}
+{"type":"break"}
+{"type":"text","text":"The artifact chain matters as much as the code. Doe treats claims as valid only"}
+{"type":"text","text":"when they are tied back to those emitted contracts."}
+{"type":"break"}
+{"type":"text","text":"Native package release candidates use a self-contained custody boundary. The"}
+{"type":"text","text":"candidate report, its runtime-specific reliability report, and the exact"}
+{"type":"text","text":"wrapper and platform tarballs share one bundle directory. Tracked"}
+{"type":"text","text":"implementation references resolve against the declared clean Git commit;"}
+{"type":"text","text":"shipped manifests, first-kernel entrypoints, addons, build metadata, and native"}
+{"type":"text","text":"library hashes resolve from the retained tarballs. `bench` independently joins"}
+{"type":"text","text":"the receipt of every runtime the candidate declares before package-candidate"}
+{"type":"text","text":"admission. Node is mandatory; Bun and Electron are separately qualified"}
+{"type":"text","text":"declarations that are never waived once declared and never required when"}
+{"type":"text","text":"undeclared, so a Node-only candidate is admissible with a Node-only claim."}
+{"type":"text","text":"Schema-version-1 reports that bind hashes without retaining the bytes remain"}
+{"type":"text","text":"diagnostic history and cannot cross this boundary."}
+{"type":"break"}
+{"type":"text","text":"For native Vulkan, the execution-identity receipt composes the runtime's shader"}
+{"type":"text","text":"artifact manifest with trace metadata and the workload oracle. It verifies the"}
+{"type":"text","text":"exact WGSL, semantic state, IR, SPIR-V bytes, manifest identity, backend lane,"}
+{"type":"text","text":"no-fallback state, dispatch count, and output digest. This is stronger than the"}
+{"type":"text","text":"public JavaScript observer because it reaches the runtime-owned lowering"}
+{"type":"text","text":"artifact; it remains narrower than driver- or operating-system-level tracing."}
+{"type":"break"}
+{"type":"text","text":"Package applications can opt into a separate native Vulkan identity journal"}
+{"type":"text","text":"with `DOE_PROGRAM_IDENTITY_TRACE_PATH`. The public observer records the"}
+{"type":"text","text":"application-visible source, command shape, synchronization, readback, and"}
+{"type":"text","text":"output. The native journal independently binds exact WGSL and SPIR-V digests to"}
+{"type":"text","text":"encoded compute dispatches and direct render draws. Compute completion is bound"}
+{"type":"text","text":"to a later outer queue-submission row. Direct Vulkan render completion is bound"}
+{"type":"text","text":"to `internal_submit_and_wait_succeeded`, written only after the runtime has seen"}
+{"type":"text","text":"the submission's fence complete. A reviewed gate must join those layers explicitly;"}
+{"type":"text","text":"neither layer is treated as proof of the other, and the journal is not a driver"}
+{"type":"text","text":"trace or an output oracle."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Related docs"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/problems-addressed.md`](./problems-addressed.md) for practitioner pain points and how Doe handles them"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/thesis.md`](./thesis.md) for project rationale"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/process.md`](./process.md) for stage order and gates"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/csl-architecture.md`](./csl-architecture.md) for the CSL-specific abstraction boundary and host-plan lowering model"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/tsir-contract.md`](./tsir-contract.md) for the"}
+{"type":"text","text":"  parity-oracle-first WGSL -> TSIR -> multi-backend lowering architecture"}
+{"type":"text","text":"  (Phase A compiler surface landed; live status in"}
+{"type":"text","text":"  [`docs/status/tsir.md`](./status/tsir.md))"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/numeric-stability.md`](./numeric-stability.md) for the numeric-stability integration path, claim boundary, demo bar, semantic envelope, and runtime claim boundary"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`pipeline/lean/README.md`](../pipeline/lean/README.md) for Lean proof categories and the artifact boundary"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`bench/README.md`](../bench/README.md) for compare and claim workflows"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/workload-system.md`](./workload-system.md) for the shared workload,"}
+{"type":"text","text":"  executor, oracle, and ledger contract"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`runtime/c/README.md`](../runtime/c/README.md) for the C runtime"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`browser/chromium/README.md`](../browser/chromium/README.md) for the Chromium lane"}

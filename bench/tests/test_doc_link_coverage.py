@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 import sys
 import unittest
+from bench.lib.document_records import document_path, read_document
 from pathlib import Path
 
 
@@ -33,7 +34,7 @@ EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "ftp://", "file://")
 
 def _iter_doc_files() -> list[Path]:
     paths: list[Path] = []
-    for path in sorted(DOCS_ROOT.rglob("*.md")):
+    for path in sorted([*DOCS_ROOT.rglob("*.md"), *DOCS_ROOT.rglob("*.doc.jsonl")]):
         # Archive entries are historical snapshots; links in them can
         # reference files that existed at the time and no longer do.
         if ARCHIVE_PREFIX in path.parents or path == ARCHIVE_PREFIX:
@@ -43,7 +44,7 @@ def _iter_doc_files() -> list[Path]:
     # (AGENTS.md lists style guides, CLAUDE.md lists mandatory-reading
     # docs, etc). Include any that exist; do not require all.
     for name in ("AGENTS.md", "README.md", "CLAUDE.md", "SKILLS.md"):
-        candidate = REPO_ROOT / name
+        candidate = document_path(REPO_ROOT / name)
         if candidate.is_file():
             paths.append(candidate)
     return paths
@@ -83,7 +84,7 @@ def _resolve_link(doc_path: Path, raw_target: str) -> Path | None:
     except ValueError:
         return None
 
-    return resolved
+    return document_path(resolved)
 
 
 class DocLinkCoverage(unittest.TestCase):
@@ -93,7 +94,7 @@ class DocLinkCoverage(unittest.TestCase):
         checked_links = 0
         for doc_path in _iter_doc_files():
             checked_docs += 1
-            text = doc_path.read_text(encoding="utf-8")
+            text = read_document(doc_path)
             for match in LINK_PATTERN.finditer(text):
                 raw_target = match.group(1)
                 resolved = _resolve_link(doc_path, raw_target)

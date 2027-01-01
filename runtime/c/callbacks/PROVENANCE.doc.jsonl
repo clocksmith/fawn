@@ -1,0 +1,55 @@
+{"type":"document","version":1,"sha256":"9e2bce20b9d067f31be93a2e48bd09fb4d65fc1553a6a22cd1e70182b4f0dd54","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Callback payload source provenance"}
+{"type":"break"}
+{"type":"field","key":"SPDX-License-Identifier","space":" ","value":"MIT. Copyright (c) 2026 Doe contributors."}
+{"type":"text","text":"The repository [MIT license](../../../LICENSE) applies. No external implementation"}
+{"type":"text","text":"or new tooling is imported."}
+{"type":"break"}
+{"type":"text","text":"Draft baseline is accepted native C futures integration commit"}
+{"type":"text","text":"`6b9fea1d581f4d78a7a86a76beddd5a43ff1a965`. The selected future owner and retained"}
+{"type":"text","text":"consumer sources are unchanged from the source-verified 25-input trace. All"}
+{"type":"text","text":"entries in [BASELINE_SOURCES.sha256](BASELINE_SOURCES.sha256) were rechecked"}
+{"type":"text","text":"against this worktree before drafting. Paths in that manifest are repository-root"}
+{"type":"text","text":"relative; it binds source bytes, not execution or acceptance of this new owner."}
+{"type":"text","text":"[SEAM_SOURCES.sha256](SEAM_SOURCES.sha256) additionally binds six existing"}
+{"type":"text","text":"layout/test-inventory/generator inputs needed by the exact proposed seam."}
+{"type":"break"}
+{"type":"text","text":"The actual migrated responsibility is"}
+{"type":"text","text":"`runtime/zig/src/native/support/doe_callback_delivery.zig` lines 14–71, SHA-256"}
+{"type":"text","text":"`df2a9c3c22885de9f8567dbee0192e293d85d3fe9312920ee9bd94966d3eefe3`."}
+{"type":"text","text":"Its two original inline tests and implementation remain unchanged. The already"}
+{"type":"text","text":"accepted future core remains unchanged; its pending list and global identity"}
+{"type":"text","text":"source are not copied into this owner."}
+{"type":"break"}
+{"type":"text","text":"The [retained integration contract](integration/CONTRACT.md) traces the five"}
+{"type":"text","text":"consumer files, seven reply families, one Metal publisher transport and selected"}
+{"type":"text","text":"build closure. The existing native Metal-unavailable constructor and Linux stub"}
+{"type":"text","text":"are source evidence for a decisive real error-path consumer, not a fabricated"}
+{"type":"text","text":"backend or prior execution result."}
+{"type":"break"}
+{"type":"text","text":"At drafting time the implementation, independent evaluator inventory, native"}
+{"type":"text","text":"consumer execution, sanitizer runs, archive/build costs and acceptance are all"}
+{"type":"text","text":"pending. No production/default path has been replaced and no physical backend"}
+{"type":"text","text":"qualification has transferred. Original campaign evidence is retained outside"}
+{"type":"text","text":"this source tree; draft verification is not a rewritten historical receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance"}
+{"type":"break"}
+{"type":"text","text":"The drafting paragraph above is historical. The independently accepted candidate2"}
+{"type":"text","text":"implementation and exact tests are now retained with the [report](independent_tests/REPORT.md)."}
+{"type":"text","text":"Candidate1's stateless allocator reconstruction defect and the supplemental"}
+{"type":"text","text":"pre-candidate2 fixture remain disclosed there; the C core did not change."}
+{"type":"break"}
+{"type":"text","text":"The accepted 1,294-input manifest is"}
+{"type":"text","text":"[independent_tests/NATIVE_SOURCE_INPUTS_V2.sha256](independent_tests/NATIVE_SOURCE_INPUTS_V2.sha256)."}
+{"type":"text","text":"All entries were rechecked immediately before this acceptance documentation edit."}
+{"type":"text","text":"[SOURCE_INPUTS_CURRENT.sha256](SOURCE_INPUTS_CURRENT.sha256) changes only the"}
+{"type":"text","text":"README, CATSCAN and this provenance document to record acceptance. Every compiled"}
+{"type":"text","text":"source, build setting, header, layout and test inventory retains its independently"}
+{"type":"text","text":"tested bytes. The historical manifest and fixture seals are not rewritten."}
+{"type":"text","text":"The current manifest permits reproduction from the accepted checkout; it is not"}
+{"type":"text","text":"a claim that the evaluator executed these later prose edits."}
+{"type":"break"}
+{"type":"text","text":"The original callback implementation and inline tests remain byte-identical."}
+{"type":"text","text":"The selected facade and native typed adapter are transitional Zig obligations;"}
+{"type":"text","text":"acceptance does not remove them from the full migration goal."}

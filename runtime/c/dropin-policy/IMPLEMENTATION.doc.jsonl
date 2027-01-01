@@ -1,0 +1,82 @@
+{"type":"document","version":1,"sha256":"eba4161b8102e34d5375bb0df1a43882d84de132b74c1b15070af2c6ab99c812","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Experimental route owner: author build and handoff"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"authored candidate. Recovered standalone/native controls and the combined"}
+{"type":"text","text":"hybrid source recipe pass their exercised scope; final integrated acceptance is"}
+{"type":"text","text":"pending. Special-owner and incremental freshness matrices remain unrun."}
+{"type":"text","text":"The normative [contract](CONTRACT.md) and public header are unchanged. Route-off"}
+{"type":"text","text":"keeps retained Zig in that explicit legacy integration. Current package defaults"}
+{"type":"text","text":"select C independently of this historical hybrid route; no physical qualification, performance"}
+{"type":"text","text":"claim, or Debug PageAllocator.map diagnosis follows from this candidate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Standalone GCC build"}
+{"type":"break"}
+{"type":"text","text":"From the repository root, using existing GCC, G++, GNU ar and Python only:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make -C runtime/c/dropin-policy BUILD=/tmp/doe-dropin-policy-author all"}
+{"type":"code","text":"make -C runtime/c/dropin-policy BUILD=/tmp/doe-dropin-policy-author check"}
+{"type":"code","text":"python3 runtime/c/dropin-policy/tools/verify_archive.py \\"}
+{"type":"code","text":"  --archive /tmp/doe-dropin-policy-author/libdoe_dropin_policy.a \\"}
+{"type":"code","text":"  --repo-root \"$PWD\" --target x86_64-linux-gnu --profile 1"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Keep the archive, receipt and generated C together in their original build"}
+{"type":"text","text":"location. Make refreshes content-bound settings, regenerates immutable data and"}
+{"type":"text","text":"records each compiled object before recording the archive. Native selection"}
+{"type":"text","text":"verifies current dependencies and archive bytes before every consuming build."}
+{"type":"text","text":"The receipt is freshness evidence, not an adversarial signing authority."}
+{"type":"break"}
+{"type":"text","text":"`check` exercises six fresh-process C API cases, all 50 pure decisions, 48,000"}
+{"type":"text","text":"concurrent routes, genuine pthread lock/unlock failure termination, a strict"}
+{"type":"text","text":"C++17 caller, C/pinned-WebGPU ABI layout and generator/build failure cases."}
+{"type":"text","text":"`native_consumer` is compiled but not executed by this standalone check."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Real native checks, only after the host gate opens"}
+{"type":"break"}
+{"type":"text","text":"Use the already approved Zig 0.15.2 executable for the retained native consumer,"}
+{"type":"text","text":"never to generate or compile the C owner. From `runtime/zig`, put all caches and"}
+{"type":"text","text":"outputs in private `/tmp` directories:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"\"$ZIG\" build dropin -Doptimize=Debug \\"}
+{"type":"code","text":"  -Dexperimental-c-dropin-policy-archive=/tmp/doe-dropin-policy-author/libdoe_dropin_policy.a \\"}
+{"type":"code","text":"  --cache-dir /tmp/doe-route-native-cache --global-cache-dir /tmp/doe-route-global-cache \\"}
+{"type":"code","text":"  --prefix /tmp/doe-route-native"}
+{"type":"code","text":"\"$ZIG\" build test-c-dropin-policy-integration -Doptimize=Debug \\"}
+{"type":"code","text":"  -Dexperimental-c-dropin-policy-archive=/tmp/doe-dropin-policy-author/libdoe_dropin_policy.a \\"}
+{"type":"code","text":"  --cache-dir /tmp/doe-route-native-cache --global-cache-dir /tmp/doe-route-global-cache \\"}
+{"type":"code","text":"  --prefix /tmp/doe-route-native"}
+{"type":"code","text":"/tmp/doe-dropin-policy-author/native_consumer /tmp/doe-route-native/lib/libwebgpu_doe.so"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Repeat source-matched Debug and ReleaseFast controls with route absent/present,"}
+{"type":"text","text":"retained owners and accepted FCI, then F/FC smoke and compute/headless/full tier"}
+{"type":"text","text":"projections. Build/run unchanged `runtime/zig/tests/instance_feature_lookup.c`"}
+{"type":"text","text":"against each actual source-built DSO. Preserve failures before repairing and"}
+{"type":"text","text":"retain the first stack/input; known matched Debug failures stay unqualified."}
+{"type":"text","text":"The archive option is independent of F/FC/FCI and has no route-off prerequisite."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fixture-only diagnostics observation"}
+{"type":"break"}
+{"type":"text","text":"The retained `dropin_diagnostics.snapshot` returns borrowed slices into a local"}
+{"type":"text","text":"record copy. This candidate does not repair or use those slices as evidence."}
+{"type":"text","text":"In private source-bound retained/candidate fixture copies only:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Append identical `integration/diagnostics_owned_hook.zig` bytes to each copied"}
+{"type":"text","text":"   `src/dropin/dropin_diagnostics.zig`; bind original, appendix and result hashes."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Copy `integration/native_policy_probe.zig` into each copied runtime's `tests/`"}
+{"type":"text","text":"   as a temporary test root. The existing module build options, native linkage"}
+{"type":"text","text":"   and C selection must come from that copy's real build configuration. The"}
+{"type":"text","text":"   appendix requires `builtin.is_test`, owns fixed-array copies under the actual"}
+{"type":"text","text":"   ring lock, and creates no substitute ring/state."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Run the two non-death probe filters separately from the explicit"}
+{"type":"text","text":"   `native policy probe: missing required terminates` death filter. Record the"}
+{"type":"text","text":"   process outcome and diagnostic text, not a predetermined native signal."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Never append the hook to release sources. Audit normal release exports for"}
+{"type":"text","text":"   absence of the hook and all private policy symbols."}
+{"type":"break"}
+{"type":"text","text":"The author C policy contains no allocator, runtime parser, normalization buffer,"}
+{"type":"text","text":"lookup-string retention or environment-pointer retention. Native loading,"}
+{"type":"text","text":"diagnostics, errors, FCI lifetimes and backend work remain separate owners."}
+{"type":"text","text":"Allocation-site removal is not a Debug fix or measured latency improvement."}

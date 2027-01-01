@@ -1,0 +1,29 @@
+{"type":"document","version":1,"sha256":"07175c4865a74cddbe790bc421211a9a7529f961563ef6eb1c833211dc125d2a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Consent for a room recording"}
+{"type":"break"}
+{"type":"text","text":"Complete this with each speaker before recording. Keep the completed copy, the WAV and `consent.json`"}
+{"type":"text","text":"together outside the repository. Do not record until every field is filled in and the speaker has agreed."}
+{"type":"break"}
+{"type":"columns","cells":[" Question "," Answer "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Who is being recorded, by alias "," "]}
+{"type":"row","cells":[" Who is operating the recorder "," "]}
+{"type":"row","cells":[" Date and planned length "," "]}
+{"type":"row","cells":[" Where the audio will be stored "," "]}
+{"type":"row","cells":[" Who may listen to it or process it "," "]}
+{"type":"row","cells":[" Date by which it will be deleted "," "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What the speaker is agreeing to"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"We record your voice through a wired microphone, without cuts, including pauses and false starts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"We use the recording to measure whether software can predict speech early, and how often it starts"}
+{"type":"text","text":"  speaking when you do not. This work runs on our own computers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Your recording is not published, shared, uploaded to a service or used to imitate your voice."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Your name is not stored with the audio. A voice can still identify you."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"You can pause or stop at any time. You can ask us to delete the recording later, without giving a reason."}
+{"type":"text","text":"  We then delete the audio and everything made from it that contains your speech. Total scores may remain."}
+{"type":"break"}
+{"type":"text","text":"Anyone else who can be heard must agree too. If someone walks in, stop, and delete that recording unless"}
+{"type":"text","text":"they agree. Do not record anyone under 18."}
+{"type":"break"}
+{"type":"text","text":"Speaker's agreement and date:"}

@@ -21,13 +21,13 @@ The pipeline separates four authorities:
 
 An upstream report therefore cannot silently become a Doe quirk. A separate
 workload, oracle, proof obligation when required, and runtime/config change are
-still needed under `docs/process.md`.
+still needed under `docs/process.doc.jsonl`.
 
 ## Browser repair boundary
 
 This package owns intake, retained history and review packets in Doe. Fawn's
 Chromium integration owns browser patches and qualification. The
-[browser repair acceptance](../../browser/chromium/acceptance.md#upstream-tracking-and-repair)
+[browser repair acceptance](../../browser/chromium/acceptance.doc.jsonl#upstream-tracking-and-repair)
 defines bounded repair, unchanged gates, rollback and reliability measurements.
 Neither private strategy, an approved finding nor this package's scheduled sync
 is a standalone self-healer or permission for production self-modification.

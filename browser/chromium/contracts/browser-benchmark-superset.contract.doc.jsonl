@@ -1,0 +1,273 @@
+{"type":"document","version":1,"sha256":"da020a31e239cd338dc4370d34eed6477ea3918bdc71b265e3956838d61d3dcc","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser Benchmark Superset Contract (Draft)"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define a low-maintenance browser benchmark superset that:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"depends on core engine workload contracts in `bench/workloads/specialized/workloads.amd.vulkan.superset.json`,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"projects browser-relevant workloads automatically into browser API tests,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"adds browser workflow scenarios on top,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"keeps core/runtime and nursery logic de-duplicated."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Layer Model"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`L0 engine`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"canonical Dawn-vs-Doe runtime benchmark layer (`full39` strict comparable)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`L1 browser-api`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"browser-executed WebGPU API scenarios projected from `L0` workload contracts."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`L2 browser-workflow`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"browser component and lifecycle workflows that involve WebGPU but include browser overhead."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source-of-Truth Rule"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`bench/workloads/specialized/workloads.amd.vulkan.superset.json` remains the only source for engine workload identity and ownership."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"nursery projection manifests are generated from this source and must not hand-copy workload lists."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"if a workload is added/removed in `L0`, the projection generator and gate must reflect this automatically."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"projection manifests reference source workloads and projection rules with repo-relative contract paths."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Projection Classes"}
+{"type":"break"}
+{"type":"text","text":"Each `L0` workload maps to one of:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`high`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"near-direct browser API projection expected."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`medium`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"browser projection possible with declared semantic/timing drift."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`non_projectable`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"runtime-internal semantics; keep in `L0` only."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required Projection Fields"}
+{"type":"break"}
+{"type":"text","text":"Each projected workload row must include:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`sourceWorkloadId`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`domain`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`projectionClass`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`layerTarget` (`l1_browser_api` or `l0_only`)"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`scenarioTemplate`"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`comparabilityExpectation` (`strict`, `component`, `none`)"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"`requiredStatus` (`ok`, `not_applicable`)"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"`claimScope` (`l1_strict_candidate`, `l1_component_only`, `l0_only_no_claim`)"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"`claimLanguage`"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"`projectionNote`"}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"`browserWorkload`"}
+{"type":"break"}
+{"type":"text","text":"`browserWorkload` records browser-executed parameters derived from the source"}
+{"type":"text","text":"workload contract. Upload rows must include `uploadBytes` so reports prove the"}
+{"type":"text","text":"effective upload size rather than inferring it from workload names."}
+{"type":"text","text":"Upload rows above the browser lane's exact-upload ceiling must stay"}
+{"type":"text","text":"`non_projectable`/`l0_only`; they must not be silently downscaled into a"}
+{"type":"text","text":"different browser workload."}
+{"type":"text","text":"The browser upload runner may increase per-row iterations for small byte sizes"}
+{"type":"text","text":"using an explicit `iterationPolicy`; reports must record requested iterations,"}
+{"type":"text","text":"effective iterations, upload bytes, and total upload bytes."}
+{"type":"text","text":"Compute rows whose source shader semantics are not implemented in the browser"}
+{"type":"text","text":"runner must remain component diagnostics and must identify their"}
+{"type":"text","text":"`computeProjection`. Texture contract rows must include the effective texture"}
+{"type":"text","text":"dimensions and mip count."}
+{"type":"break"}
+{"type":"text","text":"Projection manifests must also carry:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`sourceWorkloadsSha256`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`rulesSha256`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`projectionContractHash`"}
+{"type":"break"}
+{"type":"text","text":"These hashes are blocking for contract synchronization."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser Workflow Contract"}
+{"type":"break"}
+{"type":"text","text":"`L2` workflow entries must define:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`id`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`scenarioTemplate`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`description`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`metrics`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`comparabilityExpectation`"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`required` (bool)"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"`requiredStatus` (`ok`, `optional`)"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"`claimScope` (`l2_component_only`, `l2_diagnostic_only`)"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"`claimLanguage`"}
+{"type":"break"}
+{"type":"text","text":"`fawn_visual_resource` workflow entries additionally define `resourcePath`,"}
+{"type":"text","text":"which must point to a checked-in `browser/chromium/resources/*.html` page. These"}
+{"type":"text","text":"rows are optional diagnostics for the visible hosted demonstration pages and must use"}
+{"type":"text","text":"`comparabilityExpectation=none`, `requiredStatus=optional`, and"}
+{"type":"text","text":"`claimScope=l2_diagnostic_only`. Layered reports and score rows must include"}
+{"type":"text","text":"the current SHA-256 for each referenced visual resource; checker drift means the"}
+{"type":"text","text":"artifact no longer proves which page source ran."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser layered score"}
+{"type":"break"}
+{"type":"text","text":"The browser layered score sidecar remains diagnostic. It preserves the"}
+{"type":"text","text":"row-weighted `overall` summary for existing consumers and also emits"}
+{"type":"text","text":"`categoryBalancedOverall`, computed from the geometric mean of category"}
+{"type":"text","text":"geomeans. The fair browser-projection summary is `strictComparable`; it must"}
+{"type":"text","text":"only include rows with `comparabilityExpectation=strict` and"}
+{"type":"text","text":"`browserWorkload.sourceComparable=true`,"}
+{"type":"text","text":"`browserWorkload.sourceClaimEligible=true`, and"}
+{"type":"text","text":"`browserWorkload.benchmarkClass=comparable`. Projection manifest schema v6"}
+{"type":"text","text":"requires every non-strict browser projection to use"}
+{"type":"text","text":"`browserWorkload.benchmarkClass=directional`; source claim eligibility is"}
+{"type":"text","text":"source-workload provenance and does not make a browser row claimable unless the"}
+{"type":"text","text":"row is strict-comparable. Schema v6 adds"}
+{"type":"text","text":"`source_kernel_dispatch_oracle_v2`; those rows bind a zero-initialized,"}
+{"type":"text","text":"CPU-derived exact SHA-256 output oracle to a writable storage binding. The"}
+{"type":"text","text":"runner executes that oracle outside the timed region and fails the row on any"}
+{"type":"text","text":"mismatch. Legacy v1 source-kernel rows retain timed-output hashing but do not"}
+{"type":"text","text":"gain an independent correctness claim."}
+{"type":"text","text":"Both summaries must carry separate paired scores for baseline and comparison"}
+{"type":"text","text":"modes plus comparison percent delta. The category-balanced summary is the"}
+{"type":"field","key":"browser-bench style headline","space":" ","value":"each category contributes once, while row-level"}
+{"type":"text","text":"evidence remains available for auditing. Score sidecars must also emit"}
+{"type":"text","text":"`bottlenecks`, sorted by negative comparison delta, so weak categories, rows,"}
+{"type":"text","text":"and measured phases are explicit in the artifact."}
+{"type":"text","text":"Reports must record `modeOrder` and `modeSchedule`. `modeSchedule=grouped`"}
+{"type":"text","text":"means all rows ran for one runtime before the next runtime."}
+{"type":"text","text":"`modeSchedule=paired` means each row records paired runtime execution in"}
+{"type":"text","text":"`modeRunDetails` before moving to the next row. `modeSchedule=paired-balanced`"}
+{"type":"text","text":"runs both row orders and averages numeric metrics per runtime, with"}
+{"type":"text","text":"`orderBalancedSampleCount` recorded in row metrics. Reports may set"}
+{"type":"text","text":"`modeScheduleRepetitions` above one; every repeated timing observation"}
+{"type":"text","text":"must remain available in `orderBalancedMetricSamples`, and numeric aggregation"}
+{"type":"text","text":"must weight all observations equally. Order-sensitive reports remain"}
+{"type":"text","text":"diagnostic until order-balanced evidence passes the same structural and"}
+{"type":"text","text":"score gates as the grouped report. Non-grouped schedules must execute"}
+{"type":"text","text":"strict-comparable `L1` rows before component diagnostics so component probes do"}
+{"type":"text","text":"not precondition strict browser evidence."}
+{"type":"break"}
+{"type":"text","text":"Layered report schema v5 requires compute component dispatch rows and"}
+{"type":"text","text":"source-kernel compute rows to emit `dispatchElapsedMs`, `encodeSubmitMs`, and"}
+{"type":"text","text":"`waitMs` in each successful runtime metrics object. Source-kernel rows must also"}
+{"type":"text","text":"emit per-sample arrays for those phase fields and the full timed-output SHA-256."}
+{"type":"text","text":"Oracle-v2 rows must additionally emit the exact output-oracle result. When both"}
+{"type":"text","text":"runtimes succeed, their timed output SHA-256 values must match. The superset checker rejects"}
+{"type":"text","text":"strict source-kernel and command-shaped component reports that omit those"}
+{"type":"text","text":"fields, because dispatch losses must say whether the measured cost is"}
+{"type":"text","text":"encode/submit or wait-side work and must not hide divergent output bytes."}
+{"type":"break"}
+{"type":"text","text":"Texture scenario rows must expose `textureMs` when the row can measure the"}
+{"type":"text","text":"texture path separately from scenario startup. The score metric priority prefers"}
+{"type":"text","text":"that scenario-local value before falling back to total `elapsedMs`. Sampled"}
+{"type":"text","text":"texture rows must also expose the texture iteration count, warmup count, and"}
+{"type":"text","text":"phase-level timing summaries for the phases exercised by the scenario:"}
+{"type":"text","text":"texture creation, texture write, view creation, render pipeline creation,"}
+{"type":"text","text":"submit/readback, map/read, wait, property query, and destroy."}
+{"type":"text","text":"Render-readback rows must expose `renderMs` plus the render-path phases they"}
+{"type":"text","text":"exercise so render scoring is not dominated by adapter/device setup."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Focused diagnostic runs"}
+{"type":"break"}
+{"type":"text","text":"The layered runner may accept explicit category filters for tuning weak browser"}
+{"type":"text","text":"surfaces. A filtered report must stay `claimStatus=diagnostic`, must include a"}
+{"type":"text","text":"`workloadFilter` object with selected categories and before/after row counts,"}
+{"type":"text","text":"and must not contain L1 or L2 rows outside the selected categories. The checker"}
+{"type":"text","text":"validates coverage only for rows in the filter. Filtered reports are engineering"}
+{"type":"text","text":"diagnostics, not full-superset evidence. Score sidecars produced from filtered"}
+{"type":"text","text":"reports must carry the same `workloadFilter`."}
+{"type":"break"}
+{"type":"text","text":"The layered runner must make adapter policy explicit. The default diagnostic"}
+{"type":"text","text":"policy is `powerPreference=high-performance` for both modes; alternate adapter"}
+{"type":"text","text":"policy runs must record the selected value in report methodology."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate Requirements"}
+{"type":"break"}
+{"type":"text","text":"Nursery superset gate must fail when:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"generated projection rows are not 1:1 with `L0` workload IDs,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"any `high` or `medium` row lacks an `L1` scenario template,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"any `non_projectable` row is incorrectly marked as `L1`,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"projection hashes drift from active workloads/rules,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"a provided layered browser report misses any required projected `L1` row,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"required `L1/L2` rows are present without explicit `status` + `statusCode`,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"report claim-scope fields drift from projection/workflow contracts,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"report evidence lacks workload identity, runtime selection, active runtime"}
+{"type":"text","text":"   proof, adapter identity, shader compiler identity, or trace hash fields."}
+{"type":"break"}
+{"type":"text","text":"Launch switches are requested policy, not proof of the GPU-process runtime."}
+{"type":"text","text":"Each mode must bind `activeRuntimeProof` to explicitly serialized"}
+{"type":"text","text":"`GPUAdapter.info` fields. Forced Doe requires vendor `Doe` plus the backend"}
+{"type":"text","text":"bound to `invocation.platform`: Metal on macOS, Vulkan on Linux, and D3D12 on"}
+{"type":"text","text":"Windows. Dawn requires a non-empty, non-Doe vendor. The checker recomputes this"}
+{"type":"text","text":"verdict from `runtimeProbe.adapterInfo` and rejects missing platform identity,"}
+{"type":"text","text":"observation drift, or a runtime mismatch. This active-runtime requirement is"}
+{"type":"text","text":"the v5 report boundary; v4 reports cannot be revalidated under it."}
+{"type":"break"}
+{"type":"text","text":"Diagnostic `auto` mode is allowed only as runtime-selector evidence. It must"}
+{"type":"text","text":"carry `selectionMode=auto`, a concrete `selectedRuntime` of `dawn` or `doe`,"}
+{"type":"text","text":"`forcedMode=null`, visible fallback reason codes when fallback is applied, and"}
+{"type":"text","text":"the same artifact identities as the selected runtime. Claim gates still require"}
+{"type":"text","text":"explicit `dawn` plus forced `doe` evidence."}
+{"type":"break"}
+{"type":"text","text":"`--native-metal-trace` is an instrumented diagnostic lane. It records Doe"}
+{"type":"text","text":"Metal command-buffer create, encode, commit, and flush phase totals using the"}
+{"type":"text","text":"schema-backed `config/browser-metal-native-trace.json` contract. Its timings"}
+{"type":"text","text":"are not score-eligible, and the checker re-reads and hash-verifies the JSONL"}
+{"type":"text","text":"trace instead of trusting report aggregates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure Taxonomy (Browser Lane)"}
+{"type":"break"}
+{"type":"text","text":"Required stable status codes:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`ok`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`l0_only`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"unsupported class:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`adapter_null`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`webgpu_unavailable`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`api_unsupported`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`sandbox_constraint`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`launch_surface_unavailable`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`scenario_template_unknown`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"failure class:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`browser_launch_failed`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`mode_setup_failed`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`scenario_runtime_error`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`uncaptured_gpu_error`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim Semantics"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`L0` claim language remains strict and release-policy gated."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`L1` can use strict claim language only when timing scope and semantics align."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`L2` must use workflow/component claim language; no direct substitution for `L0`."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"reports must explicitly label layer and comparability expectation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Out of Nursery"}
+{"type":"break"}
+{"type":"text","text":"Promote only after:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"projection and workflow schemas are stable,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"generator + gate run green over repeated windows,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"browser layer artifacts are reproducible and traceable,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"ownership for maintenance is explicit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cadence and Approvals"}
+{"type":"break"}
+{"type":"text","text":"Execution cadence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"daily browser smoke runs,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"twice-weekly layered browser benchmark runs,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"weekly promotion review."}
+{"type":"break"}
+{"type":"text","text":"Promotion gate approvals must match the roles declared by the workflow"}
+{"type":"text","text":"manifest and promotion-approvals artifact."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Artifact Discipline"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Diagnostic browser artifacts remain nursery-local or under `bench/out/scratch`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Writing diagnostics to canonical `bench/out` claim paths is prohibited by default."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Promotion to canonical `bench/out` requires formal promotion review + approvals."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rollback Triggers"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"hand-maintained scenario drift from workload source-of-truth,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"hidden toggles affecting comparability semantics,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"missing runtime-mode evidence in reports,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"claim wording that exceeds scenario class."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership Split"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Chromium lane lead: Playwright harness and workflow scenarios."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Contracts liaison: projection rules and schema/hash checks."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Coordinator: promotion boundary control from diagnostics to claim-adjacent artifacts."}

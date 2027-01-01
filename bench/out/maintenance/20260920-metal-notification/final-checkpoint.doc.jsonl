@@ -1,0 +1,33 @@
+{"type":"document","version":1,"sha256":"aee39d618f4682ab0b77bd04a26f63148c97cc063d35cdb9158cd48d4085626a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Final Metal notification checkpoint"}
+{"type":"break"}
+{"type":"field","key":"Component","space":" ","value":"Zig Metal command runtime"}
+{"type":"field","key":"Intent","space":" ","value":"preserved"}
+{"type":"field","key":"Acceptance evidence","space":" ","value":"[final canonical run](acceptance-final.log), [focused Debug run](focused-accepted.log), [schema gate](schema.log), [documentation links](doc-links.log), and [Apple host availability](physical-availability.log)."}
+{"type":"field","key":"Boundary effects","space":" ","value":"private bridge notifications and command-provider wait controls; supporting kernel/presentation submission adapters. No package release or ordinary native callback qualification."}
+{"type":"break"}
+{"type":"text","text":"The [batch record](README.md) explains the proposal integration, examined scopes,"}
+{"type":"text","text":"regressions, schema migration and remaining findings. Its evidence stays intact."}
+{"type":"text","text":"During final diff examination, the immediate barrier's reported duration was"}
+{"type":"text","text":"restored to cover the complete flush, including cleanup and error checks, rather"}
+{"type":"text","text":"than returning only the flush's inner submission interval. The retirement budget"}
+{"type":"text","text":"still belongs to exactly one pass. No timing field or operation boundary changes."}
+{"type":"break"}
+{"type":"text","text":"`acceptance-final.log` runs aggregate, core, full and WGSL suites plus the Linux"}
+{"type":"text","text":"runtime after that correction. Earlier `acceptance.log` belongs to the earlier"}
+{"type":"text","text":"working-tree version. The final appended ledger entries supersede the initial"}
+{"type":"text","text":"batch records and bind the corrected queue source plus this final run; history"}
+{"type":"text","text":"and earlier evidence are not rewritten. Structural decision metadata refreshes"}
+{"type":"text","text":"only the reviewed affected source owners and grants no file-review status."}
+{"type":"break"}
+{"type":"text","text":"The examination batch covers completion, queue operations and command dispatch."}
+{"type":"text","text":"All retain `needs_changes`: blocking/reentrant destruction, remaining void"}
+{"type":"text","text":"encoder boundaries, aggregate retention, broad dispatch context and unavailable"}
+{"type":"text","text":"Apple/Metal acceptance remain concrete obligations. Host checks establish the"}
+{"type":"text","text":"exercised ownership and policy behavior, not hardware qualification."}
+{"type":"break"}
+{"type":"field","key":"Next physical work","space":" ","value":"compile the changed bridge with Apple SDK/ARC/blocks and run"}
+{"type":"text","text":"the existing repair proof fixtures, including timeout under both modes, late"}
+{"type":"text","text":"completion, independent readback guards, native failure and early release. Use"}
+{"type":"text","text":"an isolated build and retain accepted packages. Next never-examined queue file:"}
+{"type":"text","text":"`runtime/zig/src/backend/ports/telemetry.zig`."}

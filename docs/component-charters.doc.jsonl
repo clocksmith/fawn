@@ -1,0 +1,96 @@
+{"type":"document","version":1,"sha256":"bc9e9e3ff338acedde82e1ca96e00d075272591ca60d29df76fd34322f94a166","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Component charter protocol"}
+{"type":"break"}
+{"type":"text","text":"CATSCAN files are optional, searchable component maps. They describe ownership,"}
+{"type":"text","text":"dependencies, important contracts and known traps; they are references for"}
+{"type":"text","text":"investigation, not prerequisites to editing or approval gates for redesign."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Authority files"}
+{"type":"break"}
+{"type":"columns","cells":[" File "," Owns "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `GOALS.md` "," Product goals, constraints, and exclusions "]}
+{"type":"row","cells":[" `docs/thesis.md` "," Technical rationale and current proofs "]}
+{"type":"row","cells":[" `INTENT.md` "," Enforceable system invariants "]}
+{"type":"row","cells":[" `CATSCAN.md` "," One component's target, authority, scope, contracts, inherited/local invariants, and acceptance "]}
+{"type":"row","cells":[" `AGENTS.md` "," Contributor instructions and canonical-policy discovery "]}
+{"type":"row","cells":[" `README.md` "," Human usage and navigation "]}
+{"type":"row","cells":[" ADR or design document "," Why a mechanism was selected "]}
+{"type":"row","cells":[" Tests, registries, reports, receipts "," Current evidence and status "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Using and changing a component map"}
+{"type":"break"}
+{"type":"text","text":"Start with the requested outcome, the code and its observed behavior. Consult"}
+{"type":"text","text":"[the component index](component-index.md) or a relevant charter when an ownership"}
+{"type":"text","text":"or contract question needs it. Do not walk an ancestor reading chain before"}
+{"type":"text","text":"coding. Parent links explain relationships; they do not add a separate pre-edit"}
+{"type":"text","text":"ceremony."}
+{"type":"break"}
+{"type":"text","text":"A map may be outdated. Agents may redesign component boundaries within the"}
+{"type":"text","text":"requested scope and update affected documentation with the implementation."}
+{"type":"text","text":"Preserve real public API, security, data and resource-lifetime constraints, or"}
+{"type":"text","text":"explicitly implement and verify the intended contract change. Rewording a"}
+{"type":"text","text":"charter does not fix incorrect behavior or establish performance evidence."}
+{"type":"break"}
+{"type":"text","text":"Add a map only where it captures independently useful architectural information."}
+{"type":"text","text":"Utility, generated, vendored, cache and fixture directories do not each need one."}
+{"type":"text","text":"Consolidate duplicate maps while preserving unique contracts and navigation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shape for indexed maps"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"markdown"}
+{"type":"code","text":"# CATSCAN: <Component>"}
+{"type":"code","text":""}
+{"type":"code","text":"Parent: [<parent component>](../CATSCAN.md)"}
+{"type":"code","text":""}
+{"type":"code","text":"## Target"}
+{"type":"code","text":"<One observable outcome.>"}
+{"type":"code","text":""}
+{"type":"code","text":"## Authority"}
+{"type":"code","text":"- Owns <state, decisions, or contracts>."}
+{"type":"code","text":"- Does not own <adjacent authority>."}
+{"type":"code","text":""}
+{"type":"code","text":"## Scope"}
+{"type":"code","text":"- Includes <governed behavior or paths>."}
+{"type":"code","text":""}
+{"type":"code","text":"## Contracts"}
+{"type":"code","text":"- Input: <shape and canonical link>."}
+{"type":"code","text":"- Output: <shape and canonical link>."}
+{"type":"code","text":""}
+{"type":"code","text":"## Invariants"}
+{"type":"code","text":"- <Condition that remains true>."}
+{"type":"code","text":"- <Failure, fallback, or claim that remains explicit>."}
+{"type":"code","text":""}
+{"type":"code","text":"## Acceptance"}
+{"type":"code","text":"- <Observable check, command, test, or receipt>."}
+{"type":"code","text":"- Evidence: [CATSCAN gate](../bench/gates/catscan_gate.py)."}
+{"type":"code","text":""}
+{"type":"code","text":"## Non-goals"}
+{"type":"code","text":"- <Tempting adjacent responsibility rejected here>."}
+{"type":"code","text":""}
+{"type":"code","text":"## Freedom"}
+{"type":"code","text":"Any implementation is permitted if it preserves these boundaries and passes the acceptance evidence."}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The repository root uses `Parent: none`. The existing index checker accepts this"}
+{"type":"text","text":"shape and a 250-word limit for retained maps. Keep maps concise, but preserve"}
+{"type":"text","text":"unique architectural knowledge when consolidating; move longer explanations to"}
+{"type":"text","text":"a linked owner rather than deleting them to meet a word count."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Mechanical validation"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/gates/catscan_gate.py --write-index"}
+{"type":"code","text":"python3 bench/gates/catscan_gate.py"}
+{"type":"code","text":"python3 -m unittest bench.tests.test_catscan_gate"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Run the index writer and focused checker when changing indexed maps or their"}
+{"type":"text","text":"links. They validate shape, nearest parents, identifiers, local links, acceptance"}
+{"type":"text","text":"references, size and the generated [`component-index.md`](component-index.md)."}
+{"type":"text","text":"They do not establish runtime correctness or require charter reading before"}
+{"type":"text","text":"implementation. Ordinary code changes use the affected behavior's checks."}
+{"type":"break"}
+{"type":"text","text":"Report changed behavior, relevant evidence and remaining work. Mention a changed"}
+{"type":"text","text":"boundary when it helps the next operator; no separate charter handoff ritual is"}
+{"type":"text","text":"required."}

@@ -1,0 +1,17 @@
+{"type":"document","version":1,"sha256":"6a96bb3aaba1fb6732c9dfe3b2feb4d347f1734555c9954ad3c1ce506760cfce","eol":"\n"}
+{"type":"text","text":"Candidate1 admitted for independent execution on parent signal after inventory"}
+{"type":"text","text":"and cleanup amendment were sealed. Frozen public commit is"}
+{"type":"text","text":"431a5a3dd766ed0e3eb267f586721eb8784a53b9. Parent's candidate1-SOURCE.sha256"}
+{"type":"text","text":"binds implementation; source contents were first inspected after that signal."}
+{"type":"break"}
+{"type":"text","text":"The cleanup amendment captured the penultimate reviewed contract hash f78eaa3..."}
+{"type":"text","text":"Final committed contract is ecf6212eaab5debbf4bcc89f8c0927dd8f2a816c3f75e1fdb96fc55c8c52563e."}
+{"type":"text","text":"Header remains 64df7b659fa61de34c3f26a8a8762c70a41d3f35d301a54ffe11877f43ca3404."}
+{"type":"text","text":"No expected behavior changed at admission. Final source manifest is in receipts."}
+{"type":"break"}
+{"type":"text","text":"Author confirmed defensively rejected cleanup-only operations are valid negative"}
+{"type":"text","text":"tests of rejection, without pinning a specific status. Null-dispatch readiness"}
+{"type":"text","text":"likewise requires non-success and no state mutation, not an invented enum."}
+{"type":"break"}
+{"type":"text","text":"ASan/UBSan checks use detect_leaks=0 because this executor is ptraced; this is not"}
+{"type":"text","text":"LSan qualification. Independent runtime probes will preserve unsupported results."}

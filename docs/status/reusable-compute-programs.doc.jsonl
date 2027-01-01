@@ -1,0 +1,46 @@
+{"type":"document","version":1,"sha256":"ea6f30c67c8ff737d626ba457bc20575c48a8a10dc0dda221c4add2a8b6ae8fb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Reusable compute programs"}
+{"type":"break"}
+{"type":"text","text":"The [fixed-shape compute interface](../reusable-compute-programs.md) lets a"}
+{"type":"text","text":"consumer retain compatible pipelines, buffers and bindings across invocations."}
+{"type":"text","text":"It distinguishes resource reuse, host-side command replay and GPU recording."}
+{"type":"text","text":"Receipts identify the path that actually ran. Ordinary unchanged applications"}
+{"type":"text","text":"remain the comparison required by the [three proofs](../thesis.md#three-proofs)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current boundary"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [bounded Linux/Vulkan milestone](https://github.com/clocksmith/fawn/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/bench/out/compute-program/20260907-command-storage/README.md)"}
+{"type":"text","text":"  exercised the retained package in Node, Bun and Electron main-process sessions."}
+{"type":"text","text":"  It covered independent outputs, preparation failure, cancellation, clean close,"}
+{"type":"text","text":"  recreation and a surviving worker parent. That revision's AMD fixture"}
+{"type":"text","text":"  established its declared arithmetic and spike-oracle results."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [ordinary-comparison record](https://github.com/clocksmith/fawn/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/bench/out/compute-program/20260907-command-storage/ordinary-incumbents.tsv)"}
+{"type":"text","text":"  retains higher Doe tails on some workloads. Missing incumbent parity excludes"}
+{"type":"text","text":"  the affected rows from equivalent-work timing. The [decision policy](../../config/compute-program-decision.json)"}
+{"type":"text","text":"  keeps these results diagnostic."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [A/A calibration](../../bench/out/compute-program/20260920-calibration-retry-04/README.md)"}
+{"type":"text","text":"  completed its procedure. CPU and tail uncertainty still limit the size of"}
+{"type":"text","text":"  gain it can resolve. The [measurement contract](../compute-program-resolution.md)"}
+{"type":"text","text":"  records warmup, timing boundaries and the conditions for a fresh baseline."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Open obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Establish a material complete-application advantage with matched outputs,"}
+{"type":"text","text":"  resolve the ordinary encoding and submit/wait tails, and audit the Deno/wgpu"}
+{"type":"text","text":"  host path before admitting its timing. Independent reproduction requires"}
+{"type":"text","text":"  another developer to exercise the retained artifacts on declared hardware."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Qualify physical Metal and D3D12 independently for each package, capability,"}
+{"type":"text","text":"  lifecycle and workload. Peak device residency, shared-device mutation, abrupt"}
+{"type":"text","text":"  worker termination, physical driver loss and Electron renderer execution"}
+{"type":"text","text":"  each need separate evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Broader [shader and CTS coverage](compiler-and-webgpu.md), signed release"}
+{"type":"text","text":"  artifacts, independent registry installation and retained adoption remain"}
+{"type":"text","text":"  separate obligations. Interactive editing, equipment integration and"}
+{"type":"text","text":"  agent-assisted research also require their own complete-task evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [package evaluation policy](../../config/compute-program-external-evaluation.json)"}
+{"type":"text","text":"  owns provider identity and contention admission. The [program contract](../reusable-compute-programs.md)"}
+{"type":"text","text":"  routes package qualification, matrix replay, state update approval and"}
+{"type":"text","text":"  candidate evaluation. The [runtime status](runtime-backends-and-bench.md)"}
+{"type":"text","text":"  owns the application and browser acceptance boundaries."}
+{"type":"break"}
+{"type":"text","text":"[Previous detailed status, failed experiments, unavailable artifacts and evidence pointers](https://github.com/clocksmith/fawn/blob/b9bbddf2810bd56c34dfafd4bf45d93442559d51/docs/status/reusable-compute-programs.md)."}

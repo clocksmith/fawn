@@ -1,0 +1,15 @@
+{"type":"document","version":1,"sha256":"c37df8ef0f0ca1ec3f29f771c452fc5f019a68d83dd326226867f2e5215e15cf","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Reviewed oracle"}
+{"type":"break"}
+{"type":"text","text":"This harness uses HoloScript's pinned `@holoscript/core/math/tropical-spmv`"}
+{"type":"text","text":"implementation as the upstream oracle. For every topology and every measured"}
+{"type":"text","text":"GPU result, it executes `tropicalMinPlusSpmv` over the identical CSR graph and"}
+{"type":"text","text":"source vector, then requires `maxAbsDiff < 0.001`."}
+{"type":"break"}
+{"type":"text","text":"The graph builders and seeded traversal order are unchanged from"}
+{"type":"text","text":"`packages/snn-webgpu/src/__tests__/tropical-spmv-gpu.benchmark.test.ts` at"}
+{"type":"text","text":"commit `337a39a869a552c814933c587fe65b34a0a2c95d`."}
+{"type":"break"}
+{"type":"field","key":"Review boundary","space":" ","value":"this oracle establishes numeric equivalence for tropical"}
+{"type":"text","text":"SpMV. It does not establish physical-hardware execution; adapter and host"}
+{"type":"text","text":"driver evidence enforce that separately."}

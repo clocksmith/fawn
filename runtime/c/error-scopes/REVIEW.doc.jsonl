@@ -1,0 +1,46 @@
+{"type":"document","version":1,"sha256":"2fa1a3ccc99137bddaffc4db3f470efc8f2fda2f7da33f555f1f16f86c1d9522","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Review handoff"}
+{"type":"break"}
+{"type":"text","text":"Independent design review approved the packet with narrow corrections now installed."}
+{"type":"text","text":"Independent evaluator case sealing is still required before implementation."}
+{"type":"text","text":"review/original-draft/DRAFT.sha256 preserves exact original author-review inputs; it is not an accepted/frozen"}
+{"type":"text","text":"contract or independently authored case seal. CONTRACT.sha256 seals the installed"}
+{"type":"text","text":"contract-only packet; no implementation or build ran."}
+{"type":"break"}
+{"type":"field","key":"Recommended decision","space":" ","value":"no-heap caller storage, private actual typed C bridge,"}
+{"type":"text","text":"one C mutex, explicit final-address init and checked final deinit. C owns scopes;"}
+{"type":"text","text":"all six classifier callers retain one original Zig classifier. Standard future/"}
+{"type":"text","text":"payload delivery and device/GPU references do not move. Callbacks may reenter or"}
+{"type":"text","text":"release their last same-thread owner; no post-callback stack access is allowed."}
+{"type":"break"}
+{"type":"text","text":"Reviewed decisions and remaining gates:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Approved seven-function API with explicit status plus original pthread code,"}
+{"type":"text","text":"   cleanup-only retry and diagnostic termination on uncertain unlock failure."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Approved post-create/pre-publication initialization and cold ReleaseInternal"}
+{"type":"text","text":"   rollback, without claiming unexecuted physical constructor cleanup."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Implementation must execute the reviewed exact C/Zig callback ABI proof,"}
+{"type":"text","text":"   including the two narrowly"}
+{"type":"text","text":"   declared native legacy callback signatures, private layout probes and executed"}
+{"type":"text","text":"   bidirectional callback cases. No unrelated pointer/function casts are allowed."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Independently freeze expectations and fault/concurrency/negative controls"}
+{"type":"text","text":"   before implementation. Author EVALUATION.md is only a proposed obligation set."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Shared build/source-layout/inventory/proc-manifest inputs remain held candidate3"}
+{"type":"text","text":"   and unaccepted. Their current owner must release them before integration. Only"}
+{"type":"text","text":"   accepted M12 HEAD/MIGRATION identity was rebound during installation."}
+{"type":"break"}
+{"type":"field","key":"Observed source facts","space":" ","value":"retained owner260 physical lines, 33 named retained tests,"}
+{"type":"text","text":"47 direct .error_scopes accesses, six production shared-classifier calls and 24"}
+{"type":"text","text":"validation names. The 22 device-construction paths are lexical audit leads, not"}
+{"type":"text","text":"complete AST reachability or executed-test counts. SOURCE_INPUTS is authoritative"}
+{"type":"text","text":"for exact hashes, dimensions, rows and dirty-input identity."}
+{"type":"break"}
+{"type":"text","text":"No physical backend, package, browser, production-default, complete-file C"}
+{"type":"text","text":"replacement, 50% reduction or race-freedom result is claimed. Inherited Node addon"}
+{"type":"text","text":"routing PREFERS standard pop when present but gives it the native callback shape;"}
+{"type":"text","text":"it is not merely a fallback and stays explicitly unqualified, not silently fixed."}
+{"type":"break"}
+{"type":"field","key":"Installed review corrections","space":" ","value":"exact ordinary argument/state validation precedence;"}
+{"type":"text","text":"known DEAD/cleanup-only rejection without mutex or callback access; exclusive"}
+{"type":"text","text":"deinit-only recovery; native OK/LIMIT and OK/EMPTY mappings with all unexpected"}
+{"type":"text","text":"operational statuses fatal; entry errno on all callback-free nonterminal returns;"}
+{"type":"text","text":"callback-induced errno retained. No semantic scope or classifier expansion."}

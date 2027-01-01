@@ -61,7 +61,7 @@ Gate classes:
   `docs/c-migration/quality-counting-contract.json`, symmetric half-open
   byte-interval test-span reconciliation, and `--require-achieved` enforcement.
 
-Per `docs/process.md`:
+Per `docs/process.doc.jsonl`:
 - blocking in v0: schema, correctness, trace, verification
 - advisory in v0: performance
 

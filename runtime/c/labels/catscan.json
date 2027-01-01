@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C labels",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own copied native debug-label bytes through a reusable C store and reversible retained-consumer seam."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns lookup, byte allocation, replacement, removal and cleanup.\n- Excludes object references, provider selection, callbacks, error scopes and backend execution."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes this C owner and its default-off native seam.\n- Independent case sealing precedes implementation.\n\nPrivate [host primitives](../platform/catscan.json) supply OS operations only.\nSemantic and lifetime authority remains here; Win32 source portability does not\nextend historical acceptance."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [ownership contract](CONTRACT.doc.jsonl), [native seam](integration/CONTRACT.doc.jsonl), [migration gates](../../../docs/c-migration/MIGRATION.doc.jsonl).\n- Outputs: [public API](include/doe_labels.h), [private boundary](include/doe_labels_native_private.h), copied ownership and borrowed views."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Failed replacement preserves old bytes and pointer.\n- Borrowed dereference requires exclusion of invalidation.\n- Cleanup failure retains storage until exclusive successful retry.\n- Selected consumers share one artifact-local owner.\n- Retained defaults, ABI and historical evidence remain intact.\n- Inherited defects and excluded no-op setters are not acceptance claims."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Independent C/C++ and native lifecycle, fault, concurrency and isolation checks satisfy [evaluation](EVALUATION.doc.jsonl).\n- Evidence: [contract seal](CONTRACT.sha256) and [source trace](SOURCE_TRACE.doc.jsonl); behavioral acceptance is pending.\n- CPU evidence does not qualify physical execution or complete migration."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Additional registries/reference counts, implicit pointer safety, production promotion, GPU/device success or performance/size claims."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism preserving these boundaries and passing acceptance is permitted."
+    }
+  ]
+}

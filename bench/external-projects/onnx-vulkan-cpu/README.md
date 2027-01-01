@@ -5,7 +5,7 @@ regression without changing the consumer, model, native libraries or shader
 source. It stops without a runtime correction or performance claim. See the
 [retained report](../../../reports/benchmarks/amd-vulkan/20261008-onnx-vulkan-cpu-attribution/README.md),
 [frozen policy](../../../config/onnx-vulkan-cpu-investigation.json) and
-[contract migration](../../../docs/onnx-vulkan-cpu-investigation.md).
+[contract migration](../../../docs/onnx-vulkan-cpu-investigation.doc.jsonl).
 
 ## Collection
 

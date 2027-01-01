@@ -148,7 +148,7 @@ The [shader owner](../../../shader/README.md) validates the emitted text and its
 records, and the [D3D12 backend](../../../backends/d3d12/README.md) compiles the
 text with DXC (`backends/d3d12/src/windows_shader.cpp`) and builds the pipeline.
 This target emits HLSL text, not DXIL containers; the separate
-[DXIL source owner](../../src/dxil/source-integration.md) is not part of this path.
+[DXIL source owner](../../src/dxil/source-integration.doc.jsonl) is not part of this path.
 
 `num_workgroups` is a uint3 plus uint padding at b0, space7. A uniform buffer at
 that register rejects, here and in `backends/d3d12/src/pipeline.c`, which also
@@ -321,6 +321,6 @@ warns that allow_uav_condition is ignored; DXIL accepts the required attribute.
 These controls do not establish Windows/D3D12 execution, physical execution,
 concurrent forward-progress qualification, or the separate Metal atomic target.
 
-The [boolean reduction contract](../../LOGICAL_BUILTINS.md) adds scalar identity
+The [boolean reduction contract](../../LOGICAL_BUILTINS.doc.jsonl) adds scalar identity
 and bool-vector all/any through the same typed IR. Explicit native reductions
 consume saved operands; their SDK and execution evidence remain separate.

@@ -1,0 +1,12 @@
+{"type":"document","version":1,"sha256":"3f57ba49aa2801c7af5f0c59fdbda2bc544c2adc2f443eadad2d7112f41d9caf","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"WGSL control resolver expectation repair"}
+{"type":"break"}
+{"type":"text","text":"The first WGSL supplemental fixture aborts on the independently source-built"}
+{"type":"text","text":"Z control because it incorrectly requires all WGSL functions to resolve through"}
+{"type":"text","text":"GetProcAddress. P06 requires WGSL exports to remain equal to Z; the mandatory P01"}
+{"type":"text","text":"proc set concerns the listed instance operations, not extra WGSL entries. The"}
+{"type":"text","text":"repair still requires and executes all three direct WGSL exports, records the"}
+{"type":"text","text":"three-bit actual proc availability for explicit/sentinel names, and executes"}
+{"type":"text","text":"resolved sets when complete. Every selected provider must match Z availability"}
+{"type":"text","text":"and values. Original failing source/receipt remain. Missing routes are reported"}
+{"type":"text","text":"as unavailable, never counted as successful calls or relabelled candidate bugs."}

@@ -1,0 +1,502 @@
+{"type":"document","version":1,"sha256":"153279f309670b43929176c1f7968194a2b23f52a35a7a84cb679008287084b0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe benchmark writing guide"}
+{"type":"break"}
+{"type":"text","text":"This guide defines how to add and evolve benchmarks so results stay reproducible, apples-to-apples, and claim-safe."}
+{"type":"break"}
+{"type":"text","text":"Terminology note:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"use the benchmark taxonomy from `docs/benchmark-taxonomy.md`:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"workload"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"surface"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"executor"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"run artifact"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"compare report"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"when this guide says `backend` surface, it means Doe or Dawn implementing"}
+{"type":"text","text":"  WebGPU semantics on the target backend runtime."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"when this guide says `plan` surface, it means both products executing the"}
+{"type":"text","text":"  same normalized plan contract."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime workloads usually mix API/setup work, first-use shader"}
+{"type":"text","text":"  compilation/pipeline creation, and GPU execution unless the workload is"}
+{"type":"text","text":"  explicitly scoped to isolate one of those layers."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"text","text":"Applies to:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/workloads/specialized/workloads.generic.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/workloads.*.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/ir/*.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/plans/generated/*.plan.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`examples/*_commands.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/native-compare/compare.config.*.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/comparability-obligations.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/backend-timing-policy.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/webgpu-capability-inventory.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/dropin_abi.symbols.txt`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1) Non-negotiables"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fairness comes before speed. Do not present a faster number as evidence"}
+{"type":"text","text":"  until the benchmark proves both sides performed equivalent work under the"}
+{"type":"text","text":"  same timing scope."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comparable benchmark surfaces must be apples-to-apples by default."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Any runtime-visible benchmark contract change must be schema/config-backed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Strict comparability must fail fast on mismatch, not silently report timings."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Directional and claimable evidence must stay explicitly separated."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Artifacts must be reproducible from config + workload + command files."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2) Source-of-truth files and checkpoints"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workload contracts:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/workloads*.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"DOE-vs-Dawn comparable fullsuite contract: `bench/workloads/specialized/workloads.amd.vulkan.superset.comparable.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compare harness:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/cli.py compare`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/native_compare_modules/comparability.py`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/native_compare_modules/timing_selection.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comparability obligation contract:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`config/comparability-obligations.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`pipeline/lean/Doe/Comparability.lean`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Timing policy contract:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`config/backend-timing-policy.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/gates/timing_policy_gate.py --backend vulkan`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Coverage artifacts:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`config/webgpu-capability-inventory.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`config/dropin_abi.symbols.txt`"}
+{"type":"break"}
+{"type":"text","text":"Required checkpoints for benchmark contract changes:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/gates/comparability_obligation_parity_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"targeted compare run for the modified workload set / surface config"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"timing policy gate on that report (`bench/gates/timing_policy_gate.py --backend vulkan` for Vulkan timing-policy-bound benchmark surfaces)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3) Workload contract format (`bench/workloads*.json`)"}
+{"type":"break"}
+{"type":"text","text":"Each workload entry is parsed by `bench/cli.py compare`."}
+{"type":"break"}
+{"type":"text","text":"Authoring rule:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"do not hand-edit the generated backend workload files under `bench/workloads*.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"edit `bench/workloads/metadata/backend-workload-catalog.json` instead, then regenerate with:"}
+{"type":"text","text":"  `python3 bench/tools/generate_backend_workloads.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the catalog is the canonical backend workload source of truth; the generated files are execution views."}
+{"type":"break"}
+{"type":"text","text":"Required fields:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`name`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`commandsPath`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runnerType`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`quirksPath`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`vendor`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`api`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`family`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`driver`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dawnFilter`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`domain`"}
+{"type":"break"}
+{"type":"text","text":"Common comparability fields:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparable`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`default`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparabilityNotes`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`timingNormalizationNote`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baselineCommandRepeat`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparisonCommandRepeat`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baselineIgnoreFirstOps`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparisonIgnoreFirstOps`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baselineUploadBufferUsage`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparisonUploadBufferUsage`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baselineUploadSubmitEvery`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparisonUploadSubmitEvery`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baselineTimingDivisor`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparisonTimingDivisor`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`allowBaselineNoExecution`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`extraArgs`"}
+{"type":"break"}
+{"type":"text","text":"IR-backed workload fields:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`irPath`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`irScenario`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`planPath`"}
+{"type":"break"}
+{"type":"text","text":"IR-backed authoring rule:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"authored benchmark meaning belongs in `bench/ir/*.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"generated backend workload files may still carry `commandsPath`, but for"}
+{"type":"text","text":"  IR-backed workloads those command files are compatibility artifacts, not the"}
+{"type":"text","text":"  authored source of truth"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"IR scenarios may set `matmulGemvVariant: row2_helper_exact` only when every"}
+{"type":"text","text":"  `matmul-gemv.wgsl` dispatch in that scenario has even rows, columns"}
+{"type":"text","text":"  divisible by four, and source dispatch `[rows,1,1]`; materialization rewrites"}
+{"type":"text","text":"  those dispatches to `matmul_gemv_row2_helper_exact.wgsl` with dispatch"}
+{"type":"text","text":"  `[rows/2,1,1]` and fails fast if the preconditions are not met."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3.2 Synthetic readonly assets for IR-backed inference workloads"}
+{"type":"break"}
+{"type":"text","text":"When an IR-backed workload needs large synthetic readonly tensors that would be"}
+{"type":"text","text":"impractical to inline as `buffer_write` data:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"author the deterministic asset policy in `shared.syntheticReadonlyBufferPolicy`"}
+{"type":"text","text":"  inside the IR source"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"use a deterministic generator + seed + scale so the payload hash is stable"}
+{"type":"text","text":"  across reruns on the same contract"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"materialize those payloads into the local asset cache, not Git:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`DOE_BENCH_ASSET_CACHE_DIR`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"default: `~/.cache/doe/bench_synthetic_assets`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"let plan generation inject explicit `buffer_load` commands for readonly-only"}
+{"type":"text","text":"  buffers instead of relying on implicit zero-filled buffer creation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"keep asset generation and cache warming outside timed samples"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"keep the timed `buffer_load` command itself inside the benchmark when the workload"}
+{"type":"text","text":"  is meant to be device-load-inclusive; that command measures:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"host cache read"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"device-visible upload / staging"}
+{"type":"break"}
+{"type":"text","text":"If you want an already-resident steady-state inference variant, author it as a"}
+{"type":"text","text":"separate workload contract instead of silently changing the timing boundary."}
+{"type":"break"}
+{"type":"text","text":"Strict Dawn-vs-Doe operation comparability rule:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"when `comparability=strict` and `requireTimingClass=operation`, comparable workloads must use direct timing:"}
+{"type":"text","text":"  `baselineTimingDivisor=1.0` and `comparisonTimingDivisor=1.0`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3.3 Repo-only vendor and external command lanes"}
+{"type":"break"}
+{"type":"text","text":"Some repo-only directional lanes use `commandsPath` as a JSON-array scenario"}
+{"type":"text","text":"payload consumed by an explicit executor instead of a Doe command stream. That"}
+{"type":"text","text":"is allowed only when all of these hold:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the executor is explicit in `executor_registry.py`; do not hide custom runner behavior behind generic product names"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the scenario file is still a JSON array so receipt-first command-boundary tooling can load it consistently"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the workload is `benchmarkClass: directional`, `comparable: false`, and `claimEligible: false` when model artifacts or runtime stacks differ"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"compare configs for those lanes must use `requireTimingClass: process-wall` unless both sides expose symmetric operation-scope timing and structural parity"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"do not fabricate sibling host/runtime cells when the underlying tooling surface is missing; if a vendor lane is Node-only, document the absent Bun/native/browser cells explicitly instead of implying parity"}
+{"type":"break"}
+{"type":"text","text":"Parser-level field constraints:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`id` must be non-empty and unique per file."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparisonCommandRepeat >= 1`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparisonIgnoreFirstOps >= 0`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparisonUploadSubmitEvery >= 1`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparisonTimingDivisor > 0`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"strict Dawn-vs-Doe operation runs require `baseline/comparisonTimingDivisor == 1.0` for `comparable=true` workloads"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparisonUploadBufferUsage` must be `copy-dst-copy-src` or `copy-dst`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparabilityCandidate.enabled=true` requires `comparabilityCandidate.tier`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparabilityCandidate.enabled=true` cannot be combined with `comparable=true`"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3.1 Workload ID naming contract (required)"}
+{"type":"break"}
+{"type":"text","text":"Workload IDs are immutable contract keys. They must be stable across benchmark-class promotion and methodology changes."}
+{"type":"break"}
+{"type":"text","text":"Required pattern:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`domain_subject_shape_variant` (snake case tokens)"}
+{"type":"break"}
+{"type":"text","text":"Required rules:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"include domain first (for example: `upload`, `compute`, `render`, `pipeline`, `resource`, `surface`, `capability`, `lifecycle`, `texture`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"encode operation semantics and stable shape descriptors (`1kb`, `200k`, `mip8`, matrix geometry, etc.)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"keep IDs status-free and lifecycle-free; do not encode maturity tier or rollout state"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"do not rename an existing ID when it moves between directional/comparable/claim surfaces; change metadata fields instead"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"avoid overloaded shorthand prefixes (`par_`, `exp_`, `ctr_`) and status tokens (`contract`, `proxy`, `macro`) in new IDs"}
+{"type":"break"}
+{"type":"text","text":"Classification and methodology belong in fields, not ID text:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparable`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`benchmarkClass`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparabilityCandidate`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparabilityNotes`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"timing normalization fields"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4) Apples-to-apples strict rules for comparable workloads"}
+{"type":"break"}
+{"type":"text","text":"Comparable workloads (`comparable=true`) in strict mode must satisfy both:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Contract symmetry:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"baseline/comparison command repeat match (`left*`/`right*` fields in the contract)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"baseline/comparison ignore-first match"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"baseline/comparison upload usage + submit cadence match"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"baseline/comparison timing divisor match"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Measured comparability obligations:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_trace_meta_source_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_timing_selection_policy_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_queue_sync_mode_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_submit_scope_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_timing_phase_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_execution_shape_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_hardware_path_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_upload_buffer_usage_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_comparison_upload_submit_cadence_match`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline_upload_ignore_first_scope_consistent`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`comparison_upload_ignore_first_scope_consistent`"}
+{"type":"break"}
+{"type":"text","text":"Obligation IDs are contract-controlled by `config/comparability-obligations.json`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5) Execution-shape parity (critical — applies to ALL domains)"}
+{"type":"break"}
+{"type":"text","text":"Normalization symmetry alone is not enough. A workload can still be invalid if runtime execution shape diverges."}
+{"type":"break"}
+{"type":"text","text":"Strict comparability for ALL domains (compute, render, upload, resource, pipeline, texture) requires matching sampled execution tuples:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executionDispatchCount`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executionRowCount`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executionSuccessCount`"}
+{"type":"break"}
+{"type":"text","text":"If these differ between baseline and comparison, strict comparable classification must fail."}
+{"type":"break"}
+{"type":"text","text":"This is not optional for non-compute domains. A render workload where the baseline executor dispatches 500 draws and the comparison executor dispatches 0 is not comparable regardless of what `comparable: true` says in the workload contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5.1) Structural work equivalence (blocking for comparable)"}
+{"type":"break"}
+{"type":"text","text":"Beyond dispatch count matching, both sides must perform structurally equivalent GPU operations:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Execution completeness**: both sides must execute all commands in the workload. If one side returns `unsupported` or skips execution, the comparison is invalid."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Timing-phase symmetry**: both sides must report non-trivial timing in the same phases (setup_ns, encode_ns, submit_wait_ns). Violations:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"baseline setup_ns=0 across all workloads AND comparison setup_ns>0 → instrumentation gap, not genuine zero cost."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"baseline submit_wait_ns=0 across all workloads AND comparison submit_wait_ns>0 → baseline is not measuring GPU submission. The \"speed win\" is a scope mismatch."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"comparison encode_ns=0 across all workloads AND baseline encode_ns>0 → different timing phases dominate on each side."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Hardware-path equivalence**: if one side takes a hardware-specific shortcut (e.g. Apple Silicon UMA shared-memory memset that skips staging+copy) that bypasses operations the other side performs, the delta measures architectural path choice, not implementation quality. Such workloads must:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"set `\"pathAsymmetry\": true` in the workload contract"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"include a transferability caveat in `comparabilityNotes`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fail strict Dawn-vs-Doe comparability/claimability gates until structural equivalence is restored"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"not be presented as general \"faster\" claims"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Zero-phase anomaly detection**: if one side reports an entire timing phase as identically zero across ALL workloads in a run, treat this as a systemic instrumentation gap. Audit the timing instrumentation before accepting any claimable results from that run."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5.2) Structural equivalence audit checklist"}
+{"type":"break"}
+{"type":"text","text":"Before accepting claimable results from any run:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"For each workload, verify baseline and comparison dispatch counts match."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"For each workload, verify both sides report non-zero values in the same timing phases."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Flag any workload where one side's total is dominated by a phase the other side reports as zero."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Flag any workload where the speed delta comes primarily from setup or submit_wait that only one side measures."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"For upload workloads on UMA hardware, verify both sides use the same transfer path (staging+copy vs shared-memory memset). If paths differ, mark `pathAsymmetry: true` and treat the workload as non-comparable for strict claim surfaces."}
+{"type":"text","text":"   Current strict Doe Metal/Vulkan/D3D12 compare surfaces should prove this from config: `config/backend-runtime-policy.json` must set `uploadPathPolicy: \"staged_copy_only\"` on `metal_doe_comparable` / `metal_doe_release`, `vulkan_doe_comparable` / `vulkan_doe_release`, and `d3d12_doe_comparable` / `d3d12_doe_release`."}
+{"type":"text","text":"   Once strict compare surfaces are staged-copy-only and timing phases match, remove the stale `pathAsymmetry` flag from the strict comparable workload contract; keep it only on directional/non-strict contracts or workloads with a separate unresolved plausibility issue."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Treat unusually large speedups as suspicious until audited. Check whether"}
+{"type":"text","text":"   the result is really a runtime improvement or instead comes from"}
+{"type":"text","text":"   cache/prepared-session state, skipped work, one-sided setup/upload/submit/"}
+{"type":"text","text":"   readback cost, stale artifacts, hidden fallback, mismatched runtime paths,"}
+{"type":"text","text":"   or a timing-scope mismatch."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Reject any \"X/Y claimable\" summary that has not passed per-workload structural equivalence checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"6) Timing selection and normalization policy"}
+{"type":"break"}
+{"type":"text","text":"Runtime timing scope reminder:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"operation timing on runtime workloads does not imply \"pure GPU math only\"."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"unless a workload contract explicitly isolates compilation or pure execution,"}
+{"type":"text","text":"  runtime operation timing may still include first-use pipeline/shader setup"}
+{"type":"text","text":"  inside the measured workload unit."}
+{"type":"break"}
+{"type":"text","text":"For strict Dawn-vs-Doe claim surfaces, required timing class is `operation` by default."}
+{"type":"break"}
+{"type":"text","text":"For same-runtime parity surfaces (e.g. Dawn-vs-Dawn), operation timing remains"}
+{"type":"text","text":"allowed under their surface contracts."}
+{"type":"break"}
+{"type":"text","text":"Current selection priorities in compare harness:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Explicit `traceMeta.timingMs`/`timingSource` when present, valid, and compatible with domain timing policy."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Upload-domain workload-total execution durations (`doe-execution-workload-total-ns`) when execution evidence exists."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Render and p0-render encode totals (`doe-execution-encode-ns`) only when encode is a plausible share of total execution on that side; render-macro, p0-render-macro, and render-bundle workloads use total execution timing."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Execution total (`doe-execution-total-ns`) when execution evidence exists."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"GPU timestamp total (`doe-execution-gpu-timestamp-ns`) as fallback."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Dispatch window (`doe-execution-dispatch-window-ns`) when available."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Trace window or wall-time fallback only when operation sources are unavailable."}
+{"type":"break"}
+{"type":"text","text":"Strict Doe-native comparable workloads must also match canonical selected timing source and timing-selection policy across baseline/comparison. Mixed `encode` vs `total` source selection is a scope mismatch, not apples-to-apples evidence."}
+{"type":"break"}
+{"type":"text","text":"Run-receipt reporting rule:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"preserve the per-sample timing metadata needed to reconstruct selected timing"}
+{"type":"text","text":"  and workload-unit wall after a receipt roundtrip."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload-unit wall must normalize through one explicit workload-unit divisor"}
+{"type":"text","text":"  per sample; do not blindly multiply `commandRepeat` and timing-divisor"}
+{"type":"text","text":"  metadata when they describe the same repeated workload unit."}
+{"type":"break"}
+{"type":"text","text":"Benchmark intent split (required reporting separation):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`apples-to-apples`:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"workload contract marked comparable"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"strict comparability on"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"same timing basis across sides (default: `operation`)"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`doe-advantage`:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"directional/optimized workload contract"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"still measured with the same timing basis rule as apples-to-apples"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"cannot be reported as apples-to-apples comparable evidence"}
+{"type":"break"}
+{"type":"text","text":"Upload-specific rule:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ignore-first adjustment must stay in workload-total scope."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"do not mix ignore-first adjustments across different timing scopes."}
+{"type":"break"}
+{"type":"text","text":"Important:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not force side-specific render timing overrides in strict apples-to-apples compare surfaces."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Any allowed source deviations must be explicit in `config/backend-timing-policy.json` (including backend-specific allowlists)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"7) Delta percent convention"}
+{"type":"break"}
+{"type":"text","text":"Current compare reports use a percent-of-comparison convention:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`((comparisonMs - baselineMs) / comparisonMs) * 100`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"positive means baseline faster"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"negative means baseline slower"}
+{"type":"break"}
+{"type":"text","text":"Interpretation examples:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`+50%` means baseline is `2x` faster."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`+90%` means baseline is `10x` faster."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`+99%` means baseline is `100x` faster."}
+{"type":"break"}
+{"type":"text","text":"Always read the convention from report metadata fields"}
+{"type":"text","text":"`deltaPercentConvention` and `deltaPercentFormula`. If an older artifact lacks"}
+{"type":"text","text":"those fields, use the raw `baselineStatsMs` and `comparisonStatsMs` values and"}
+{"type":"text","text":"state the speed ratio directly."}
+{"type":"break"}
+{"type":"text","text":"Fairness rule:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"never accept a speed claim from `deltaPercent` alone."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"any speedup at or above the configured"}
+{"type":"text","text":"  `reliability.suspiciousSpeedupRatio` is suspicious until the receipts prove"}
+{"type":"text","text":"  same work, same timing scope, equivalent cache/preparation state, no"}
+{"type":"text","text":"  fallback, and matching dispatch/readback/output evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"8) Workload catalog size vs run size"}
+{"type":"break"}
+{"type":"text","text":"Do not confuse total catalog inventory with one config run subset."}
+{"type":"break"}
+{"type":"text","text":"Example:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"active workload catalogs may contain more IDs overall"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a specific strict fullsuite config may intentionally execute a subset"}
+{"type":"break"}
+{"type":"text","text":"When reporting counts, always state:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"source workload file"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"selected workload filter/cohort flags"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"final executed workload count in report"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"9) Neutral benchmark IR and command compatibility artifacts"}
+{"type":"break"}
+{"type":"text","text":"For new end-to-end runtime workloads, the preferred authoring surface is the"}
+{"type":"text","text":"neutral benchmark IR under `bench/ir/*.json`."}
+{"type":"break"}
+{"type":"text","text":"Normalized plans under `bench/plans/generated/*.plan.json` are the executable"}
+{"type":"text","text":"contract that standalone executors consume."}
+{"type":"break"}
+{"type":"text","text":"`examples/*_commands.json` still exists, but for IR-backed workloads it is a"}
+{"type":"text","text":"generated compatibility artifact for Doe runtime execution, not the authored"}
+{"type":"text","text":"benchmark definition."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"9.1 Command file contract (`examples/*_commands.json`)"}
+{"type":"break"}
+{"type":"text","text":"Command files must be deterministic JSON arrays of command objects with `kind`."}
+{"type":"break"}
+{"type":"text","text":"Supported top-level command kinds:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`upload`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`copy_buffer_to_texture`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`barrier`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dispatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dispatch_indirect`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`kernel_dispatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`render_draw`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`draw_indirect`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`draw_indexed_indirect`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`render_pass`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sampler_create`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sampler_destroy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`texture_write`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`texture_query`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`texture_destroy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_create`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_capabilities`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_configure`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_acquire`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_present`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_unconfigure`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_release`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`async_diagnostics`"}
+{"type":"break"}
+{"type":"text","text":"Authoring rules:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"stable ordering and stable values"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"no random payloads"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"explicit handles/IDs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"no implicit behavior assumptions hidden in command JSON"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"10) Coverage workflow (ABI, capability, feature mapping)"}
+{"type":"break"}
+{"type":"text","text":"For new benchmark capabilities:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"map capability/feature coverage in `config/webgpu-capability-inventory.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"keep ABI surface contract in `config/dropin_abi.symbols.txt`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"regenerate feature benchmark table:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`python3 bench/tools/generate_feature_benchmark_table.py`"}
+{"type":"break"}
+{"type":"text","text":"Coverage updates are separate from claimability. A covered feature is not automatically claim-ready."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"11) Recommended workflow for new or changed benchmarks"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Add or update neutral benchmark IR, or deterministic command file when IR is not yet appropriate."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Regenerate plans / compatibility command artifacts when the workload is IR-backed."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Add workload entry in the correct workload catalog."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Document normalization and comparability notes."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Run targeted compare config in strict mode."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Run `comparability_obligation_parity_gate.py` and `schema_gate.py`."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Run timing-policy gate for policy-bound lanes."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Treat any non-comparable output as diagnostic until obligations are green."}
+{"type":"break"}
+{"type":"text","text":"Useful strict run pattern:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/cli.py run-config --config bench/native-compare/compare.config.amd.vulkan.doe-vs-dawn.fullsuite.json --side baseline"}
+{"type":"code","text":"python3 bench/cli.py run-config --config bench/native-compare/compare.config.amd.vulkan.doe-vs-dawn.fullsuite.json --side comparison"}
+{"type":"code","text":"# then join the emitted .run.json receipts with `python3 bench/cli.py compare ...`"}
+{"type":"code","text":"python3 bench/gates/timing_policy_gate.py --backend vulkan --report bench/out/<timestamp>/vulkan.strict.doe_vs_dawn.fullsuite.apples.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"12) Anti-patterns"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Marking a workload `comparable=true` without proving execution-shape parity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Allowing mixed timing scopes between selection and ignore-first adjustment."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Using directional or proxy workloads as claim evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Accepting side-specific timing-policy exceptions not codified in config."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reporting speed deltas without `deltaPercentConvention` context."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reporting subset counts without stating the workload source file/config."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claiming speed when one side reports 0 dispatches while the other dispatches (broken comparison, not a speed win)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claiming speed from zero-phase asymmetry (baseline submit_wait=0 while comparison submit_wait=40ms means the baseline did not measure GPU submission, not that it was faster)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claiming speed from submit-scope asymmetry in package lanes (one side's `submit_wait` is dominated by retained replay/flush work while the peer measures real queue wait)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treating universally-zero setup_ns on one side as genuine zero cost when the other side reports material setup. This is an instrumentation gap."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Presenting hardware-path shortcuts (UMA memset vs staging+copy) as general speed claims without transferability caveats."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Accepting aggregate \"N/N claimable\" without per-workload timing-phase audit. The metadata can pass while the actual work performed is structurally different."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Applying execution-shape parity only to compute domains. Render, upload, resource, and pipeline workloads need the same checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Citing an unusually large speedup before explaining why it is not caused by"}
+{"type":"text","text":"  cache state, prepared-session state, stale receipts, skipped work, one-sided"}
+{"type":"text","text":"  overhead, hidden fallback, or a timing-scope mismatch."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"13) Templates"}
+{"type":"break"}
+{"type":"text","text":"Minimal workload template:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"json"}
+{"type":"code","text":"{"}
+{"type":"code","text":"  \"id\": \"example_workload_id\","}
+{"type":"code","text":"  \"name\": \"example-workload\","}
+{"type":"code","text":"  \"description\": \"Brief semantics of the workload.\","}
+{"type":"code","text":"  \"domain\": \"compute\","}
+{"type":"code","text":"  \"comparabilityNotes\": \"Matched kernel shape and normalization contract.\","}
+{"type":"code","text":"  \"commandsPath\": \"examples/example_commands.json\","}
+{"type":"code","text":"  \"quirksPath\": \"examples/quirks/amd_radv_noop_list.json\","}
+{"type":"code","text":"  \"vendor\": \"amd\","}
+{"type":"code","text":"  \"api\": \"vulkan\","}
+{"type":"code","text":"  \"family\": \"gfx11\","}
+{"type":"code","text":"  \"driver\": \"24.0.0\","}
+{"type":"code","text":"  \"dawnFilter\": \"SomePerfSuite.Run/Profile\","}
+{"type":"code","text":"  \"comparable\": true,"}
+{"type":"code","text":"  \"default\": false,"}
+{"type":"code","text":"  \"baselineCommandRepeat\": 1,"}
+{"type":"code","text":"  \"comparisonCommandRepeat\": 1,"}
+{"type":"code","text":"  \"baselineIgnoreFirstOps\": 0,"}
+{"type":"code","text":"  \"comparisonIgnoreFirstOps\": 0,"}
+{"type":"code","text":"  \"baselineUploadBufferUsage\": \"copy-dst-copy-src\","}
+{"type":"code","text":"  \"comparisonUploadBufferUsage\": \"copy-dst-copy-src\","}
+{"type":"code","text":"  \"baselineUploadSubmitEvery\": 1,"}
+{"type":"code","text":"  \"comparisonUploadSubmitEvery\": 1,"}
+{"type":"code","text":"  \"baselineTimingDivisor\": 1,"}
+{"type":"code","text":"  \"comparisonTimingDivisor\": 1,"}
+{"type":"code","text":"  \"timingNormalizationNote\": \"Document unit normalization and divisors.\","}
+{"type":"code","text":"  \"extraArgs\": []"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Minimal command file template:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"json"}
+{"type":"code","text":"["}
+{"type":"code","text":"  {"}
+{"type":"code","text":"    \"kind\": \"upload\","}
+{"type":"code","text":"    \"bytes\": 1024,"}
+{"type":"code","text":"    \"alignBytes\": 4"}
+{"type":"code","text":"  }"}
+{"type":"code","text":"]"}
+{"type":"endCode","marker":"```"}

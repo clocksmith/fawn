@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Dawn research",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Pipeline](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Convert pinned upstream Dawn changes into reviewable patterns and candidates for Doe's governed failure-and-fix loop."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns Gerrit change ingestion, research manifests, pattern analysis, trend summaries, and candidate packs.\n- Does not own Doe runtime behavior, claim promotion, or automatic workaround adoption."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Research workflow: [`README.md`](README.md).\n- Pinned manifest and patterns: [`data/dawn_research_manifest.json`](data/dawn_research_manifest.json).\n\nOutputs:\n- Source-bound review rows, workaround signals, hotspots, trends, and candidate packs."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Raw upstream data remains distinguishable from derived analysis.\n- A research signal is diagnostic until normalized, verified, bound, and tested.\n- Candidate generation preserves review and source provenance."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Research scripts reproduce outputs from the declared manifest and patterns.\n- Evidence: [`scripts/run_dawn_driverradar.sh`](scripts/run_dawn_driverradar.sh)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Mirroring Dawn, copying upstream policy blindly, or declaring Doe superiority."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

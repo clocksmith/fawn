@@ -1,0 +1,35 @@
+{"type":"document","version":1,"sha256":"1af9aedabb7d93976b22c6efa5dc61d05361592240dbc3ec99835f0164384cc5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Instance 1 source provenance"}
+{"type":"break"}
+{"type":"field","key":"SPDX-License-Identifier","space":" ","value":"MIT. Copyright (c) 2026 Doe contributors."}
+{"type":"text","text":"The repository [MIT license](../../../LICENSE) applies. No external implementation,"}
+{"type":"text","text":"software or new toolchain is imported."}
+{"type":"break"}
+{"type":"field","key":"Accepted predecessor","space":" ","value":"`3582e86472db945cc441eedb3796ec7f1b13d179`."}
+{"type":"field","key":"Original isolated-campaign base","space":" ","value":"`665475907494d2095a760596218b4c2d363cb436`."}
+{"type":"text","text":"The [source manifest](SOURCE_INPUTS.json) names the exact baseline bytes and"}
+{"type":"text","text":"separates the original 103-file trace, 14 additional dependencies and accepted"}
+{"type":"text","text":"callback evidence. Every entry equals the accepted Git blob and working tree at"}
+{"type":"text","text":"rebinding; unrelated active C compiler files are not written or substituted."}
+{"type":"break"}
+{"type":"field","key":"Derivation","space":" ","value":"native/support/doe_native_object_types.zig's instance storage;"}
+{"type":"text","text":"lifecycle/doe_instance_device_native.zig's actual instance lifecycle and event"}
+{"type":"text","text":"entrypoints; contracts/resource_lease.zig's atomic semantics; the accepted"}
+{"type":"text","text":"C futures/callback owners and typed native adapters; conservative instance"}
+{"type":"text","text":"feature/limit exports; actual surface/external-texture/pipeline/loss consumers."}
+{"type":"text","text":"All source paths and hashes are in the manifest. No queue algorithm, identity"}
+{"type":"text","text":"source, external-texture registry or device/backend implementation is duplicated."}
+{"type":"break"}
+{"type":"text","text":"The predecessor callback [acceptance](../callbacks/RESULTS.md) and independent"}
+{"type":"text","text":"[report](../callbacks/independent_tests/REPORT.md) close their own CPU/headless"}
+{"type":"text","text":"scope, including the fresh futures-only canonical DSO. This neither executes"}
+{"type":"text","text":"nor accepts the new instance owner. The independent evaluator must freeze its"}
+{"type":"text","text":"own instance cases before candidate code. Runtime/public ABI changes are bounded"}
+{"type":"text","text":"by the reviewed [contract](CONTRACT.md) and [header](include/doe_instance.h)."}
+{"type":"break"}
+{"type":"text","text":"Original planning and revision1 draft seals remain intact in the isolated"}
+{"type":"text","text":"campaign's evidence directory. The two reviewed precision fixes remain normative:"}
+{"type":"text","text":"recursive ProcessEvents receives a fresh issuance boundary, and allocation/final"}
+{"type":"text","text":"cleanup hooks cannot reenter or resurrect unpublished/dying instances. Leased"}
+{"type":"text","text":"ordinary delivery callback reentry remains allowed. No historical source"}
+{"type":"text","text":"snapshot, result or failed candidate was deleted or rewritten."}

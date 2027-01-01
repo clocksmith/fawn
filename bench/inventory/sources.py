@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import gzip
+import hashlib
+from bench.lib.document_records import document_path, read_document
 import json
 from pathlib import Path
 import subprocess
@@ -44,7 +46,7 @@ class Source:
             return None
         path = self.root / ref["path"]
         if path.suffix in (".txt", ".md"):
-            self.cache[role] = path.read_text(encoding="utf-8")
+            self.cache[role] = read_document(path)
         else:
             self.cache[role] = read_payload(path)
         return self.cache[role]
@@ -86,9 +88,11 @@ def evidence_reference(root: Path, reference: dict[str, Any]) -> dict[str, Any]:
     path = root / reference["path"]
     if not path.resolve().is_relative_to(root.resolve()):
         raise ValueError("Evidence outside repository: " + str(path))
-    if not path.is_file():
+    source = document_path(path)
+    if not source.is_file():
         return result
-    actual = file_hash(path)
+    retained = source.relative_to(root).as_posix()
+    actual = file_hash(source) if source == path else hashlib.sha256(read_document(source).encode()).hexdigest()
     if actual != reference["sha256"]:
         raise ValueError("Evidence checksum mismatch: " + reference["path"])
     ignored = (
@@ -99,7 +103,7 @@ def evidence_reference(root: Path, reference: dict[str, Any]) -> dict[str, Any]:
                 str(root),
                 "check-ignore",
                 "--quiet",
-                reference["path"],
+                retained,
             ],
             capture_output=True,
         ).returncode
@@ -113,7 +117,7 @@ def evidence_reference(root: Path, reference: dict[str, Any]) -> dict[str, Any]:
             "ls-files",
             "--error-unmatch",
             "--",
-            reference["path"],
+            retained,
         ],
         capture_output=True,
     ).returncode

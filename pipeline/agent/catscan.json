@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Upstream quirk agent",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Pipeline](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Mine upstream changes into normalized, reviewable candidate quirks without silently changing Doe behavior."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns upstream change ingestion, classification, watchdog operation, and candidate quirk output.\n- Does not own runtime binding, verification, promotion, or product strategy."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Mining contract: [`README.md`](README.md).\n- Pattern and upstream data selected by the pipeline invocation.\n\nOutputs:\n- Provenance-bound candidate quirks and typed mining failures for later normalization and verification."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Upstream source identity and extraction decisions remain reproducible.\n- A mined pattern is not a runtime rule or accepted fix.\n- Network, parsing, and classification failures remain explicit."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Mining tests preserve source attribution, deterministic normalization, and rejection behavior.\n- Evidence: [`test_mine_quirks.py`](test_mine_quirks.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Automatically modifying runtime policy or accepting an upstream workaround as correct."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

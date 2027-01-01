@@ -12,7 +12,7 @@ bench/visual-diff/run-macos.sh "$dawn_include" "$native_libs" "$new_output_dir"
 
 The output includes individual samples, separately measured capture times,
 library/header hashes, reported hardware and driver, and the decision under
-[the frozen protocol](PROTOCOL.md). Recheck saved samples with
+[the frozen protocol](PROTOCOL.doc.jsonl). Recheck saved samples with
 `python3 bench/visual-diff/score-native.py "$new_output_dir/matched-native.json"`.
 The changed fixture draws one opaque red rectangle onto a transparent background.
 An opaque black-window control produced real one- and two-level channel changes

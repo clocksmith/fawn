@@ -1,0 +1,26 @@
+{"type":"document","version":1,"sha256":"83500a9254c5d07204cb63065b3fc97ef0542a8c3cdc0808dffee2ec00cd09d6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Metal pipeline cache policy"}
+{"type":"break"}
+{"type":"field","key":"Audience","space":" ","value":"Doe benchmark operators and contributors."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decision"}
+{"type":"break"}
+{"type":"text","text":"Default Apple Metal Doe-vs-Dawn native compare lanes must run fair-cold. The default executor ids `doe_c_direct_metal` and `dawn_c_direct_metal` pass `--no-pipeline-cache`, and the Apple Metal compare config command templates carry the same flag. Cache-enabled runs must opt in explicitly through `doe_c_direct_metal_cache` or a config template that states the cache intent."}
+{"type":"break"}
+{"type":"text","text":"Cache-enabled lanes are cache-specific diagnostics unless the comparison side has an equivalent declared cache path. Do not use them as apples-to-apples Dawn-vs-Doe speed evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Where the cache lives"}
+{"type":"break"}
+{"type":"text","text":"The C runtime CLI opens a Metal binary archive only when a run names a directory with `--pipeline-cache-dir`. The repository ships no prebuilt archive. `bench/kernels/doe_pipeline_archive.manifest` lists the kernels of the archive that the retired Zig runtime loaded by itself; comparability code reads it only to judge old receipts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required artifact evidence"}
+{"type":"break"}
+{"type":"text","text":"A fair-cold Apple Metal claim run must show all of the following in the emitted artifacts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the executor template or command includes `--no-pipeline-cache` on both sides;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe `trace_meta.pipelineCache.state` is `disabled`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe `trace_meta.pipelineCache.reason` is `cli-flag`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparability does not auto-mark `pathAsymmetry` only because the workload appears in `bench/kernels/doe_pipeline_archive.manifest`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"report-level comparability coherence passes before any claim gate accepts the report."}
+{"type":"break"}
+{"type":"text","text":"Cache opt-in diagnostics should instead state that the binary archive is active and must not be promoted to strict comparable claim evidence."}

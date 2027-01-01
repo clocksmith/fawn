@@ -1,0 +1,136 @@
+{"type":"document","version":1,"sha256":"b1e28e4c3f4b2133ecb44eb10b111c65d7507872a9aa4c10e98edbc22ab671a4","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe JavaScript style guide"}
+{"type":"break"}
+{"type":"text","text":"This guide is the JavaScript style contract for `packages/doe-gpu`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core principles"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Pure ESM throughout. No CommonJS; `createRequire` only where a synchronous `create()` loads its addon or runtime."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Runtime validation over static types; JSDoc for public API intent."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fail fast with path-based error context."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The checked-in `src/vendor/` is maintained source; its name grants no review exemption."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WGSL execution belongs to the native compiler and runtime. Never replace shader"}
+{"type":"text","text":"  work with host results selected from source patterns, names, or comments."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Readback obtains native resource contents. Host staging may copy mapped bytes"}
+{"type":"text","text":"  for JavaScript access, but cannot simulate execution or become a readback oracle."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Modules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All modules are ESM via `\"type\": \"module\"` in `package.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use named imports with the `.js` extension: `import { x, y } from './module.js'`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Avoid new default exports in authored internal modules. Vendor-synced"}
+{"type":"text","text":"  compatibility modules may keep upstream defaults; package entrypoints may use"}
+{"type":"text","text":"  named or default exports when that keeps the public surface explicit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"File naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`kebab-case.js` for all source files; no `.mjs` (ESM is declared in"}
+{"type":"text","text":"  `package.json`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Test files: `test-<scope>.js` in `test/smoke/` and `test/integration/`"}
+{"type":"text","text":"  (e.g. `test-smoke-load.js`, `test-integration-gpu-namespace.js`);"}
+{"type":"text","text":"  `<scope>.test.js` in `test/unit/`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Runtime shims: named by runtime (`bun.js`, `deno.js`, `browser.js`)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Functions, methods, variables, and properties: `camelCase`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Boolean predicates: `is`/`has`/`should` prefix (`isBCFormat()`,"}
+{"type":"text","text":"  `hasStencilAspect()`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Classes: `PascalCase`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Constants: `UPPER_SNAKE_CASE` (`UINT32_MAX`, `ALL_BUFFER_USAGE_BITS`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WeakMap metadata keys: `UPPER_SNAKE_CASE` (`DOE_BUFFER_META`,"}
+{"type":"text","text":"  `DOE_PENDING_ENCODERS`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Private/internal properties: leading underscore (`_native`, `_destroyed`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WebGPU enum values: kebab-case strings matching the spec (`'read-only-storage'`,"}
+{"type":"text","text":"  `'non-filtering'`)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Constants"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `Object.freeze()` for enum-like lookup objects."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No bare magic numbers. Name all thresholds and limits."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Place constants at file top, after imports."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exports"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prefer named exports grouped at the end of authored modules; small facades,"}
+{"type":"text","text":"  package entrypoints, and vendor-synced modules may export inline when clearer."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Re-export barrels use `export * from` or `export { name } from`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Error handling"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `failValidation(path, message)` for WebGPU validation errors."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Include descriptor path context: `descriptor.entries[${i}].buffer.type`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Throw `Error` directly; do not subclass unless the caller needs to"}
+{"type":"text","text":"  discriminate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Attaching stable machine-readable fields to `Error` objects is acceptable"}
+{"type":"text","text":"  when callers need structured diagnostics."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native creation reports the original typed provider cause once. Provider"}
+{"type":"text","text":"  errors of every filter (validation, out-of-memory, internal) reach scopes and"}
+{"type":"text","text":"  `uncapturederror` in call order through one owner, the per-device provider"}
+{"type":"text","text":"  error log; the package pushes no private native error scopes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use try-catch only for expected failure modes (import probing, optional"}
+{"type":"text","text":"  features)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Validation"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validate at API boundaries using runtime type checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"JSON schema, runtime validator field tables, and `.d.ts` declarations agree."}
+{"type":"text","text":"  When you change the plan/capture contract, run `npm run check:plan-schema`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validation failures expose stable `code`, `path`, `expected`, and `received`"}
+{"type":"text","text":"  fields in addition to a readable message."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use helper functions (`assertObject`, `assertArray`, `assertBoolean`,"}
+{"type":"text","text":"  `assertNonEmptyString`, `assertIntegerInRange`, `assertOptionalIntegerInRange`,"}
+{"type":"text","text":"  `normalizeEnumKey`, and the format-specific normalizers in `validation.js`)"}
+{"type":"text","text":"  rather than inline `typeof` checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Nullish coalescing for optional descriptor fields:"}
+{"type":"text","text":"  `descriptor?.label ?? ''`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Comments"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"File header: 1-3 line `//` comment identifying the module."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Section separators for large files: `// === Section name ===`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"JSDoc `/** */` blocks for public API functions and classes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Inline `//` comments only for non-obvious constraints or rationale."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No TODO/FIXME inline. An open blocker goes on its topic's page under"}
+{"type":"text","text":"  [`docs/status/`](../../docs/status/README.md), without a date."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"javascript"}
+{"type":"code","text":"// doe-gpu — compute surface"}
+{"type":"code","text":"//"}
+{"type":"code","text":"// Narrower entrypoint for compute-only workloads."}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Formatting"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"2-space indentation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Semicolons required."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Line length: prefer under 100 characters."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prefer single quotes in authored package code. Follow the surrounding file's"}
+{"type":"text","text":"  existing quote style in vendor-synced or generated modules."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Trailing commas in array/object literals, not function parameter lists."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Testing"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No test framework. Vanilla Node.js assertions with `check(label, condition,"}
+{"type":"text","text":"  detail?)` helpers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke tests: sequential checks, exit 0/1, output `ok:` or `FAIL:` lines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integration tests: discovered by pattern (`test-integration-*.js`), spawned"}
+{"type":"text","text":"  as subprocesses; most need the native addon and a GPU adapter."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run the touched test file with `node`. `npm test` chains contracts and smoke;"}
+{"type":"text","text":"  native integration is `npm run test:integration`. `prepublishOnly` runs both;"}
+{"type":"text","text":"  neither is a default development gate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`test/unit/js-style.test.js` (in `npm run test:contracts`) enforces the"}
+{"type":"text","text":"  mechanical rules above: file naming, `.js` only, no `require()` outside the"}
+{"type":"text","text":"  addon loader, no TODO/FIXME. The native addon's rules live in"}
+{"type":"text","text":"  [its AGENTS.md](../../runtime/bridge/webgpu-addon/AGENTS.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dependencies"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Zero runtime dependencies in the published package."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Dev tooling uses Node.js built-ins only (`child_process`, `path`, `fs`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No bundler, no transpiler. Ship source JS directly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scripts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI scripts start with `#!/usr/bin/env node`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Scripts live in `scripts/` and are referenced from `package.json`."}

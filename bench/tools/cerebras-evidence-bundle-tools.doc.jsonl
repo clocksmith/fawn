@@ -1,0 +1,184 @@
+{"type":"document","version":1,"sha256":"128799c499b7619709eb7173101c54c3cfbc328259aa09dfae9964ed0d0ac9b6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Cerebras evidence-bundle tools"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](../../docs/cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"text","text":"Narrow index of the tools that together prepare, verify, and"}
+{"type":"text","text":"summarize a Cerebras hardware-validation evidence bundle. Not"}
+{"type":"text","text":"exhaustive of `bench/tools/` — this file only covers the bundle"}
+{"type":"text","text":"pipeline so a contributor or reviewer can find the right tool"}
+{"type":"text","text":"without `grep`ping 75+ scripts."}
+{"type":"break"}
+{"type":"text","text":"See `bench/README.md` § \"Cerebras hardware-validation evidence"}
+{"type":"text","text":"bundle\" for the prose workflow; this file is the tool-reference."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"One-command driver"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`prepare_cerebras_validation_bundle.sh`** — the everyday"}
+{"type":"text","text":"  entry point. Chains gates, volatile receipt cleanup, prepack guard,"}
+{"type":"text","text":"  pack, verify, and pointer refresh. Produces the git-sha-stamped"}
+{"type":"text","text":"  archive and prints its path + size + commit. Use before external"}
+{"type":"text","text":"  circulation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Underlying tools (called by the prep script, usable standalone)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`run_cerebras_evidence_bundle.py`** — runs the local gate sequence"}
+{"type":"text","text":"  in order (truth-table test, Doppler Gemma-4 WebGPU capture graph,"}
+{"type":"text","text":"  manifest-shape probe, manifest-shape CPU execution oracle,"}
+{"type":"text","text":"  Doppler RDRR/int4ple structural probe,"}
+{"type":"text","text":"  Doppler RDRR Q4_K_M L1 smoke-contract parity,"}
+{"type":"text","text":"  declared-depth BF16/RDRR diagnostics, self-check,"}
+{"type":"text","text":"  E2B model receipt refresh after those diagnostics, manifest-shape"}
+{"type":"text","text":"  attention-core SdkLayout diagnostic, Doppler capture-to-CSL"}
+{"type":"text","text":"  attention-core lowering, manifest-shape Doe/CSL runtime-path"}
+{"type":"text","text":"  contract after a second receipt refresh, claim-discipline,"}
+{"type":"text","text":"  SdkLayout streaming hardening, receipt link integrity) and writes"}
+{"type":"text","text":"  `bench/out/cerebras-evidence-bundle/summary.json` with per-step"}
+{"type":"text","text":"  `step / status / returnCode / elapsedMs / stdoutTail / stderrTail`"}
+{"type":"text","text":"  plus an aggregate verdict. The INT4 PLE manifest compile-param promotion"}
+{"type":"text","text":"  gate is available through"}
+{"type":"text","text":"  `--require-int4ple-manifest-compile-params`; default bundle runs skip it"}
+{"type":"text","text":"  so blocked metadata evidence can still pass before manifest-shaped CSL"}
+{"type":"text","text":"  targets are available."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`pack_cerebras_validation_archive.py`** — builds the tarball"}
+{"type":"text","text":"  at `bench/out/doe-cerebras-evidence-<UTC>-<gitShortSha>[-dirty].tar.gz`."}
+{"type":"text","text":"  Allow-list + deny-list construction excludes SDK binaries"}
+{"type":"text","text":"  (`.elf`/`.lst`/`.map`/`.symbols`/`.viz`), weight bytes (`.f32`),"}
+{"type":"text","text":"  simulator logs, and scratch dirs. Top-level files: `README.md`,"}
+{"type":"text","text":"  `CLAIM_SCOPE.md`, `MODEL_ACCESS.md`, `CEREBRAS_ASK.md`,"}
+{"type":"text","text":"  `LOCAL_INSPECTION.md`, `BUNDLE_META.json`, `MANIFEST.txt`. The"}
+{"type":"text","text":"  archive-root governance files are extracted from marked sections in"}
+{"type":"text","text":"  `docs/cerebras-evidence-bundle.md`. Every file in MANIFEST has a"}
+{"type":"text","text":"  sha256 + claim-role."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`restore_volatile_cerebras_receipt_fields.py`** — restores tracked"}
+{"type":"text","text":"  simulator launch receipts when the gate changed only volatile runtime"}
+{"type":"text","text":"  counter fields. Structural receipt drift stays dirty for the prepack"}
+{"type":"text","text":"  guard."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`verify_cerebras_validation_archive.py`** — extracts the"}
+{"type":"text","text":"  archive to a temp dir, re-hashes every manifest entry, validates"}
+{"type":"text","text":"  BUNDLE_META required fields + claim-role taxonomy, runs the"}
+{"type":"text","text":"  live claim-discipline rules over every text file inside. Use"}
+{"type":"text","text":"  after `pack` and on any received archive."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`cerebras_status_snapshot.py`** — refreshes"}
+{"type":"text","text":"  `bench/out/r3-cerebras-status/snapshot.{json,md}` from the current"}
+{"type":"text","text":"  Cerebras receipt set so docs can point at a generated status table"}
+{"type":"text","text":"  instead of copying verdicts into prose."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Quick-read helpers"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`summarize_cerebras_evidence_archive.sh <archive>`** — prints"}
+{"type":"text","text":"  E2B / 31B / MoE status + bundle verdict + claimable-depth coverage"}
+{"type":"text","text":"  entirely from inside the tarball via `tar -xzO | jq`. No unpack"}
+{"type":"text","text":"  needed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`summarize_doe_run_lanes.py --num-layers 1`** — refreshes"}
+{"type":"text","text":"  `bench/out/doe-run/all-lanes-summary-L1.json` (the 5-lane"}
+{"type":"text","text":"  rollup that the E2B cockpit consumes and that the bundle"}
+{"type":"text","text":"  includes). Also invoked automatically by the self-check's STEP 4b."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Related source packer"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`pack_cerebras_emulator_source_archive.py`** — builds"}
+{"type":"text","text":"  `bench/out/doe-cerebras-emulator-source-<stamp>-<gitShortSha>.tar.gz`."}
+{"type":"text","text":"  This is not the evidence bundle. It contains runnable CSL source,"}
+{"type":"text","text":"  Python drivers, manifest contracts, `BUNDLE_META.json`, `MANIFEST.txt`,"}
+{"type":"text","text":"  and a root README for external emulator experiments."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Artifact trail"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"bench/tools/prepare_cerebras_validation_bundle.sh"}
+{"type":"code","text":"  ├── run_cerebras_evidence_bundle.py"}
+{"type":"code","text":"  │     └── bench/out/cerebras-evidence-bundle/summary.json     (rollup)"}
+{"type":"code","text":"  ├── restore_volatile_cerebras_receipt_fields.py               (counter-only receipt cleanup)"}
+{"type":"code","text":"  ├── prepack_hash_drift_guard.py"}
+{"type":"code","text":"  ├── pack_cerebras_validation_archive.py"}
+{"type":"code","text":"  │     └── bench/out/doe-cerebras-evidence-<stamp>.tar.gz       (archive)"}
+{"type":"code","text":"  │           ├── BUNDLE_META.json"}
+{"type":"code","text":"  │           ├── MANIFEST.txt"}
+{"type":"code","text":"  │           ├── README.md, CLAIM_SCOPE.md, MODEL_ACCESS.md, CEREBRAS_ASK.md, LOCAL_INSPECTION.md"}
+{"type":"code","text":"  │           ├── docs/hardware-validation-appendix.md"}
+{"type":"code","text":"  │           ├── docs/claim-discipline.md"}
+{"type":"code","text":"  │           ├── config/gemma-4-e2b-real-weight-fixture.json"}
+{"type":"code","text":"  │           ├── config/gemma-4-31b-real-weight-fixture.json"}
+{"type":"code","text":"  │           ├── config/gemma-4-e2b-doppler-rdrr-int4ple-fixture.json"}
+{"type":"code","text":"  │           ├── bench/out/{e2b,31b}-full-graph/gemma-4-*-runtime-receipt.{json,md}"}
+{"type":"code","text":"  │           ├── bench/out/streaming-executor/*-cross-runtime-parity-check.json"}
+{"type":"code","text":"  │           ├── bench/out/doppler-reference/csl-emulator-speed-verdict-L1.json"}
+{"type":"code","text":"  │           ├── bench/out/gemma-4-*-real-weight-parity-L1.json"}
+{"type":"code","text":"  │           ├── bench/out/gemma-4-e2b-real-weight-parity-L{2,4,8,35}.json"}
+{"type":"code","text":"  │           ├── bench/out/manifest-shape/gemma-4-e2b-manifest-shape-probe.json"}
+{"type":"code","text":"  │           ├── bench/out/manifest-shape/gemma-4-e2b-manifest-shape-execution.json"}
+{"type":"code","text":"  │           ├── bench/out/manifest-shape/gemma-4-e2b-manifest-shape-attention-core.json"}
+{"type":"code","text":"  │           ├── bench/out/manifest-shape/gemma-4-e2b-manifest-shape-runtime-path.json"}
+{"type":"code","text":"  │           ├── bench/out/doppler-capture/gemma-4-e2b-doe-webgpu-capture-graph.json"}
+{"type":"code","text":"  │           ├── bench/out/doppler-rdrr/gemma-4-e2b-int4ple-rdrr-probe.json"}
+{"type":"code","text":"  │           ├── bench/out/doppler-rdrr/gemma-4-e2b-int4ple-q4k-*.json"}
+{"type":"code","text":"  │           ├── bench/out/doppler-rdrr/gemma-4-e2b-int4ple-rdrr-l{1,2,4,8,35}-parity.json"}
+{"type":"code","text":"  │           ├── bench/out/weights-audit/gemma-4-e2b-rdrr-int4ple-weights-audit.json"}
+{"type":"code","text":"  │           ├── bench/out/26b-moe-lane/*.json                  (7 files)"}
+{"type":"code","text":"  │           ├── bench/out/doe-run/all-lanes-summary-L1.json"}
+{"type":"code","text":"  │           └── bench/out/cerebras-evidence-bundle/summary.json"}
+{"type":"code","text":"  └── verify_cerebras_validation_archive.py"}
+{"type":"code","text":"        └── (exit 0 on pass — no output artifact)"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Regression surface"}
+{"type":"break"}
+{"type":"text","text":"The self-check at `bench/tools/e2b_layer_block_self_check.py`"}
+{"type":"text","text":"locks most of this pipeline via numbered contracts:"}
+{"type":"break"}
+{"type":"columns","cells":[" Contract "," What it catches "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" C16 "," pack + verify round-trip integrity "]}
+{"type":"row","cells":[" C17 "," viewer `/api` routes (positive + negative paths + bundle-summary shape + evidence-commands) "]}
+{"type":"row","cells":[" C18 "," demo HTML structural sanity + cross-links + command-copy controls "]}
+{"type":"row","cells":[" C19 "," evidence-bundle summary shape + verdict/steps consistency + numeric elapsedMs "]}
+{"type":"row","cells":[" C20 "," lane-label consistency across E2B / 31B / MoE "]}
+{"type":"row","cells":[" C21 "," MoE TODO artifactKind stays `_todo`, never `_receipt` "]}
+{"type":"row","cells":[" C22 "," packager `INCLUDE_FILES` ↔ `CLAIM_ROLE` in sync "]}
+{"type":"row","cells":[" C23 "," packer deny-list extensions ↔ verifier `FORBIDDEN_EXTENSIONS` in sync "]}
+{"type":"row","cells":[" C24 "," `bash -n` parse check on bundle shell scripts "]}
+{"type":"row","cells":[" C25 "," every `data-copy-for` in SDK-GUI viewer HTML resolves to real element id "]}
+{"type":"row","cells":[" C26 "," `summarize_cerebras_evidence_archive.sh` runs cleanly on the newest archive "]}
+{"type":"row","cells":[" C27 "," emulator lane soft-fails CSL contract check structurally (WGSL-before-try + unchecked branch + `cslContract` field) "]}
+{"type":"row","cells":[" C28 "," bundle-doc section skip-lists in sync across packer `INCLUDE_FILES` ↔ gate `SKIP_PREFIXES` ↔ verifier `CLAIM_SCAN_SKIP_ARCHIVE_PATHS` (AST-based) "]}
+{"type":"row","cells":[" C29 "," `docs/cerebras-evidence-bundle-pointer.md` is NOT in packer `INCLUDE_FILES` (stale-lag guard) "]}
+{"type":"row","cells":[" C30 "," prep-script stage ordering: gates → pack → verify → pointer-write "]}
+{"type":"row","cells":[" C31 "," `cerebras-evidence-bundle-tools.md` lists every on-disk `bench/tools/*cerebras*` tool "]}
+{"type":"row","cells":[" C32 "," packer path-substring deny-list ↔ verifier `FORBIDDEN_PATH_SUBSTRINGS` in sync (non-extension deny-list defense-in-depth) "]}
+{"type":"row","cells":[" C33 "," E2B demo error-to-preview paths all pipe through `stripAnsi()` (no ANSI leak into browser preview panes) "]}
+{"type":"row","cells":[" C34 "," bundle governance doc + appendix both name both hardware-validation paths (A endpoint access / B Cerebras-assisted bundle run) "]}
+{"type":"row","cells":[" C35 "," declared depth list stays synchronized between the depth matrix generator and E2B cockpit "]}
+{"type":"row","cells":[" C36 "," Doppler RDRR/int4ple structural probe validates manifest, selected shard hash, target spans, and keeps Q4 dequant explicitly blocked "]}
+{"type":"row","cells":[" C37 "," Doppler RDRR Q4_K_M L1 smoke parity verdict stays scoped to smoke-contract parity and blocks full-model / hardware claims "]}
+{"type":"row","cells":[" C38 "," optional E2B BF16/RDRR diagnostic verdicts pass exactly their requested smoke depth and remain non-full-model / non-hardware evidence "]}
+{"type":"row","cells":[" C39 "," manifest-shape probe records the upstream E2B tensor-shape contract and accepts Doe manifest fields only when they match the source metadata "]}
+{"type":"row","cells":[" C40 "," manifest-shape CPU oracle executes the raw BF16 E2B text stack through 35 layers and tied lm-head top-k while Doe/CSL runtime claims remain blocked "]}
+{"type":"row","cells":[" C41 "," CSL emitters target the SDK 2.10 parameter surface and use queue-bound fabric DSDs without `fabric_color` metadata "]}
+{"type":"row","cells":[" C42 "," model receipt promotes the generated E2B SdkLayout layer-block smoke with stream graph, telemetry, `rt.stop()`, non-stub kernel, and parity evidence "]}
+{"type":"row","cells":[" C43 "," model receipt binds BF16 + RDRR declared-depth smoke diagnostics as non-claimable evidence with manifest-shape/runtime/hardware blockers intact "]}
+{"type":"row","cells":[" C44 "," model receipt binds the partial manifest-shape attention-core SdkLayout slice with local/global heads, grouped KV, and CPU-oracle parity while full claims stay blocked "]}
+{"type":"row","cells":[" C45 "," model receipt binds the Doppler Gemma-4 WebGPU capture graph as shared JS/WGSL input while full-graph HostPlan/SdkLayout/CSL lowering claims remain blocked "]}
+{"type":"row","cells":[" C46 "," model receipt binds the captured WebGPU graph to the first attention-core SdkLayout/CSL lowering receipt with CPU-oracle parity and full-inference blockers intact "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this pipeline does NOT do"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run the CSL simulator or hardware — see"}
+{"type":"text","text":"  `bench/runners/csl-runners/e2b_layer_block_smoke.py` or"}
+{"type":"text","text":"  `bench/runners/run_csl_governed_lane.py` for those."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Produce a Cerebras hardware receipt — that requires a reachable"}
+{"type":"text","text":"  CS / WSC endpoint; see `docs/cerebras-hardware-runbook.md`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Replace full real-weight parity — the bundle now includes E2B L1"}
+{"type":"text","text":"  BF16-derived and RDRR-derived smoke-contract parity plus bundled"}
+{"type":"text","text":"  declared-depth diagnostics, but those diagnostics are not"}
+{"type":"text","text":"  Doe/CSL manifest-shape runtime, 31B, MoE, or hardware receipts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Promote manifest-shape runtime — the runtime-path artifact is still a"}
+{"type":"text","text":"  blocked checklist for embed, decoder stack, unembed/logits, and parity"}
+{"type":"text","text":"  receipts. The attention-core receipt covers only the local/global"}
+{"type":"text","text":"  head-dim plus grouped-KV diagnostic step, not full attention or model"}
+{"type":"text","text":"  execution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Promote captured Doppler WebGPU graphs to full inference — the capture"}
+{"type":"text","text":"  graph proves the shared input surface can be recorded through Doppler's"}
+{"type":"text","text":"  Node provider bootstrap, and the lowering receipt now binds that graph to"}
+{"type":"text","text":"  the first attention-core SdkLayout/CSL slice. Full captured-graph"}
+{"type":"text","text":"  HostPlan lowering and Doppler production-inference parity remain blocked."}

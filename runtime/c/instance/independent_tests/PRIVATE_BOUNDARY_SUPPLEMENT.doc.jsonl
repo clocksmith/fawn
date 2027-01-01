@@ -1,0 +1,18 @@
+{"type":"document","version":1,"sha256":"f3cf271e5ab197eb5ebcdf3168d2429bbf97086c9ba3c48a09f45abf72d24c06","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Private count-boundary binding supplement"}
+{"type":"break"}
+{"type":"text","text":"Expectations C08 were sealed before implementation. The exact GCC-only source"}
+{"type":"text","text":"handoff disclosed the private references field and test compilation gates"}
+{"type":"text","text":"DOE_INSTANCE_TESTING/DOE_INSTANCE_TEST_REFERENCE_LIMIT. This fixture binds those"}
+{"type":"text","text":"already frozen max/zero/undo cases after inspecting only the sealed C core. It is"}
+{"type":"text","text":"not original blind fixture code. No candidate source changes, public mutation API,"}
+{"type":"text","text":"stale handle or private C layout overlay on a native Zig object is used."}
+{"type":"break"}
+{"type":"text","text":"Private zero/max fixtures retain allocated readable storage solely to drive"}
+{"type":"text","text":"isolated diagnostic termination; these are not examples of legal public use."}
+{"type":"text","text":"Reduced limit3 is the sealed C08 input. A separate normal-limit build checks"}
+{"type":"text","text":"UINT32_MAX. A successful bounded control checks balanced retain/release/undo."}
+{"type":"text","text":"Every fatal must abort with count diagnostics and without label removal or free."}
+{"type":"text","text":"Native candidate source remains uninspected. A prior attempt to create these"}
+{"type":"text","text":"files was not executed due to a transient exec-server disconnect; absence was"}
+{"type":"text","text":"verified before the identical setup was retried successfully."}

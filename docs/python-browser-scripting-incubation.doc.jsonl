@@ -1,0 +1,122 @@
+{"type":"document","version":1,"sha256":"d84f7d632ba49cf1cac5240c84ec757f9dd8491f4c97023192379ae4d262f1e4","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Python-native browser scripting"}
+{"type":"break"}
+{"type":"text","text":"**Status: incubating stretch goal; parked, documentation only.** No runtime,"}
+{"type":"text","text":"browser fork, dependency installation, or implementation experiment is authorized."}
+{"type":"break"}
+{"type":"field","key":"Question","space":" ","value":"could first-class Python scripting inside a browser make a specific"}
+{"type":"text","text":"developer workflow materially easier, faster, or more capable than existing"}
+{"type":"text","text":"alternatives?"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Priority and compatibility boundaries"}
+{"type":"break"}
+{"type":"text","text":"[Doe's goals](../GOALS.md) and the [Chromium integration plan](../browser/chromium/acceptance.md)"}
+{"type":"field","key":"remain authoritative","space":" ","value":"unchanged-application improvements over Dawn first, actual"}
+{"type":"text","text":"page WebGPU ownership next, and separately qualified wider GPU paths thereafter;"}
+{"type":"text","text":"maintainability is measured throughout. Vulkan remains the focus, Metal the"}
+{"type":"text","text":"confirmation path, and D3D12 deferred. This proposal changes none of those priorities."}
+{"type":"break"}
+{"type":"text","text":"Python would be an additional, explicitly selected browser capability. Existing"}
+{"type":"text","text":"websites retain JavaScript compatibility and V8; Python must not replace V8 by"}
+{"type":"text","text":"default. Browser scripting is outside the WGSL compiler's responsibility and"}
+{"type":"text","text":"does not justify rewriting the browser."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Established precedents"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Grail](https://grail.sourceforge.net/) was a real Python browser supporting"}
+{"type":"text","text":"  [downloaded Python applets](https://grail.sourceforge.net/info/summary.html)."}
+{"type":"text","text":"  Its historical restricted execution mechanism is not a modern sandbox design."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Mozilla's [PyDOM/language-neutral DOM work](https://wiki.mozilla.org/Breaking_the_grip_JS_has_on_the_DOM)"}
+{"type":"text","text":"  landed ([bug 255942, comment 23](https://bugzilla.mozilla.org/show_bug.cgi?id=255942#c23));"}
+{"type":"text","text":"  the abstraction was later removed"}
+{"type":"text","text":"  ([comment 34](https://bugzilla.mozilla.org/show_bug.cgi?id=255942#c34),"}
+{"type":"text","text":"  [removal bug](https://bugzilla.mozilla.org/show_bug.cgi?id=570738))."}
+{"type":"text","text":"  Ordinary Firefox did not ship bundled CPython; optional Python integration"}
+{"type":"text","text":"  and a landed language-neutral interface are different from default availability."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Python-WebKit](https://www.gnu.org/software/pythonwebkit/) exposed WebKit's"}
+{"type":"text","text":"  DOM and events to native Python, primarily for embedded desktop applications."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Pyodide](https://pyodide.org/en/stable/) runs CPython compiled to WebAssembly"}
+{"type":"text","text":"  in existing browsers, with JavaScript interoperability and supported packages."}
+{"type":"text","text":"  [PyScript](https://github.com/pyscript/pyscript) builds Python browser applications"}
+{"type":"text","text":"  using runtimes including Pyodide and MicroPython."}
+{"type":"text","text":"  [Brython](https://www.brython.info/) instead"}
+{"type":"text","text":"  [translates Python into JavaScript](https://brython.info/gallery/turtle.html)."}
+{"type":"text","text":"  These are distinct approaches, not interchangeable names for native CPython."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Dartium's technology preview](https://blog.chromium.org/2012/02/tech-preview-of-chromium-with-dart.html)"}
+{"type":"text","text":"  added a Dart VM alongside JavaScript rather than replacing JavaScript."}
+{"type":"break"}
+{"type":"text","text":"These precedents establish technical availability, not developer satisfaction"}
+{"type":"text","text":"or an unmet need for another runtime."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Intended workflow and unverified hypothesis"}
+{"type":"break"}
+{"type":"text","text":"A developer has a pure-Python CSV validation function and wants to share an"}
+{"type":"field","key":"interactive browser form with colleagues","space":" ","value":"paste rows, validate them, inspect"}
+{"type":"text","text":"errors, cancel, and rerun without translating the function into JavaScript."}
+{"type":"text","text":"Pyodide can already support this workflow. Its runtime/package delivery and"}
+{"type":"text","text":"browser bindings require setup; an external controller requires a Python"}
+{"type":"text","text":"installation and coordination with the page. Whether either burden is material"}
+{"type":"text","text":"for these developers is unverified."}
+{"type":"break"}
+{"type":"text","text":"The hypothesis is that integrated Python could reduce setup and debugging steps"}
+{"type":"text","text":"while preserving responsive interaction. No unique capability, speed advantage,"}
+{"type":"text","text":"package compatibility advantage, or user preference is established."}
+{"type":"break"}
+{"type":"columns","cells":[" Approach "," Existing capability or proposed mechanism "," Comparison obligation "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Python through WebAssembly "," Pyodide in stock browsers, optionally with PyScript's application layer "," Measure delivery, startup, supported packages, bindings, and worker/cancellation behavior before assuming native integration helps. "]}
+{"type":"row","cells":[" Sandboxed native Python with browser bindings "," Proposed interpreter integration with mediated DOM access "," Establish isolation and lifecycle semantics; account for browser installation, bindings, crash containment, and rebasing. Native CPython alone supplies no sandbox. "]}
+{"type":"row","cells":[" External Python controller "," Supported automation such as [Playwright Python](https://playwright.dev/python/docs/intro); Python executes outside the page "," Measure installation and communication costs against reuse of existing Python packages and browser automation. "]}
+{"type":"break"}
+{"type":"text","text":"[Gammatron already provides](https://github.com/clocksmith/gamma/tree/main/projects/workspace) durable browser workspaces"}
+{"type":"text","text":"above stock Chromium through a JavaScript service with Playwright and private-pipe"}
+{"type":"text","text":"CDP adapters. Its dispatcher supports navigation, click, fill, select, submit,"}
+{"type":"text","text":"and download with authority and recovery checks. That is existing automation"}
+{"type":"text","text":"infrastructure, not a shipped Python SDK or an in-page Python runtime. Any future"}
+{"type":"text","text":"Python client for Fawn must use its service authority; a client bridge remains"}
+{"type":"text","text":"proposed. Attaching another controller directly to its private browser would"}
+{"type":"text","text":"bypass that boundary. A standalone Playwright Python baseline can use its own"}
+{"type":"text","text":"browser without adding a runtime to Fawn."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Proposed ownership and unresolved requirements"}
+{"type":"break"}
+{"type":"text","text":"Browser integration would own origins, permissions, DOM access, and lifecycle."}
+{"type":"text","text":"Python would own language execution. Doe would own GPU execution only at an"}
+{"type":"text","text":"explicitly integrated and qualified boundary. Python support does not"}
+{"type":"text","text":"automatically execute Python code on the GPU."}
+{"type":"break"}
+{"type":"text","text":"Native CPython is not a sandbox. Untrusted pages must not inherit unrestricted"}
+{"type":"text","text":"filesystem, process, network, or native-extension access. Before any promotion,"}
+{"type":"text","text":"resolve process isolation, permission mediation, cross-origin and iframe"}
+{"type":"text","text":"boundaries, resource limits, cancellation, and navigation cleanup. Define how"}
+{"type":"text","text":"capabilities and callbacks are revoked, how stale results are rejected, and how"}
+{"type":"text","text":"an interpreter crash is contained. A trusted local controller must likewise"}
+{"type":"text","text":"not expose its host privileges to page content."}
+{"type":"break"}
+{"type":"field","key":"Practical costs remain open","space":" ","value":"interpreter download/install footprint, startup,"}
+{"type":"text","text":"memory, package and native-extension compatibility, browser event-loop"}
+{"type":"text","text":"integration, Python/JavaScript object lifetime and cross-language garbage"}
+{"type":"text","text":"collection, debugging, crash containment, and Chromium rebase maintenance."}
+{"type":"text","text":"Record these costs even when the demonstration works."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Future experiment — not authorized implementation"}
+{"type":"break"}
+{"type":"text","text":"If separately authorized, compare the exact CSV workflow using a minimal page"}
+{"type":"text","text":"with an input, Run button, Python event handler, result area, and Cancel action."}
+{"type":"text","text":"Use bounded asynchronous validation with explicit input/work limits; navigation"}
+{"type":"text","text":"must cancel work, release listeners and objects, and prevent late DOM updates."}
+{"type":"text","text":"Keep input, algorithm, output, and failure cases identical across the proposed"}
+{"type":"text","text":"native runtime, Pyodide, and an external Python controller. In the external case,"}
+{"type":"text","text":"the event reaches a controller-side Python handler through an explicit bridge."}
+{"type":"break"}
+{"type":"text","text":"Record installation steps and effort, downloaded/installed bytes, cold and warm"}
+{"type":"text","text":"startup, interaction latency, peak/retained memory, cancellation, navigation"}
+{"type":"text","text":"cleanup, and recovery from errors or interpreter/controller failure. Pin browser,"}
+{"type":"text","text":"runtime, packages, hardware, cache state, repetitions, and permissions. Measure"}
+{"type":"text","text":"developer task completion, mistakes, and satisfaction separately from runtime"}
+{"type":"text","text":"measurements. Add a GPU case only to test a separately meaningful benefit."}
+{"type":"break"}
+{"type":"text","text":"Promotion requires a reproducible workflow advantage that survives security and"}
+{"type":"text","text":"maintenance costs, with a separately approved owner and scope. A working Python"}
+{"type":"text","text":"button is insufficient. Keep this proposal parked if existing approaches deliver"}
+{"type":"text","text":"the same experience more simply."}

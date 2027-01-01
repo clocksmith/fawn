@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Owned C shader artifacts",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own immutable compiler-derived modules and executable artifacts."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own allocation, identity, views and reference lifetime. The compiler alone owns\nWGSL validation, specialization, layouts and meaning."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Copied source/policy, symbolic metadata, selected/legacy artifacts and pointer-free\nserialization. Filesystem/cache/image policy stays upstream."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "[API](include/doe_shader.h) owns allocators, capacities and borrows.\nExecutable borrow rejects module-only handles. Specialization uses saved source/policy,\none entry at index0, complete staged metadata and exact override snapshots.\nCopied ABI15 Metal sample masks preserve source interfaces.\nExplicit ABI20 workspace retains one compiler analysis through publication;\nno hidden compiler handles or output-size guesses.\n[HLSL profiles](include/doe_shader_hlsl_profile.h) retain explicit ABI19 requirements;\ntheir envelope preserves legacy bytes. Legacy imports remain uncertified."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "No parser, substitution, equivalence engine, cache or device owner.\nSnapshot keys/double representations before measure/fill; never equate different\nordered values. Artifacts retain modules and own code/value spans.\nRelease workspaces/temporaries before publication. Failures preserve outputs; `doe_shader_create_module_diagnostics` retains allocator-owned pre-fatal notices without publishing a module; legacy creation stays unchanged.\nImport validates identity, integrity, bounded spans, acyclic types and profile/artifact\nconsistency without authenticating files or re-validating source text."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "[Owner tests](Makefile) cover C/C++, targets, copied policy/source, module/executable\nseparation, selected metadata, profile restoration, identity, acquisition/reentry faults,\nretained lifetimes and sanitizers. Compiler, SDK, native and physical qualification\nremain separate.\n- Evidence: [tests](Makefile)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Pipelines, backend selection or numerical/device qualification."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Storage/algorithms vary within these boundaries."
+    }
+  ]
+}

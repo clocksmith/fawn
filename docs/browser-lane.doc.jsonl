@@ -1,0 +1,143 @@
+{"type":"document","version":1,"sha256":"9070ae1f10891192c312064825d63924cc52142f51ad45ad3663fe393a0d7655","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser lane"}
+{"type":"break"}
+{"type":"text","text":"This is a routing note, not a task list or status log."}
+{"type":"break"}
+{"type":"text","text":"Doe's central objective is Chromium GPU execution under the"}
+{"type":"text","text":"[acceptance hierarchy](../GOALS.md#acceptance-hierarchy). Unchanged application"}
+{"type":"text","text":"wins lead to page WebGPU ownership, then separately selected wider GPU paths;"}
+{"type":"text","text":"[maintainability](../browser/chromium/acceptance.md#maintainability-acceptance)"}
+{"type":"text","text":"is mandatory and measured throughout. Stock Chromium+Dawn versus forced-Doe"}
+{"type":"text","text":"Chromium (**Fawn**) isolates the provider with ordinary applications unchanged."}
+{"type":"text","text":"**Gammatron** (the durable workspace layer in Gamma `projects/workspace`, formerly \"Fawn"}
+{"type":"text","text":"Workspace\") has separate acceptance above stock Chrome and cannot stand in for"}
+{"type":"text","text":"that proof."}
+{"type":"break"}
+{"type":"text","text":"**Gammatron** provides durable browser workspaces ([thesis](thesis.md))."}
+{"type":"text","text":"The [workspace contract](fawn-workspace-contract.md) governs its shared"}
+{"type":"text","text":"observation, action, and recovery service above stock Chrome/Chromium/CDP/Playwright."}
+{"type":"text","text":"The service has passed scoped behavioral qualification and shows complete-task"}
+{"type":"text","text":"value over Playwright agent tooling only on its frozen differentiation suite;"}
+{"type":"text","text":"release qualification is not established. `fawnWorkspace` in"}
+{"type":"text","text":"[the strategy contract](../config/doe-product-strategy.json) (historical key"}
+{"type":"text","text":"retained for frozen evidence bindings) binds its acceptance steps to admitted"}
+{"type":"text","text":"evidence; native runtime wins are not prerequisites."}
+{"type":"break"}
+{"type":"text","text":"[Proof 3](thesis.md#three-proofs) selects the forced-Doe Chromium path (**Fawn**) for one"}
+{"type":"field","key":"integrated comparison","space":" ","value":"stock Chromium with Dawn, **Gammatron** with Dawn, and"}
+{"type":"text","text":"**Gammatron** on **Fawn** with **Doe**, on identical browser and agent workloads, under"}
+{"type":"text","text":"[the integrated comparison contract](../config/fawn-doe-integrated-comparison.json). Adopting"}
+{"type":"text","text":"Chromium hooks or browser-runtime integration still requires measured benefits"}
+{"type":"text","text":"that justify their compatibility and maintenance costs. Preserve WebGPU behavior through validation and"}
+{"type":"text","text":"process boundaries; broader adoption also requires compatibility, hostile-input"}
+{"type":"text","text":"security, graphics correctness, device recovery, maintainability, and application"}
+{"type":"text","text":"benefit. Existing browser artifacts retain their separate assessments; the"}
+{"type":"text","text":"strategy change grants no browser promotion."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Product and package boundary:"}
+{"type":"text","text":"  [`runtime-surface-boundary.md`](runtime-surface-boundary.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integration acceptance:"}
+{"type":"text","text":"  [`../browser/chromium/acceptance.md`](../browser/chromium/acceptance.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integration-layer usage:"}
+{"type":"text","text":"  [`../browser/chromium/README.md`](../browser/chromium/README.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Machine-owned milestone state:"}
+{"type":"text","text":"  [`../browser/chromium/bench/workflows/browser-milestones.json`](../browser/chromium/bench/workflows/browser-milestones.json)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Live runtime and benchmark status:"}
+{"type":"text","text":"  [`status/runtime-backends-and-bench.md`](status/runtime-backends-and-bench.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"External product comparison policy:"}
+{"type":"text","text":"  [`../config/browser-product-comparison-policy.json`](../config/browser-product-comparison-policy.json)"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/browser` delegates to the browser's existing `navigator.gpu`. Only a"}
+{"type":"text","text":"forced-Doe Chromium artifact can support browser-runtime claims."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native replacement acceptance"}
+{"type":"break"}
+{"type":"text","text":"The installation-free compiler route requires a webpage and downloaded WASM."}
+{"type":"text","text":"It submits through browser-owned WebGPU. The separately authorized native-loader"}
+{"type":"text","text":"investigation permits additional local software. Its"}
+{"type":"text","text":"[retained evidence](../reports/browser-runtime/20261005-stock-chrome/README.md)"}
+{"type":"text","text":"establishes loading and independent Doe computation inside Chrome's GPU process;"}
+{"type":"text","text":"the webpage's work remains Dawn-owned. Proof 3 reopens native browser replacement"}
+{"type":"text","text":"for its comparison build."}
+{"type":"break"}
+{"type":"field","key":"Its first gate","space":" ","value":"trace an ordinary"}
+{"type":"text","text":"webpage request through device creation, shader compilation, submission, mapped"}
+{"type":"text","text":"readback and destruction, all owned by Doe. Disable Doe execution as a negative"}
+{"type":"text","text":"control and require that page operation to fail. Preserve validation, state"}
+{"type":"text","text":"tracking, resource lifetimes and browser security responsibilities across any"}
+{"type":"text","text":"procedure-table or wire integration. Loading and adjacent native computation"}
+{"type":"text","text":"alone cannot satisfy this test. Live switching, preserved existing devices and"}
+{"type":"text","text":"unchanged sandbox protections require their own acceptance evidence."}
+{"type":"break"}
+{"type":"text","text":"Keep rejected browser shader transformations closed. Compatibility acceptance"}
+{"type":"text","text":"does not establish acceleration; product acceptance still requires correct,"}
+{"type":"text","text":"unchanged applications receiving a repeatable material advantage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Four-lane Fawn-Doe experimental matrix"}
+{"type":"break"}
+{"type":"text","text":"These retained runtime/shell experiments do not establish workspace authority,"}
+{"type":"text","text":"safe external submissions or durable recovery. The prospective workspace"}
+{"type":"text","text":"comparison uses the same stock browser and runtime for the shared-service"}
+{"type":"text","text":"treatment and a competent Chromium/Playwright baseline. Legacy receipts retain"}
+{"type":"text","text":"their original meaning; neither shell gains nor GPU recovery qualify the service."}
+{"type":"break"}
+{"type":"text","text":"In these retained lanes, `Fawn` names the modified-Chromium browser build"}
+{"type":"text","text":"(`Fawn.app`), distinct from **Gammatron** (Gamma `projects/workspace`, the durable"}
+{"type":"text","text":"workspace service above stock Chrome). The four distinct operational lanes are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Lane A:** Stock Chromium + Playwright + Dawn"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Lane B:** Fawn + Playwright + Dawn"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Lane C:** Fawn + Playwright + Doe"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Lane D:** Fawn Direct Protocol + Doe"}
+{"type":"break"}
+{"type":"text","text":"These four lanes retain their causal semantics. Proof 3's arms use the workspace"}
+{"type":"text","text":"service, not the legacy shell. **K0** (Cloudflare Browser Run plus Kitesurf) is"}
+{"type":"text","text":"an external product comparator measured beside A/B/C/D, never a component"}
+{"type":"text","text":"substitution lane; the"}
+{"type":"text","text":"[comparison policy](../config/browser-product-comparison-policy.json) records its"}
+{"type":"text","text":"sources, freshness rule and claim boundary."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Frozen product suites"}
+{"type":"break"}
+{"type":"text","text":"The shared suite covers HTML extraction, screenshots, navigation, automation"}
+{"type":"text","text":"success, wall time, tokens, memory, cost, compatibility failures, unsupported"}
+{"type":"text","text":"features, retries, recovery, and total task outcomes."}
+{"type":"break"}
+{"type":"text","text":"The differentiation suite covers persistent authentication, restart recovery,"}
+{"type":"text","text":"offline local operation, WebGL, WebGPU, private state, and long-running"}
+{"type":"text","text":"sessions. K0 runs only on workloads admitted by its documented product"}
+{"type":"text","text":"boundary. Unsupported rows remain `ineligible`: they are retained, are never"}
+{"type":"text","text":"scored as wins for the legacy Fawn shell build, and do not prove its quality or"}
+{"type":"text","text":"value. That build must still pass its own application oracle,"}
+{"type":"text","text":"lifecycle, and release gates."}
+{"type":"break"}
+{"type":"text","text":"The repository-owned K0 connector is"}
+{"type":"text","text":"[`bench/fawn_matrix/k0_cli.py`](../bench/fawn_matrix/k0_cli.py). Its admission"}
+{"type":"text","text":"policy is [`config/fawn-k0-workloads.json`](../config/fawn-k0-workloads.json):"}
+{"type":"text","text":"Quick Actions execute HTML extraction and screenshots, while remote CDP executes"}
+{"type":"text","text":"navigation and frozen automation. Every eligible binding supplies an exact"}
+{"type":"text","text":"response SHA-256 oracle. The connector retains all differentiation rows as"}
+{"type":"text","text":"ineligible and emits `claimAllowed: false`, `fawnCreditAllowed: false`,"}
+{"type":"text","text":"`doeRuntimeCreditAllowed: false`, and `directProtocolCreditAllowed: false`."}
+{"type":"text","text":"Network execution still requires authorized Cloudflare credentials and an"}
+{"type":"text","text":"unchanged externally reachable application."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Attribution rules"}
+{"type":"break"}
+{"type":"text","text":"A passing lane is necessary, not sufficient: adding a Chromium hook, the Direct"}
+{"type":"text","text":"Protocol, or browser-runtime integration also requires measured benefits that"}
+{"type":"text","text":"justify its compatibility and maintenance costs."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Only a B-over-A application outcome grants the legacy Fawn shell build"}
+{"type":"text","text":"   standalone shell value."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Only a C-over-B application outcome grants DoeRuntime browser execution, and"}
+{"type":"text","text":"   only for the measured tuple."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Only a D-over-C total task outcome credits the Direct Protocol, and only for"}
+{"type":"text","text":"   the measured workload; a lower token count alone does not."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"A material D-over-A result is an end-to-end challenger outcome only; it does"}
+{"type":"text","text":"   not bypass the B/A, C/B, or D/C attribution gates."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"A K0 result never changes the meaning of A/B/C/D and cannot promote or"}
+{"type":"text","text":"   qualify the independently governed workspace service."}
+{"type":"break"}
+{"type":"text","text":"Contract Markdown under `browser/chromium/contracts/` owns detailed browser"}
+{"type":"text","text":"artifact requirements. Do not duplicate those requirements here."}

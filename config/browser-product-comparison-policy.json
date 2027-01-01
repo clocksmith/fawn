@@ -3,8 +3,8 @@
   "schemaVersion": 11,
   "policyId": "fawn-external-product-comparison-v11",
   "authority": {
-    "strategyPath": "docs/thesis.md",
-    "browserLanePath": "docs/browser-lane.md",
+    "strategyPath": "docs/thesis.doc.jsonl",
+    "browserLanePath": "docs/browser-lane.doc.jsonl",
     "milestonePath": "browser/chromium/bench/workflows/browser-milestones.json",
     "claimStatePath": "reports/claim-index.json"
   },
@@ -14,7 +14,7 @@
       {
         "id": "fawn-durable-workspace",
         "requiredOutcome": "The shared service passes durable authority and uncertain-action recovery acceptance across reusable workflows, then establishes complete-task value against competent stock Chromium/Playwright. Native runtime wins are not a prerequisite.",
-        "authorityPath": "docs/fawn-workspace-contract.md"
+        "authorityPath": "docs/fawn-workspace-contract.doc.jsonl"
       }
     ]
   },
@@ -98,19 +98,19 @@
     },
     {
       "forkId": "fawn-product",
-      "decisionAuthorityPath": "docs/fawn-workspace-contract.md",
+      "decisionAuthorityPath": "docs/fawn-workspace-contract.doc.jsonl",
       "fundWhen": "Implement and independently qualify the selected shared workspace service above stock Chromium, then compare complete workflows against competent Chromium/Playwright; native runtime wins are not prerequisites.",
       "stopWhen": "Unsafe authority or recovery blocks acceptance; failure to improve complete workflows rejects product-value claims. K0 outcomes retain their external-comparator scope."
     },
     {
       "forkId": "doeruntime-browser",
-      "decisionAuthorityPath": "docs/runtime-ownership-decision.md",
+      "decisionAuthorityPath": "docs/runtime-ownership-decision.doc.jsonl",
       "fundWhen": "C beats B materially, the exact D0 tuple also beats W0 and every authorized P0, and the measured benefit justifies the integration's compatibility and maintenance costs.",
       "stopWhen": "C does not beat B or a governed incumbent meets the application outcome at lower durable cost."
     },
     {
       "forkId": "fawn-direct-protocol",
-      "decisionAuthorityPath": "docs/browser-lane.md",
+      "decisionAuthorityPath": "docs/browser-lane.doc.jsonl",
       "fundWhen": "D beats C on the complete task outcome under the same oracle and lifecycle scope, and the measured benefit justifies the hook's compatibility and maintenance costs.",
       "stopWhen": "D does not beat C or reduces tokens while worsening the customer's declared total task outcome."
     }
@@ -132,12 +132,12 @@
     "bench/fawn_matrix/k0_cli.py",
     "bench/tests/test_fawn_k0_connector.py",
     "reports/claim-index.json",
-    "docs/status/runtime-backends-and-bench.md",
-    "docs/fawn-workspace-contract.md",
-    "docs/status/fawn-workspace.md"
+    "docs/status/runtime-backends-and-bench.doc.jsonl",
+    "docs/fawn-workspace-contract.doc.jsonl",
+    "docs/status/fawn-workspace.doc.jsonl"
   ],
   "workspaceComparison": {
-    "contractPath": "docs/fawn-workspace-contract.md",
+    "contractPath": "docs/fawn-workspace-contract.doc.jsonl",
     "strategyPath": "config/doe-product-strategy.json#fawnWorkspace",
     "control": "competent-stock-chromium-playwright",
     "treatment": "same-browser-and-runtime-with-fawn-workspace-service",

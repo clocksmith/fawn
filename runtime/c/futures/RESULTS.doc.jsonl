@@ -1,0 +1,91 @@
+{"type":"document","version":1,"sha256":"0bdcce2e20d0ef2993b65a15732f17e1123633c6dd97f59e28f6e0f3557515bd","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"First C futures owner: accepted isolated CPU component"}
+{"type":"break"}
+{"type":"field","key":"Component","space":" ","value":"Experimental C futures. Intent: preserve the actual retained CPU"}
+{"type":"text","text":"future-ID/completion-queue behavior, with explicit C storage/status/lifetime"}
+{"type":"text","text":"adaptations frozen at `431a5a3dd766ed0e3eb267f586721eb8784a53b9`."}
+{"type":"field","key":"Boundary","space":" ","value":"standalone C static library; no production selection or Zig deletion."}
+{"type":"text","text":"The [contract](CONTRACT.md) and [provenance](PROVENANCE.md) remain unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence and consumer distinction"}
+{"type":"break"}
+{"type":"text","text":"Independent candidate1 evaluation passed 23 reported behavioral/native groups"}
+{"type":"text","text":"across 53 recorded command stages, with no candidate or evaluator failure."}
+{"type":"text","text":"This includes modes 0/1/2/3, ownerless delivery, serial lowest eligible selection,"}
+{"type":"text","text":"issuance rather than readiness snapshots, reentrant pumps, duplicate waits,"}
+{"type":"text","text":"callback finish/deinit/free before return, self/other-thread delivery, actual"}
+{"type":"text","text":"finite/infinite condition waits, 1,024 concurrently issued IDs, overlapping"}
+{"type":"text","text":"pumps and publisher/pump/wait handshakes. Timeout never implies retirement."}
+{"type":"break"}
+{"type":"text","text":"Fault injection passed every synchronization acquisition/cleanup edge, retry of"}
+{"type":"text","text":"cleanup-only handles without double destroy, monotonic deadline/spurious-wake"}
+{"type":"text","text":"checks, time overflow, clock/condition errors and ETIMEDOUT/readiness races."}
+{"type":"text","text":"Tiny build-only endpoints exercise saturating namespace exhaustion through the"}
+{"type":"text","text":"same transitions, not billions of calls or production mutation hooks."}
+{"type":"break"}
+{"type":"text","text":"Strict C11 and restricted C++17 public consumers passed source-built and prebuilt"}
+{"type":"text","text":"static-library use, encodings, sizeof/alignment/offset agreement and C linkage."}
+{"type":"text","text":"All 14 public symbols are present. Source review and undefined-symbol audit find"}
+{"type":"text","text":"no library allocation or Zig dependency. Caller allocation and pthread internals"}
+{"type":"text","text":"are separate. These are new component consumers, **not unchanged production"}
+{"type":"text","text":"WebGPU/runtime consumers**. Payload wrappers and instance/device leases remain"}
+{"type":"text","text":"owned by their retained Zig modules and have not been migrated by this test."}
+{"type":"break"}
+{"type":"text","text":"ASan/UBSan passed; LeakSanitizer is explicitly excluded because the executor is"}
+{"type":"text","text":"ptraced. Installed ThreadSanitizer passed its runtime probe and the two actual"}
+{"type":"text","text":"independent concurrency executables. Those recorded handshake/barrier schedules"}
+{"type":"text","text":"are useful race evidence, not exhaustive race freedom. Native host is Debian 13"}
+{"type":"text","text":"Linux x86-64, GCC/G++ 14.2, Python 3.12.14 and pthreads. No other host ABI is proved."}
+{"type":"break"}
+{"type":"text","text":"Six unchanged retained-owner Zig tests plus the separate import-root test passed"}
+{"type":"text","text":"as baseline characterization. That explicitly separate command is never part of"}
+{"type":"text","text":"the C generation/build/link/execution path."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction and identity"}
+{"type":"break"}
+{"type":"text","text":"See [README](README.md) for developer build and [independent suite](independent_tests/README.md)"}
+{"type":"text","text":"for source-only reproduction and public-header-only/prebuilt smoke. The portable"}
+{"type":"text","text":"suite has 17 payload files / 72,979 bytes, plus its local hash manifest. Lead"}
+{"type":"text","text":"verified every copied byte, final-path plan, and C/C++ header-only/prebuilt smoke"}
+{"type":"text","text":"against the evaluator's exact optimized archive. No full campaign was duplicated."}
+{"type":"break"}
+{"type":"text","text":"Original evaluator suite manifest SHA-256:"}
+{"type":"text","text":"`28fcb241290bd8b86ff3d470888d87394b2484f79ceb5f921210bb22bbe63302`."}
+{"type":"text","text":"Independent acceptance summary SHA-256:"}
+{"type":"text","text":"`4aac73d1f58cfb56ef9aa2c13d7a49585573a9dd0120cd77f3ae1b4c6d8449d4`."}
+{"type":"text","text":"Optimized evaluator archive SHA-256:"}
+{"type":"text","text":"`bb2f3ad163e144e154814f2a79e7b083d6008f8f0b8b123b2287eef393aac42e`."}
+{"type":"break"}
+{"type":"text","text":"Owner source SHA-256:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`src/futures.c`: `803bfe03c34216d16145b24bbdb017e064a572a629fd6fdd54faa367b38fda70`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`src/storage.c`: `b3750c5acdb54f2d3e6e175227cab3de541c1557e10c5b872cb1e5894c3b2fd9`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`src/internal.h`: `5c243d8599b0b4326d90c45ac45790529f97c0f8d3854b0b4f4aaa759d60099e`"}
+{"type":"break"}
+{"type":"text","text":"The isolated evidence root is `futures1/` under the campaign evidence directory:"}
+{"type":"text","text":"`evaluator/ACCEPTANCE_SUMMARY.json`, `candidate1/results.json`, supplemental"}
+{"type":"text","text":"`candidate1-supplement/results.json`, and `lead/prebuilt-smoke/results.json`."}
+{"type":"text","text":"These bind exact commands, flags, actual inputs, exits and sanitizer schedules;"}
+{"type":"text","text":"portable tests do not depend on those local receipt paths."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"First failures, cost and remaining gates"}
+{"type":"break"}
+{"type":"text","text":"The first developer build rejected nonstandard `_Alignof(expression)` under"}
+{"type":"text","text":"strict C11; it was repaired to `_Alignof(type)` before candidate1. The initial"}
+{"type":"text","text":"LeakSanitizer run failed due to ptrace; its receipt was preserved and only that"}
+{"type":"text","text":"unsupported checker was excluded. No developer semantic failure was observed;"}
+{"type":"text","text":"this does not imply untested behavior is correct. Candidate1 stayed unchanged"}
+{"type":"text","text":"during independent evaluation. SYSTEM_ERROR is not transactional rollback after"}
+{"type":"text","text":"readiness publication/retirement; ownership preconditions remain explicit."}
+{"type":"break"}
+{"type":"field","key":"Developer process observations","space":" ","value":"536 private C/header lines / 20,488 bytes,"}
+{"type":"text","text":"62,810-byte optimized/debug archive; one clean build 0.1845 seconds and one no-op"}
+{"type":"text","text":"build 0.00195 seconds. These are single local observations, not matched language"}
+{"type":"text","text":"comparisons, performance advantages, lower lifetime cost or maintenance proof."}
+{"type":"break"}
+{"type":"text","text":"Exactly-once registration/publication, valid borrowed storage, external quiescence"}
+{"type":"text","text":"and manual callback lifetime remain caller obligations. No stale-pointer,"}
+{"type":"text","text":"cancellation, fork/cross-DSO, all-API, payload/lease, production integration or GPU"}
+{"type":"text","text":"completion claim is made. Production Zig replacement count remains zero. The"}
+{"type":"text","text":"next runtime owner must independently qualify actual payload/instance/device"}
+{"type":"text","text":"lifetime integration before any production selection is considered."}

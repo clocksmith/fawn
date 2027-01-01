@@ -6,8 +6,8 @@ WebGPU runtime and their explicit host adapters. Fawn's workspace service owns
 browser actions and recovery; it is a separate JavaScript component.
 
 The package, compiler build, runtime CLI and Linux browser launcher use this C
-provider. Using it by default is not backend qualification. Read [the common guide](STYLE.md),
-[migration status](../../docs/c-migration/MIGRATION.md), and the
+provider. Using it by default is not backend qualification. Read [the common guide](STYLE.doc.jsonl),
+[migration status](../../docs/c-migration/MIGRATION.doc.jsonl), and the
 [native owner's support boundary](native/README.md).
 
 From the repository root:

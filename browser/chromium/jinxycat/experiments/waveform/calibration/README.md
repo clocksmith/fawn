@@ -63,7 +63,7 @@ Each check prints JSON. Exit code 0 is a pass, 1 is a failed check and 2 is a us
   40 dB within 30 ms, not that it is silent. It covers the electrical headphone output, not sound at the
   ear, and the forecast route, not the live companion.
 - **Room recording:** the template fills in the file's hash and format. The speaker and operator supply
-  every `null` field. Keep the WAV beside `consent.json`, and keep both out of the repository. See [CONSENT.md](CONSENT.md) before recording anyone.
+  every `null` field. Keep the WAV beside `consent.json`, and keep both out of the repository. See [CONSENT.doc.jsonl](CONSENT.doc.jsonl) before recording anyone.
 
 ## Limits
 

@@ -1,0 +1,116 @@
+{"type":"document","version":1,"sha256":"428b7e534ef80b100a636131a5df0d01db06519ec6bbf36297e4f249958afad8","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"RMSNorm — TSIR schema fit report"}
+{"type":"break"}
+{"type":"field","key":"Source","space":" ","value":"[`rms_norm.wgsl`](rms_norm.wgsl)."}
+{"type":"field","key":"Hand-sketched TSIR","space":" ","value":"[`rms_norm.tsir-semantic.json`](rms_norm.tsir-semantic.json)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What fits the current schema"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Two iteration axes (`d` for the per-output-element loop, `i` for the"}
+{"type":"text","text":"  reduction loop)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Three tensor bindings (`input`, `weight`, `output`) plus the read-only"}
+{"type":"text","text":"  uniform binding (`u`) that carries `hidden_size` and `eps`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One reduction region on axis `i` with `sum` / `strict_ordered` / `f32`"}
+{"type":"text","text":"  accumulation, matching the interpreter's existing dispatch for"}
+{"type":"text","text":"  single-axis strict-ordered f32 sums."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`SemanticBody.rmsNorm` now declares the RMSNorm summary contract:"}
+{"type":"text","text":"  sum-of-squares mean, epsilon add, reciprocal square-root, and output"}
+{"type":"text","text":"  scaling; epsilon is sourced from `uniform:u.eps`, binding index `3`,"}
+{"type":"text","text":"  byte offset `4`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`reductionTarget = intermediate_scalar` records that the reduction feeds"}
+{"type":"text","text":"  a scalar intermediate, even though the legacy `ReductionRegion.targetBinding`"}
+{"type":"text","text":"  field still points at the output binding until TSIR gains stage-local"}
+{"type":"text","text":"  intermediate nodes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What does NOT fit the current schema"}
+{"type":"break"}
+{"type":"text","text":"The body contract names the RMSNorm formula and the bootstrap reference"}
+{"type":"text","text":"interpreter can execute that family summary directly. TSIR still lacks the"}
+{"type":"text","text":"general expression graph needed to interpret or emit arbitrary RMSNorm-like"}
+{"type":"text","text":"variants mechanically:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Elementwise square before reduction.** The reduction computes"}
+{"type":"text","text":"   `sum(x²)`, not `sum(x)`. Same category as GEMV's fused multiply:"}
+{"type":"text","text":"   `ReductionRegion` has no pre-op."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Scalar-tail arithmetic.** After the reduction produces `sum_sq`, the"}
+{"type":"text","text":"   kernel divides by `hidden_size` (scalar reciprocal-multiply), adds"}
+{"type":"text","text":"   `eps`, takes `sqrt`, and takes reciprocal. None of these operations"}
+{"type":"text","text":"   exist as TSIR nodes."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Elementwise multiply chain after reduction.** `output[d] = input[d]"}
+{"type":"item","indent":"   ","marker":"*","space":" ","text":"inv_rms * weight[d]` is a per-element op consuming two buffers and"}
+{"type":"text","text":"   one scalar. TSIR has no elementwise-op node and no scalar broadcast."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Post-reduction dependency.** The output loop reads the scalar"}
+{"type":"text","text":"   `inv_rms` produced by the reduction. There is no TSIR way to express"}
+{"type":"text","text":"   \"reduction's result feeds a subsequent elementwise pass in the same"}
+{"type":"text","text":"   function.\""}
+{"type":"break"}
+{"type":"text","text":"The semantic JSON now captures the family-level RMSNorm contract, but not"}
+{"type":"text","text":"the full executable dataflow. The reference interpreter must still reject"}
+{"type":"text","text":"RMSNorm until those node-level semantics exist."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implied Step 3 schema extensions"}
+{"type":"break"}
+{"type":"text","text":"Beyond the GEMV-implied fused pre-op, RMSNorm demands:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Elementwise operation AST as a first-class TSIR node**, with"}
+{"type":"text","text":"   support for chained ops (`read` → `square` → `reduce` → `div_scalar`"}
+{"type":"text","text":"   → `add_scalar` → `sqrt_scalar` → `recip_scalar` → `mul` → `mul` →"}
+{"type":"text","text":"   `write`). This is option (2) from the GEMV notes, now additionally"}
+{"type":"text","text":"   requiring scalar intrinsics (`sqrt`, `recip`)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Scalar operand generalization.** `eps` now has a symbolic source in the"}
+{"type":"text","text":"   body contract plus binding/offset metadata that the oracle can execute."}
+{"type":"text","text":"   Emitters still need the matching uniform-buffer flattening before every"}
+{"type":"text","text":"   backend artifact can consume the value mechanically."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Multi-stage function composition.** The reduction's output is"}
+{"type":"text","text":"   consumed by a later elementwise pass *in the same SemanticFunction*."}
+{"type":"text","text":"   Either the `SemanticFunction` needs an ordered list of stages"}
+{"type":"text","text":"   (reduce, then elementwise), or the function must be split into two"}
+{"type":"text","text":"   with an explicit dependency edge."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Determinism for transcendentals.** `sqrt` is in the declared"}
+{"type":"text","text":"   oracle transcendental table; `recip` is handled by either a"}
+{"type":"text","text":"   dedicated intrinsic or `1.0 / x`. Parity across backends requires"}
+{"type":"text","text":"   the reference interpreter to honor the sollya-bounded polynomial"}
+{"type":"text","text":"   implementations declared in `reference_interpreter.zig`. This is a"}
+{"type":"text","text":"   Phase B concern (per the plan's determinism requirement), but a"}
+{"type":"text","text":"   Phase A kernel that uses these functions is declared"}
+{"type":"text","text":"   `tolerance_bounded` with a named metric and epsilon — RMSNorm will"}
+{"type":"text","text":"   be such a kernel."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Realization sketches"}
+{"type":"break"}
+{"type":"text","text":"Sketches landed for both targets at the realization layer. They describe"}
+{"type":"text","text":"target-specific placement, tiling, and reduction-tree choices on top of"}
+{"type":"text","text":"the reduction shape that *is* representable in the semantic. Schema-valid"}
+{"type":"text","text":"under `doe-tsir-realization.schema.json`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rms_norm.tsir-realization.wse3.json`: 8×1 PE grid, input/output row-"}
+{"type":"text","text":"  sliced along the hidden axis, weight replicated. Mean-of-squares"}
+{"type":"text","text":"  reduction uses a `binomial` tree across the 8 PEs (fabric reduction)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rms_norm.tsir-realization.webgpu-generic.json`: 1×1 PE grid, all"}
+{"type":"text","text":"  bindings `pe_replicated`, reduction tree `linear` at the TSIR layer"}
+{"type":"text","text":"  (subgroup shape is hardware-chosen below TSIR)."}
+{"type":"break"}
+{"type":"text","text":"Caveats that flow from the semantic gap above:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"These sketches cover only the reduction's placement. The semantic now"}
+{"type":"text","text":"  records the executable bootstrap-family RMSNorm formula, but the pre-op"}
+{"type":"text","text":"  square, scalar-eps tail, sqrt/recip, and post-reduction elementwise"}
+{"type":"text","text":"  normalization are not represented as reusable TSIR expression nodes yet."}
+{"type":"text","text":"  The sketches are structurally correct for the placement layer and still"}
+{"type":"text","text":"  silent on those node-level execution details."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The WSE-3 sketch declares `binomial` tree shape; this choice is a"}
+{"type":"text","text":"  numerical contract once Step 6 (collective synthesis) formalizes"}
+{"type":"text","text":"  reduction-tree declaration as part of the `algorithm-exact`"}
+{"type":"text","text":"  equivalence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rms_norm.wgsl`: pinned WGSL snapshot."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rms_norm.tsir-semantic.json`: hand-sketched TSIR, schema-valid, with a"}
+{"type":"text","text":"  family-level `rmsNorm` body contract. The oracle can execute this"}
+{"type":"text","text":"  bootstrap contract with explicit uniform epsilon bytes; the full body"}
+{"type":"text","text":"  (pre-op square, scalar tail, elementwise normalization) is still not"}
+{"type":"text","text":"  represented as node-level TSIR."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rms_norm.tsir-realization.wse3.json`: hand-sketched, schema-valid."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rms_norm.tsir-realization.webgpu-generic.json`: hand-sketched,"}
+{"type":"text","text":"  schema-valid."}

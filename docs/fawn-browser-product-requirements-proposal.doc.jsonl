@@ -1,0 +1,25 @@
+{"type":"document","version":1,"sha256":"9dd6a5500fe9dedcc73825614fd150cf814d230b4714e1e04279bd8d3cf9cc26","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn browser scope"}
+{"type":"break"}
+{"type":"text","text":"**Fawn is a WebGPU-focused browser.** It runs web applications on Doe, its own"}
+{"type":"text","text":"WebGPU implementation, at the browser's actual WebGPU boundary. Ordinary"}
+{"type":"text","text":"browsing stays usable so GPU workflows can run in ordinary pages."}
+{"type":"break"}
+{"type":"text","text":"Out of scope:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"daily-driver browser replacement;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"sync;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"general-purpose agent automation."}
+{"type":"break"}
+{"type":"text","text":"Shared workspaces, delegated work, consequential actions and recovery belong to"}
+{"type":"text","text":"Gammatron, the workspace service. Fawn keeps the browser integration that hosts"}
+{"type":"text","text":"it. The narrow Review Inbox exception is described in"}
+{"type":"text","text":"[its README](../browser/extension/review-inbox/README.md)."}
+{"type":"break"}
+{"type":"text","text":"Publication of a Fawn release (milestone M4 in"}
+{"type":"text","text":"[`browser-milestones.json`](../browser/chromium/bench/workflows/browser-milestones.json))"}
+{"type":"text","text":"is paused until the byline, licence and patch release are resolved. Release"}
+{"type":"text","text":"qualification is tracked separately from publication."}
+{"type":"break"}
+{"type":"text","text":"This note replaces the full browser requirements proposal, which is maintained"}
+{"type":"text","text":"privately. The earlier public text remains in Git history."}

@@ -1,0 +1,96 @@
+{"type":"document","version":1,"sha256":"f162a804cf1a8908e756340f681f26068b3358c8a722613a4c143a3696184ed2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn repository taxonomy"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Purpose"}
+{"type":"break"}
+{"type":"text","text":"The Fawn repository contains the Fawn browser integration, the browser-agnostic"}
+{"type":"text","text":"Gammatron workspace service, and the independently usable Doe compiler/runtime. It is organized by product boundary first:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"engine/runtime"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"package families"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser integration"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"benchmark evidence"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pipeline support"}
+{"type":"break"}
+{"type":"text","text":"This avoids treating package subpaths or benchmark entrypoints as standalone"}
+{"type":"text","text":"products."}
+{"type":"break"}
+{"type":"text","text":"For a shared project link, use the [Fawn overview](https://github.com/clocksmith/fawn#readme)."}
+{"type":"text","text":"For Doe specifically, use the [Doe overview](https://github.com/clocksmith/fawn#doe-webgpu-runtime-and-wgsl-compiler)"}
+{"type":"text","text":"or the [runtime source](https://github.com/clocksmith/fawn/tree/main/runtime)."}
+{"type":"text","text":"The root keeps product entry points, licensing, configuration, and automatically"}
+{"type":"text","text":"discovered agent instructions. Supporting archives live with their owning families."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Top-level families"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Runtime"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/c`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the C compiler, runtime and native adapter implementation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/bridge`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"shared bridge and addon-facing native code used by package surfaces"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Packages"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`packages/doe-gpu`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the current public npm package surface"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Browser"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser/workspace`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"pointer only: Gammatron durable browser workspaces live in"}
+{"type":"text","text":"    [Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace); Fawn keeps the browser integration"}
+{"type":"text","text":"    and the evidence binding (see [its status](status/fawn-workspace.md))"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser/chromium`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the repo-local, optional Chromium runtime-integration layer"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser/chromium_webgpu_lane`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the Chromium checkout/build tree when kept in-tree"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Conformance and examples"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/cts`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"repo-only CTS provider shims and related execution glue"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`examples`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"command examples, sample receipts, and checked sample artifacts"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Demos and scripts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`demos`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"experimental demos and diagnostic sample hosts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`scripts`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"contributor maintenance and report-generation scripts"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Benchmarking"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/single-runtime`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/native-compare`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/executors/package-webgpu`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/browser`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/diagnostics`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/drop-in`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/shared`"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Pipeline"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/agent`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/lean`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/trace`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/upstream_intelligence`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/dawn-research`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"retained Gerrit research scripts and corpus used for offline replay"}
+{"type":"break"}
+{"type":"text","text":"`config/` remains top-level for path stability, but it is conceptually owned by"}
+{"type":"text","text":"the pipeline family."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Documentation archives"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`docs/archive/nursery`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"navigation from former nursery surfaces to their current owners"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Legacy path note"}
+{"type":"break"}
+{"type":"text","text":"Historical `dawn-research/`, `nursery/*`, `zig/`, `agent/`, `lean/`, `trace/`, and `config/`"}
+{"type":"text","text":"references may still appear in older artifacts or compatibility paths. Use the"}
+{"type":"text","text":"families above as the canonical structure. Retained evidence keeps its original"}
+{"type":"text","text":"paths and bytes; current commands and navigation use the relocated paths."}

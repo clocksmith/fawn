@@ -3,8 +3,8 @@
 This harness runs the pinned HoloScript tropical-SpMV workload through an
 unchanged CPU oracle, explicit WebGPU providers, and receipt-bound comparison
 lanes. The governing component charter is
-[`../CATSCAN.md`](../CATSCAN.md); the application oracle is
-[`oracle.md`](oracle.md).
+[`../catscan.json`](../catscan.json); the application oracle is
+[`oracle.doc.jsonl`](oracle.doc.jsonl).
 
 ## Electron main-process P0
 

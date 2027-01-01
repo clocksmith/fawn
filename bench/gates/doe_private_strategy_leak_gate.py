@@ -94,6 +94,7 @@ def tracked_files() -> list[str]:
 
 
 def is_skipped(path: str) -> bool:
+    path = path.removesuffix(".doc.jsonl") + ".md" if path.endswith(".doc.jsonl") else path
     return any(path == p or path.startswith(p) for p in SKIP_PREFIXES)
 
 

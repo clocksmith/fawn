@@ -1,0 +1,202 @@
+{"type":"document","version":1,"sha256":"42f43675d30c53d0bfb971f50414a21dea0833192eb44efed115a7f85b7c0d2c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler milestone 5: flat uniform resources and explicit job storage"}
+{"type":"break"}
+{"type":"text","text":"Frozen before implementation on 2026-10-23 against accepted M4 commit"}
+{"type":"text","text":"`410c181a0db3787f3c6fb4e9b2c1a839ddfb4a75`. This is one resource-layout and"}
+{"type":"text","text":"compiler-job ownership increment, not a complete WGSL compiler/runtime migration."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selection and unchanged consumer"}
+{"type":"break"}
+{"type":"text","text":"The immutable [M4 ledger](../../../docs/c-migration/corpus-coverage-m4.json)"}
+{"type":"text","text":"contains 98 paths / 91 unique contents, four admitted paths / three unique"}
+{"type":"text","text":"sources. Inspection finds 69 uniform paths / 64 unique contents, all using flat"}
+{"type":"field","key":"u32/f32 structs","space":" ","value":"61 four-member blocks, seven eight-member blocks and one"}
+{"type":"text","text":"three-member block. This is a useful general prerequisite, not 69 newly complete"}
+{"type":"text","text":"kernels. Other features still block most sources."}
+{"type":"break"}
+{"type":"text","text":"The new end-to-end witness is unchanged"}
+{"type":"text","text":"`bench/kernels/package_vector_scale_add.wgsl`, SHA-256"}
+{"type":"text","text":"`8f2b3e2bb6955c1f7507936773589195c80e6a119cbd50d975f652d4f834e8c1`."}
+{"type":"text","text":"Compile through the native API/CLI and unchanged"}
+{"type":"text","text":"`bench/gates/spirv_val_gate.py:emit_spirv_for_wgsl` protocol. Preserve the M4"}
+{"type":"text","text":"artifacts and the new witness's pre-change failure. This does not qualify the"}
+{"type":"text","text":"package's actual source-to-GPU path or its runtime adoption."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"General declarations and typed member access"}
+{"type":"break"}
+{"type":"text","text":"Retain all M4 admitted source behavior. Add, in the module declaration section"}
+{"type":"text","text":"before the single entry function:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Zero to eight named flat structs, each with one to eight named members of"}
+{"type":"text","text":"  exactly u32 or f32. Comma-separated members, optional trailing comma. No"}
+{"type":"text","text":"  struct-level semicolon. Resolve references independently of declaration order;"}
+{"type":"text","text":"  types can be reused by multiple resources. Reflect all declared structs and"}
+{"type":"text","text":"  members, including unused ones, in declaration order."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`@group(G) @binding(B) var<uniform> NAME: TYPE;`, with the same attribute"}
+{"type":"text","text":"  ordering/number admission as retained storage declarations. Uniform and storage"}
+{"type":"text","text":"  resources together admit one to eight bindings, including uniform-only modules;"}
+{"type":"text","text":"  zero-resource modules are not introduced. Duplicate coordinates reject"}
+{"type":"text","text":"  across both kinds. Uniform access is read-only and the type must be a declared"}
+{"type":"text","text":"  flat struct. Names and numbers retain all prior lexical bounds/rules."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`RESOURCE.MEMBER` typed scalar loads wherever M4 admits a scalar expression."}
+{"type":"text","text":"  u32 member loads additionally serve as an M2 index base or either condition"}
+{"type":"text","text":"  operand. The index's optional +/- offset and the condition's nonmember RHS"}
+{"type":"text","text":"  remain literal/module-constant only. No arbitrary expression-index/condition"}
+{"type":"text","text":"  grammar expansion. f32 members cannot be used as indices/u32 comparisons."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Local snapshots retain M4 evaluate-once and source-order behavior. Member"}
+{"type":"text","text":"  loads are runtime values for M4's f32 materialization rule. Resource/member"}
+{"type":"text","text":"  identity comes from validated declarations, never special Params/count names."}
+{"type":"text","text":"  All declared fields, including names resembling padding, are real fields."}
+{"type":"break"}
+{"type":"text","text":"Reject duplicate types/members/module names, unknown types/members, writes to"}
+{"type":"text","text":"uniform resources, aggregates used as scalars, invalid visible-name/type/builtin"}
+{"type":"text","text":"resolution, mixed scalar operations, and all earlier invalid access/type/scope"}
+{"type":"text","text":"cases. Member names are scoped to their owning type and may repeat in other"}
+{"type":"text","text":"structs. New types/resources join the existing module namespace and no-shadowing"}
+{"type":"text","text":"rules; builtin spellings are not globally reserved, but a visible user declaration"}
+{"type":"text","text":"must not be bypassed during type/builtin resolution. Validate dead source too."}
+{"type":"break"}
+{"type":"field","key":"Explicitly unsupported","space":" ","value":"nested structs, arrays/vectors/matrices inside uniforms,"}
+{"type":"text","text":"scalar uniform declarations, aggregate values/copies/constructors, layout"}
+{"type":"text","text":"attributes including @align/@size, aliases/pointers, i32/f16/bool/atomics,"}
+{"type":"text","text":"additional entrypoints, loops/helpers and other previously excluded language."}
+{"type":"text","text":"Some exclusions are valid WGSL outside this declared subset, not invalid WGSL."}
+{"type":"text","text":"No filename/source-pattern recognizer or second parser/emitter is allowed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Layout, reflection and target preconditions"}
+{"type":"break"}
+{"type":"text","text":"Freeze WGSL's conservative uniform profile without"}
+{"type":"text","text":"`uniform_buffer_standard_layout`. For this subset u32/f32 size/alignment is four;"}
+{"type":"text","text":"member i has byte offset 4*i; a struct's natural alignment is four and size is"}
+{"type":"text","text":"4*member_count. Uniform address-space aggregate alignment is separately 16."}
+{"type":"text","text":"A three-member struct has size/minimum binding extent 12, not 16. A storage"}
+{"type":"text","text":"runtime scalar array has element stride four and minimum binding extent four"}
+{"type":"text","text":"(one element), not zero. Include unused fields in the uniform minimum extent."}
+{"type":"text","text":"See [WGSL size/alignment](https://www.w3.org/TR/2026/CRD-WGSL-20261021/#alignment-and-size),"}
+{"type":"text","text":"[uniform constraints](https://www.w3.org/TR/2026/CRD-WGSL-20261021/#address-space-layout-constraints)"}
+{"type":"text","text":"and [WebGPU minimum binding size](https://gpuweb.github.io/gpuweb/#minimum-buffer-binding-size)."}
+{"type":"break"}
+{"type":"text","text":"New v2 declaration reflection separates resource kind/access, scalar storage"}
+{"type":"text","text":"stride/runtime sizing, minimum binding extent, natural and address-space"}
+{"type":"text","text":"alignment, and a struct index. Struct records contain all declaration-ordered"}
+{"type":"text","text":"member names/types/offsets/sizes/alignments. All declared resources remain"}
+{"type":"text","text":"reflected, including unused ones; this is not precise per-entrypoint liveness."}
+{"type":"text","text":"Storage struct_index is DOE_COMPILER_NO_STRUCT; uniform scalar/element_stride/"}
+{"type":"text","text":"runtime_sized are zero. Every unused result record/field is zeroed. Type and"}
+{"type":"text","text":"resource counts are exact. The header owns the native fields and enum values."}
+{"type":"break"}
+{"type":"text","text":"Emit typed Uniform-class Block structs with explicit member Offset and resource"}
+{"type":"text","text":"DescriptorSet/Binding decorations and fixed-index accesses. Never use"}
+{"type":"text","text":"OpArrayLength for uniforms. Reused types do not merge separate resource identity."}
+{"type":"text","text":"No optional scalar/uniform-standard-layout Vulkan feature is assumed. Preserve"}
+{"type":"text","text":"per-access storage OOB-load-zero/OOB-store-discard guards and wrapped indices."}
+{"type":"text","text":"Logical empty-storage oracle trials are not physical zero-byte binding claims."}
+{"type":"text","text":"Uniform buffers must contain at least their whole reflected minimum before"}
+{"type":"text","text":"invocation; undersized uniforms are a host/dispatch admission failure, not a"}
+{"type":"text","text":"compiler-generated zero-fill promise. Device descriptor-offset alignment,"}
+{"type":"text","text":"usage/ranges/lifetime/limits remain runtime preconditions, not the reflected"}
+{"type":"text","text":"natural or address-space type alignment. No physical execution is claimed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Workspace and native ABI compatibility"}
+{"type":"break"}
+{"type":"text","text":"Keep include/doe_compiler.h byte-identical, ABI1 symbol/layout/status semantics,"}
+{"type":"text","text":"storage-only admission, no heap allocation/free and no retained pointers. ABI1"}
+{"type":"text","text":"rejects new struct/uniform declarations explicitly, including unused structs;"}
+{"type":"text","text":"it cannot silently omit unrepresentable reflection. One shared typed pipeline"}
+{"type":"text","text":"handles both APIs, parameterized only by admitted capability. No fallback."}
+{"type":"break"}
+{"type":"text","text":"The separately versioned include/doe_compiler_v2.h adds size/alignment query and"}
+{"type":"text","text":"compile_v2. Requirements are current-library dependent, not stable serialized"}
+{"type":"text","text":"layout. A caller supplies malloc/aligned-allocation storage of at least the"}
+{"type":"text","text":"queried size/alignment, no more alignment than max_align_t. Arbitrary declared"}
+{"type":"text","text":"char arrays are not promised a portable typed-object contract. Caller allocates"}
+{"type":"text","text":"and frees; library never allocates/frees, retains pointers, or requires explicit"}
+{"type":"text","text":"workspace initialization/destruction. One active call per workspace; distinct"}
+{"type":"text","text":"workspaces support concurrent calls. Workspace is reusable after every success"}
+{"type":"text","text":"or failure without reset. Its post-call contents are unspecified."}
+{"type":"break"}
+{"type":"text","text":"Source/word/result/workspace valid spans must be mutually disjoint. Preflight"}
+{"type":"text","text":"ABI/result-size and workspace size/alignment before touching workspace. Wrong"}
+{"type":"text","text":"ABI/exact result size leaves all output and workspace bytes unchanged. NULL"}
+{"type":"text","text":"result returns INPUT_ERROR without writing. Other failures preserve every word,"}
+{"type":"text","text":"zero result word_count/reflection, and report original-source diagnostics."}
+{"type":"text","text":"Invalid workspace produces INPUT_ERROR at offset zero before workspace access."}
+{"type":"text","text":"Query NULL output is INPUT_ERROR; wrong version/exact size is ABI_MISMATCH with"}
+{"type":"text","text":"no query-output mutation. Query/compile support only v2; ABI1 supports only v1."}
+{"type":"break"}
+{"type":"field","key":"Use actual phase lifetimes to share typed scratch","space":" ","value":"no token pointer survives"}
+{"type":"text","text":"parsing, so tokens may overlap later typed IR/target storage. ABI1 owns an actual"}
+{"type":"text","text":"private typed workspace local. Its measured GCC14.2 -O2 frame must not exceed"}
+{"type":"text","text":"M4's 105,328 bytes. The caller-workspace entrypoint/core may not hide another"}
+{"type":"field","key":"large stack workspace","space":" ","value":"per-function static frame <=8,192 bytes (ABI1 wrapper"}
+{"type":"text","text":"excepted). Report parser/lowerer/emitter recursive/callee frames and limits,"}
+{"type":"text","text":"workspace size/alignment and all new result sizes. These are per-frame budgets,"}
+{"type":"text","text":"not a measured combined stack high-water mark. Retain source/token/name/word,"}
+{"type":"text","text":"statement/expression/depth/IR capacities unless a checked derivation proves the"}
+{"type":"text","text":"existing IR bound needs amendment before implementation. No silent bound growth."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CLI and JSON compatibility"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Binary-only mode uses v2 and the unchanged required --shader-path/--out"}
+{"type":"text","text":"  protocol, with no JSON allocation/check/temp/publication when absent."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Existing --reflection JSON selects storage-only ABI1 admission and preserves"}
+{"type":"text","text":"  existing JSON bytes/schema. Uniform input fails without either output rather"}
+{"type":"text","text":"  than publishing a binary with omitted metadata."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Add mutually exclusive --reflection-v2 JSON, at most once and nonempty. Its"}
+{"type":"text","text":"  JSON has schema_version:2, entry_point, workgroup_size, binding_count, bindings,"}
+{"type":"text","text":"  struct_count and structs. Binding keys exactly match v2 field names; kind is"}
+{"type":"text","text":"  \"storage_buffer\"/\"uniform_buffer\", access \"read\"/\"read_write\", scalar is"}
+{"type":"text","text":"  \"u32\"/\"f32\" for storage and null for uniform; struct_index is null for storage."}
+{"type":"text","text":"  Struct/member keys match the v2 header; member scalar is \"u32\"/\"f32\". Array"}
+{"type":"text","text":"  lengths equal counts, runtime_sized is numeric 0/1, integer values are decimal,"}
+{"type":"text","text":"  and no unused slots are serialized."}
+{"type":"text","text":"  JSON whitespace/order is deterministic; compare parsed v2 objects for schema."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Add the new option to recognized-option-as-value rejection. Existing arguments,"}
+{"type":"text","text":"  path/no-clobber/owned-cleanup and one/two-file ordinary rollback stay unchanged."}
+{"type":"text","text":"  The same M4-admitted storage source emits identical SPIR-V in all three modes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI owns queried workspace allocation/free and, where needed, v2 result/JSON"}
+{"type":"text","text":"  storage; allocation failures are explicit CLI failures before publication."}
+{"type":"text","text":"  V2 JSON checked capacity is 32,768 bytes: header <=512, eight bindings <=8*768,"}
+{"type":"text","text":"  eight structs <=8*512 and 64 members <=64*256, including fixed keys, maximal"}
+{"type":"text","text":"  63-byte ASCII identifiers, punctuation and ten-digit u32 integers, total"}
+{"type":"text","text":"  <=27,136. Every append still checks remaining space; no truncation."}
+{"type":"text","text":"  Legacy JSON retains its existing bound/bytes. No crash-atomic/durability claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance and bounded effort"}
+{"type":"break"}
+{"type":"text","text":"Freeze before editing implementation. One implementation owner plus independent"}
+{"type":"text","text":"evaluator; one coherent resource/job increment, not a parallel runtime rewrite."}
+{"type":"text","text":"Preserve first failures and distinguish evaluator errors from candidate defects."}
+{"type":"text","text":"Run focused retained M4 semantic/ABI/CLI checks, classifying each intentional"}
+{"type":"text","text":"negative lift against this grammar; no broad relaxation. Existing immutable"}
+{"type":"text","text":"historical suites/results remain unchanged."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"New unchanged source through fresh C source build, prebuilt native consumption,"}
+{"type":"text","text":"  and unchanged emitter function; independently validate as Vulkan1.1 and execute"}
+{"type":"text","text":"  emitted opcodes for count 0/1/last/above-length/UINT32_MAX, unequal storage"}
+{"type":"text","text":"  lengths, nonzero output sentinel, unchanged read-only inputs/tails and y/z."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Independent layout/oracle trials for 1/3/4/5/8 fields, mixed types, all fields,"}
+{"type":"text","text":"  declaration reorder/renaming, multiple resources/shared types, unused fields,"}
+{"type":"text","text":"  local snapshots and member indices/conditions. Use independently packed raw"}
+{"type":"text","text":"  bytes and emitted offsets, never reflection-driven arithmetic substitution."}
+{"type":"text","text":"  Reject invalid short uniform bindings before interpretation. Test wrong offset,"}
+{"type":"text","text":"  member/type/resource/binding mutation controls, not just valid module magic."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native C and C++ clients: ABI1 sizes/offsets unchanged; v2 widths/sizes/offsets,"}
+{"type":"text","text":"  malloc workspace, exact/short/misaligned/NULL/oversized buffers, version/size"}
+{"type":"text","text":"  preflight no-write, reuse after each failure, independent parallel workspaces,"}
+{"type":"text","text":"  guard pages, all-output atomicity and no library allocator calls."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Negative syntax/type/scope/layout/binding limits; exact capacities, dead-code"}
+{"type":"text","text":"  validation, malformed-source fuzzing, ASan/UBSan and CLI allocation/I/O fault"}
+{"type":"text","text":"  cleanup in all relevant modes. Query failure must not cause an allocation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source-only portable independent checks, current source/artifact hashes,"}
+{"type":"text","text":"  strict C11 warnings, build/size/stack receipts, exact command/tool provenance."}
+{"type":"text","text":"  Keep library export allowlist to the old symbol and two declared v2 symbols."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Update same 98-source ledger with unique-output unchanged-consumer calls,"}
+{"type":"text","text":"  source/emission/validation/execution and backend gates separated. No full"}
+{"type":"text","text":"  gate-main rerun or inference from its successful exit/EMIT-SKIP behavior."}
+{"type":"break"}
+{"type":"text","text":"If a frozen bound/compatibility promise cannot be met, report the exact conflict"}
+{"type":"text","text":"before changing it. No extra tool install, physical machine, public push or"}
+{"type":"text","text":"production Zig edit. No production owner is replaced by passing this increment."}
+{"type":"text","text":"Production TranslationInfo/cache identity/entrypoint overrides/other targets,"}
+{"type":"text","text":"actual application consumers and physical backend gates remain separately open."}

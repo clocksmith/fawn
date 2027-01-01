@@ -1,6 +1,6 @@
 # Owned shader boundary
 
-The parent C guide and this component's [charter](CATSCAN.md) are references. Compiler
+The parent C guide and this component's [charter](catscan.json) are references. Compiler
 ABI20 retains whole-module validation or specialization in explicit caller-owned
 compiler workspace and publishes it once into exact owned spans. ABI13/18 semantics
 remain unchanged. Never substitute source, reinterpret stage layouts,

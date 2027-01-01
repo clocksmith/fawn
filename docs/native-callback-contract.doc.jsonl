@@ -1,0 +1,54 @@
+{"type":"document","version":1,"sha256":"6fff99033c90b8a9d520d0cba0f1a7e327bd2262899c0242928af13c416c9f3a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native callback contract migration"}
+{"type":"break"}
+{"type":"text","text":"[`config/native-callback-contract.json`](../config/native-callback-contract.json)"}
+{"type":"text","text":"introduces a versioned bounded Vulkan callback contract for the pinned ONNX consumer."}
+{"type":"text","text":"[`native-callback-evidence.schema.json`](../config/native-callback-evidence.schema.json)"}
+{"type":"text","text":"registers its retained source, process, application and custody manifest. Existing"}
+{"type":"text","text":"WebGPU C structures and mode/status encodings stay ABI compatible."}
+{"type":"break"}
+{"type":"text","text":"The native instance owns unique future identities and pending callback obligations."}
+{"type":"text","text":"RequestAdapter, RequestDevice, async pipelines, mapping, error scopes, queue completion"}
+{"type":"text","text":"and compilation information publish real readiness to that owner. WaitAnyOnly delivers"}
+{"type":"text","text":"inside a matching wait; AllowProcessEvents also permits the owning instance pump;"}
+{"type":"text","text":"AllowSpontaneous permits producer/worker delivery. Foreign callbacks execute outside"}
+{"type":"text","text":"the owner mutex. A reentrant event registered by a pump belongs to the next pump."}
+{"type":"text","text":"Repeated waits observe settled issued identities without retaining tombstones."}
+{"type":"text","text":"Unknown identities return an explicit wait error. Identity exhaustion fails explicitly."}
+{"type":"break"}
+{"type":"text","text":"Queued replies own callback payloads and resource leases until the callback returns."}
+{"type":"text","text":"Pipeline descriptor snapshots retain shader/layout/device ownership; the request also"}
+{"type":"text","text":"retains its instance through settlement. Cleanup releases producer and request resource"}
+{"type":"text","text":"leases before removing the completion record. WaitAny/ProcessEvents retain the instance"}
+{"type":"text","text":"for their call, allowing callbacks to release caller-held handles without invalidating"}
+{"type":"text","text":"ongoing delivery. Callback userdata remains caller-owned through delivery."}
+{"type":"break"}
+{"type":"text","text":"Buffer objects now distinguish pending mapping, mapped extent and mapping generation."}
+{"type":"text","text":"Pending mapping blocks mapped-range access and GPU admission. Unmap/destruction"}
+{"type":"text","text":"invalidates an undelivered success, producing Aborted (4); invalid mapping produces"}
+{"type":"text","text":"Error (3), including validation-scope capture. Destroyed buffers retain their device"}
+{"type":"text","text":"reference until the last object/callback lease is released. Backend completion is still"}
+{"type":"text","text":"required before physical storage retirement. Callback deferral does not imply"}
+{"type":"text","text":"asynchronous GPU execution. Empty scope popping now returns Error with NoError and"}
+{"type":"text","text":"an owned diagnostic; it does not fabricate successful validation."}
+{"type":"break"}
+{"type":"text","text":"Mode zero remains an immediate flat-native compatibility convention, not a standard"}
+{"type":"text","text":"WebGPU mode promise. The global work-done registry remains only for no-instance legacy"}
+{"type":"text","text":"calls; standard instance requests route through their owner. Metal spontaneous queue"}
+{"type":"text","text":"completion retains worker delivery; Vulkan is the physical qualification here."}
+{"type":"text","text":"Unsupported callback storage/modes without a representable failure remain explicit"}
+{"type":"text","text":"fail-fast boundaries. Bridge calls without qualified recoverable contracts remain open."}
+{"type":"break"}
+{"type":"text","text":"This migration qualifies the [named tested paths](../reports/benchmarks/amd-vulkan/20261008-onnx-vulkan-callbacks/README.md)."}
+{"type":"text","text":"It excludes instance abandonment, descriptor-based device-loss callbacks, DeviceDestroy"}
+{"type":"text","text":"semantics, real device loss and interruption of submitted GPU work. No timing policy,"}
+{"type":"text","text":"performance advantage, compiler transformation, backend expansion or browser replacement"}
+{"type":"text","text":"is promoted. Earlier reports keep their exact source/binary bindings; replay their"}
+{"type":"text","text":"original verifiers against their retained source base instead of substituting current code."}
+{"type":"break"}
+{"type":"text","text":"Synchronous Node mapping and flattened map/copy/unmap adapters must process the"}
+{"type":"text","text":"owning instance until the requested callback is delivered. They retain callback"}
+{"type":"text","text":"storage past a timeout, releasing it on eventual delivery instead of leaving a"}
+{"type":"text","text":"stack pointer in the pending event. The [Doppler mapping repair](../reports/maintenance/20261010-doppler-map-callbacks/README.md)"}
+{"type":"text","text":"qualifies this bridge correction on Vulkan, including timeout followed by delivery."}
+{"type":"text","text":"No ABI fields or callback modes change. General instance abandonment remains open."}

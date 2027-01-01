@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Packages",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Ship installable public packages and platform binaries whose exports, dependencies, provenance, and support tuples are explicit."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns package composition, platform-package resolution, publication ordering, and shipped public files.\n- Does not own native runtime semantics, browser replacement, or support claims beyond package evidence."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Package model: [`../docs/package-model.doc.jsonl`](../docs/package-model.doc.jsonl).\n- Tool surface manifest: [`../config/tool-surfaces.json`](../config/tool-surfaces.json).\n\nOutputs:\n- JavaScript package and optional native platform packages consumed by supported applications."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Package exports match the declared public tooling surface.\n- Supported installation does not require a local native build.\n- Package evidence cannot promote native, browser, or hardware claims."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Exported entrypoints and declared package paths pass the tool-surface gate.\n- Evidence: [`../bench/gates/tool_surface_gate.py`](../bench/gates/tool_surface_gate.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Treating every platform artifact or compatibility wrapper as a promoted runtime surface."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

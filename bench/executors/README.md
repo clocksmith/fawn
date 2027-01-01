@@ -19,4 +19,4 @@ Layout:
 
 Executors must report timing in matched phases (setup / encode /
 submit_wait) for any compare workload; see
-[timing and fairness audits](../../docs/performance-strategy.md#timing-and-fairness-audits).
+[timing and fairness audits](../../docs/performance-strategy.doc.jsonl#timing-and-fairness-audits).

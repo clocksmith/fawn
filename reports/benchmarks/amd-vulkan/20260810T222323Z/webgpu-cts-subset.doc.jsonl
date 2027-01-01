@@ -1,0 +1,39 @@
+{"type":"document","version":1,"sha256":"5112fc2a490f47d56189dd080a5437f62ee2d05958f2b45fa6150ecd044d8a19","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CTS Subset Report"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Generated: `2026-08-10T23:00:41.701519Z`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Config: `bench/fixtures/cts_subset.fawn-node.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workdir: `/home/x/deco/doe/bench/vendor/dawn/third_party/webgpu-cts`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Command template: `node tools/run_node --quiet --gpu-provider {repo_root}/bench/cts/fawn-node-gpu-provider.cjs {query}`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Adapter identity bound: `True`"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Query count: `12`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Pass count: `12`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fail count: `0`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Requirements: `Install vendored CTS dependencies first: cd bench/vendor/dawn/third_party/webgpu-cts && npm install`"}
+{"type":"break"}
+{"type":"columns","cells":[" Bucket "," Queries "," Pass "," Fail "]}
+{"type":"alignment","cells":["---","---:","---:","---:"]}
+{"type":"row","cells":[" `adapter` "," 2 "," 2 "," 0 "]}
+{"type":"row","cells":[" `buffer` "," 2 "," 2 "," 0 "]}
+{"type":"row","cells":[" `command_buffer` "," 2 "," 2 "," 0 "]}
+{"type":"row","cells":[" `queue` "," 2 "," 2 "," 0 "]}
+{"type":"row","cells":[" `compute` "," 1 "," 1 "," 0 "]}
+{"type":"row","cells":[" `validation` "," 2 "," 2 "," 0 "]}
+{"type":"row","cells":[" `shader_execution` "," 1 "," 1 "," 0 "]}
+{"type":"break"}
+{"type":"columns","cells":[" Id "," Bucket "," Query "," Exit "," Wall ms "," Pass "]}
+{"type":"alignment","cells":["---","---","---","---:","---:","---:"]}
+{"type":"row","cells":[" `adapter_request` "," `adapter` "," `webgpu:api,operation,adapter,requestAdapter:*` "," 0 "," 1052.1731389453635 "," True "]}
+{"type":"row","cells":[" `adapter_request_device` "," `adapter` "," `webgpu:api,operation,adapter,requestDevice:*` "," 0 "," 4792.934753000736 "," True "]}
+{"type":"row","cells":[" `buffer_map` "," `buffer` "," `webgpu:api,operation,buffers,map:*` "," 0 "," 1542.0058600138873 "," True "]}
+{"type":"row","cells":[" `buffer_bind_group` "," `buffer` "," `webgpu:api,operation,buffers,createBindGroup:*` "," 0 "," 1248.5269969329238 "," True "]}
+{"type":"row","cells":[" `command_buffer_basic` "," `command_buffer` "," `webgpu:api,operation,command_buffer,basic:*` "," 0 "," 1256.8394760601223 "," True "]}
+{"type":"row","cells":[" `command_copy_buffer_to_buffer` "," `command_buffer` "," `webgpu:api,operation,command_buffer,copyBufferToBuffer:*` "," 0 "," 1305.134855909273 "," True "]}
+{"type":"row","cells":[" `queue_write_buffer` "," `queue` "," `webgpu:api,operation,queue,writeBuffer:*` "," 0 "," 1267.3736939905211 "," True "]}
+{"type":"row","cells":[" `queue_on_submitted_work_done` "," `queue` "," `webgpu:api,operation,onSubmittedWorkDone:*` "," 0 "," 1248.4867119928822 "," True "]}
+{"type":"row","cells":[" `compute_basic` "," `compute` "," `webgpu:api,operation,compute,basic:*` "," 0 "," 24594.61673197802 "," True "]}
+{"type":"row","cells":[" `validation_error_scope` "," `validation` "," `webgpu:api,validation,error_scope:*` "," 0 "," 1167.075271019712 "," True "]}
+{"type":"row","cells":[" `validation_buffer_create` "," `validation` "," `webgpu:api,validation,buffer,create:*` "," 0 "," 1295.3196680173278 "," True "]}
+{"type":"row","cells":[" `shader_texture_dimensions` "," `shader_execution` "," `webgpu:shader,execution,expression,call,builtin,textureDimensions:*` "," 0 "," 24741.652533994056 "," True "]}
+{"type":"break"}

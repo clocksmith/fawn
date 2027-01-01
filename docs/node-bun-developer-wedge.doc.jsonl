@@ -1,0 +1,293 @@
+{"type":"document","version":1,"sha256":"0ec700d899ee719a9fe1a5d085194c37097420f4911d3690a6b707f24ef6f2d7","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Controlled JavaScript runtime developer wedge"}
+{"type":"break"}
+{"type":"text","text":"This page is the implementation and promotion contract for the initial wedge."}
+{"type":"text","text":"[`thesis.md`](thesis.md) owns the technical rationale; product strategy and the"}
+{"type":"text","text":"commercial plan are maintained in the owner's private strategy repository."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Candidate boundary"}
+{"type":"break"}
+{"type":"text","text":"This wedge applies only where the application controls provider selection:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Node services and tools;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bun services and tools;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Electron main-process or Node-side GPU execution;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"local inference, embedding, search, image, and compute applications;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CI and release systems with controlled GPU hosts."}
+{"type":"break"}
+{"type":"text","text":"It does not imply arbitrary npm `webgpu` compatibility, browser runtime"}
+{"type":"text","text":"replacement, or support outside the declared matrix."}
+{"type":"break"}
+{"type":"text","text":"Inclusion above identifies an admissible candidate surface, not a promoted"}
+{"type":"text","text":"tuple. Current support is owned by [`doe-support-matrix.md`](doe-support-matrix.md)"}
+{"type":"text","text":"and `reports/claim-index.json`; Electron requires its own promoted evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"First-kernel contract"}
+{"type":"break"}
+{"type":"text","text":"After provider compatibility, applications may opt into"}
+{"type":"text","text":"[`doe-gpu/compute-program`](reusable-compute-programs.md) for declared repeated"}
+{"type":"text","text":"work. It has separate preparation, invalidation, and invocation contracts."}
+{"type":"text","text":"Provider substitution alone cannot eliminate application JavaScript orchestration."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"npm install doe-gpu"}
+{"type":"code","text":"node node_modules/doe-gpu/examples/node-first-kernel.mjs"}
+{"type":"code","text":"bun node_modules/doe-gpu/examples/bun-first-kernel.mjs"}
+{"type":"code","text":"DOE_ELECTRON_EXECUTABLE=/absolute/path/to/electron \\"}
+{"type":"code","text":"  npm run test:integration:native-clean-install:electron"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"On a supported tuple, each lane must load the packaged native runtime, run a"}
+{"type":"text","text":"real WGSL kernel, validate the output, print runtime identity, and emit a"}
+{"type":"text","text":"receipt. Electron is intentionally a main-process, Node-side lane: the gate"}
+{"type":"text","text":"creates no renderer and gives no browser or Chromium credit. On an unsupported"}
+{"type":"text","text":"tuple, each lane must fail with an actionable typed cause."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Downstream compatibility suite"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires a small, versioned set of recognizable projects. Each row"}
+{"type":"text","text":"must record:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream project and version;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"provider substitution or patch set;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"exercised operations;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"output oracle;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"unsupported APIs;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime, adapter, driver, and native binary identity;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"installation and execution receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Runtime ownership gate"}
+{"type":"break"}
+{"type":"text","text":"Every promotion candidate must execute the comparison contract in"}
+{"type":"text","text":"[`runtime-ownership-decision.md`](runtime-ownership-decision.md): ambient"}
+{"type":"text","text":"incumbent, pinned incumbent, pinned incumbent plus DoeProof, and DoeRuntime plus"}
+{"type":"text","text":"the same DoeProof machinery. Add the bounded-patch control when independent"}
+{"type":"text","text":"correction is the claimed advantage."}
+{"type":"break"}
+{"type":"text","text":"The application contract must identify the property claimed to require"}
+{"type":"text","text":"DoeRuntime and freeze its adjudicating outcome before execution. If the"}
+{"type":"text","text":"governed incumbent closes the gap, promote DoeProof for that application rather"}
+{"type":"text","text":"than assigning the result to DoeRuntime."}
+{"type":"break"}
+{"type":"text","text":"The public Node implementation starts at"}
+{"type":"text","text":"`doe-gpu/node-webgpu::runGovernedNodeWebGPU`. It accepts the same explicit"}
+{"type":"text","text":"provider contract for incumbent and Doe lanes, binds a caller-declared"}
+{"type":"text","text":"implementation digest plus input and expected-output identity, applies an exact"}
+{"type":"text","text":"SHA-256 output oracle, and emits both pre-release and terminal lifecycle"}
+{"type":"text","text":"checkpoints. The helper supplies execution evidence; the application contract"}
+{"type":"text","text":"still owns whether the expected output is genuinely independent and whether a"}
+{"type":"text","text":"run is release-eligible."}
+{"type":"break"}
+{"type":"text","text":"Callback-level governed runs may opt into `observeProgram`, which composes the"}
+{"type":"text","text":"selected provider with the public `doe-gpu/observe` proxy. The resulting"}
+{"type":"text","text":"hash-bound observation records attempted WGSL, public pipeline/resource"}
+{"type":"text","text":"descriptors, returned shader-compilation messages, command shape, submissions,"}
+{"type":"text","text":"map-completion synchronization, and mapped-readback digests. Compilation"}
+{"type":"text","text":"messages remain bound to the exact observed shader module. Its optional"}
+{"type":"text","text":"synchronous compilation-info and mapped-readback checkpoints support worker"}
+{"type":"text","text":"environments that do not guarantee module-exit hooks. This is program evidence"}
+{"type":"text","text":"at the JavaScript WebGPU boundary; it is not a native trace, dependency-sealing"}
+{"type":"text","text":"proof, ownership credit, or application promotion."}
+{"type":"break"}
+{"type":"text","text":"For an unchanged Node application, the public"}
+{"type":"text","text":"`doe-gpu/node-webgpu-process::runGovernedNodeWebGPUProcess` wrapper composes the"}
+{"type":"text","text":"fail-closed `webgpu` loader with bounded child execution. It requires the child"}
+{"type":"text","text":"evidence to return the effective loader identity, applies the exact parent-side"}
+{"type":"text","text":"oracle, binds the process declaration and hashed environment, and emits a"}
+{"type":"text","text":"self-validating provider-neutral receipt. A process receipt remains diagnostic"}
+{"type":"text","text":"until the application-specific reliability and adoption gates pass."}
+{"type":"break"}
+{"type":"text","text":"The unchanged-process API and `doe-proof-node` contract may also request"}
+{"type":"text","text":"`observeProgram`. The loader then composes the declared provider with the same"}
+{"type":"text","text":"public observer and transfers hash-validated checkpoints over a parent-owned"}
+{"type":"text","text":"IPC channel. The final snapshot is bound into the process receipt and replay"}
+{"type":"text","text":"identity; a clean observed run with no snapshot fails closed. This avoids a"}
+{"type":"text","text":"child filesystem write under `node-permission-read-only`, but it does not turn"}
+{"type":"text","text":"the JavaScript command observation into a native or operating-system trace."}
+{"type":"text","text":"Normal completion and uncaught exceptions both emit a final observation"}
+{"type":"text","text":"checkpoint; failure evidence remains a failed receipt rather than success."}
+{"type":"break"}
+{"type":"text","text":"Abort, timeout, and captured-output limits share one termination contract."}
+{"type":"text","text":"POSIX runs own a process group and terminate that group; Windows runs terminate"}
+{"type":"text","text":"the direct child and explicitly record that narrower scope. The CLI converts"}
+{"type":"text","text":"`SIGINT` and `SIGTERM` into the same durable failed receipt instead of silently"}
+{"type":"text","text":"abandoning the evidence path. A valid cancellation receipt proves integrity and"}
+{"type":"text","text":"declared cleanup scope, not successful workload execution."}
+{"type":"break"}
+{"type":"text","text":"The CLI contract may bind additional runtime files by unique identifier, path,"}
+{"type":"text","text":"and SHA-256. This closes drift for declared data and library artifacts, while"}
+{"type":"field","key":"remaining explicitly weaker than a dependency-sealed execution","space":" ","value":"completeness"}
+{"type":"text","text":"and absence of undeclared reads require an isolation or file-observation gate."}
+{"type":"break"}
+{"type":"text","text":"For compatible Node executables, `node-permission-read-only` adds a fail-closed"}
+{"type":"field","key":"Node API boundary","space":" ","value":"the loader, application, provider, input, and declared"}
+{"type":"text","text":"runtime files form the read allowlist; filesystem writes and child processes"}
+{"type":"text","text":"remain denied. The custom loader requires Node's internal worker path, so worker"}
+{"type":"text","text":"permission is enabled and explicitly recorded. Native-code syscalls, network"}
+{"type":"text","text":"access, and operating-system isolation remain outside this contract. Native"}
+{"type":"text","text":"addon loading is necessarily enabled for WebGPU providers and is separately"}
+{"type":"text","text":"recorded as `allowed-for-provider`."}
+{"type":"break"}
+{"type":"text","text":"The frozen HoloScript diagnostic at"}
+{"type":"text","text":"`reports/benchmarks/amd-vulkan/20260815T205128Z/holoscript-doeproof-cli-filesystem-diagnostic.json`"}
+{"type":"text","text":"exercises this mode on both the incumbent and Doe providers. It deliberately"}
+{"type":"text","text":"omits the harness's auxiliary renderer subprocess and therefore proves the"}
+{"type":"text","text":"Node API allowlist and exact workload result, not hardware eligibility or"}
+{"type":"text","text":"operating-system dependency sealing."}
+{"type":"break"}
+{"type":"text","text":"The later"}
+{"type":"text","text":"[`HoloScript public process-observer admission`](../reports/ecosystem/holoscript-snn-webgpu/holoscript-doeproof-process-observer-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"uses that same unchanged-process contract with `observeProgram` enabled. The"}
+{"type":"text","text":"unobserved control passes first, pinned Dawn and Doe preserve the exact"}
+{"type":"text","text":"four-topology oracle and identical normalized command/readback evidence, and"}
+{"type":"text","text":"the Doe replay reproduces its observation and execution identities. This is a"}
+{"type":"text","text":"diagnostic package-surface admission, not performance, ownership, promotion,"}
+{"type":"text","text":"or release evidence."}
+{"type":"break"}
+{"type":"text","text":"The Linux-only successor at"}
+{"type":"text","text":"`reports/benchmarks/amd-vulkan/20260815T212816Z/holoscript-doeproof-cli-linux-bwrap-diagnostic.json`"}
+{"type":"text","text":"adds an outer Bubblewrap boundary. It exposes only the hash-bound workspace"}
+{"type":"text","text":"files, gives W0, D0, and D0 replay separate writable directories, uses private"}
+{"type":"text","text":"temporary and network namespaces, and binds the GPU device path. A negative"}
+{"type":"text","text":"probe confirms that a declared CLI file is visible while undeclared `GOALS.md`"}
+{"type":"text","text":"is not, and the isolated namespace exposes only loopback. The sandbox selects"}
+{"type":"text","text":"the Radeon Vulkan ICD explicitly and disables ambient layer activation. A"}
+{"type":"text","text":"diagnostic system-access trace still observes installed layer-manifest"}
+{"type":"text","text":"enumeration and hardware-dependent sysfs paths. The base-system `/usr`, `/etc`,"}
+{"type":"text","text":"`/sys`, and optional `/run/udev` mounts therefore remain broad and read-only:"}
+{"type":"text","text":"this is workspace sealing, not complete operating-system dependency closure."}
+{"type":"break"}
+{"type":"text","text":"The current-runtime HoloScript Electron main-process diagnostic at"}
+{"type":"text","text":"[`../reports/ecosystem/holoscript-snn-webgpu/holoscript-electron-main-process-p0-current-runtime-2026-08-16-diagnostic.json`](../reports/ecosystem/holoscript-snn-webgpu/holoscript-electron-main-process-p0-current-runtime-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"is a separate runtime-host result. The unchanged tropical-SpMV workload passes"}
+{"type":"text","text":"all three clean Doe processes and exact replay on the physical Radeon, while"}
+{"type":"text","text":"the ambient, pinned, and governed incumbent lanes fail at Electron's external-"}
+{"type":"text","text":"ArrayBuffer boundary. A bounded application upload workaround still aborts in"}
+{"type":"text","text":"the incumbent native addon. A freshly reconstructed source-built incumbent"}
+{"type":"text","text":"`P0` with the same two-file"}
+{"type":"text","text":"mapped-buffer ownership patch passes three clean processes and exact replay."}
+{"type":"text","text":"The bounded incumbent patch therefore closes the same application gap as Doe"}
+{"type":"text","text":"and rejects runtime ownership for this tuple. The result remains a diagnostic"}
+{"type":"text","text":"regression and does not reopen the terminal Node decision or grant ownership,"}
+{"type":"text","text":"promotion, performance, renderer, browser, or release credit."}
+{"type":"break"}
+{"type":"text","text":"The reviewed HoloScript LIF determinism result at"}
+{"type":"text","text":"[`../reports/ecosystem/holoscript-snn-webgpu/holoscript-lif-determinism-2026-08-15-diagnostic.json`](../reports/ecosystem/holoscript-snn-webgpu/holoscript-lif-determinism-2026-08-15-diagnostic.json)"}
+{"type":"text","text":"also passes under both the governed incumbent and Doe. Their final GPU"}
+{"type":"text","text":"membrane and spike bytes are identical for every frozen case, and both replay"}
+{"type":"text","text":"exactly. This strengthens the package's regression portfolio but does not"}
+{"type":"text","text":"create a unique DoeRuntime outcome or change the Node/Bun/Electron wedge."}
+{"type":"break"}
+{"type":"text","text":"The packaged `doe-proof-node` command exposes this same contract to CI through"}
+{"type":"text","text":"hash-bound `run`, `verify`, `inspect`, `replay`, and exact-output `compare`"}
+{"type":"text","text":"operations. It does not expose the repository benchmark or release operators."}
+{"type":"text","text":"The package ships contract, receipt, and artifact JSON Schemas for portable"}
+{"type":"text","text":"shape validation; the CLI validator additionally enforces semantic and hash"}
+{"type":"text","text":"coherence that JSON Schema cannot establish."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Release portfolio"}
+{"type":"break"}
+{"type":"text","text":"Application count does not determine release consequence. Classify each"}
+{"type":"text","text":"application as one of:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"core blocker for the primary tuples;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"platform blocker for changes affecting its declared tuple;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"diagnostic application with no release authority;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"experimental probe with no support commitment."}
+{"type":"break"}
+{"type":"text","text":"Only applications with complete installation, oracle, replay, lifecycle,"}
+{"type":"text","text":"resource, support-target, and runtime-ownership attribution may become blockers."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reliability gate"}
+{"type":"break"}
+{"type":"text","text":"Every promoted workload must cover:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"correct output and corruption rejection;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"crash, hang, timeout, cancellation, and device-loss behavior;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"queue ordering and concurrent runtime instances;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"repeated initialization and teardown;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"memory growth and resource lifetime;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"explicit cache, fallback, and retry decisions."}
+{"type":"break"}
+{"type":"text","text":"Known silent no-ops, sentinel failures, unbounded leaks, or missing output"}
+{"type":"text","text":"oracles block promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Performance gate"}
+{"type":"break"}
+{"type":"text","text":"Measure operations users care about:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"inference prefill and decode;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"embeddings and vector operations;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upload, dispatch, completion, and readback;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"shader and pipeline creation;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"warm pipeline reuse;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"total memory use."}
+{"type":"break"}
+{"type":"text","text":"Claims must be end-to-end, output-valid, structurally equivalent, and positive"}
+{"type":"text","text":"at the declared percentiles by more than the measured noise floor. Diagnostic"}
+{"type":"text","text":"microbenchmarks may explain a result but cannot replace it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Installation gate"}
+{"type":"break"}
+{"type":"text","text":"The package release must test clean installation and first-kernel execution for"}
+{"type":"text","text":"every promoted JavaScript runtime, operating-system, architecture, and backend"}
+{"type":"text","text":"tuple. No local native build or undocumented environment configuration belongs in"}
+{"type":"text","text":"the supported path."}
+{"type":"break"}
+{"type":"text","text":"For a staged host platform, `npm run test:integration:native-clean-install`"}
+{"type":"text","text":"and its Bun and Electron variants each pack the wrapper and platform payload,"}
+{"type":"text","text":"install them into a fresh project with scripts disabled, execute the"}
+{"type":"text","text":"runtime-specific shipped first kernel, and verify that the loaded library path"}
+{"type":"text","text":"remains inside that installation. Electron additionally requires an explicit"}
+{"type":"text","text":"executable, records its hash and version, and runs only the main-process"}
+{"type":"text","text":"Node-side surface. Missing staged artifacts are a failure in every explicit"}
+{"type":"text","text":"release gate, while the ordinary source-tree suite may report physical package"}
+{"type":"text","text":"checks as skipped."}
+{"type":"break"}
+{"type":"text","text":"Installed packages must resolve explicit overrides first and their installed"}
+{"type":"text","text":"platform payload second. They must not probe workspace or current-directory"}
+{"type":"field","key":"development candidates before a valid packaged artifact","space":" ","value":"those probes can"}
+{"type":"text","text":"escape a declared read-only filesystem contract even when the correct native"}
+{"type":"text","text":"library is installed. Source-tree execution retains workspace-first resolution"}
+{"type":"text","text":"so development builds do not silently consume stale staged packages. The"}
+{"type":"text","text":"focused installed-resolution integration enforces this distinction under the"}
+{"type":"text","text":"Node permission model."}
+{"type":"break"}
+{"type":"text","text":"The reviewed cpp-ml qm9 diagnostic composes this package boundary with a real"}
+{"type":"text","text":"unchanged application. It locally packs the wrapper, Linux x64 platform"}
+{"type":"text","text":"payload, pinned incumbent, and PNG dependency; disables lifecycle scripts;"}
+{"type":"text","text":"copies and hashes the pinned generated MNIST application; and runs both"}
+{"type":"text","text":"providers plus semantic replay through the installed `doe-proof-node` binary."}
+{"type":"text","text":"Two independent installations pass with exact output. This is diagnostic"}
+{"type":"text","text":"Node/Linux x64/AMD Vulkan installation evidence, not registry-publication,"}
+{"type":"text","text":"runtime-ownership, performance, application-promotion, or release evidence."}
+{"type":"break"}
+{"type":"text","text":"The `native-reliability` variants reuse one clean installation across repeated"}
+{"type":"text","text":"fresh processes and overlapping runtime instances, then execute 12 exact"}
+{"type":"text","text":"create/compute/destroy cycles inside one additional process. They record the"}
+{"type":"text","text":"post-warmup RSS span against a frozen 256 MiB diagnostic ceiling. This covers a"}
+{"type":"text","text":"bounded same-process lifecycle and memory envelope, resolves `GPUDevice.lost`"}
+{"type":"text","text":"with the `destroyed` reason, and requires post-destroy operations to be inert"}
+{"type":"text","text":"(an encoder finishes into an invalid command buffer without reaching the"}
+{"type":"text","text":"provider, and nothing throws, as WebGPU specifies for a lost device)."}
+{"type":"text","text":"It is not a long-soak leak test or unexpected hardware-loss recovery gate; those"}
+{"type":"text","text":"remain separate promotion obligations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim boundary"}
+{"type":"break"}
+{"type":"text","text":"Allowed:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a named workload, host, backend, comparator, metric, and artifact;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a named compatibility result for a locked downstream version;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a receipt-backed reliability or installation result."}
+{"type":"break"}
+{"type":"text","text":"Disallowed:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"universal “fastest WebGPU runtime” language;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"“faster everywhere”;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"arbitrary Node/Bun/Electron GPU compatibility;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser replacement inferred from package evidence."}
+{"type":"break"}
+{"type":"text","text":"Current evidence lives in `reports/claim-index.json` and"}
+{"type":"text","text":"[`status/runtime-backends-and-bench.md`](status/runtime-backends-and-bench.md)."}
+{"type":"text","text":"Do not copy receipt inventories into this strategy document."}

@@ -1,0 +1,157 @@
+{"type":"document","version":1,"sha256":"36e6820dd13583bae34399cb6ec1a84e1998420d48608261a2d450983dbce67b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe licensing and third-party usage"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Doe (this project)"}
+{"type":"break"}
+{"type":"text","text":"Doe is an independent WebGPU implementation. No Dawn or wgpu source code is copied"}
+{"type":"text","text":"into Doe runtime paths. Doe calls native graphics APIs (Metal, Vulkan, D3D12) directly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dawn (BSD 3-Clause)"}
+{"type":"break"}
+{"type":"text","text":"Dawn is vendored at `bench/vendor/dawn/` as a benchmark oracle and comparison baseline."}
+{"type":"text","text":"The BSD 3-Clause license (`bench/vendor/dawn/LICENSE`) governs all Dawn source in this tree."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"What BSD 3-Clause permits"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Mining Gerrit and public issue metadata**"}
+{"type":"text","text":"   (`pipeline/upstream_intelligence/`; archived predecessor"}
+{"type":"text","text":"   `pipeline/dawn-research/`): Public commit and issue metadata are used as factual"}
+{"type":"text","text":"   evidence. Review packets retain source URLs and do not copy upstream code"}
+{"type":"text","text":"   into Doe runtime paths."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Vendoring Dawn as benchmark oracle** (`bench/vendor/dawn/`): Permitted. Attribution"}
+{"type":"text","text":"   is satisfied by the vendored LICENSE file retained in the source tree."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Building Doe as a competing implementation**: BSD 3-Clause places no restriction"}
+{"type":"text","text":"   on competing implementations, studying public source code, or reimplementing APIs."}
+{"type":"text","text":"   There is no copyleft (GPL), no patent retaliation (Apache 2.0), and no non-compete"}
+{"type":"text","text":"   clause."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Calling Dawn via dawn_delegate/dawn_oracle**: Permitted as dynamic linking against"}
+{"type":"text","text":"   a BSD-licensed library."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Mining Dawn source for driver quirk patterns** (`pipeline/agent/mine_upstream_quirks.py`):"}
+{"type":"text","text":"   Extracting toggle names, vendor guard patterns, and workaround descriptions from"}
+{"type":"text","text":"   BSD-licensed source is permitted. The miner reads Dawn source to identify behavioral"}
+{"type":"text","text":"   patterns; no Dawn code is copied into Doe runtime paths."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"BSD 3-Clause obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Retain copyright notice**: Done. `bench/vendor/dawn/LICENSE` is present and"}
+{"type":"text","text":"   unmodified in the source tree."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Reproduce notice in binary distributions**: If shipping a binary that includes"}
+{"type":"text","text":"   Dawn code (e.g. the dawn_delegate benchmark binary), the BSD notice must appear"}
+{"type":"text","text":"   in accompanying documentation."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**No endorsement**: Do not use \"Dawn\", \"Tint\", or \"Google\" names to endorse or"}
+{"type":"text","text":"   promote Doe."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"What to watch"}
+{"type":"break"}
+{"type":"text","text":"If any verbatim Dawn source code were copied into Doe runtime paths (`runtime/c/`),"}
+{"type":"text","text":"that code would carry the BSD 3-Clause attribution requirement. As of this writing,"}
+{"type":"text","text":"no Dawn source has been copied -- Doe calls native APIs directly, and the"}
+{"type":"text","text":"dawn_delegate paths link against Dawn as a separate binary."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"GPU architecture family table"}
+{"type":"break"}
+{"type":"text","text":"`runtime/c/native/src/gpu_architecture.c` maps a few dozen exact PCI"}
+{"type":"text","text":"vendor/device IDs to architecture family names for `WGPUAdapterInfo.architecture`"}
+{"type":"field","key":"on Vulkan and D3D12. It is Doe-authored from public facts","space":" ","value":"chip codenames from the"}
+{"type":"text","text":"PCI ID Repository (`pci.ids`, GPL-2.0-or-later or BSD-3-Clause; individual IDs and"}
+{"type":"text","text":"names are used as facts, the database itself is not vendored), product names from"}
+{"type":"text","text":"libdrm `amdgpu.ids`, and families from AMD and Intel product documentation. The"}
+{"type":"text","text":"file cites those sources. No Dawn source or Dawn device table was copied or consulted."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"wgpu"}
+{"type":"break"}
+{"type":"text","text":"wgpu is referenced as a baseline comparison target. No wgpu source is vendored or"}
+{"type":"text","text":"linked. If wgpu source is vendored in the future, its license (MIT/Apache 2.0) must"}
+{"type":"text","text":"be retained and the same attribution discipline applied."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"WebGPU native headers (BSD 3-Clause)"}
+{"type":"break"}
+{"type":"text","text":"Doe vendors the public WebGPU C header at"}
+{"type":"text","text":"`runtime/vendor/webgpu-headers/webgpu.h` as the deterministic live source for"}
+{"type":"text","text":"generated runtime ABI aliases and loader metadata. Its exact upstream commit"}
+{"type":"text","text":"and content hash are declared in `config/webgpu-abi-source.json`; the upstream"}
+{"type":"text","text":"license is retained at `runtime/vendor/webgpu-headers/LICENSE`."}
+{"type":"break"}
+{"type":"text","text":"This header is an interface definition only. It is intentionally independent"}
+{"type":"text","text":"of the mutable Dawn benchmark checkout under `bench/vendor/dawn/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Khronos GLSL extended instructions (MIT)"}
+{"type":"break"}
+{"type":"text","text":"The SPIR-V writer uses the instruction numbers of the Khronos `GLSL.std.450`"}
+{"type":"text","text":"extended instruction set. They are instruction definitions, not compiler"}
+{"type":"text","text":"implementation. C native package archives include the Khronos notice from"}
+{"type":"text","text":"`runtime/vendor/spirv-headers/LICENSE`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Unicode identifier table (Unicode License V3)"}
+{"type":"break"}
+{"type":"text","text":"`runtime/c/compiler/src/unicode_identifiers.h` lists the characters a WGSL name may"}
+{"type":"text","text":"contain. `runtime/c/compiler/tools/unicode_identifiers.py` generates it from the"}
+{"type":"text","text":"`DerivedCoreProperties.txt` of Unicode 14.0.0. The license is retained at"}
+{"type":"text","text":"`runtime/vendor/unicode/LICENSE`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"ONNX Runtime plugin EP headers (MIT)"}
+{"type":"break"}
+{"type":"text","text":"Doe vendors ONNX Runtime public plugin-EP headers under:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/bridge/onnxruntime-ep/vendor/onnxruntime/include/onnxruntime_c_api.h`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/bridge/onnxruntime-ep/vendor/onnxruntime/include/onnxruntime_ep_c_api.h`"}
+{"type":"break"}
+{"type":"text","text":"The upstream ONNX Runtime license is retained at:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/bridge/onnxruntime-ep/vendor/onnxruntime/LICENSE`"}
+{"type":"break"}
+{"type":"text","text":"These headers are used only for the repo-only ONNX Runtime plugin EP bridge"}
+{"type":"text","text":"surface. They do not make ONNX Runtime a Doe runtime dependency, and they do"}
+{"type":"text","text":"not change the public `doe-gpu` package contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cerebras SDK"}
+{"type":"break"}
+{"type":"text","text":"Doe may reference public Cerebras SDK API names and documentation when"}
+{"type":"text","text":"describing CSL compilation and runtime orchestration. Doe-owned source,"}
+{"type":"text","text":"schemas, gates, generated CSL source, and redacted JSON receipts may be tracked"}
+{"type":"text","text":"when they do not copy SDK-distributed source or bundle SDK artifacts."}
+{"type":"break"}
+{"type":"text","text":"Do not track Cerebras SDK packages, EULA PDFs, `csl-extras` contents, SDK"}
+{"type":"text","text":"container images, compiled ELF products, raw simulator logs, core dumps,"}
+{"type":"text","text":"simfabric traces, SDK GUI dumps, disassembly, or hardware endpoint secrets."}
+{"type":"text","text":"Those files are local evidence only unless the applicable Cerebras license or"}
+{"type":"text","text":"written permission explicitly allows redistribution."}
+{"type":"break"}
+{"type":"text","text":"The blocking guard is:"}
+{"type":"break"}
+{"type":"text","text":"`python3 bench/gates/cerebras_artifact_gate.py`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"TSIR retained numeric compatibility"}
+{"type":"break"}
+{"type":"text","text":"`runtime/c/compiler/src/tsir/tsir_transcendental.c` adapts the f32 algorithms"}
+{"type":"text","text":"from Zig 0.15.2 `lib/compiler_rt/exp.zig` and `lib/std/math/{expm1,tanh}.zig`,"}
+{"type":"text","text":"derived from musl/fdlibm. The file preserves MIT permission and warranty text,"}
+{"type":"text","text":"Zig/musl attribution, and the Sun Microsystems fdlibm permission notice."}
+{"type":"text","text":"This narrow compatibility port does not vendor the Zig compiler or SDK."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Microsoft redistributables in the Windows package"}
+{"type":"break"}
+{"type":"text","text":"`@clocksmith/doe-gpu-win32-x64` ships Microsoft DLLs beside"}
+{"type":"text","text":"`webgpu_doe_c.dll`, because the D3D12 backend loads its shader compilers only"}
+{"type":"text","text":"from the provider's directory."}
+{"type":"text","text":"They are not covered by Doe's Apache-2.0 license; each travels with its terms"}
+{"type":"text","text":"under `bin/licenses/`, indexed by `WINDOWS-REDISTRIBUTABLES.txt`:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dxcompiler.dll` and `dxil.dll` come from the official DirectX Shader"}
+{"type":"text","text":"  Compiler release package. Its `LICENSE-MS.txt` and `LICENSE-LLVM.txt` are"}
+{"type":"text","text":"  copied to `licenses/DXC/`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`d3dcompiler_47.dll` (FXC) comes from the selected Windows SDK's"}
+{"type":"text","text":"  `Redist/D3D/x64` directory, the copy named on Microsoft's"}
+{"type":"text","text":"  [Windows SDK REDIST list](https://learn.microsoft.com/en-us/legal/windows-sdk/redist)."}
+{"type":"text","text":"  The tool copy under `bin/<version>/x64` is not on that list and is not"}
+{"type":"text","text":"  packaged. That SDK version's `sdk_license.rtf` and"}
+{"type":"text","text":"  `sdk_third_party_notices.rtf` are copied to `licenses/Windows-SDK/`."}
+{"type":"break"}
+{"type":"text","text":"`runtime/c/runtime-cli/tools/sdk_fxc.py` owns both selections, and package"}
+{"type":"text","text":"staging refuses a Windows C stage that lacks either license directory."}

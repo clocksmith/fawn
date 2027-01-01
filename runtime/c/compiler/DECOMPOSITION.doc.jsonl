@@ -1,0 +1,33 @@
+{"type":"document","version":1,"sha256":"a49e4fe302093bed0baf89ffd326b8b821c0ef9600a95555b7a570ad62e0a14c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Floating decomposition builtins"}
+{"type":"break"}
+{"type":"text","text":"The shared C semantic owner admits `frexp`, `modf` and `ldexp` for scalar and"}
+{"type":"text","text":"vector abstract floats, f32 and enabled f16. Implicit two-field result types keep"}
+{"type":"text","text":"`fract` plus `exp`/`whole` identities; they are not user-spellable structure names."}
+{"type":"text","text":"Their children, constant materialization and target declarations use the existing"}
+{"type":"text","text":"typed graph. Floating exponent fields are not substituted for WGSL integer fields."}
+{"type":"break"}
+{"type":"text","text":"`ldexp` resolves its floating input and signed integer exponent independently,"}
+{"type":"text","text":"then enforces their equal vector shape and abstract/concrete conversion rules."}
+{"type":"text","text":"A constant or specialized override exponent above the floating bias plus one"}
+{"type":"text","text":"rejects even when the floating input is runtime. Runtime out-of-domain values"}
+{"type":"text","text":"retain WGSL's indeterminate-value contract rather than creating a false error."}
+{"type":"break"}
+{"type":"text","text":"Constant evaluation reuses the numeric owner's finite conversions and binary16"}
+{"type":"text","text":"packing. Runtime SPIR-V uses the standard GLSL extended instructions. MSL and HLSL"}
+{"type":"text","text":"use typed result helpers around their native decomposition intrinsics; HLSL's"}
+{"type":"text","text":"floating exponent output is explicitly converted to the required signed integer."}
+{"type":"text","text":"These mappings are authored C/text emission, not native SDK qualification."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make -j1 -C runtime/c/compiler test-decompose SPIRV_VAL=/path/to/spirv-val"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The developer control covers f32/f16 scalar and vector widths, abstract constant"}
+{"type":"text","text":"result materialization, arrays of result structures, exact constant payloads,"}
+{"type":"text","text":"three target emissions, fresh SPIR-V validation, wrong member/type/shape errors,"}
+{"type":"text","text":"and shader/pipeline exponent bounds. Physical-backend and retained independent"}
+{"type":"text","text":"application qualification remain separate."}
+{"type":"break"}
+{"type":"field","key":"Normative contracts","space":" ","value":"[WGSL numeric builtins](https://www.w3.org/TR/WGSL/#numeric-builtin-functions)"}
+{"type":"text","text":"and [GLSL extended SPIR-V instructions](https://registry.khronos.org/SPIR-V/specs/unified1/GLSL.std.450.html)."}

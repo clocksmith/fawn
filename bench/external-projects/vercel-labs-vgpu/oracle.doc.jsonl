@@ -1,0 +1,30 @@
+{"type":"document","version":1,"sha256":"559479609c8c1b9655fceae9b90ef6cf0ae0cfc0f18bebe553697f444a31afed","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"vgpu Node ORT oracle"}
+{"type":"break"}
+{"type":"text","text":"The reviewed oracle is the pinned upstream"}
+{"type":"text","text":"`experiments/ort-init-device/node/run.ts` workload at commit"}
+{"type":"text","text":"`86f2cadbd7a087f1695d736a12e218ab1ea2fc63`."}
+{"type":"break"}
+{"type":"text","text":"The workload verifies the SHA-256 of `identity-1x1x4x4.onnx`, configures ONNX"}
+{"type":"text","text":"Runtime Web for the WebGPU execution provider, and requires ORT to return a"}
+{"type":"text","text":"GPU-resident output buffer. It then runs the unchanged vgpu WGSL consumer over"}
+{"type":"text","text":"that output through two paths:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`snapshot`: one GPU buffer copy before the consumer dispatch;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`reference`: a zero-copy wrapper preserving raw `GPUBuffer` identity."}
+{"type":"break"}
+{"type":"text","text":"Both paths must return all 16 expected floating-point values within the"}
+{"type":"text","text":"upstream `1e-5` tolerance. The upstream evidence must also report every"}
+{"type":"text","text":"assertion true, including singleton provider creation, device identity, the"}
+{"type":"text","text":"anti-CPU-fallback check, copy counts, raw-buffer identity, queue completion,"}
+{"type":"text","text":"and teardown ownership/order. The harness treats only upstream `status: PASS`"}
+{"type":"text","text":"with every assertion true as an oracle success."}
+{"type":"break"}
+{"type":"text","text":"The provider substitution is limited to resolving the `webgpu` package import."}
+{"type":"text","text":"No upstream application, shader, model, expected value, or lifecycle assertion"}
+{"type":"text","text":"is patched."}
+{"type":"break"}
+{"type":"text","text":"`repro-onuncapturederror.mjs` is a separate minimized compatibility probe. It"}
+{"type":"text","text":"does not replace or modify the upstream oracle; it isolates the standard"}
+{"type":"text","text":"`GPUDevice.onuncapturederror` setter used by ONNX Runtime so a provider fix can"}
+{"type":"text","text":"be checked before rerunning the complete application."}

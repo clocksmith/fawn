@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Documentation",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Keep human-facing strategy, contracts, navigation, and status boundaries discoverable without replacing machine-owned evidence."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns canonical prose, documentation routing, and the distinction between intended behavior and measured state.\n- Does not own runtime behavior, mutable verdicts, benchmark values, or artifact identities."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Repository goals: [`../GOALS.doc.jsonl`](../GOALS.doc.jsonl).\n- Documentation law: [`process.doc.jsonl`](process.doc.jsonl).\n\nOutputs:\n- Strategy, architecture, contracts, runbooks, generated component index, and status front doors."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Prose links to evidence instead of copying mutable results.\n- Strategy, contracts, status, and historical archives remain distinct.\n- Public wording never promotes diagnostic or scaffolded evidence."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Current local Markdown links resolve and component routing is generated from charters.\n- Evidence: [`../bench/tests/test_doc_link_coverage.py`](../bench/tests/test_doc_link_coverage.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Becoming a parallel source of benchmark, support, or release state."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

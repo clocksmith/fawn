@@ -1,0 +1,87 @@
+{"type":"document","version":1,"sha256":"896b2d8df2a2fa118b62c632ab2e6b3d1767a13175034df4d8c48d58036c1086","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"File examinations"}
+{"type":"break"}
+{"type":"text","text":"These are whole-file source examinations. Supporting callers, contracts, bridge"}
+{"type":"text","text":"code and fixtures are bound as context, without automatic review credit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Metal resource commands"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_resource_commands.zig`: needs changes."}
+{"type":"break"}
+{"type":"text","text":"Examined sampler creation/replacement/rollback/destruction and all texture"}
+{"type":"text","text":"write/query/destruction branches. Sampler ownership remains cache-or-deferred;"}
+{"type":"text","text":"texture native references belong to the named texture map until transfer to"}
+{"type":"text","text":"deferred retirement. Inputs are borrowed for the call; CPU writes do not retain"}
+{"type":"text","text":"the payload. The write plan has no allocation and validates before flushing or"}
+{"type":"text","text":"acquiring. Shared layout arithmetic bounds the subsequent pointer offset. Array"}
+{"type":"text","text":"and volume paths have distinct native shapes. Query expectations no longer"}
+{"type":"text","text":"silently pass. The recording bridge checks output and call order independently."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"missing footprint/mip checks, contradictory texture reuse, ignored"}
+{"type":"field","key":"query fields and CPU writes overtaking queued work. Remaining","space":" ","value":"retirement relies"}
+{"type":"text","text":"on native flush/wait status that is not yet a complete error/completion contract."}
+{"type":"text","text":"Host ordering tests cannot close that finding or qualify in-flight release."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Metal copy runtime"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_copy_runtime.zig`: needs changes."}
+{"type":"break"}
+{"type":"text","text":"Examined every direction, timing boundary, map lookup, resource acquisition,"}
+{"type":"text","text":"encoder transition and temporary-reference path. The plan owns no allocations;"}
+{"type":"text","text":"checked descriptors/layouts feed execution. Buffer capacity is checked on both"}
+{"type":"text","text":"sides before acquisition. Map references survive partial acquisition failure"}
+{"type":"text","text":"under the runtime owner. A temporary native reference is locally released until"}
+{"type":"text","text":"encoding transfers it to deferred releases, including when later flush fails."}
+{"type":"text","text":"No new parallel format table or hand-computed pixel size remains."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"fixed-size pixel assumptions, unchecked offset/mip arithmetic,"}
+{"type":"text","text":"descriptor/extent mismatch, undersized padded staging and treating array layers"}
+{"type":"field","key":"as volume depth in the bridge. Remaining","space":" ","value":"void native encode and completion APIs"}
+{"type":"text","text":"cannot report all native failures; physical copy/readback is unqualified."}
+{"type":"text","text":"Metrics retain their existing timing boundaries and make no performance claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Metal texture resources"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/metal/metal_texture_resources.zig`: verified within file scope."}
+{"type":"break"}
+{"type":"text","text":"Examined complete new descriptor/map owner, enum and extent admission, mip"}
+{"type":"text","text":"selection, usage/identity compatibility, query predicates and acquisition."}
+{"type":"text","text":"Allocator and device are explicit acquisition inputs; no process-global state"}
+{"type":"text","text":"or hidden allocation policy is introduced. Publication reserves capacity first,"}
+{"type":"text","text":"so a failed native creation cannot leave a valid-looking map object. Cleanup is"}
+{"type":"text","text":"bound as a consumer. Descriptor region construction requires the admitted"}
+{"type":"text","text":"descriptor/resource pair used by the command planners. Native handles remain"}
+{"type":"text","text":"inside the adapter boundary; no host payload is retained. Host tests exercise"}
+{"type":"text","text":"allocation/native failure and retry, descriptor conflicts and query subsets."}
+{"type":"text","text":"This verdict covers ownership/admission code, not hardware support or the whole"}
+{"type":"text","text":"shared native texture factory."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Texture copy contract"}
+{"type":"break"}
+{"type":"text","text":"`src/contracts/texture_copy.zig`: verified within file scope."}
+{"type":"break"}
+{"type":"text","text":"Examined all public types, aspect selection, mip/physical-block bounds, strict"}
+{"type":"text","text":"versus native stride modes, empty-copy behavior, checked arithmetic and tests."}
+{"type":"text","text":"The pure validator allocates nothing and owns canonical footprint/error meaning;"}
+{"type":"text","text":"`required_bytes` exposes its existing result. Extent validation is shared with"}
+{"type":"text","text":"full-aspect texture-to-texture admission, which does not pretend to be a buffer"}
+{"type":"text","text":"plane upload. Overflow, compressed edge and depth/stencil restrictions remain"}
+{"type":"text","text":"explicit. Aggregated/core/full suites exercise consumers of the internal type"}
+{"type":"text","text":"addition. The descriptor passed here is an already admitted resource, not a"}
+{"type":"text","text":"substitute for device creation/feature validation. Multiple invalid inputs may"}
+{"type":"text","text":"now report extent/alignment failure before aspect failure; no acceptance is"}
+{"type":"text","text":"relaxed and no serialized error field changes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Spatial port"}
+{"type":"break"}
+{"type":"text","text":"`src/backend/ports/spatial.zig`: verified within file scope."}
+{"type":"break"}
+{"type":"text","text":"Examined the complete vtable/context wrapper, prepared spatial operation and"}
+{"type":"text","text":"identity, provider adapter, bundle construction and application routing. Removed"}
+{"type":"text","text":"an unused import and documented provider lifetime and borrowed identity strings."}
+{"type":"text","text":"The forwarding method preserves returned reports and errors without allocation,"}
+{"type":"text","text":"resource retention, fabric selection or native-state knowledge. The generic"}
+{"type":"text","text":"provider returns explicit unsupported status; no hidden host simulation occurs."}
+{"type":"text","text":"Existing composition tests exercise the port bundle. No additional mirror test"}
+{"type":"text","text":"was added for the direct forwarding statement. The Cerebras front door remains"}
+{"type":"text","text":"the qualification authority; this review establishes no accelerator execution."}

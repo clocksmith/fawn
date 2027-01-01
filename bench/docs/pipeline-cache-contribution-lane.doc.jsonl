@@ -1,0 +1,82 @@
+{"type":"document","version":1,"sha256":"a39bd52ddef38375c0c841ec6354fb1cb3ee45ffe42766b9b3e99791c3d11223","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Pipeline-cache contribution lane"}
+{"type":"break"}
+{"type":"field","key":"Audience","space":" ","value":"engineers producing cache-contribution evidence for a single backend, or reading status entries that cite the lane."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this lane is"}
+{"type":"break"}
+{"type":"text","text":"A Doe-vs-Doe comparison on identical hardware and workloads where the only intentional difference is the pipeline-cache state:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"baseline: Doe with `--no-pipeline-cache` -> `trace_meta.pipelineCache.state=\"disabled\" reason=\"cli-flag\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparison: Doe with `--pipeline-cache-dir <directory>` -> `trace_meta.pipelineCache.state=\"enabled\"`"}
+{"type":"break"}
+{"type":"text","text":"The delta isolates the contribution of the persistent pipeline cache to Doe's measured performance. It is a diagnostic lane, not a Doe-vs-Dawn claim lane."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this lane is NOT"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Not a Doe-vs-Dawn comparison. It measures Doe's own cache contribution, not relative performance against an incumbent."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Not interchangeable with \"cold vs warm\" package or plan lanes. Those sweep many cache kinds (file system, OS page cache, driver JIT state, CPU predictor state, pipeline cache); this lane toggles one axis only."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Not a claim-grade surface. There is no comparability obligation between \"Doe cached\" and \"Doe uncached\"; the two sides are intentionally the same system in two configurations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Per-backend applicability"}
+{"type":"break"}
+{"type":"columns","cells":[" Backend "," Lane available "," Executor pairing today "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Apple Metal "," Yes "," `doe_c_direct_metal` (cache off) vs `doe_c_direct_metal_cache` (cache on). Both templates in `bench/native_compare_modules/executor_registry.py`. "]}
+{"type":"row","cells":[" Vulkan "," Runtime support only "," The C runtime CLI accepts `--pipeline-cache-dir`; no executor template uses it yet. "]}
+{"type":"row","cells":[" D3D12 "," Runtime support only "," As on Vulkan. "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What the lane actually measures"}
+{"type":"break"}
+{"type":"text","text":"The pipeline cache sits between backend IR (MSL / SPIR-V / DXIL) and the driver's final GPU ISA + PSO object. It does not cover WGSL parsing or Tint translation. The delta this lane produces therefore attributes to:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"driver-level shader compile (backend IR -> GPU ISA)"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"pipeline state object finalization (shader + root signature + binding layout + raster state for graphics)"}
+{"type":"break"}
+{"type":"text","text":"The delta does not attribute to:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WGSL parsing and validation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tint translation to backend IR"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime dispatch / execute"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"descriptor set updates / per-dispatch state"}
+{"type":"break"}
+{"type":"text","text":"Where the delta lands in the timing phases depends on the workload shape:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workloads that create pipelines only in setup (most compute workloads, most inference workloads): delta lands in `setup_ns`; main-phase `executionTotalNs` is not affected beyond a small PSO-lookup cost"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workloads that create pipelines inside the timed loop (`pipeline_compile_stress`, async pipeline diagnostics): delta lands in the main execution phase directly"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pure upload / copy workloads: no pipeline creation, so the lane's delta should be at noise floor; any non-zero delta is a signal of unrelated state"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"How to read the artifact"}
+{"type":"break"}
+{"type":"text","text":"Both compare-report JSONs from this lane carry `pipelineCache.state` in both participants' `runtimeIdentity` blocks. The difference in `state` is the signature of the lane:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"baseline `left.runtimeIdentity.pipelineCache.state = \"disabled\"`, reason `\"cli-flag\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparison `right.runtimeIdentity.pipelineCache.state = \"enabled\"`"}
+{"type":"break"}
+{"type":"text","text":"Any other lane shape -- both sides disabled, both sides enabled, asymmetric reasons -- is not a cache-contribution artifact and should be reclassified."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Relationship to the Doe-vs-Dawn fair-cold and fair-warm lanes"}
+{"type":"break"}
+{"type":"columns","cells":[" Lane "," Baseline side "," Comparison side "," Claim surface "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" Cache-contribution (this doc) "," Doe cache off "," Doe cache on "," diagnostic "]}
+{"type":"row","cells":[" Doe-vs-Dawn fair-cold (current Metal default) "," Doe cache off "," Dawn cache off "," claim-eligible "]}
+{"type":"break"}
+{"type":"field","key":"There is no Doe-vs-Dawn lane with both caches on","space":" ","value":"the C runtime CLI gives Dawn no persistent cache."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"When to run this lane"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Regressing a Doe-cache code change**: compare the same workload under the lane before and after the change; a regression in the cached-side p50 that exceeds a threshold flags a PSO-cache-hit-rate regression."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Explaining a surprising Doe-vs-Dawn delta**: if Doe appears unexpectedly fast on a workload, this lane tells you how much of that delta is cache-attributable."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this lane does not do"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Does not validate the cache's correctness. Cache hit returning a stale binary is still a correctness question; the lane only measures wall-time."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Does not measure cross-process cache reuse. Both sides run in-process; the cache is warmed once per side, not shared."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Does not produce a claim report. The artifact is a compare-report only."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Follow-up queue"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Add a promoted-compare-catalog entry for the Metal cache-contribution lane once the executor templates and workload cohort scope stabilize."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Add executor templates for Vulkan and D3D12."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Decide whether the lane needs its own config-template shape distinct from `compare.config.apple.metal.*` or whether a lane-override knob on the existing Metal compare configs is sufficient."}

@@ -1,12 +1,12 @@
 # C future/completion owner
 
-The [contract](CONTRACT.md) and [public header](include/doe_futures.h) are frozen.
+The [contract](CONTRACT.doc.jsonl) and [public header](include/doe_futures.h) are frozen.
 The original Linux owner passed focused independent CPU acceptance at the
 source identities in RESULTS.md. The later Darwin source-build extension below
 has focused developer controls only. Production and wider runtime qualification
 remain separate.
-[Provenance](PROVENANCE.md) binds the retained source; CONTRACT.sha256 seals the
-native boundary. The [migration gates](../../../docs/c-migration/MIGRATION.md)
+[Provenance](PROVENANCE.doc.jsonl) binds the retained source; CONTRACT.sha256 seals the
+native boundary. The [migration gates](../../../docs/c-migration/MIGRATION.doc.jsonl)
 retain the production-promotion requirements.
 
 This is the actual future-ID/CPU completion owner, not a toy counter. Payload
@@ -89,7 +89,7 @@ python3 -B runtime/c/futures/independent_tests/run.py --mode full \
 Use a new output directory. Its separate smoke route consumes only the public
 header and an exact prebuilt archive. The exercised ABI is Linux x86-64 with
 GCC/G++ 14.2, C11/C++17 and pthreads; Windows/32-bit/cross-DSO compatibility is
-not established. See [results](RESULTS.md) for source-bound scope and limitations.
+not established. See [results](RESULTS.doc.jsonl) for source-bound scope and limitations.
 
 ## Darwin source-build extension
 

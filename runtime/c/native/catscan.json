@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C native frontend",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C migration](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Expose WebGPU entrypoints."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own ABI conversion/adapter/device leases; exclude resource semantics, callbacks,\ncompilation, execution, production selection."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "WebGPU/presentation, queried IOSurface/Vulkan-fd/DXGI imports; others reject."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Pinned ABI, inventoried legacy/browser signatures, [owner contracts](AGENTS.md),\n[instance requirements](../instance/CAPABILITIES.doc.jsonl)."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Select without fallback. Windows LUID preserves words/software identity;\nunknown chains/forced fallback reject. Reflection never replaces dispatch\nanalysis; unknown work retains resources. Metal waits/notifications share\nthe completion mutex.\nD3D12 guards compile lazily unlocked, publish after device revalidation, retain through retirement. Acceptance, conflict\nsettlement and initialization share pending ownership; held event observers run unlocked.\nPresentation retains frame/backbuffer identity and leases across early release,\nteardown/resize until backend completion. Display timestamps never redefine\nWorkDone. Surface-before-device locking, errors, rollback and retirement ownership persist.\nMetal occlusion, calibrated timestamps, unavailable samples, ordered resolves,\ndepth and raster state retain their owners.\nProvider resident; serial/generation futures return immediately; foreign callbacks unlocked.\nCache opt-out precedes serialized access; shader profiles bind persisted artifacts;\nmemory/caller/driver caches stay separate. Uncertified/imported HLSL retains SM6.\nGetters retain leases; writes snapshot staging with ordered copies.\nUnsupported external transforms yield unusable error objects; copies never imply\nconversion. Shared IOSurface properties expose physical formats before creation;\ncompatible views preserve them."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "[Owner checks](Makefile) cover rejection, errors, rollback and cleanup.\n- Evidence: [Records](README.md) distinguish host, SDK, native/window, browser qualification."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Parallel resource engines or synthetic completion."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Algorithms vary."
+    }
+  ]
+}

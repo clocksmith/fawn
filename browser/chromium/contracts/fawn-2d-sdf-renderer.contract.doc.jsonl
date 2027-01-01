@@ -1,0 +1,118 @@
+{"type":"document","version":1,"sha256":"3e252755922e29017e768e59640827f81b659e3a985aa323cc12bf23a566f58f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"fawn_2d_sdf_renderer Contract (Draft)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Provide a GPU-first 2D renderer for text/vector/UI draw workloads using SDF/MSDF where quality and performance are acceptable."}
+{"type":"break"}
+{"type":"text","text":"CPU retains ownership of layout, shaping, bidi, accessibility semantics."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership Boundary"}
+{"type":"break"}
+{"type":"text","text":"Owns:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Glyph atlas rendering and sampling policy."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Path/vector rasterization path for eligible primitives."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Render pass emission and texture outputs."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Quality/fallback metrics emission."}
+{"type":"break"}
+{"type":"text","text":"Does not own:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"DOM/CSS layout decisions."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Text shaping semantics."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Accessibility semantics."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Scene graph policy outside defined input contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`textRuns[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`fontKey`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`glyphIds[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`positions[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`color`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`transform`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`pathOps[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"command stream (`moveTo`, `lineTo`, `curveTo`, `closePath`)"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fill/stroke parameters"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`paintState`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"blend mode"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"clip state"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"global transform"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`target`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"width/height"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"format"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"sample count"}
+{"type":"break"}
+{"type":"text","text":"All inputs must be deterministic and schema-valid before execution."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`renderArtifact`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"output texture/surface identifier"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`renderStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"draw call count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"atlas hit/miss counts"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"pass count"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`timingStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"setup/encode/submit-wait totals"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`qualityStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fallback count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fallback reason histogram"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`traceLink`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"module identifier and hash chain anchors"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Capability Contract"}
+{"type":"break"}
+{"type":"text","text":"Required capability checks:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Texture format support for atlas and targets."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Required shader feature set."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Required sample count support."}
+{"type":"break"}
+{"type":"text","text":"If a required capability fails, return explicit unsupported taxonomy and deterministic fallback."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback Taxonomy (Draft)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`small_text_quality_guard`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`path_complexity_exceeded`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`unsupported_blend_mode`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`unsupported_clip_mode`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`required_capability_missing`"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`resource_budget_exceeded`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Determinism Requirements"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Fixed input + fixed config yields stable output metadata."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Atlas eviction policy must be deterministic for fixed sequence."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Fallback decisions must be deterministic and reason-coded."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gates"}
+{"type":"break"}
+{"type":"text","text":"Blocking for promotion:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Schema gate (input/output contract fields)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Correctness gate (known-output comparisons for fixed seeds)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace gate (hash chain + decision envelope consistency)."}
+{"type":"break"}
+{"type":"text","text":"Advisory:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Performance gate."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Verification policy where applicable."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"KPI Candidates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Fallback rate under canonical workloads."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Atlas miss rate trend."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"p50/p95 encode timing trend for eligible scenes."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Quality-fallback frequency by adapter profile."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Contract fields promoted to schema with migration notes."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Required quality guards are explicit and configurable."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Fallback behavior is measurable and surfaced in reports."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"CI includes deterministic seed workload checks."}

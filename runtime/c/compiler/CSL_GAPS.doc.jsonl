@@ -1,0 +1,178 @@
+{"type":"document","version":1,"sha256":"6b92399e5e5457841d8389aef0a6fa931679b03c0360f44aac456cb9efdf1a8d","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CSL C port, gaps (no hidden gaps)"}
+{"type":"break"}
+{"type":"field","key":"Label","space":" ","value":"CSL C port, untested / not run, parity not verified."}
+{"type":"text","text":"Nothing was pushed. This file lists every divergence, unsupported path, and untested"}
+{"type":"text","text":"area known from the three worker mappings. If a gap is not listed here, it is unknown,"}
+{"type":"text","text":"not closed. Do not treat absence from this file as proof of parity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gaps that apply to the whole CSL port"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"G-NO-ZIG-CROSSCHECK: No Zig toolchain exists on this VM, so no C output string in"}
+{"type":"text","text":"  this port was compared against a Zig binary's output. All \"exact\" claims rest on reading"}
+{"type":"text","text":"  Zig source at d25e075. Nothing here was run on GPU or physical Cerebras hardware, and"}
+{"type":"text","text":"  no cslc compile was performed. Emitted CSL is host/simulator-parity text as written"}
+{"type":"text","text":"  on Linux only, and even that text parity is untested."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"G-IR: There is no C WGSL IR module in scope. Kernel classification, layout, and PE"}
+{"type":"text","text":"  emission take descriptors (CslKernelDesc, TsirCslKernelDesc), not a Zig ir.Module."}
+{"type":"text","text":"  Anything that derives pattern, buffer indices, tile parameters, or body detail from"}
+{"type":"text","text":"  a real IR module is not ported and returns CSL_ERR_UNSUPPORTED where it would otherwise"}
+{"type":"text","text":"  be needed. A future C IR port can fill descriptors from real IR without changing emitters,"}
+{"type":"text","text":"  but until then descriptor-filled inputs are caller assertions, not Zig-derived facts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"G-JSON: No general JSON parser is ported. Host-plan, runtime-config, memory-plan,"}
+{"type":"text","text":"  simulator-plan, bundle, execution, and manifest JSON parsing return CSL_ERR_UNSUPPORTED"}
+{"type":"text","text":"  where listed below. JSON emission (field names and order) is ported in several places,"}
+{"type":"text","text":"  but emission is not parsing, and round-tripping through a real parser is untested."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"G-DRIVER: Actually running cslc, a simulator driver, or a physical backend is not"}
+{"type":"text","text":"  performed by this library. Driver/cslc execution returns CSL_ERR_UNSUPPORTED where"}
+{"type":"text","text":"  listed below. Driver resolution order and launcher script text are ported, execution is not."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"G-WIRING: This port is not wired into runtime/c (no sources.txt entry, no compiler"}
+{"type":"text","text":"  Makefile entry, no repo test naming, no aggregate make check over an integrated tree)."}
+{"type":"text","text":"  It is a local patch set in ~/workspace/doe-c-work/csl-port/, ready for one future"}
+{"type":"text","text":"  snapshot-push, not an integrated build. Strict-flag wiring (for example -Wconversion,"}
+{"type":"text","text":"  -Wswitch-enum across pushed sources) was not done for this CSL set, except for the"}
+{"type":"text","text":"  worker-reported syntax/compile checks in test-results.md."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"G-PARTIAL-MEANS-NOT-PARITY: emit/csl done 7 / partial 30, spatial/csl done 3 / partial 5,"}
+{"type":"text","text":"  TSIR CSL done 6 / partial 1, all as files. Every partial row in parity-mapping.md lists"}
+{"type":"text","text":"  what is not ported. \"Missing 0 as files\" does not mean parity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"emit/csl gaps"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"IR walk: full IR statement/expression walker (stmt, expr, functionBody, writeType,"}
+{"type":"text","text":"  helperFunctions, comptimeExports, etc.) returns CSL_ERR_UNSUPPORTED. Only barrier names,"}
+{"type":"text","text":"  barrier predicates over descriptor kinds, indent/integer writers, lane-mode shim text,"}
+{"type":"text","text":"  and uniform-global-base predicate are ported."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"IR classification: csl_classify_ir returns CSL_ERR_UNSUPPORTED. Callers supply pattern"}
+{"type":"text","text":"  and info; patternContractValid rules themselves are copied exactly."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Embedded WGSL fixtures: fixture sources themselves and WGSL-to-IR analysis are not"}
+{"type":"text","text":"  ported. Only the fixture-presence table is ported, with dense_gemv correctly absent"}
+{"type":"text","text":"  (Zig patternSource returns NULL for dense_gemv; dense sections come from"}
+{"type":"text","text":"  emitDenseGemvSections path)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Python runner: full per-launch code generation in emit_csl_host and emit_csl_host_runtime"}
+{"type":"text","text":"  is a compact equivalent/scaffold, not the Zig text. Markers checked by Zig tests are"}
+{"type":"text","text":"  present; body text beyond those markers is not claimed byte-identical."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"JSON manifest / execution lowering: lowerJsonToHostPlan, lowerManifestExecutionToHostPlan,"}
+{"type":"text","text":"  LayerPattern / numKvSharedLayers / sliding-window metadata lowering from a manifest,"}
+{"type":"text","text":"  and WGSL-filename-to-op mapping as a separate table are not ported. Only op-name mapping"}
+{"type":"text","text":"  via the single op table is ported."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Kernel bodies: attention, fused, fused_ffn, matmul (SUMMA broadcast loop), layout for"}
+{"type":"text","text":"  matmul/attention/kv patterns, reduction lane-preserving pre-barrier loop lowering,"}
+{"type":"text","text":"  RoPE interleaved vs rotate-half selection, and several other kernel bodies are pattern"}
+{"type":"text","text":"  templates or skeletons, not full Zig template text. See parity-mapping.md per-file rows."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Mem plan: planForGrid auto-derivation from ModelConfig + HostPlan and auto-choice of"}
+{"type":"text","text":"  full_resident vs layer_streaming are not ported; caller supplies buffer totals and mode,"}
+{"type":"text","text":"  stream stages caller-supplied (empty by default)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Semantic ops: TSIR kernel-body templates imported by emit_csl_semantic_ops are not"}
+{"type":"text","text":"  ported in emit/csl; PE bodies are descriptor templates, not TSIR bodies. TSIR CSL bodies"}
+{"type":"text","text":"  themselves are ported separately by the TSIR worker; integration between the two is untested."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Simulator / toolchain / validate: driver execution, cslc --version execution, plan-to-typed-"}
+{"type":"text","text":"  contract parsing beyond structural checks, and full JSON-schema validation are not ported."}
+{"type":"text","text":"  Toolchain Makefile text is a structural equivalent, not byte-identical to Zig."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Text buffer divergence: Zig fixed-size fails closed without advancing on overflow;"}
+{"type":"text","text":"  CslBuf grows to 1 GiB before CSL_ERR_TOO_LARGE. JSON escaping escapes every control byte"}
+{"type":"text","text":"  as \\u00XX; Zig writes non-\\n\\r\\t controls raw. Valid JSON either way, bytes differ at edges."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Core dispatch addition: dense_gemv and semantic patterns are reachable through the C"}
+{"type":"text","text":"  core facade although Zig core does not dispatch them. This is an addition, not a Zig"}
+{"type":"text","text":"  behavior, and must be tested as such before any claim that core matches Zig."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Marker buffer: csl_compile_sections marker buffer is 256 bytes, not Zig 128."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Direction/arch name helpers in csl_spec are additions, not Zig functions."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"spatial/csl gaps"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WGSL-to-CSL translation: csl_spatial_bundle_translate_wgsl returns CSL_ERR_UNSUPPORTED."}
+{"type":"text","text":"  Bundle splitting, option lookup, usage text, and path joining are ported; translation is not."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"File/directory creation: file writing and directory creation are caller job in spatial"}
+{"type":"text","text":"  modules. Functions emit text into a caller CslBuf or return CSL_ERR_UNSUPPORTED; they do"}
+{"type":"text","text":"  not write files. writeFile/writeExecutableFile collapsed into one caller-responsibility"}
+{"type":"text","text":"  rule; the only Zig difference was chmod, which belongs to the layer that actually creates files."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Host plan, memory plan, runtime config, simulator plan, launcher emission (materialize):"}
+{"type":"text","text":"  each returns CSL_ERR_UNSUPPORTED. Only pattern/elem mappings, metadata emission, and"}
+{"type":"text","text":"  target-descriptor conversion are ported."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Execution JSON lowering (tool, manifest and steps modes), host plan/memory/runtime/"}
+{"type":"text","text":"  simulator/launcher emission, and cslc plan construction: each returns CSL_ERR_UNSUPPORTED."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"JSON parse entry points (tool_config): bundle model config, bundle activation dtype,"}
+{"type":"text","text":"  bundle weight mappings: each returns CSL_ERR_UNSUPPORTED. JSON defaults"}
+{"type":"text","text":"  (ffn_expansion_factor 4, ffn_matrix_count 3, partial_rotary_factor 1.0) are documented"}
+{"type":"text","text":"  in the header but are the unported parser's job."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Simulator plan parsing/validation and result artifact emission: each returns"}
+{"type":"text","text":"  CSL_ERR_UNSUPPORTED. Driver execution deliberately returns CSL_ERR_UNSUPPORTED and never"}
+{"type":"text","text":"  spawns a subprocess from library code."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compile source generation (materialize): emitPatternSectionsForElem is out of scope, so"}
+{"type":"text","text":"  materializeCompileSources has no C equivalent beyond pattern/elem mappings and metadata emission."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Deliberate behavior differences from Zig, documented in spatial-mapping.md: error-enum"}
+{"type":"text","text":"  mapping, sim runner rejecting unknown args, zero-grid-dimension handling, the 64-entry"}
+{"type":"text","text":"  silent-drop cap kept for byte fidelity, and fixed-size target buffers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"BindingShape.kind omitted: uniformly \"csl_array\" default in these tables, verified against"}
+{"type":"text","text":"  emit_csl_host_plan.zig:53-74, so omitting it loses nothing in these tables, but a future"}
+{"type":"text","text":"  table with a non-default kind would need it restored."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"TSIR CSL gaps"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Digest: emit_csl digest always returns CSL_ERR_UNSUPPORTED (hashing C sources would"}
+{"type":"text","text":"  give a different digest from Zig)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Descriptor-hash comparison and function-index range checks: caller-owned, no stored"}
+{"type":"text","text":"  hash or function list in the descriptor seam."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Semantic metadata blocks: must be supplied pre-rendered, NULL meaning only the empty"}
+{"type":"text","text":"  count block."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"KV full_per_pe: intentionally missing, CSL_ERR_UNSUPPORTED, because that path lives in"}
+{"type":"text","text":"  excluded emit_kernel_body.zig (non-CSL, already done separately, not in this scope)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Linear attention: per_head and dt_bias return CSL_ERR_INVALID; no multi-Q entry point,"}
+{"type":"text","text":"  matching Zig, but that matching is by design, not by a run test."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Float literals: Zig {e} shortest scientific form vs C %e 6-digit form"}
+{"type":"text","text":"  (0.125 becomes 1.250000e-01). Parsed value same, literal text NOT byte-identical."}
+{"type":"text","text":"  Parity tests must parse scale/eps lines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Inherited Zig quirks preserved, not fixed: KV i16 pe_id vs skeleton u32, sharded 8-space"}
+{"type":"text","text":"  mask indent, hardcoded f32 layout export, binding names copied verbatim without"}
+{"type":"text","text":"  sanitization, u32 dims printed into i16 CSL consts without extra range gates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"On error, caller-owned buffer may hold partial text and must be discarded; no partial"}
+{"type":"text","text":"  text is presented as a body."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"KV write/read swap incident: first refactor swapped write/read export lists; syntax"}
+{"type":"text","text":"  check caught it, fixed by function, export order verified by grep, syntax check re-run"}
+{"type":"text","text":"  clean. Behavioral parity tests must still be run before trusting refactored output."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Simplification risks (documented, not hidden)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Emit simplifications that rest on verbatim-copy arguments (shared PUT/JSON/PE-preamble/"}
+{"type":"text","text":"  scalar helpers, shared layout skeleton, shared attention core, shared contract/validate/"}
+{"type":"text","text":"  exec tables, wrapper delegation) have not been proven by a run diff. A run diff of"}
+{"type":"text","text":"  pre-refactor vs post-refactor output is still required before those identity claims"}
+{"type":"text","text":"  can be upgraded from \"by construction\" to \"verified\"."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Spatial simplifications that rest on table/branch equivalence arguments (S1 bindings"}
+{"type":"text","text":"  table, S2 merged parameter branches, S3 shared target shell, S4 shared helpers) have"}
+{"type":"text","text":"  not been proven by a run diff either. Names, order, and values are claimed unchanged;"}
+{"type":"text","text":"  a run test is still required."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR simplifications that rest on shared-tail/import/header arguments have the same"}
+{"type":"text","text":"  status: export order verified by grep after refactor, but no behavioral run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cross-emitter sharing across host plan, layout, mem plan, simulator, and kernel-body"}
+{"type":"text","text":"  emitters was NOT attempted by the spatial worker (other workers' scope), and was only"}
+{"type":"text","text":"  partially attempted by emit/TSIR workers within their own scopes. A future consolidation"}
+{"type":"text","text":"  pass could still find more shared helpers, but must not be assumed to exist already."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Standing non-CSL gaps, NOT closed by this port"}
+{"type":"break"}
+{"type":"text","text":"These were the remaining Doe items before this CSL order, and this CSL port does not"}
+{"type":"text","text":"claim to close any of them:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"DXIL bounded frontend/HLSL support."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Windows DXC runner explicitly unimplemented."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Production wiring: TSIR/DXIL (and now CSL) outside the production compiler library"}
+{"type":"text","text":"  (sources.txt, libdoe_compiler.so, strict-flag wiring)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Documented semantic differences: frontend depth limits, softmax failure behavior,"}
+{"type":"text","text":"  embedded-NUL names, shader admission differences."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Full cross-platform runtime parity not established; no physical backend qualification claimed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native API: 16 names that were stubs, delegation-only paths, or no-ops out of 266"}
+{"type":"text","text":"  (status at d25e075 not re-verified in this CSL pass)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Registry gaps R0/R0b, emitterCodeDigest E22, config knobs E23, descriptorHash outside"}
+{"type":"text","text":"  TSIR, zeroed and caller-supplied (status at d25e075 not re-verified in this CSL pass,"}
+{"type":"text","text":"  except where TSIR CSL digest is explicitly CSL_ERR_UNSUPPORTED above)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fawn launcher gap, as its own packaging fix, if still present."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Untested areas, all of them"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Behavioral parity tests: not run for any of the 52 files."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CSL compile (cslc): not run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Simulator / reference interpreter: not run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GPU / physical Cerebras execution: not run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"macOS, Windows, aggregate suites, production wiring: not run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Pre-refactor vs post-refactor output diffs for simplifications: not run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integration between emit/csl semantic ops and TSIR CSL kernel bodies: not run."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integration between spatial host-plan tool/materialize and emit/csl host-plan/runtime: not run."}

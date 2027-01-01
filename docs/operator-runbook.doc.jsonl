@@ -1,0 +1,125 @@
+{"type":"document","version":1,"sha256":"4647fdb22e98129d06b66e18ddc1ba496c2e6695c4e6f3e1de149d9cba18bc7f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe operator runbook"}
+{"type":"break"}
+{"type":"text","text":"This page routes common operator actions. Normative stage order and failure"}
+{"type":"text","text":"precedence live in [`process.md`](process.md); executable `--help`, config, and"}
+{"type":"text","text":"schemas own exact options."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Repository checks"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/gates/schema_gate.py"}
+{"type":"code","text":"python3 -m unittest bench.tests.test_doc_link_coverage"}
+{"type":"code","text":"node scripts/check-public-claim-surfaces.mjs"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"For the C runtime and compiler:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"make -C runtime/c check-style check-tools check-platform"}
+{"type":"code","text":"make -C runtime/c/compiler test"}
+{"type":"code","text":"make -C runtime/c/native check"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Run platform-dependent checks only on a host that satisfies their declared"}
+{"type":"text","text":"preflight. Missing hardware is not a pass."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Workload and benchmark flow"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/cli.py workload --help"}
+{"type":"code","text":"python3 bench/cli.py run --help"}
+{"type":"code","text":"python3 bench/cli.py compare --help"}
+{"type":"code","text":"python3 bench/cli.py claim --help"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Required order:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"define the workload and independent oracle;"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"run each provider and retain raw receipts;"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"verify output, work shape, runtime identity, and synchronization;"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"compare equivalent executions;"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"evaluate claim policy;"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"publish only reviewed artifacts."}
+{"type":"break"}
+{"type":"text","text":"See [`workload-system.md`](workload-system.md),"}
+{"type":"text","text":"[`benchmark-taxonomy.md`](benchmark-taxonomy.md), and"}
+{"type":"text","text":"[`performance-strategy.md`](performance-strategy.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate orchestration"}
+{"type":"break"}
+{"type":"text","text":"The canonical orchestration entrypoints are:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_blocking_gates.py --help"}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py --help"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Read the emitted manifest to confirm which optional and hardware gates actually"}
+{"type":"text","text":"ran. An available flag does not mean a release was protected by that gate."}
+{"type":"break"}
+{"type":"text","text":"Repository-wide blocking policy remains defined by `config/gates.json`."}
+{"type":"text","text":"Promoted Node/Bun releases need the stronger reliability and performance"}
+{"type":"text","text":"contract described in the developer wedge."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native package release candidate"}
+{"type":"break"}
+{"type":"text","text":"After staging the platform package, generate a tuple-specific package candidate"}
+{"type":"text","text":"with the packed wrapper and platform tarballs. The command installs with"}
+{"type":"text","text":"lifecycle scripts disabled and optional dependencies omitted, runs the shipped"}
+{"type":"text","text":"first kernel, generates fresh reliability evidence, and requires governed"}
+{"type":"text","text":"primary/replay identity equality before writing the candidate."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-native-clean-install.js \\"}
+{"type":"code","text":"  --required --release-candidate --runtime node \\"}
+{"type":"code","text":"  --out reports/benchmarks/<backend>/<run-id>/doe-gpu-node-native-release-candidate.json"}
+{"type":"code","text":""}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-native-clean-install.js \\"}
+{"type":"code","text":"  --required --release-candidate --runtime bun \\"}
+{"type":"code","text":"  --out reports/benchmarks/<backend>/<run-id>/doe-gpu-bun-native-release-candidate.json"}
+{"type":"code","text":""}
+{"type":"code","text":"DOE_ELECTRON_EXECUTABLE=/absolute/path/to/electron \\"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-native-clean-install.js \\"}
+{"type":"code","text":"  --required --release-candidate --runtime electron \\"}
+{"type":"code","text":"  --out reports/benchmarks/<backend>/<run-id>/doe-gpu-electron-native-release-candidate.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Each command also writes a sibling `.reliability.json` artifact and binds it by"}
+{"type":"text","text":"path and SHA-256. Candidate validation uses"}
+{"type":"text","text":"`config/doe-gpu-native-release-candidate.schema.json`. A passing tuple does not"}
+{"type":"text","text":"grant registry publication, another platform tuple, performance,"}
+{"type":"text","text":"runtime-ownership, application-promotion, or browser credit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Platform routing"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Apple Metal: run the Metal host preflight, then select a declared Metal"}
+{"type":"text","text":"  workload/config and strict no-fallback lane."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Vulkan: resolve a named host profile, run strict Vulkan preflight, and use a"}
+{"type":"text","text":"  workload catalog for that adapter class."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"D3D12: require a Windows host, D3D12-specific Dawn mapping, and fresh output"}
+{"type":"text","text":"  evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Chromium: follow [`../browser/chromium/chromium-bringup.md`](../browser/chromium/chromium-bringup.md)"}
+{"type":"text","text":"  and the browser acceptance plan."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cerebras: start at [`cerebras.md`](cerebras.md) and use the hardware runbook."}
+{"type":"break"}
+{"type":"text","text":"Do not reuse one platform's claim or fallback policy on another platform."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Traces and failures"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve the original typed cause across process and language boundaries."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Record provider, backend, adapter, driver, source, command, output, and timing"}
+{"type":"text","text":"  identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep receipt overhead separate from normal performance measurement."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat missing work, missing output, hidden fallback, or phase asymmetry as a"}
+{"type":"text","text":"  failed comparison rather than a slow or fast result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fix producers and gates; do not edit generated artifacts into passing state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Publication"}
+{"type":"break"}
+{"type":"text","text":"Stable reviewed reports belong under `reports/`. Public measured rows enter"}
+{"type":"text","text":"`reports/claim-index.json` only after their report and claim sidecar pass."}
+{"type":"text","text":"Package, native, browser, and hardware releases retain separate evidence."}
+{"type":"break"}
+{"type":"text","text":"Toolchain upgrades follow [`upgrade-policy.md`](upgrade-policy.md). Current"}
+{"type":"text","text":"status and blockers are routed through [`status.md`](status.md)."}

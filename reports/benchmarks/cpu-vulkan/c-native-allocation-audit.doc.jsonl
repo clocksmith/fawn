@@ -1,0 +1,94 @@
+{"type":"document","version":1,"sha256":"218352b012988809f9612249e742c24ce36a8ef7d4a41444ac2b3ee770fa3b11","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Vulkan allocation audit: no cold-pool speed claim"}
+{"type":"break"}
+{"type":"field","key":"Consumer","space":" ","value":"deciding whether a zero-preserving Vulkan buffer pool is justified"}
+{"type":"text","text":"by the [retained CPU package losses](c-native-dawn-package-diagnostic.md)."}
+{"type":"text","text":"This is a diagnostic rejection of that optimization hypothesis for these"}
+{"type":"text","text":"three cold-process plans, not a claim that pooling never helps another workload."}
+{"type":"text","text":"No allocator implementation or initialization contract changed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual calls on unchanged plans"}
+{"type":"break"}
+{"type":"text","text":"A process-local Linux loader interposer observed the C backend's typed"}
+{"type":"text","text":"`vkCreateBuffer`, `vkGetBufferMemoryRequirements`, `vkAllocateMemory`, and"}
+{"type":"text","text":"`vkMapMemory` calls. A mapped-pointer-filtered `memset` interceptor separately"}
+{"type":"text","text":"observed initial zero fills. Each of the original three plans still completed"}
+{"type":"text","text":"its exact oracle with zero errors/unsupported/skipped rows. Interposed timings"}
+{"type":"text","text":"are profiling observations, not replacements for the canonical 16-sample data."}
+{"type":"break"}
+{"type":"columns","cells":[" Plan "," Logical buffer sizes, bytes "," Creates / allocations / maps / initial zero fills "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Queue completion "," 4, 4, 4, 4 "," 4 / 4 / 4 / 4 "]}
+{"type":"row","cells":[" Eight pipelines "," 32, 32, 4, 4 "," 4 / 4 / 4 / 4 "]}
+{"type":"row","cells":[" Exact 1 MiB transfer "," 1048576, 1048576, 4, 4 "," 4 / 4 / 4 / 4 "]}
+{"type":"break"}
+{"type":"text","text":"The first two buffers belong to each workload; the extra four-byte pair is the"}
+{"type":"text","text":"executor's completion-fence control. Thus the earlier read-map audit's two"}
+{"type":"text","text":"workload allocations are **four total allocations**, with eight additional"}
+{"type":"text","text":"initialized bytes. All observed requirements had alignment 64, memory type bits"}
+{"type":"text","text":"1, and requirement size equal to logical size; allocations used memory type 0."}
+{"type":"text","text":"No general driver/alignment guarantee follows from these observations."}
+{"type":"break"}
+{"type":"text","text":"One duration-profiling observation per plan (summed milliseconds):"}
+{"type":"break"}
+{"type":"columns","cells":[" Plan "," Create calls "," Allocation calls "," Map calls "," Initial zero fills "]}
+{"type":"alignment","cells":[" --- "," ---: "," ---: "," ---: "," ---: "]}
+{"type":"row","cells":[" Queue "," 0.009634 "," 0.040672 "," 0.000571 "," 0.016273 "]}
+{"type":"row","cells":[" Pipelines "," 0.008603 "," 0.038769 "," 0.000441 "," 0.017397 "]}
+{"type":"row","cells":[" Transfer "," 0.009394 "," 0.046018 "," 0.000460 "," 0.741962 "]}
+{"type":"break"}
+{"type":"text","text":"Transfer zero-fill observations were 0.360205 and 0.374987 ms for the two 1 MiB"}
+{"type":"text","text":"buffers, plus 0.003255 and 0.003515 ms for the two four-byte buffers. Logging and"}
+{"type":"text","text":"instrumentation perturb execution; these are localization evidence only."}
+{"type":"text","text":"The native object code also contains the explicit initialization `memset` call."}
+{"type":"text","text":"The ordinary source path requires HOST_VISIBLE|HOST_COHERENT memory, maps the"}
+{"type":"text","text":"allocation once, and zeroes every logical byte before publishing the buffer."}
+{"type":"break"}
+{"type":"text","text":"The same exact plan profiled through the existing executor worker with V8 CPU"}
+{"type":"text","text":"sampling showed approximately 0.97 ms in the native `deviceCreateBuffer`"}
+{"type":"text","text":"boundary. The ordinary 16-sample phase median was 1.526 ms for buffer creation."}
+{"type":"text","text":"These measurements are different scopes/runs; they must not be subtracted as"}
+{"type":"text","text":"an exact accounting identity. They consistently locate much more cost in"}
+{"type":"text","text":"initialization/first touch than in allocation or map API calls."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Conservative proposal and decision"}
+{"type":"break"}
+{"type":"text","text":"A possible shared-owner design would use bounded, context-owned, buffer-only"}
+{"type":"text","text":"HOST_COHERENT slabs and explicitly aligned nonoverlapping spans. Each buffer"}
+{"type":"text","text":"would keep its span through existing command/pending leases; allocation and"}
+{"type":"text","text":"reuse would eagerly zero the whole logical range. READ snapshots and all"}
+{"type":"text","text":"map/unmap/abort semantics would remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"Before admission, core `vkGetBufferMemoryRequirements2` and"}
+{"type":"text","text":"`VkMemoryDedicatedRequirements` must establish dedicated-allocation requirements."}
+{"type":"text","text":"Required/preferred dedicated allocation, unsupported alignment, unsuitable memory"}
+{"type":"text","text":"type, excessive size and pool exhaustion would take the existing dedicated"}
+{"type":"text","text":"path. Device-local, noncoherent, external and image memory would remain outside"}
+{"type":"text","text":"this first candidate. No noncoherent atom/alignment assumption may be inherited"}
+{"type":"text","text":"from this coherent-only CPU observation. Empty retained slab memory must be"}
+{"type":"text","text":"bounded and freed before the device; unknown completion must retain spans."}
+{"type":"break"}
+{"type":"text","text":"Required controls would include zero-on-reuse, partial writes, nonoverlap,"}
+{"type":"text","text":"alignment, recorded/in-flight release, allocation/bind/map failure rollback,"}
+{"type":"text","text":"context teardown, READ mutation discard and matched RSS/performance checks."}
+{"type":"break"}
+{"type":"text","text":"**Not implemented:** eliminating three allocation/map calls cannot eliminate"}
+{"type":"text","text":"required cold zero-fill/first-touch costs, and the observed API-call budget is"}
+{"type":"text","text":"only tens of microseconds. Adding slab reservation, dedicated queries and"}
+{"type":"text","text":"lifetime machinery is not currently supported as a likely win for these plans."}
+{"type":"text","text":"A reused-resource workload or a driver with materially different allocation"}
+{"type":"text","text":"costs could justify revisiting it, with new evidence rather than reusing this"}
+{"type":"text","text":"cold-process result. Physical GPU behavior remains unqualified."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Identity and retained boundaries"}
+{"type":"break"}
+{"type":"field","key":"Source","space":" ","value":"`69e7a5c4e1430908829ce5a171f469ffb1521a00` (no native-code change"}
+{"type":"text","text":"since the package artifact used by the campaign). Native/provider/driver hashes"}
+{"type":"text","text":"and unchanged plan hashes are in the campaign receipt. The typed owner remains"}
+{"type":"text","text":"`runtime/c/backends/vulkan/src/resources.c`; device teardown remains in"}
+{"type":"text","text":"`loader.c`. No new allocator or parallel resource semantics were introduced."}
+{"type":"break"}
+{"type":"text","text":"Remaining measured questions are wrapper startup, eager initialization,"}
+{"type":"text","text":"encoder construction and submission. The required READ snapshot is not a safe"}
+{"type":"text","text":"zero-copy target. Original performance losses, matched MSAA correctness failure"}
+{"type":"text","text":"and untested physical/browser qualification remain unchanged."}

@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "External application portfolio",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Benchmark and evidence system](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Turn pinned real applications into governed compatibility evidence, minimized failures, and eligible release dependencies."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns external source preparation, minimal provider substitution, application oracles, reviewed failures, and promotion harnesses.\n- Does not own upstream projects, customer relationships, runtime strategy, or promotion by narrative."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Portfolio law: [`../../docs/runtime-ownership-decision.doc.jsonl`](../../docs/runtime-ownership-decision.doc.jsonl).\n- Registry governance: [`../../docs/ecosystem.doc.jsonl`](../../docs/ecosystem.doc.jsonl).\n\nOutputs:\n- Reproducible harnesses, preparation and reproduction receipts, failure records, and promotion candidates.\n- Versioned evaluation archives and standalone installation/qualification tools; runtime semantics remain runtime-owned."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Upstream source, patches, inputs, provider, hardware, and oracle remain pinned.\n- Each runtime-ownership candidate retains incumbent, governed-wrapper, and Doe lanes.\n- A runtime-host successor to a completed application decision is versioned\n  separately and cannot reopen the earlier decision; independent-correction\n  credit still requires the bounded source-built incumbent control.\n- Diagnostic applications do not silently become release blockers.\n- Isolation evidence distinguishes exact workspace exposure from broader system\n  roots and records writable, network, device, and scratch boundaries.\n- Evaluation delivery preserves operators and numerical requirements; explicit public tools and local installation do not establish adoption or advantage."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Promoted harnesses satisfy the external-project release gate and ownership attribution.\n- Evidence: [`../gates/external_project_release_gate.py`](../gates/external_project_release_gate.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Treating an external project as a customer, adopter, or Doe-owned roadmap without evidence."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

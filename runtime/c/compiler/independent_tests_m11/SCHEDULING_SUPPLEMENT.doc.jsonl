@@ -1,0 +1,30 @@
+{"type":"document","version":1,"sha256":"4e7d1d3a093428b664edb98429d6e3beddf5f3c825adca88b06ca9e856b86fc5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Pre-candidate independent harness supplement"}
+{"type":"break"}
+{"type":"text","text":"2026-10-23, before any M11 candidate inspection or execution. The original"}
+{"type":"text","text":"CASE_SEAL.sha256 and its exact source/input/expectation matrix remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"The frozen round-robin, reverse, seeded shuffle and bounded-burst policies remain"}
+{"type":"text","text":"required. Small execution fixtures and all synchronization controls are also"}
+{"type":"text","text":"run at one target-instruction quantum. The larger unchanged witnesses may use"}
+{"type":"field","key":"observational event scheduling","space":" ","value":"execute only invocation-local/register/Function"}
+{"type":"text","text":"memory instructions until the next observable Workgroup or StorageBuffer access,"}
+{"type":"text","text":"barrier, or a maximum of 64 pure target instructions. This bound prevents a long"}
+{"type":"text","text":"barrier-free local loop from defeating fairness or hiding a stalled invocation."}
+{"type":"text","text":"Calls use the same suspended per-invocation stack, and stop at every nested"}
+{"type":"text","text":"observable access and barrier. Source order is never rearranged. Both target"}
+{"type":"text","text":"instruction and scheduling-event counts are reported; this is not an invocation-"}
+{"type":"text","text":"at-a-time interpreter or a different numerical/source oracle."}
+{"type":"break"}
+{"type":"text","text":"Instruction and event granularity must match exact outputs and detect the same"}
+{"type":"text","text":"controls on the small fixtures. Dynamic rendezvous includes actual static target"}
+{"type":"text","text":"instruction, current helper-call chain and active loop-iteration stack. A separate"}
+{"type":"text","text":"hand-assembled validator-valid helper mismatch and a distinct loop-iteration"}
+{"type":"text","text":"mismatch demonstrate that static-opcode-only rendezvous is insufficient."}
+{"type":"break"}
+{"type":"field","key":"Accepted M10 native overlap ownership remains unchanged","space":" ","value":"full-capacity overlap is"}
+{"type":"text","text":"a caller precondition, not a new promised rejection. The plan's alias/span checks"}
+{"type":"text","text":"mean the cases actually supported by the public contract, not invented behavior."}
+{"type":"break"}
+{"type":"text","text":"Current native private-size changes are explicitly enumerated in native/. No"}
+{"type":"text","text":"historical tests, statuses, public headers or original failure receipts changed."}

@@ -1,0 +1,62 @@
+{"type":"document","version":1,"sha256":"006c51535ea812136067ef44b84edc3d385c5ee94d06cf1dad2d7ea76e5b7f80","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn and Doe glossary"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Doe`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the WebGPU implementation and WGSL compiler that power Fawn, developed within"}
+{"type":"text","text":"    the [Fawn repository](https://github.com/clocksmith/fawn); also usable on its"}
+{"type":"text","text":"    own from Node, Bun, Deno and native code. `doe-gpu` is its JavaScript package"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Fawn`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the whole project and canonical repository, and the brand of its Chromium"}
+{"type":"text","text":"    fork, which Doe powers"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Gammatron`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"durable, browser-agnostic observation, action, and recovery service defined by"}
+{"type":"text","text":"    the [workspace contract](fawn-workspace-contract.md); uses stock Chrome by"}
+{"type":"text","text":"    default and can use an explicitly selected Fawn build"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`Blitzen` (renamed 2026-11-21) and `Fawn Workspace` are former names; receipts,"}
+{"type":"text","text":"    retained file names and strategy keys from before the rename keep them"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Fawn browser`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the Fawn-branded Chromium build; the separate [Chromium integration"}
+{"type":"text","text":"    lane](browser-lane.md) tracks Doe page WebGPU ownership and qualification"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`DoeRuntime`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"independently useful GPU execution: the native WebGPU engine and its"}
+{"type":"text","text":"    shared-library artifacts, written in C"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`DoeLab`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the offline loop that tests improvements before promotion"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`DoeProof`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the evidence record: provider identity, correctness, fallback, replay, and"}
+{"type":"text","text":"    release receipts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`WGSL compiler`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"independently usable WGSL analysis and target lowering; `doecompiler` in"}
+{"type":"text","text":"    the [strategy contract](../config/doe-product-strategy.json)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe-gpu`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the current JavaScript package surface for Doe"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`@simulatte/webgpu`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"a legacy runtime package family for Node.js and Bun"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"Deprecated — use `doe-gpu` instead"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`@simulatte/webgpu-doe`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"a legacy transport-free helper package family for compatible WebGPU surfaces"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"Deprecated — use `doe-gpu` instead"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`subpath entrypoint`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"an alternate export of one package family, not a separate product"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Chromium runtime integration`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the forced-Doe Chromium build, smoke, and benchmark surface under"}
+{"type":"text","text":"    `browser/chromium/` that produces the Fawn browser; also called the browser"}
+{"type":"text","text":"    lane"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"added only when measured benefits justify its compatibility and maintenance"}
+{"type":"text","text":"    costs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`legacy Fawn shell build`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the earlier modified Chromium binary named `Fawn` in the retained A/B/C/D"}
+{"type":"text","text":"    lanes, release-archive contracts, and `FAWN_*` script variables; the"}
+{"type":"text","text":"    predecessor of the current Fawn browser"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fawn_*` module ids"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"identifiers of the archived Track B browser-module proposals, retained in"}
+{"type":"text","text":"    their schemas, fixtures, and draft contracts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Fawn matrix`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the retained four-lane benchmark under `bench/fawn_matrix/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hosted demonstrations`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"the WebGPU artwork pages under `browser/chromium/resources/`; they do not"}
+{"type":"text","text":"    implement or qualify the Gammatron workspace service"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`benchmark harness`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"a contract-specific evidence runner under `bench/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline surface`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"supporting quirk, schema, proof, and trace infrastructure"}

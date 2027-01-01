@@ -1,0 +1,21 @@
+{"type":"document","version":1,"sha256":"ae3c0f596e0bc0e28f8c4f196a3ef14421870594a80be648e7c3bf2ec93122d5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Runtime surface boundary"}
+{"type":"break"}
+{"type":"text","text":"Doe surfaces do not inherit one another's claims."}
+{"type":"break"}
+{"type":"columns","cells":[" Surface "," Owner "," Claim boundary "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Public JavaScript package "," `packages/doe-gpu/` "," Package and declared native-provider behavior only "]}
+{"type":"row","cells":[" Native runtime and ABI "," `runtime/c/` "," Backend- and host-specific runtime evidence "]}
+{"type":"row","cells":[" Benchmark tooling "," `bench/` "," Repo-only tooling that may produce public artifacts "]}
+{"type":"row","cells":[" Gammatron durable browser workspaces "," Gamma `projects/workspace` (`browser/workspace/` is a pointer) "," Shared service above stock Chromium, owned by Gamma; behaviorally qualified on a frozen case set, not release-qualified ([status](status/fawn-workspace.md)) "]}
+{"type":"row","cells":[" Chromium runtime integration "," `browser/chromium/` "," Optional forced-Doe Chromium execution and release evidence "]}
+{"type":"row","cells":[" Compiler and spatial lowering "," `runtime/c/compiler/` "," Internal until exposed by a promoted runtime contract "]}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/browser` wraps the browser's incumbent WebGPU implementation. It is"}
+{"type":"text","text":"not Doe replacing the Chromium runtime."}
+{"type":"break"}
+{"type":"text","text":"The package export list is owned by `packages/doe-gpu/package.json`. Public and"}
+{"type":"text","text":"internal tool classification is owned by `config/tool-surfaces.json`."}
+{"type":"text","text":"Unsupported behavior must be typed; hidden fallback cannot support a promoted"}
+{"type":"text","text":"claim."}

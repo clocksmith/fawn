@@ -1,0 +1,89 @@
+{"type":"document","version":1,"sha256":"f4d3c7da08ea73a1ad6d16e6c7c37dbe39a9f6af0decc363dc2a7ac6fba15a73","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe ↔ Cerebras"}
+{"type":"break"}
+{"type":"text","text":"**Optional quarantine:** CSL code is preserved outside default builds. See"}
+{"type":"text","text":"[what runs today and what needs a Zig tool](csl-quarantine.md)."}
+{"type":"break"}
+{"type":"break"}
+{"type":"text","text":"Index for the Doppler → Doe → Cerebras lane: current status, source locations,"}
+{"type":"text","text":"hardware runbook, bundle pointer, and claim scope."}
+{"type":"break"}
+{"type":"text","text":"[GOALS.md](../GOALS.md#strategic-constraints) selects work. This lane is not in"}
+{"type":"text","text":"the current selection, which is [the three proofs](thesis.md#three-proofs). It"}
+{"type":"text","text":"proceeds only under the"}
+{"type":"text","text":"[accelerator admission rule](runtime-ownership-decision.md#cerebras-and-accelerator-retargeting);"}
+{"type":"text","text":"the status and blockers linked here describe the lane, not selected work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Progress at a glance"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/cerebras_status_snapshot.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Writes `bench/out/r3-cerebras-status/snapshot.{json,md}`. The snapshot is a"}
+{"type":"text","text":"per-lane verdict table built from receipts and carries the current counts."}
+{"type":"break"}
+{"type":"field","key":"Live narrative status","space":" ","value":"[`docs/status/cerebras-csl.md`](status/cerebras-csl.md)."}
+{"type":"text","text":"Per-model evidence checklists with acceptance bars and active blocker queues:"}
+{"type":"text","text":"[`cerebras-model-ledgers.md`](cerebras-model-ledgers.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source code"}
+{"type":"break"}
+{"type":"columns","cells":[" Surface "," Path "]}
+{"type":"alignment","cells":["---","---"]}
+{"type":"row","cells":[" TSIR (semantic + planner + emitters) "," `runtime/c/compiler/src/tsir/` "]}
+{"type":"row","cells":[" CSL emit (classifier/template path) "," `runtime/c/compiler/src/csl/` "]}
+{"type":"row","cells":[" Hardware runners (Gemma/Qwen HostPlan + bounded cells) "," `bench/runners/csl-runners/` "]}
+{"type":"row","cells":[" Bundle / verify / status tools "," `bench/tools/cerebras_*`, `bench/tools/*evidence*`, `bench/tools/synthesize_*` "]}
+{"type":"row","cells":[" TSIR lowering contract "," [`docs/tsir-contract.md`](tsir-contract.md) "]}
+{"type":"row","cells":[" CSL abstraction stack "," [`docs/csl-architecture.md`](csl-architecture.md) "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduce"}
+{"type":"break"}
+{"type":"text","text":"Use the operator runbook for exact commands:"}
+{"type":"text","text":"[`docs/cerebras-hardware-runbook.md`](cerebras-hardware-runbook.md)."}
+{"type":"break"}
+{"type":"text","text":"The status snapshot command above is intentionally the only command repeated in"}
+{"type":"text","text":"this front door."}
+{"type":"break"}
+{"type":"text","text":"For local pre-hardware classification, refresh the snapshot and then run:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/check_cerebras_no_hardware_readiness.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"That gate checks that Qwen local evidence, local blockers, and the missing WSE"}
+{"type":"text","text":"receipt are all typed. It is not a hardware execution claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run on hardware"}
+{"type":"break"}
+{"type":"field","key":"Operator runbook","space":" ","value":"commands, hardware receipt paths, required receipt fields,"}
+{"type":"text","text":"publication boundaries, and email text:"}
+{"type":"text","text":"[`docs/cerebras-hardware-runbook.md`](cerebras-hardware-runbook.md)."}
+{"type":"break"}
+{"type":"text","text":"Bundle pointer with archive sha256, pinned commit, regenerated timestamp, and"}
+{"type":"text","text":"verification commands:"}
+{"type":"text","text":"[`docs/cerebras-evidence-bundle-pointer.md`](cerebras-evidence-bundle-pointer.md)."}
+{"type":"break"}
+{"type":"text","text":"Bundle source. The packer extracts archive-root files like `README.md`,"}
+{"type":"text","text":"`CLAIM_SCOPE.md`, `MODEL_ACCESS.md`, `CEREBRAS_ASK.md`, and"}
+{"type":"text","text":"`LOCAL_INSPECTION.md` from marked sections of this file:"}
+{"type":"text","text":"[`docs/cerebras-evidence-bundle.md`](cerebras-evidence-bundle.md)."}
+{"type":"break"}
+{"type":"text","text":"Governance + claim scope: [`docs/hardware-validation-appendix.md`](hardware-validation-appendix.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Why"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Project rationale: [`docs/thesis.md`](thesis.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Practitioner pain points: [`docs/problems-addressed.md`](problems-addressed.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Model target rationale: dense Gemma plus hybrid Qwen, both on the Q4K → f16"}
+{"type":"text","text":"  contract. See the public page copy and the per-model ledgers above."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope notes"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Embedded pass totals. Run the snapshot."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Roadmap timing. Status snapshot + evidence ledgers carry current state;"}
+{"type":"text","text":"  blockers are named without estimates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Internal iteration jargon. Build-iteration vs parity-iteration discipline"}
+{"type":"text","text":"  for the TSIR rewrite lives in [`docs/tsir-contract.md`](tsir-contract.md);"}
+{"type":"text","text":"  it sits outside the Cerebras lane progress signal."}

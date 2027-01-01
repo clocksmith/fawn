@@ -1,0 +1,61 @@
+{"type":"document","version":1,"sha256":"1fdfa8d69ccd98dd8904bf455f0718da9a034d946a2a52026075392143a0fc17","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native catalog classification and methodology reconciliation"}
+{"type":"break"}
+{"type":"field","key":"Scope","space":" ","value":"full 127-workload native catalog (`bench/workloads/metadata/backend-workload-catalog.json`)"}
+{"type":"text","text":"evaluated across all four available hardware backends (`apple-metal`, `intel-vulkan`,"}
+{"type":"text","text":"`windows-d3d12`, `windows-amd-vulkan`; `excluded-host` omitted per operator instruction)."}
+{"type":"break"}
+{"type":"text","text":"Measured Doe source is **`6258de498566bbe3e0cf59ba3e672d177574d7a6`**, not current"}
+{"type":"text","text":"HEAD. These aggregate diagnostic results do not qualify later runtime source."}
+{"type":"text","text":"Current diagnoses must be checked against current implementations: D3D12 already"}
+{"type":"text","text":"batches writes and pools one idle upload allocation, and Metal texture writes"}
+{"type":"text","text":"already submit without an internal synchronous wait. The retained diagnosis"}
+{"type":"text","text":"sections below describe their measured/reviewed checkpoint."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Reproducible classification and sampling limitations"}
+{"type":"break"}
+{"type":"text","text":"The [versioned classification policy](classification-policy.json) owns one rule:"}
+{"type":"text","text":"Doe/Dawn median ratio **>1.05**, bootstrap 95% CI lower bound **>1.00**, and"}
+{"type":"text","text":"**Doe's absolute median >=0.05 ms**, or **>=0.5 MiB** for `max_rss_mib`."}
+{"type":"text","text":"The absolute floor is not the Doe-minus-Dawn median gap. Applying this rule to"}
+{"type":"text","text":"the retained, unrounded aggregate statistics reproduces every existing ranked"}
+{"type":"field","key":"row","space":" ","value":"1,409 phase/CPU/memory losses, including 237 cold-plus-warm operation rows"}
+{"type":"text","text":"and 129 warm-operation rows. Generate counts, rankings and report text with the same classifier using the"}
+{"type":"text","text":"command below; outputs stay in ignored `bench/out/` rather than duplicating"}
+{"type":"text","text":"retained evidence in the source tree."}
+{"type":"text","text":"The alternative `median gap >0.01 ms` rule happens to reproduce warm counts,"}
+{"type":"text","text":"but does not reproduce all phase rows or totals."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"python3 bench/cli.py catalog-report \\"}
+{"type":"code","text":"  --catalog reports/benchmarks/catalog-20261101 \\"}
+{"type":"code","text":"  --policy reports/benchmarks/catalog-20261101/classification-policy.json \\"}
+{"type":"code","text":"  --out bench/out/catalog-classification \\"}
+{"type":"code","text":"  --check-retained reports/benchmarks/catalog-20261101/ranked_losses.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"This reproduces classification from retained summaries, not the bootstrap"}
+{"type":"text","text":"statistics themselves. Per-pair arrays and process traces were temporary and are"}
+{"type":"text","text":"not retained in this catalog. Do not infer independent output correctness or"}
+{"type":"text","text":"recompute missing samples from medians and confidence intervals."}
+{"type":"break"}
+{"type":"text","text":"The [recovered runner](recovered-runner.py.gz), retained byte-for-byte for"}
+{"type":"text","text":"inspection rather than as maintained tooling, explains the 3/5-pair exceptions."}
+{"type":"text","text":"[Lineage](sampling-lineage.json) records its hash and matching JSON data between all"}
+{"type":"text","text":"four local summary copies and the tracked summaries (Windows formatting differs). The runner was not bound"}
+{"type":"text","text":"into the prospective contract, so this is corroborated retrospective lineage."}
+{"type":"text","text":"After pair zero it selects 3 pairs when the slower warm operation is >=1,200 ms,"}
+{"type":"text","text":"5 when >=250 ms, otherwise 7. Only rows below 50 ms with CI relative half-width"}
+{"type":"text","text":"above 5% top up to 11 pairs. Thus the frozen `7..11` description omitted exceptions."}
+{"type":"break"}
+{"type":"field","key":"There is a further timing limitation","space":" ","value":"command workloads start with two passes,"}
+{"type":"text","text":"but the runner switches later samples to one command repetition when pair zero's"}
+{"type":"text","text":"slower warm operation is >=150 ms. In that branch it aliases cold rows as warm"}
+{"type":"text","text":"rows. Those aggregated warm results cannot establish independently measured"}
+{"type":"text","text":"steady-state performance. Raw samples are unavailable to identify and repair"}
+{"type":"text","text":"each affected aggregate retrospectively; a new governed measurement must retain"}
+{"type":"text","text":"them and measure distinct cold/warm work. The original result JSONs, rankings,"}
+{"type":"text","text":"contracts and seals remain unchanged."}
+{"type":"break"}
+{"type":"break"}
+{"type":"text","text":"The [original sealed report](README.md), including its original methodology and diagnosis wording, remains unchanged as historical evidence. This reconciliation is the current interpretation of those retained aggregates."}

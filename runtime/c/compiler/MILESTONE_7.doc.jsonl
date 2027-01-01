@@ -1,0 +1,300 @@
+{"type":"document","version":1,"sha256":"99fe70c6f2618b609e79d0bd615823ce9edbd46ba0e73081b989b75794e6d517","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler milestone 7: function state, structured iteration and job storage"}
+{"type":"break"}
+{"type":"text","text":"Frozen before implementation on 2026-10-23. Acceptance is not yet claimed."}
+{"type":"field","key":"Baseline","space":" ","value":"accepted M6 `6bdc95574aafcc5c4bd8b682bfc09f7feb8c678e`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Responsibility and witnesses"}
+{"type":"break"}
+{"type":"text","text":"Own generic scalar function-local memory and structured control, with explicitly"}
+{"type":"text","text":"sized per-call compiler storage. Do not recognize shader names, unroll loops on"}
+{"type":"text","text":"the host, assume uniform values or reinterpret test step limits as shader meaning."}
+{"type":"text","text":"The unchanged witnesses are naive matmul, forward/reverse dot product and"}
+{"type":"text","text":"forward/reverse matmul logits in the existing corpus. They require var/assignment,"}
+{"type":"text","text":"for/loop/break, contextual index `0`, and logical OR; they do not define grammar."}
+{"type":"break"}
+{"type":"field","key":"Retained boundaries","space":" ","value":"`frontend/parser_stmt.zig`; `frontend/sema.zig` scope/local"}
+{"type":"text","text":"identity and `sema_typeutils.zig` numeric inference; `ir/ir_builder.zig` typed"}
+{"type":"text","text":"local/loop statements; `emit/spirv/emit_spirv_fn.zig` structured control and entry"}
+{"type":"text","text":"Function variables. Read-only owner/caller trace and exact witness hashes are in"}
+{"type":"text","text":"the external milestone7-planning evidence directory. No Zig code is changed,"}
+{"type":"text","text":"invoked or linked by this C work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Caller-owned job API"}
+{"type":"break"}
+{"type":"text","text":"The frozen [job header](include/doe_compiler_job.h) adds only two functions and"}
+{"type":"text","text":"one capacities record. It reuses the existing requirements and result-v2 records;"}
+{"type":"text","text":"it has no persistent object, allocator callback or result-release function."}
+{"type":"text","text":"ABI1/v2 headers, layouts and exported entrypoints remain byte-identical."}
+{"type":"break"}
+{"type":"text","text":"Caller chooses source bytes, tokens, source statements, scalar nodes, output"}
+{"type":"text","text":"staging words and separately checked expression/control depths. Requirements are"}
+{"type":"text","text":"computed from those limits with checked add/multiply/alignment; caller allocates"}
+{"type":"text","text":"once, calls, then frees or reuses. All internal variable-sized arrays are typed"}
+{"type":"field","key":"slices of that workspace","space":" ","value":"tokens, syntax, typed instructions, local scope/identity,"}
+{"type":"text","text":"value-to-target IDs and output words. No library malloc/realloc/free, VLA, hidden"}
+{"type":"text","text":"second workspace or arrays proportional to untrusted input on the C stack."}
+{"type":"break"}
+{"type":"text","text":"Bounds that remain fixed because this increment does not replace their owners:"}
+{"type":"text","text":"ASCII identifiers <=63 bytes; eight resources; eight flat structs each with eight"}
+{"type":"text","text":"u32/f32 members; five compute inputs; one entry; retained single module u32"}
+{"type":"text","text":"constant; binding groups 0..3/bindings 0..31; workgroup dimensions/product 1..256."}
+{"type":"text","text":"Reflection-v2 remains sufficient for exactly that module/resource envelope."}
+{"type":"text","text":"Source spans/diagnostic coordinates remain uint32_t, so source_bytes is at most"}
+{"type":"field","key":"UINT32_MAX-1","space":" ","value":"a final newline or last byte must still have an exact 1-based"}
+{"type":"text","text":"coordinate without saturation or overflow."}
+{"type":"text","text":"This is scalable function-job storage, not general module/reflection migration."}
+{"type":"break"}
+{"type":"text","text":"For source statement capacity S and scalar-node capacity E, reserve a checked"}
+{"type":"text","text":"upper bound I = 1 + 4*E + 8*S typed instructions, I+1 value-map entries and S+1"}
+{"type":"text","text":"local/scope records. Each scalar node adds at most four instructions (including"}
+{"type":"text","text":"short-circuit boundaries/result), each statement at most eight (loop markers,"}
+{"type":"text","text":"updates and generated unit/zero), and one retained alias input is conservative."}
+{"type":"text","text":"Actual appends still check bounds. Target IDs, labels and SPIR-V words have their"}
+{"type":"text","text":"own checked reservations; I is not a promise that a program fits the separately"}
+{"type":"text","text":"configured word budget. Reserve target IDs conservatively below 256 + 16*I,"}
+{"type":"text","text":"with checked uint32 bound arithmetic including the final SPIR-V bound value. Fixed declarations need"}
+{"type":"text","text":"less than 256 IDs; each typed instruction may reserve at most 16. No target-ID"}
+{"type":"field","key":"indexed array is needed","space":" ","value":"the I+1 semantic-value map is separate. Every dynamic"}
+{"type":"text","text":"ID reservation still checks its limit; instruction/header word counts and"}
+{"type":"text","text":"branch labels cannot wrap."}
+{"type":"break"}
+{"type":"text","text":"Syntax remains live until lowering ends. Token storage dies after parsing and"}
+{"type":"text","text":"may share a correctly aligned phase region with IR/output/scope/value-map storage."}
+{"type":"text","text":"No token pointer survives. Requirements describe the loaded library's private"}
+{"type":"text","text":"layout, not a serialized ABI. Extra supplied bytes do not raise configured caps."}
+{"type":"break"}
+{"type":"text","text":"The fixed legacy adapters use typed local/caller backing and the same slice-based"}
+{"type":"text","text":"pipeline. Their M6 capacities and capability admission remain, including exact"}
+{"type":"text","text":"leading-alias accounting and no uniform admission in ABI1. No duplicate parser,"}
+{"type":"text","text":"validator or emitter. Legacy scalar-node/depth accounting excludes the outer"}
+{"type":"text","text":"comparison node of each old if, just as M6 did. Reserve at most 16 extra physical"}
+{"type":"text","text":"syntax nodes for these wrappers; their typed comparisons were already charged"}
+{"type":"text","text":"to M6's 385-instruction bound. Their outer comparison adds no legacy expression"}
+{"type":"text","text":"depth charge. Required brace bodies remain uncharged; the exact leading alias"}
+{"type":"text","text":"stays exempt. Prove old 320-node/18-depth/16-statement/4-if cases without reducing"}
+{"type":"field","key":"any admitted bound. Target","space":" ","value":"legacy queried workspace <=77,760 bytes and ABI1"}
+{"type":"text","text":"GCC14.2 -O2 frame <=77,824; compact names/token spans if necessary rather than"}
+{"type":"text","text":"increasing fixed arrays. Every library frame except the ABI1 adapter remains"}
+{"type":"text","text":"<=8,192 bytes, including recursive parser/lowerer/emitter functions."}
+{"type":"text","text":"Report actual sizeof/alignment/frame measurements, not only planned bounds."}
+{"type":"break"}
+{"type":"text","text":"Job expression depth may be configured 1..64, control depth 1..32. These maxima are"}
+{"type":"text","text":"independent of node/statement capacities. Expression depth counts all child edges,"}
+{"type":"text","text":"including indices, comparisons, logical operations and parentheses. Control depth"}
+{"type":"text","text":"counts every nested if/else-if, loop and standalone compound block; a construct's"}
+{"type":"text","text":"required braces do not add another level. Continuing belongs to its loop depth;"}
+{"type":"text","text":"nested constructs inside it do add depth. Bound parser/lowerer/emitter recursion"}
+{"type":"text","text":"by these two envelopes and report the combined worst nesting path. No recursive"}
+{"type":"text","text":"walk may follow statement count or sibling count. Legacy 18/4 envelopes remain."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Publication, failures and CLI"}
+{"type":"break"}
+{"type":"text","text":"The header owns exact null/version/size/alignment/disjointness and lifetime rules."}
+{"type":"text","text":"ABI/exact-size failure touches no caller storage. Invalid config or workspace"}
+{"type":"text","text":"fails before workspace access. Every admitted failure zeroes count/reflection,"}
+{"type":"text","text":"reports a bounded original-source diagnostic and preserves every output word."}
+{"type":"text","text":"Successful publication is the only word/reflection write after fallible work."}
+{"type":"text","text":"No source/workspace/output pointer survives the call; reuse needs no reset."}
+{"type":"break"}
+{"type":"text","text":"Configuration/size overflow and source/token/node/statement/depth exhaustion use"}
+{"type":"text","text":"INPUT_ERROR with a named budget, not OOM. Word staging/caller output exhaustion"}
+{"type":"text","text":"uses OUTPUT_TOO_SMALL. Unsupported grammar/types use UNSUPPORTED where recognized;"}
+{"type":"text","text":"malformed admitted grammar uses PARSE_ERROR; invalid type/scope/mutability/control"}
+{"type":"text","text":"placement uses SEMANTIC_ERROR. Derived IR/target-ID exhaustion is INPUT_ERROR and"}
+{"type":"text","text":"must not masquerade as valid output. No library allocator exists, so no library"}
+{"type":"text","text":"OOM result is claimed. CLI allocation failures are separate explicit allocation"}
+{"type":"text","text":"errors, with all prior allocations/descriptors/temp files cleaned up."}
+{"type":"break"}
+{"type":"field","key":"CLI integration","space":" ","value":"binary-only and reflection-v2 use the job API with"}
+{"type":"text","text":"source 65536, tokens 8192, statements 1024, expressions 4096, staging words 65536,"}
+{"type":"text","text":"expression depth 32 and control depth 16. This intentionally lifts only those CLI"}
+{"type":"text","text":"capacity/grammar rejections named in the new evidence. Legacy --reflection keeps"}
+{"type":"text","text":"ABI1 admission. Existing arguments, JSON bytes/schemas, explicit optional sidecar,"}
+{"type":"text","text":"no-clobber and ordinary rollback remain. The unchanged --shader-path/--out"}
+{"type":"text","text":"consumer needs no new option. Same previously admitted source has identical"}
+{"type":"text","text":"current words across the modes. Native API1/v2 limits and failures stay unchanged."}
+{"type":"text","text":"Keep the retained 65537-byte source read buffer and 65536-byte CLI admission;"}
+{"type":"text","text":"move enlarged word/serialization buffers to explicitly owned allocations with"}
+{"type":"text","text":"checked word-to-byte products. Never enlarge fixed stack arrays. Inject failure at every new acquisition."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selected source grammar"}
+{"type":"break"}
+{"type":"text","text":"Only the new job capability admits this family; old APIs remain exercised bounded"}
+{"type":"text","text":"capability adapters. Module declarations, scalar resource layout and compute"}
+{"type":"text","text":"interface are otherwise M6. General scalar expressions remain one typed tree."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`let name [: T] = expr;`, `var [<function>] name [: T] [= expr];`, T=u32/f32/bool."}
+{"type":"text","text":"  At least annotation or initializer is required for var; let always needs one."}
+{"type":"text","text":"  Uninitialized annotated vars receive typed zero/false at declaration execution."}
+{"type":"text","text":"  Every declaration executes again on each dynamic loop iteration. Inference"}
+{"type":"text","text":"  follows the numeric boundary below, not a default-u32 shortcut."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Assignment to a visible mutable scalar local or writable storage element;"}
+{"type":"text","text":"  `=`, `+=`, `-=`, `*=`; u32 `++`/`--` statements. No assignment-expression values."}
+{"type":"text","text":"  Compound updates evaluate target/index once, read once, then evaluate RHS,"}
+{"type":"text","text":"  compute and write once. Simple assignment evaluates target/index before RHS."}
+{"type":"text","text":"  Storage compound accesses retain independent robust load and store guards."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Empty statements and standalone brace blocks, return-without-value, if with"}
+{"type":"text","text":"  bool expression, optional parentheses, optional else block or else-if chain."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`for ([initializer]; [bool test]; [update]) { body }`. Initializer is a let/var"}
+{"type":"text","text":"  declaration or admitted assignment/update, update is assignment/++/--, and"}
+{"type":"text","text":"  omitted test is true. Initializer executes once; test precedes each iteration;"}
+{"type":"text","text":"  update follows each completed body or targeted continue. Break/return skip it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`while bool-test { body }` with optional parentheses; `loop { body [continuing"}
+{"type":"text","text":"  { statements [break if bool-test;] }] }`. Tests and continuing execute at their"}
+{"type":"text","text":"  source dynamic frequency, without compiler trip-count assumptions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`break;` and `continue;` target the nearest loop. Break outside loops rejects;"}
+{"type":"text","text":"  continue outside loops rejects. `break if` is only the final direct statement"}
+{"type":"text","text":"  of a continuing block. At most one continuing block, last directly in a loop."}
+{"type":"text","text":"  Continuing rejects return at every nesting level. Break/continue may not exit"}
+{"type":"text","text":"  or retarget the loop whose continuing is executing, but control of a nested"}
+{"type":"text","text":"  loop inside continuing is allowed. For/while cannot contain a direct continuing."}
+{"type":"break"}
+{"type":"text","text":"Source statement accounting counts declaration, assignment/update, return, if,"}
+{"type":"text","text":"for, while, loop, continuing, break, continue, break-if, empty statement and"}
+{"type":"text","text":"standalone block once each. For initializer/update each count once; required body"}
+{"type":"text","text":"braces and the function body do not. An else-if adds another if. Generated"}
+{"type":"text","text":"control markers and zero/unit literals consume derived IR slots, not source"}
+{"type":"text","text":"statement/node budget. A zero output-word capacity must reject before writing"}
+{"type":"text","text":"even the five-word target header. The new job has no leading-alias accounting exception."}
+{"type":"break"}
+{"type":"text","text":"Do not add switch, discard, local const, helpers/calls other than max, casts,"}
+{"type":"text","text":"general vectors, pointers, aggregates, workgroup memory, barriers, subgroups,"}
+{"type":"text","text":"textures, division/remainder/bit operations, numeric unary minus or other targets."}
+{"type":"text","text":"These remain explicit roadmap owners rather than admitted no-ops."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope, state and control meaning"}
+{"type":"break"}
+{"type":"text","text":"Each declaration has an identity, type, mutability and source scope. A let stores"}
+{"type":"text","text":"an evaluated snapshot, not an expression recipe; reading a var loads its current"}
+{"type":"text","text":"value. Never substitute a mutable initializer or cache a value across its store."}
+{"type":"text","text":"Function OpVariable records are emitted at entry, but initialization stores stay"}
+{"type":"text","text":"at the source declaration point, including declarations inside loops."}
+{"type":"break"}
+{"type":"text","text":"The new capability permits ordinary inner-scope shadowing, including a local that"}
+{"type":"text","text":"shadows an outer local/resource/parameter. Same-scope duplicates fail; lookup uses"}
+{"type":"text","text":"the nearest visible identity. Initializers and annotation names resolve before"}
+{"type":"text","text":"introducing the new name. Lookup of max/type names respects shadowing. The entry"}
+{"type":"text","text":"body and its parameters share one scope for duplicate-declaration checking."}
+{"type":"text","text":"Disjoint sibling blocks and separate for loops may reuse names. No body/branch"}
+{"type":"text","text":"name leaks after its block. Legacy alias/new-let scope behavior stays frozen only"}
+{"type":"text","text":"in its bounded adapter capability; no semantic expression duplication."}
+{"type":"break"}
+{"type":"text","text":"For initialization owns a scope spanning test/body/update; its body has a child"}
+{"type":"text","text":"scope, so body declarations never appear in update and init names expire after"}
+{"type":"text","text":"the loop. Loop-body declarations may be visible to its continuing. Reject any"}
+{"type":"text","text":"continue that bypasses a declaration referenced from that continuing, including"}
+{"type":"text","text":"references in its nested expressions/statements. This is declaration dominance,"}
+{"type":"text","text":"not a guess from initializer value or an optimizer constant-condition proof."}
+{"type":"break"}
+{"type":"text","text":"Validate all source, including statements after return/break/continue and untaken"}
+{"type":"text","text":"logical operands. Emit no executable instruction after a block terminator."}
+{"type":"text","text":"Structured selections/loops retain valid merge/continue targets; predecessorless"}
+{"type":"text","text":"required blocks terminate with OpUnreachable. A terminated nested construct does"}
+{"type":"text","text":"not invent a fallthrough edge. Validate the small bottom-up WGSL behavior set"}
+{"type":"text","text":"(Next, Break, Continue, Return) for every statement, including dead source."}
+{"type":"text","text":"Sequence forwards the second behavior only through Next; if unions its arms"}
+{"type":"text","text":"(with Next for omitted else). A loop consumes Continue/Next through continuing,"}
+{"type":"text","text":"propagates Return and maps exiting Break to Next. Reject empty resulting behavior."}
+{"type":"text","text":"For/while follow their syntactic desugaring, without constant-condition proofs."}
+{"type":"text","text":"Thus `loop {}` and `loop {continue;}` reject SEMANTIC_ERROR, while"}
+{"type":"text","text":"`loop {if false {break;}}` and `while true {}` may compile and run indefinitely."}
+{"type":"text","text":"The latter programs remain unfinished at a harness limit, never silently finite."}
+{"type":"text","text":"Use [WGSL statement behavior rules](https://www.w3.org/TR/2026/CRD-WGSL-20261021/#statement-behavior-rules),"}
+{"type":"text","text":"not an optimization inference, to distinguish these cases."}
+{"type":"break"}
+{"type":"text","text":"Use actual SPIR-V Function memory, OpLoad/OpStore, OpLoopMerge and branches."}
+{"type":"text","text":"Immutable values must dominate uses, including repeated loop declarations and"}
+{"type":"text","text":"continuing references. Track actual current labels after nested robust accesses"}
+{"type":"text","text":"and short-circuit merges for every Phi predecessor. Preserve per-access OOB-load"}
+{"type":"text","text":"zero/OOB-store discard, wrap-before-check, and uniform minimum binding preconditions."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Boolean and numerical boundary"}
+{"type":"break"}
+{"type":"text","text":"Admit true/false, bool let/var, `!`, `&&`, `||`; comparisons ==/!= on bool and"}
+{"type":"text","text":"u32/f32, and ordered <,<=,>,>= on u32/f32. Both numeric operands must select a"}
+{"type":"text","text":"compatible type; bool is not numeric and there is no truthiness. Conditions need"}
+{"type":"text","text":"bool. Same-operator logical chains associate left; mixed unparenthesized &&/||"}
+{"type":"text","text":"and chained relational comparisons reject per WGSL, not C precedence."}
+{"type":"text","text":"Short circuit branches around RHS evaluation; a select or eager OpLogicalAnd/Or"}
+{"type":"text","text":"is not a substitute. Even skipped RHS source must pass type/name validation."}
+{"type":"text","text":"F32 comparison instructions must implement their actual relation (including"}
+{"type":"text","text":"unordered not-equal), without broadening the existing finite numerical/GPU claim."}
+{"type":"break"}
+{"type":"text","text":"Retain the exact bounded decimal-rational to f32 conversion and runtime operation"}
+{"type":"text","text":"order. Add unsuffixed decimal integer literals, no leading zero except 0, with"}
+{"type":"text","text":"checked uint32 magnitude. Their semantic kind is AbstractInt, not u32. A direct"}
+{"type":"text","text":"literal, including parentheses, may materialize to a required u32 or f32. For a"}
+{"type":"text","text":"numeric operator/comparison/max with a concrete u32 operand (constant or runtime),"}
+{"type":"field","key":"a direct abstract integer sibling may materialize to u32","space":" ","value":"`1u+1`, `max(1,2u)`"}
+{"type":"text","text":"and `1<2u` admit. For f32, that materialization applies only where the retained"}
+{"type":"text","text":"constant-only floating-expression exclusion does not apply. Explicit u32 never"}
+{"type":"text","text":"implicitly becomes f32."}
+{"type":"text","text":"A standalone inferred unsuffixed integer let/var defaults to i32 in WGSL and is"}
+{"type":"text","text":"UNSUPPORTED here, not silently inferred u32. A direct unsuffixed storage index"}
+{"type":"text","text":"must be <=INT32_MAX (the preferred i32 materialization); after proving it"}
+{"type":"text","text":"nonnegative, equivalent u32 index encoding is allowed without claiming signed"}
+{"type":"text","text":"runtime values. A suffixed u32 index retains its full UINT32 range."}
+{"type":"break"}
+{"type":"text","text":"Abstract-only arithmetic/max subtrees are explicitly UNSUPPORTED, even when an"}
+{"type":"text","text":"outer concrete type would later consume the result. Do not propagate an expected"}
+{"type":"text","text":"u32 type inward and wrap a subtree such as (1-2). This increment does not own an"}
+{"type":"text","text":"AbstractInt/AbstractFloat evaluator. Comparisons of two direct abstract integer"}
+{"type":"text","text":"literals may compare their exact magnitudes and produce bool; no concrete type"}
+{"type":"text","text":"or runtime local is invented. Constant-only f32 arithmetic/max remains unsupported,"}
+{"type":"text","text":"including explicitly suffixed forms, as before. Likewise, constant-only float"}
+{"type":"text","text":"comparisons (including explicitly suffixed or mixed abstract-int/float operands)"}
+{"type":"text","text":"are UNSUPPORTED rather than comparing prematurely rounded abstract operands; a"}
+{"type":"text","text":"runtime f32 operand makes its direct literal sibling materializable. A let or var"}
+{"type":"text","text":"read is runtime stage even when initialized by a literal. These limits also apply in dead source."}
+{"type":"break"}
+{"type":"field","key":"Required paired numeric cases","space":" ","value":"concrete `0u-1u` and `4294967295u+1u` retain modulo"}
+{"type":"text","text":"u32 semantics, as do runtime-local operations. `(1-2)+1u` and `(1+2)+1u` are both"}
+{"type":"text","text":"explicitly unsupported abstract subtrees. `var x:u32=1`, `var x:f32=1`, `out[0]`"}
+{"type":"text","text":"and `runtime_u32+1` admit; inferred `var x=1` and `out[2147483648]` do not. Direct"}
+{"type":"text","text":"`4294967296` is out of this checked literal range and cannot silently truncate."}
+{"type":"break"}
+{"type":"text","text":"An initial planning suspicion about concrete constant overflow was disproved:"}
+{"type":"text","text":"WGSL defines modulo concrete integer arithmetic also for constant expressions."}
+{"type":"text","text":"No compatibility semantic fork or old-test rewrite is justified. See the dated"}
+{"type":"text","text":"[WGSL integer and abstract type rules](https://www.w3.org/TR/2026/CRD-WGSL-20261021/#integer-types)"}
+{"type":"text","text":"and [control statements](https://www.w3.org/TR/2026/CRD-WGSL-20261021/#control-flow)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent acceptance to freeze before implementation"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All five unchanged witnesses through job API, binary/reflection-v2 CLI and"}
+{"type":"text","text":"  unchanged emitter consumer; explicit Vulkan1.1 target validation. Raw separately"}
+{"type":"text","text":"  packed resources and emitted-opcode execution establish scalar/loop results."}
+{"type":"text","text":"  Keep the same 98-path ledger and distinct parser/sema/emission/target/execution"}
+{"type":"text","text":"  stages. No GPU/runtime qualification from CPU interpretation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Generic mutable snapshots, zero initialization on every iteration, repeated"}
+{"type":"text","text":"  local reads/stores, bool locals, nested/sibling shadowing, duplicates, self/use"}
+{"type":"text","text":"  before declaration, annotation/builtin shadowing and unchanged invalid types."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Zero/one/many iterations; omitted for clauses; test/body/update ordering;"}
+{"type":"text","text":"  nearest nested break/continue; return bypass; both-arm abrupt termination;"}
+{"type":"text","text":"  continuing/break-if validity and bypassed-declaration rejection; long real"}
+{"type":"text","text":"  dynamic loops. Static-empty-behavior loops reject, including dead occurrences;"}
+{"type":"text","text":"  syntactically admissible dynamic-infinite cases hit a harness-only step bound"}
+{"type":"text","text":"  as unfinished, not compiler-inserted termination or a correctness pass."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual short-circuit RHS nonexecution and post-guard Phi predecessors; nested"}
+{"type":"text","text":"  conditions, expressions and loop tests containing independent robust loads."}
+{"type":"text","text":"  Unequal/empty logical storage, source-short/output-long, wrap-to-valid and OOB"}
+{"type":"text","text":"  inner-load-zero selecting a valid outer access. Preserve read-only inputs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every public preflight and exact limit, arithmetic/alignment query overflow,"}
+{"type":"text","text":"  undersized/misaligned workspace and short/staging word buffers; redzones,"}
+{"type":"text","text":"  repeated success/failure/reuse, distinct concurrent jobs, and stale-config size"}
+{"type":"text","text":"  mismatch. Demonstrate jobs above legacy source/token/node/statement/word limits"}
+{"type":"text","text":"  without growing legacy arrays. Caller/CLI allocation-failure cleanup remains"}
+{"type":"text","text":"  separately exercised; no allocator fault is falsely called a library OOM."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Retained M1-M6 semantics, native C/C++ source/prebuilt consumption, ABI layouts,"}
+{"type":"text","text":"  exports/interposition, CLI file failure/rollback and sanitizers. Old rejection"}
+{"type":"text","text":"  lifts are capability-tagged, not edits to frozen suites/receipts. Opcode mutation"}
+{"type":"text","text":"  controls catch wrong loop order, eager RHS, stale local, missing zero init,"}
+{"type":"text","text":"  wrong target/merge/predecessor and missing robust guards."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source/contract/artifact hashes, actual typed layout/stack and build/check"}
+{"type":"text","text":"  observations. No performance improvement claim without matched measurement."}
+{"type":"break"}
+{"type":"text","text":"Independent contract review passed before implementation. This contract authorizes"}
+{"type":"text","text":"only the isolated compiler increment and its evaluation under the migration plan."}
+{"type":"text","text":"It does not authorize edits to historical receipts, production selection or public"}
+{"type":"text","text":"publication. Acceptance and local implementation commits require source-bound tests."}

@@ -17,6 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.bench_utils import load_json_object
+from bench.lib.document_records import document_path, read_document
 from bench.tools import generate_wgsl_compiler_coverage as coverage
 
 
@@ -109,9 +110,9 @@ def evaluate(ledger: dict[str, Any], support_view: Path) -> list[str]:
             )
 
     expected_view = coverage.markdown(ledger)
-    if not support_view.is_file():
+    if not document_path(support_view).is_file():
         failures.append(f"generated support view is missing: {coverage.display_path(support_view)}")
-    elif support_view.read_text(encoding="utf-8") != expected_view:
+    elif read_document(support_view) != expected_view:
         failures.append(f"generated support view is stale: {coverage.display_path(support_view)}")
     return failures
 

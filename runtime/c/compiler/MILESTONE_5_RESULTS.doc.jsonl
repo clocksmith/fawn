@@ -1,0 +1,120 @@
+{"type":"document","version":1,"sha256":"2a81ae07e224b510c21044255dd78e857daf6686b0a2727d8049ab502a7bba9a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted M5: flat uniform resources and caller workspace"}
+{"type":"break"}
+{"type":"text","text":"The [frozen contract](MILESTONE_5.md) at `d618a225ef6bb4f8eb476dc33e05038ecaf2a3ac`"}
+{"type":"text","text":"passes its bounded independent acceptance against retained M4 `410c181`."}
+{"type":"text","text":"No implementation defect or repair was found after the first candidate. This is"}
+{"type":"text","text":"experimental compiler coverage, not production replacement or physical execution."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Delivered owner"}
+{"type":"break"}
+{"type":"text","text":"General flat u32/f32 structs, typed uniform member access, declaration-ordered"}
+{"type":"text","text":"layout reflection and fixed Uniform-class SPIR-V accesses now share the existing"}
+{"type":"text","text":"parser/validator/emitter. The unchanged package vector-scale/add source compiles"}
+{"type":"text","text":"through the existing emitter consumer. Eight structs of up to eight members and"}
+{"type":"text","text":"eight total resources remain explicit limits. The single module const retains"}
+{"type":"text","text":"its leading position; type/resource references are declaration-order independent."}
+{"type":"break"}
+{"type":"text","text":"A separate v2 native API exposes caller-owned workspace and versioned reflection."}
+{"type":"text","text":"ABI1's header/layout/storage-only admission remain unchanged and allocation-free."}
+{"type":"text","text":"One lifetime-based scratch union avoids a second pipeline or hidden large v2"}
+{"type":"text","text":"stack workspace. CLI binary-only uses v2; legacy reflection retains ABI1 and exact"}
+{"type":"text","text":"old JSON; explicit --reflection-v2 publishes the new schema. Owned allocation,"}
+{"type":"text","text":"no-clobber publication and ordinary rollback are exercised independently."}
+{"type":"break"}
+{"type":"field","key":"Uniform minimum extent includes every field","space":" ","value":"three scalar fields require 12"}
+{"type":"text","text":"bytes, separately from conservative uniform aggregate alignment 16. Storage"}
+{"type":"text","text":"runtime scalar arrays require minimum extent 4. Short uniform buffers are a host"}
+{"type":"text","text":"admission failure, not compiler-generated zero-fill. Device descriptor offset,"}
+{"type":"text","text":"usage, limits and lifetime remain runtime gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent evidence"}
+{"type":"break"}
+{"type":"text","text":"The [source-only suite](independent_tests_m5/README.md) was case-frozen before"}
+{"type":"text","text":"candidate inspection. All of these constituent stages executed successfully:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"32 new positives and 51 negatives: 83 checks, 735 actual emitted-instruction"}
+{"type":"text","text":"  trials with independently packed uniform bytes, nine deliberate layout/type/"}
+{"type":"text","text":"  member/resource/binding mutations detected."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Retained M4: 1,891 checks and 17,625 instruction trials; 12 retained oracle"}
+{"type":"text","text":"  mutation controls and 40,000 finite arithmetic reference cross-checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 270 retained positive source SPIR-V outputs match the preserved M4 ABI1"}
+{"type":"text","text":"  artifact when compiled with current ABI2. Existing legacy JSON bytes match."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native C/C++ source/prebuilt consumers, size/offset checks, workspace query and"}
+{"type":"text","text":"  admission, reuse after failure, guard pages, independent threads, no library"}
+{"type":"text","text":"  allocation, exact three-symbol exports, ASan/UBSan and malformed-source trials."}
+{"type":"text","text":"  Each M5 native mutation run uses 12,000 mutations; retained M4 uses 50,000."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"599 CLI checks cover all three modes, versioned JSON, query/allocation failure,"}
+{"type":"text","text":"  ordinary and instrumented I/O faults, races, no-clobber and owned cleanup."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Same 98-path / 91-content corpus through unchanged consumer calls: five paths"}
+{"type":"text","text":"  / four unique sources admitted, explicitly validated as Vulkan 1.1, and the"}
+{"type":"text","text":"  actual five consumer-emitted modules executed in 856 independent trials."}
+{"type":"text","text":"  Remaining first failures are 71 lexical and 22 parser; later stages were not"}
+{"type":"text","text":"  reached. [The new ledger](../../../docs/c-migration/corpus-coverage-m5.json)"}
+{"type":"text","text":"  separates these phases from static missing-feature inspection and backend gates."}
+{"type":"break"}
+{"type":"text","text":"The entire portable wrapper was validated with --plan, not rerun as another full"}
+{"type":"text","text":"campaign. All underlying stages ran; its final bundle location passed 83 semantic"}
+{"type":"text","text":"and 270 source-bound baseline checks. After copying the exact 41 selected files"}
+{"type":"text","text":"into this repository, the lead verified their manifest, --plan and all 83 semantic"}
+{"type":"text","text":"checks against the same prebuilt library. No binary/cache/nested historical suite"}
+{"type":"text","text":"forest is included. The historical M1–M4 suites and results remain unchanged."}
+{"type":"break"}
+{"type":"field","key":"Initial evaluator mistakes are retained","space":" ","value":"a legal member-plus-literal condition,"}
+{"type":"text","text":"invalid wider-workgroup/empty-body/group fixtures, and an incorrect result-size"}
+{"type":"text","text":"expectation. They were corrected narrowly, without relaxing malformed/type-invalid"}
+{"type":"text","text":"cases. A stack checker initially included CLI main in the native-core budget;"}
+{"type":"text","text":"independent contract review confirmed the native scope. The original failure is"}
+{"type":"text","text":"preserved and the CLI frame is reported below. No implementation fix or budget"}
+{"type":"text","text":"waiver is implied."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native cost and ownership measurements"}
+{"type":"break"}
+{"type":"text","text":"Linux x86-64, GCC 14.2.0, strict C11 -O2, installed tools only:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Caller workspace: 96,208 bytes, alignment 8; v2 result: 6,904 bytes. ABI1 result"}
+{"type":"text","text":"  remains 1,008 bytes, with its old enum/field layouts checked in C and C++."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ABI1 static frame: 96,272 bytes, down from M4's 105,328. V2 wrapper/core:"}
+{"type":"text","text":"  64/80 bytes. Largest other library frame: 1,984 bytes. Recursive parser frames"}
+{"type":"text","text":"  are 912 bytes; expression lowering is 176 bytes with existing bounded depths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI main separately retains a 107,728-byte frame for source/words/binary/paths."}
+{"type":"text","text":"  These are per-function measurements, not combined high-water or universal"}
+{"type":"text","text":"  stack qualification. V2 makes job storage explicit; it does not eliminate it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI/library artifact sizes: 72,424 / 62,536 bytes, versus M4 59,616 / 54,064."}
+{"type":"text","text":"  Active implementation C/H owners: 1,594 to 2,016 lines, eight to eleven files;"}
+{"type":"text","text":"  reflection and JSON serialization are separated by responsibility."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One local forced source build: 1.932 seconds; no-op build: 0.0022 seconds."}
+{"type":"text","text":"  These are local observations, not a matched performance/language comparison."}
+{"type":"break"}
+{"type":"text","text":"Developer strict builds, retained/new tests, ASan/UBSan, uniform/native clients"}
+{"type":"text","text":"and instrumented CLI checks pass. LeakSanitizer is unavailable under ptrace;"}
+{"type":"text","text":"explicit allocation/free ownership checks remain enabled. No tool installation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Identity and evidence locations"}
+{"type":"break"}
+{"type":"text","text":"First, independent source-built and final developer artifacts are byte-identical:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI SHA-256: `e3146ac66b35cb590499ae521be916b6b03b2b62118d8029e0504cb48f24bf6e`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Library SHA-256: `8f85dfdd614eebd118a3aad706c60ec91e1eb5e6e9219989b9cc82ac584df6a3`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Portable SOURCE.sha256 file SHA-256:"}
+{"type":"text","text":"  `6dc3673c503920018370a6217060cc06916ba595ad7b05fc8b5460d324cab5db`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Phase ledger SHA-256:"}
+{"type":"text","text":"  `e0f6d0277a6136b93fcb8d81cdca0ebf25198d21035c25a8acff74e0ccbe4678`."}
+{"type":"break"}
+{"type":"text","text":"Local receipts are under"}
+{"type":"text","text":"`/workspace/shared/doe-c-migration-evidence-20261023/milestone5/`:"}
+{"type":"text","text":"`evaluator/ACCEPTANCE.json` binds stages and first failures (SHA-256"}
+{"type":"text","text":"`02c48f1908c38979707f710afb2ea6a408319da093cb4c195961d491a56f944d`);"}
+{"type":"text","text":"`developer/developer-receipt.json`, `stack-usage.txt`, `layout-sizes.txt`,"}
+{"type":"text","text":"`final-source-artifact-hashes.json` and `build-measurements.json` bind developer"}
+{"type":"text","text":"commands/costs. `baseline/` preserves M4 artifacts and the pre-change witness"}
+{"type":"text","text":"failure. Paths are local evidence locations, not published download links."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Open migration gates"}
+{"type":"break"}
+{"type":"text","text":"The other 93 corpus paths are not accepted, and prerequisite coverage in 69"}
+{"type":"text","text":"uniform paths is not 69 executable kernels. No physical GPU, Vulkan device,"}
+{"type":"text","text":"runtime/application adoption, full numerical envelope, TranslationInfo/cache/"}
+{"type":"text","text":"entrypoint metadata or other target backend is qualified here. Zero production"}
+{"type":"text","text":"owners have been replaced; the retained Zig baseline and original main remain"}
+{"type":"text","text":"unchanged. Continue coherent compiler owners, not production switchover."}

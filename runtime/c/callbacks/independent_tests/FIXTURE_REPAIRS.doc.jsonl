@@ -1,0 +1,23 @@
+{"type":"document","version":1,"sha256":"6e2d1445f9bf7fac1aa1838fa0e9c4791f76af35596c881a0d33035b47c6061e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent fixture repairs"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Before native execution, 2026-10-23 05:47 UTC"}
+{"type":"break"}
+{"type":"text","text":"The v1 seal and original native fixture/driver are retained in pre-native-fixture-v1. A review against installed Zig std.debug documentation found that std.debug.assert is optimized away in ReleaseFast. Replaced only those native invariant assertions with an unconditional check that panics on false, strengthening rather than relaxing frozen acceptance. No native candidate execution or native callback adapter inspection preceded this repair. C source evaluation had already passed and is unchanged."}
+{"type":"break"}
+{"type":"text","text":"Removed an unsupported -Dstrip=false option from the canonical build recipe after checking the accepted baseline build.zig option list. It is build plumbing only, not an expected-output or requirement change."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Stateless allocator supplemental obligation, before candidate2 inspection"}
+{"type":"break"}
+{"type":"text","text":"Candidate1 source review identified the adapter's state.? non-NULL assumption as"}
+{"type":"text","text":"unjustified for standard allocators with an unused undefined ptr. Requirements"}
+{"type":"text","text":"already froze original allocator state/vtable semantics. Lead-approved proposed"}
+{"type":"text","text":"repair is state orelse undefined, retaining the exact vtable and all meaningful"}
+{"type":"text","text":"stateful identities without fabricating a pointer or inspecting undefined source"}
+{"type":"text","text":"state. The independent evaluator adds an owned deferred std.heap.c_allocator case"}
+{"type":"text","text":"for wait/pump with actual final native destruction and no observer lease. This is"}
+{"type":"text","text":"a transparent contract-derived coverage supplement after candidate1 source review,"}
+{"type":"text","text":"not represented as blind original v1 coverage. It is sealed before candidate2"}
+{"type":"text","text":"inspection/calls. A lucky non-NULL pointer value is never an oracle for undefined"}
+{"type":"text","text":"state validity; source review remains decisive. Original v2 native fixture is"}
+{"type":"text","text":"retained in pre-stateless-fixture-v2, with no existing case/value weakened."}

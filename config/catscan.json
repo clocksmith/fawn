@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Configuration and schemas",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Make Doe policy, schemas, support boundaries, and machine-owned registries explicit and deterministically validatable."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns versioned configuration, schema contracts, policy thresholds, and generated configuration state.\n- Does not own runtime implementation, narrative status, or generated execution evidence."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Process law: [`../docs/process.doc.jsonl`](../docs/process.doc.jsonl).\n- Schema enforcement: [`../docs/config-schema-enforcement.doc.jsonl`](../docs/config-schema-enforcement.doc.jsonl).\n\nOutputs:\n- Registered schemas, policies, manifests, support matrices, and workload catalogs consumed by gates and runtime surfaces."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Runtime-visible fields have schemas and migrations.\n- Defaults and thresholds are explicit; hidden switches are forbidden.\n- Generated state names its source and can be reproduced."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Every registered schema and sample validates under the canonical schema gate.\n- Evidence: [`../bench/gates/schema_gate.py`](../bench/gates/schema_gate.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Encoding implementation algorithms or mutable benchmark conclusions in configuration."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

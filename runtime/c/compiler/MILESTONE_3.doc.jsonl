@@ -1,0 +1,89 @@
+{"type":"document","version":1,"sha256":"7b30c21d3c6451f7ce21a1743ea01860452af09454a1f6b188def4ed3e995d16","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler milestone 3: existing emitter-consumer integration"}
+{"type":"break"}
+{"type":"text","text":"Frozen before implementation on 2026-10-23 after accepted M2 commit"}
+{"type":"text","text":"`6efd707af20951900114a5452c45d4342bec8163`. This is a CLI/native-build integration"}
+{"type":"text","text":"increment, not broader WGSL semantics, new timing infrastructure or runtime work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Observed real consumer and mismatch"}
+{"type":"break"}
+{"type":"text","text":"The existing `bench/gates/spirv_val_gate.py` function"}
+{"type":"text","text":"`emit_spirv_for_wgsl` invokes an explicitly supplied native executable with"}
+{"type":"text","text":"`--shader-path INPUT --out OUTPUT`, then checks exit status and a nonempty file."}
+{"type":"text","text":"Its `--discover-wgsl --emit-spirv-bin` command path uses that function on real"}
+{"type":"text","text":"repository sources. Source SHA-256 of this unchanged consumer:"}
+{"type":"text","text":"`f715496e278e6c2fbdad94f4ce9e2a29b8b67095f933990f2568ec9c6237677b`."}
+{"type":"break"}
+{"type":"text","text":"The accepted M2 C CLI additionally requires `--reflection JSON`, so that exact"}
+{"type":"text","text":"consumer protocol fails before compilation. Preserve the original binary and"}
+{"type":"text","text":"record this failure before making reflection optional. Do not replace the"}
+{"type":"text","text":"consumer with a newly invented native test and call it adoption."}
+{"type":"break"}
+{"type":"text","text":"The existing gate's successful process exit is NOT full corpus acceptance:"}
+{"type":"text","text":"emitter failures are labelled EMIT-SKIP and excluded from its validation-failure"}
+{"type":"text","text":"count; unrelated prebuilt modules are also validated. Its subgroup option does"}
+{"type":"text","text":"not make every skipped source fatal. Discovery also maps duplicate basenames to"}
+{"type":"text","text":"one temporary output name. Preserve the consumer unmodified and disclose these"}
+{"type":"text","text":"limitations. Independently audit accepted/rejected source counts, source hashes,"}
+{"type":"text","text":"fresh outputs and target validation. Never turn its skip denominator into a"}
+{"type":"text","text":"complete compiler pass or attribute old prebuilt artifacts to the new compiler."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Narrow CLI contract extension"}
+{"type":"break"}
+{"type":"text","text":"`--shader-path INPUT` and `--out OUTPUT` remain required exactly once."}
+{"type":"text","text":"`--reflection JSON` becomes optional, at most once. Unknown/duplicate options,"}
+{"type":"text","text":"missing option values and missing required options still return argument failure."}
+{"type":"text","text":"An explicitly supplied empty reflection path is not the same as omission."}
+{"type":"break"}
+{"type":"text","text":"Without reflection, successful execution publishes only the SPIR-V binary. It"}
+{"type":"text","text":"is byte-identical to the same source compiled with reflection. Do not create a"}
+{"type":"text","text":"default sidecar or leave temporary files. With reflection, preserve the existing"}
+{"type":"text","text":"complete reflection and two-file ordinary-failure rollback behavior. Both modes"}
+{"type":"text","text":"retain no-clobber publication, existing/symlink destination preservation, checked"}
+{"type":"text","text":"path and source limits, original diagnostics, and no publication on failure."}
+{"type":"text","text":"Write/close/link failure cleans only owned temporaries and published artifacts;"}
+{"type":"text","text":"do not unlink pre-existing destinations. Neither mode claims durability or a"}
+{"type":"text","text":"cross-filesystem crash transaction."}
+{"type":"break"}
+{"type":"text","text":"Only the CLI owner, focused tests and documentation may change. The compiler"}
+{"type":"text","text":"library sources, public header, frozen M1/M2 contracts and library artifact must"}
+{"type":"text","text":"remain unchanged. Preserve the M1/M2 executable/receipt snapshots. Record the"}
+{"type":"text","text":"exact prior CLI rejection tests now intentionally admitted rather than editing"}
+{"type":"text","text":"historical test outcomes. No source-template compatibility shim, hidden Zig"}
+{"type":"text","text":"generation/linking/execution or compiler fallback is permitted."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source build versus prebuilt and acceptance"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Build the CLI/library from source with installed GCC and explicit flags in a"}
+{"type":"text","text":"   fresh isolated output directory; no Zig or new tools. Separately exercise a"}
+{"type":"text","text":"   copied prebuilt C CLI without rebuilding it. Bind sources/tool versions,"}
+{"type":"text","text":"   commands, dependencies and executable hashes. A prebuilt-only pass does not"}
+{"type":"text","text":"   establish source-build portability."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Invoke the unchanged real consumer function with both artifacts on the two"}
+{"type":"text","text":"   unchanged residual source copies and the unchanged neighbor-sum fixture."}
+{"type":"text","text":"   Independently validate each fresh module for Vulkan 1.1, execute emitted"}
+{"type":"text","text":"   instructions with the accepted oracle, compare to the reflection-enabled"}
+{"type":"text","text":"   path, and prove source/input files are unchanged. These are scoped compiler"}
+{"type":"text","text":"   component-consumption results, not existing MSL benchmark/application adoption."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Exercise unsupported source, missing executable/input, invalid output paths,"}
+{"type":"text","text":"   existing outputs/symlinks, long paths, duplicate/malformed options and both"}
+{"type":"text","text":"   one/two-output I/O failure modes. Use independent injected write/close/link"}
+{"type":"text","text":"   failures, including second-file rollback when requested. No partial success"}
+{"type":"text","text":"   or extra artifacts may be hidden by the real consumer's boolean return."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Run the unchanged gate's full discovery command once for observation, with"}
+{"type":"text","text":"   all temporary files and its report inside this isolated experiment. Before"}
+{"type":"text","text":"   running, bind the 98 discovered sources and 36 prebuilt kernel modules at"}
+{"type":"text","text":"   the retained revision. Preserve complete stdout/report and separate emitted"}
+{"type":"text","text":"   coverage from prebuilt validation. Unsupported sources stay visible; no"}
+{"type":"text","text":"   all-corpus, subgroup, hardware or full-gate adoption claim follows."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Retain all M2 library/API checks. Independently test the extended CLI and"}
+{"type":"text","text":"   native consumer with sanitizer instrumentation and ordinary C/C++ builds."}
+{"type":"text","text":"   The old omitted-reflection rejection is the only new CLI admission; other"}
+{"type":"text","text":"   argument/error cases remain. Make the source-only acceptance suite portable"}
+{"type":"text","text":"   with an explicit validator path and fresh output directory."}
+{"type":"break"}
+{"type":"field","key":"Budget","space":" ","value":"one small CLI change, one implementation worker, one independent"}
+{"type":"text","text":"evaluator, and the existing consumer kept byte-identical. No new WGSL/target,"}
+{"type":"text","text":"benchmark executable, statistics framework, system installation, GPU/backend,"}
+{"type":"text","text":"public publication or production provider change. Production replacements stay"}
+{"type":"text","text":"zero until complete owner and adopter gates close."}

@@ -1,0 +1,20 @@
+{"type":"document","version":1,"sha256":"7d942908ea88c5e7b3dcb0f594180a3a927421e462f65d3c4e2a8e0e5954de20","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Backend evidence matrix"}
+{"type":"break"}
+{"type":"text","text":"This is a navigation view. It does not own results. Implemented, wired, enabled by default, and verified on hardware are separate states."}
+{"type":"break"}
+{"type":"columns","cells":[" Backend "," Implemented "," Wired "," Enabled by default "," Verified on hardware "," Evidence owner "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" Apple Metal "," C runtime + MSL compiler "," `doe-gpu` (Node, Bun) and native C CLI "," C default on macOS arm64 "," Narrow native/package rows on Apple Silicon; M3 resident single-token decode regressed vs Dawn; Electron and browser acceptance unverified "," `reports/claim-index.json`, [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json), [Metal Node receipt](../runtime/c/DEVELOPER_RECEIPT_NODE_METAL.json) "]}
+{"type":"row","cells":[" AMD Vulkan "," C runtime + SPIR-V compiler "," `doe-gpu` (Node, Bun, Electron main-process), ONNX EP, native C CLI "," C default on Linux x64 "," Narrow native/package rows on AMD Vulkan; initial qualification target and full Doppler generation advantage remain unestablished "," `reports/claim-index.json`, [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json), `docs/status/runtime-backends-and-bench.md` "]}
+{"type":"row","cells":[" Intel Tiger Lake Vulkan "," C runtime + SPIR-V compiler (via Vulkan) "," `doe-gpu` and native C Vulkan path "," C default on Linux x64 "," Host-specific diagnostic compute evidence only (not promoted) "," `docs/status/runtime-backends-and-bench.md` "]}
+{"type":"row","cells":[" Windows D3D12 "," C D3D12 runtime + HLSL/DXIL compiler "," `runtime/c` and `doe-gpu` Node addon "," C default on Windows x64 "," Not promoted: the Node first kernel and the public C fixtures passed on CPU WARP; seven applications ran on one AMD GPU with output identical to Dawn's; full package integration open "," `docs/doe-support-matrix.md`, `docs/status/runtime-backends-and-bench.md`, [seven applications](../reports/benchmarks/windows-d3d12/20261225-applications/README.md), [D3D12 diagnostic](../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md), [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json) "]}
+{"type":"row","cells":[" Chromium WebGPU "," Forced-Doe runtime selector and Fawn Chromium integration "," Opt-in Fawn Chromium build / launcher "," No (stock Chromium + Dawn stays default; opt-in Fawn build) "," Diagnostic only until browser release gates pass "," `browser/chromium/bench/workflows/browser-milestones.json`, `docs/thesis.md` "]}
+{"type":"break"}
+{"type":"text","text":"Rules:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"read the claim sidecar before repeating a result;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"keep implemented, wired, enabled by default, and verified on hardware distinct;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"do not compare across machines, backends, workloads, or timing scopes;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"do not promote diagnostic or scaffolded rows;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"update machine-owned evidence before changing this navigation view."}

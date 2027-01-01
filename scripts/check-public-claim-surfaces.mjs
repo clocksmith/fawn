@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Validate Doe public claim/reporting surfaces.
-import { existsSync, readFileSync } from 'node:fs';
+import { documentPath, readDocument } from './document-view.mjs';
+import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +33,7 @@ const REQUIRED_ENTRY_FIELDS = ['id', 'surface', 'backend', 'comparison', 'metric
 const PERCENT_PATTERN = /(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?%/g;
 
 function readText(path) {
-  return readFileSync(path, 'utf8');
+  return readDocument(path);
 }
 
 function isBadRepoRelativePath(value) {
@@ -125,7 +126,7 @@ export function validateClaimIndex(root, errors) {
 export function validatePublicDocs(root, errors) {
   for (const relPosix of PUBLIC_DOC_RELS) {
     const fullPath = resolve(root, relPosix);
-    if (!existsSync(fullPath)) {
+    if (!existsSync(documentPath(fullPath))) {
       errors.push(`${relPosix} is missing`);
       continue;
     }
@@ -149,7 +150,7 @@ export function validatePublicDocs(root, errors) {
 
   const readme = readText(resolve(root, 'README.md'));
   for (const evidencePath of ['docs/backend-evidence-matrix.md', 'docs/doe-support-matrix.md']) {
-    if (!readme.includes(evidencePath)) {
+    if (!readme.includes(evidencePath.replace(/\.md$/, ".doc.jsonl"))) {
       errors.push(`README.md must reference ${evidencePath}`);
     }
   }
@@ -166,7 +167,7 @@ export function validatePublicDocs(root, errors) {
 
   const packageReadme = readText(resolve(root, 'packages', 'doe-gpu', 'README.md'));
   for (const owner of ['reports/claim-index.json', 'docs/public-claim-boundary.md']) {
-    if (!packageReadme.includes(owner)) {
+    if (!packageReadme.includes(owner.replace(/\.md$/, ".doc.jsonl"))) {
       errors.push(`packages/doe-gpu/README.md must link the evidence owner ${owner}`);
     }
   }

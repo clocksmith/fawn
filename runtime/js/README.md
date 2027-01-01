@@ -1,6 +1,6 @@
 # Doe's JavaScript WebGPU runtime
 
-Native transports and ABI sources follow the [shared C style rules](../c/STYLE.md#mechanically-enforced-rules).
+Native transports and ABI sources follow the [shared C style rules](../c/STYLE.doc.jsonl#mechanically-enforced-rules).
 Run `make -C runtime/c check-style` from the repository root. Link
 `native-abi.c` and `native-resources-abi.c` together for the POSIX host bridge.
 
@@ -8,7 +8,7 @@ WebGPU written in JavaScript: validation, the WGSL compiler, command recording a
 thin layer of C, C++ and Objective-C calls the graphics API. It shares no code with the C runtime, which stays the default of
 `doe-gpu`.
 
-To use it in an app, read [C or JavaScript](../../packages/doe-gpu/RUNTIMES.md). This page is for working on it.
+To use it in an app, read [C or JavaScript](../../packages/doe-gpu/RUNTIMES.doc.jsonl). This page is for working on it.
 
 ## How it fits together
 
@@ -16,11 +16,11 @@ To use it in an app, read [C or JavaScript](../../packages/doe-gpu/RUNTIMES.md).
 | --- | --- | --- |
 | Entry | `provider.js`, `host-library.js`, `build-host-library.js` | Picks the backend, the adapter type and the native library; builds that library |
 | Frontend | `gpu-*.js`, `webidl.js` | The WebGPU API: argument conversion, every validation rule, error scopes, object state and the order of work |
-| Compiler | `wgsl*.js` | Reads and checks WGSL, and writes MSL, SPIR-V or HLSL. [Interface](WGSL.md) |
+| Compiler | `wgsl*.js` | Reads and checks WGSL, and writes MSL, SPIR-V or HLSL. [Interface](WGSL.doc.jsonl) |
 | Compiler thread | `compiler-*.js` | Runs a compiler from another folder in a thread, for one GPU object on Direct3D 12. Experimental: no package option reaches it, and it does not use the shader cache on disk for WGSL |
 | Fence | `driver-fence.js` | Holds back the queue work of a device for a moment and then runs it in order. For replacing the compiler of a running device, which is not possible yet: nothing raises a fence outside the tests |
 | Shader cache | `shader-store*.js` | Keeps the compiler's results on disk for the next start |
-| Drivers | `metal-*.js`, `vulkan-*.js`, `d3d12-*.js` | One native device each: memory, barriers, command encoding and completion. [Contract](DRIVER.md) |
+| Drivers | `metal-*.js`, `vulkan-*.js`, `d3d12-*.js` | One native device each: memory, barriers, command encoding and completion. [Contract](DRIVER.doc.jsonl) |
 | Native layer | `*-abi.*` | A Node-API addon per backend, which Node, Bun and Deno all load |
 | C callers | `native-abi*`, `native-*-abi.*` | Lets a C program that uses `webgpu.h` run on this runtime: buffers and compute only |
 
@@ -109,4 +109,4 @@ Both take turns between the C and JavaScript runtimes, so that a busy machine sl
 
 ## Style
 
-The code follows the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
+The code follows the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.doc.jsonl).

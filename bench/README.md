@@ -5,7 +5,7 @@ performance, comparison, and claim tooling. It is not part of the public npm
 package.
 
 Measured coverage and current-result status live in the existing cube's
-[CURRENT](../reports/benchmarks/CURRENT.md), backed by its
+[CURRENT](../reports/benchmarks/CURRENT.doc.jsonl), backed by its
 [inventory](../reports/benchmarks/index.json). Use that projection for the
 registered benchmark categories across operating systems; benchmark recipes below
 describe how to run work, rather than a second current-results scoreboard.
@@ -88,7 +88,7 @@ while aggregate execution time comes only from the selected raw executions.
 
 Native catalog normalization calls the existing classifier and references its
 policy by identity/hash, including its **absolute Doe median floor**. The
-[reanalysis](../reports/benchmarks/catalog-20261101/REANALYSIS.md) explains
+[reanalysis](../reports/benchmarks/catalog-20261101/REANALYSIS.doc.jsonl) explains
 aggregate-only statistics, 3/5-pair exceptions, cold/warm aliasing, and limits of
 the historical counts. Neither inventory generation nor `catalog-report`
 reconstructs absent samples or qualifies current source.
@@ -115,8 +115,8 @@ python3 bench/cli.py catalog-report --help
 python3 bench/cli.py inventory --help
 ```
 
-Use [`docs/operator-runbook.md`](../docs/operator-runbook.md) for platform
-procedures and [`bench/docs/benchmark-writing-guide.md`](docs/benchmark-writing-guide.md)
+Use [`docs/operator-runbook.doc.jsonl`](../docs/operator-runbook.doc.jsonl) for platform
+procedures and [`bench/docs/benchmark-writing-guide.doc.jsonl`](docs/benchmark-writing-guide.doc.jsonl)
 for adding workloads.
 
 Ordinary native phase attribution uses `phase-cohort`, which delegates to
@@ -155,14 +155,14 @@ Use `program evaluate --package-qualification <summary.json>` to compare
 applications using the exact archives retained by package qualification.
 Install the pinned comparator dependencies with `npm ci --prefix bench`.
 Their policy and evidence boundaries are documented in
-[`reusable-compute-programs.md`](../docs/reusable-compute-programs.md).
+[`reusable-compute-programs.doc.jsonl`](../docs/reusable-compute-programs.doc.jsonl).
 Investigate ordinary application warmup and host costs through
-[`measurement diagnosis`](../docs/compute-program-resolution.md); its profiles
+[`measurement diagnosis`](../docs/compute-program-resolution.doc.jsonl); its profiles
 remain separate from candidate acceptance.
 
 `program candidate` evaluates WGSL against an independently pinned job containing
 a trusted CPU reference, frozen numerical oracles, input files, resource limits,
-and performance acceptance. See the [candidate workflow](../docs/reusable-compute-programs.md#bounded-candidate-jobs).
+and performance acceptance. See the [candidate workflow](../docs/reusable-compute-programs.doc.jsonl#bounded-candidate-jobs).
 
 ## Choose the benchmark
 
@@ -276,15 +276,15 @@ Timing from an invalid or unequal execution is diagnostic.
 ## Core contracts
 
 - Workload identity and execution adapters:
-  [`docs/workload-system.md`](../docs/workload-system.md)
+  [`docs/workload-system.doc.jsonl`](../docs/workload-system.doc.jsonl)
 - Compare vocabulary and axes:
-  [`docs/benchmark-taxonomy.md`](../docs/benchmark-taxonomy.md)
+  [`docs/benchmark-taxonomy.doc.jsonl`](../docs/benchmark-taxonomy.doc.jsonl)
 - Correctness and performance methodology:
-  [`docs/performance-strategy.md`](../docs/performance-strategy.md)
+  [`docs/performance-strategy.doc.jsonl`](../docs/performance-strategy.doc.jsonl)
 - Release stage and failure precedence:
-  [`docs/process.md`](../docs/process.md)
+  [`docs/process.doc.jsonl`](../docs/process.doc.jsonl)
 - Public wording:
-  [`docs/public-claim-boundary.md`](../docs/public-claim-boundary.md)
+  [`docs/public-claim-boundary.doc.jsonl`](../docs/public-claim-boundary.doc.jsonl)
 
 Configuration and schemas own thresholds, allowed values, workload catalogs,
 backend policies, and claim rules. Do not copy mutable values into this README.
@@ -324,7 +324,7 @@ gates; artifact-family validation belongs to the workflow that consumes it.
 
 ## Comparability rules
 
-Declare the [comparison class](../docs/performance-strategy.md#comparison-classes)
+Declare the [comparison class](../docs/performance-strategy.doc.jsonl#comparison-classes)
 before freezing inputs. A comparable row requires matched:
 
 - source workload and inputs;
@@ -378,10 +378,10 @@ that a check protected the release.
 
 ## Focused references
 
-- [`bench/docs/benchmark-writing-guide.md`](docs/benchmark-writing-guide.md)
-- [`bench/docs/vulkan-pipeline-cache-integration.md`](docs/vulkan-pipeline-cache-integration.md)
-- [`bench/docs/operator-diff-demo-runbook.md`](docs/operator-diff-demo-runbook.md)
-- [`bench/tools/cerebras-evidence-bundle-tools.md`](tools/cerebras-evidence-bundle-tools.md)
+- [`bench/docs/benchmark-writing-guide.doc.jsonl`](docs/benchmark-writing-guide.doc.jsonl)
+- [`bench/docs/vulkan-pipeline-cache-integration.doc.jsonl`](docs/vulkan-pipeline-cache-integration.doc.jsonl)
+- [`bench/docs/operator-diff-demo-runbook.doc.jsonl`](docs/operator-diff-demo-runbook.doc.jsonl)
+- [`bench/tools/cerebras-evidence-bundle-tools.doc.jsonl`](tools/cerebras-evidence-bundle-tools.doc.jsonl)
 
 Historical commands and benchmark findings belong in status archives and git
 history, not this entrypoint.

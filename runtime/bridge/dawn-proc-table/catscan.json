@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Dawn proc-table adapter",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Runtime](../../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Adapt one pinned Dawn C proc-table ABI to Doe's independently owned native\nWebGPU entrypoints for external consumer integration."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns proc-table construction, ABI admission, native library lifetime and\n  explicit rejection at this bridge.\n- Does not own ONNX operators, browser policy, runtime optimization or claims."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes this directory; the external application harness owns generation,\n  source preparation, physical execution and evidence."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: generated headers from the consumer's pinned Dawn revision and Doe's\n  [pinned WebGPU header](../../vendor/webgpu-headers/webgpu.h).\n- Outputs: an explicitly initialized, process-owned table and call observations.\n- Additive error query: nullable, consumed thread-local diagnostics. Failed\n  initialization releases partial state and permits retry.\n- The explicit source-Dawn control shares bridge guards and observations."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- ABI layouts and values are verified before table publication.\n- Native function addresses come from the selected library's exports.\n- Rebinding a live table is rejected. The library remains loaded until the\n  process exits; no borrowed GPU objects are transferred between providers.\n- Unsupported procs and descriptor chains fail explicitly, without fallback.\n- Descriptor rejection returns null or error status where the contract permits;\n  void/future rejection remains fail-fast pending callback conformance."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- The [external consumer harness](../../../bench/external-projects/onnx-webgpu-substitution/README.md)\n  retains library, generated ABI, source, output and failure identities.\n- Evidence: [`verify_adapter.py`](../../../bench/external-projects/onnx-webgpu-substitution/verify_adapter.py).\n- Safety and matched application evidence:\n  [`campaign verifier`](../../../bench/external-projects/onnx-vulkan-campaign/verify.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Universal Dawn extension compatibility or switching existing live devices."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Implementation freedom requires these boundaries and acceptance evidence."
+    }
+  ]
+}

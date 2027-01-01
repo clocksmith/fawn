@@ -1,0 +1,69 @@
+{"type":"document","version":1,"sha256":"55ef9166e15a08683fc17c6e8cc0fa70f2e4c7248a04655c0755950218a04deb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Chromium bring-up"}
+{"type":"break"}
+{"type":"text","text":"This runbook covers checkout and build setup only. Browser tasks, acceptance,"}
+{"type":"text","text":"and milestone state live elsewhere."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Sources of truth"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Chromium acceptance criteria](acceptance.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Milestones: [`bench/workflows/browser-milestones.json`](bench/workflows/browser-milestones.json)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integration boundary: [`README.md`](README.md)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Workspace layout"}
+{"type":"break"}
+{"type":"text","text":"Keep Doe-owned contracts and scripts in `browser/chromium/`. Keep the Chromium"}
+{"type":"text","text":"checkout, `depot_tools`, caches, and build output in the configured external"}
+{"type":"text","text":"lane or ignored checkout path. Large upstream build trees do not belong in git."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bootstrap"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"cd browser/chromium"}
+{"type":"code","text":"./scripts/bootstrap-host-tools.sh"}
+{"type":"code","text":"source ./scripts/env.sh"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Set up an external lane when needed:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"./scripts/setup-macos-external-lane.sh /Volumes/chromium-lane"}
+{"type":"code","text":"# or"}
+{"type":"code","text":"./scripts/setup-linux-external-lane.sh /mnt/chromium-lane"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Then use Chromium's normal `fetch`, `gclient`, `gn`, and `autoninja` workflow"}
+{"type":"text","text":"inside the selected checkout. Exact build arguments belong in lane scripts and"}
+{"type":"text","text":"the generated build receipt, not this document."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Doe integration checks"}
+{"type":"break"}
+{"type":"text","text":"Run these checks from the Fawn repository root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 browser/chromium/scripts/check-browser-milestones.py"}
+{"type":"code","text":"python3 bench/tools/check_chromium_source_checkout.py \\"}
+{"type":"code","text":"  --source-root browser/chromium/src --root . --json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The [C staging guide](../../runtime/c/README.md) builds the native libraries."}
+{"type":"text","text":"Set `DOE_C_STAGE` to that stage directory if you used a custom destination."}
+{"type":"text","text":"From the repository root, run `browser/chromium/scripts/run-smoke.sh --mode both --strict`"}
+{"type":"text","text":"for the smoke check. `browser/chromium/scripts/run-bench.sh --help` lists the benchmark options. Forced Doe"}
+{"type":"text","text":"must prove selected-runtime identity and fail closed when the runtime cannot be"}
+{"type":"text","text":"loaded. Launch arguments alone are not runtime evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Release artifacts"}
+{"type":"break"}
+{"type":"text","text":"Use the checked-in packaging, proof-surface, launch, and finalizer tools named"}
+{"type":"text","text":"by the published-browser contract. A local app bundle or smoke report is"}
+{"type":"text","text":"diagnostic until the complete release contract passes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Refresh and sync"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`scripts/build-release-external.sh`: rebuild the configured release lane"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`scripts/sync-release-artifacts-local.sh`: copy declared release outputs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`scripts/refresh-doe-app.sh`: refresh the Doe runtime in a local macOS app"}
+{"type":"break"}
+{"type":"text","text":"Current selector state, source markers, artifact hashes, and test results belong"}
+{"type":"text","text":"in milestone and execution receipts. Do not add dated snapshots here."}

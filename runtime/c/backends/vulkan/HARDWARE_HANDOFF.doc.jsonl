@@ -1,0 +1,73 @@
+{"type":"document","version":1,"sha256":"4af56ffb2a2658dc95371fb388eaf9efa84da253e58a91ddbc68970e37beddf8","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Unqualified Linux Vulkan compute handoff"}
+{"type":"break"}
+{"type":"text","text":"This is a tiny C-only smoke candidate, not production selection or full parity."}
+{"type":"text","text":"Hardware execution remains unrun in the cloud. The existing software-ICD result"}
+{"type":"text","text":"is explicitly separate. Run only in the isolated folder authorized by the user."}
+{"type":"text","text":"Do not replace installed libraries or alter ICD files. On 2026-10-23 the owner"}
+{"type":"text","text":"confirmed safe reassembly and cooling of Miles and Suby, lifting the earlier"}
+{"type":"text","text":"hold on physical runs. That is not run authority; this handoff remains"}
+{"type":"text","text":"preparatory. Keep cloud/software checks separate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dependencies and source"}
+{"type":"break"}
+{"type":"text","text":"Existing Linux LP64 host with Vulkan 1.2 driver/loader `libvulkan.so.1`, a hardware"}
+{"type":"text","text":"compute queue and robustBufferAccess; existing GCC/C11, C++17 compiler, GNU make,"}
+{"type":"text","text":"Python 3, `ar`, `timeout`, and libc/libdl. No SDK headers, downloads, installs,"}
+{"type":"text","text":"network, Zig compiler or external service is required. Build the sibling selected"}
+{"type":"text","text":"C WGSL compiler from the same source snapshot, not an installed stale compiler."}
+{"type":"break"}
+{"type":"text","text":"The implementation ABI derives only from hashes in `ABI_PROVENANCE.json`."}
+{"type":"text","text":"`SOURCE_MANIFEST.json` binds the stable owner files except itself. The lead must"}
+{"type":"text","text":"also bind the exact C compiler snapshot/commit used for the end-to-end check."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build and inspect"}
+{"type":"break"}
+{"type":"text","text":"From the repository root, put all output in a fresh temporary directory:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"OUT=$(mktemp -d /tmp/doe-c-vulkan-hardware.XXXXXX)"}
+{"type":"code","text":"mkdir \"$OUT/compiler\""}
+{"type":"code","text":"cp -R runtime/c/compiler/src runtime/c/compiler/include runtime/c/compiler/Makefile \"$OUT/compiler/\""}
+{"type":"code","text":"make -C \"$OUT/compiler\" build/doe-compiler-c"}
+{"type":"code","text":"make -C runtime/c/backends/vulkan OUT=\"$OUT/vulkan\" all check"}
+{"type":"code","text":"\"$OUT/compiler/build/doe-compiler-c\" --shader-path runtime/c/backends/vulkan/tests/compute.wgsl --out \"$OUT/compute.spv\""}
+{"type":"code","text":"make -C runtime/c/backends/vulkan OUT=\"$OUT/vulkan\" \"$OUT/vulkan/native_compute\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Inspect the adapter identity printed by the native test and retain it with the"}
+{"type":"text","text":"source/build hashes. The default picks exact enumeration ordinal zero and rejects"}
+{"type":"text","text":"CPU adapters; it never silently tries another adapter. Do not pass"}
+{"type":"text","text":"`--allow-software` to a hardware run. If ordinal zero is not the authorized adapter,"}
+{"type":"text","text":"stop and use an explicitly reviewed selector, not an accidental different GPU."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bounded execution and abort"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"(ulimit -c 0; timeout --signal=TERM --kill-after=5s 60s \"$OUT/vulkan/native_compute\" \"$OUT/compute.spv\")"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The internal fence wait is 5 seconds; external timeout bounds driver initialization"}
+{"type":"text","text":"or shutdown. Timeout, driver error, device loss, unsupported adapter or nonzero"}
+{"type":"text","text":"exit is not a pass. Stop on the first such result, record stderr/stdout and status,"}
+{"type":"text","text":"and do not loop or benchmark. Kernel/driver process teardown, not unsafe explicit"}
+{"type":"text","text":"resource destruction, handles a process that exits with unresolved GPU ownership."}
+{"type":"break"}
+{"type":"text","text":"Work is one 256-byte storage buffer, one 256-byte readback buffer, one compute"}
+{"type":"text","text":"pipeline, two 64×1×1 dispatches with local size 1, one fill, one copy and one submit."}
+{"type":"text","text":"The SPIR-V file is capped at 16 MiB by the test; driver internal allocation is not"}
+{"type":"text","text":"bounded by this test and must not be described as a measured GPU-memory budget."}
+{"type":"text","text":"No filesystem write occurs in the test, except ordinary driver-managed caches."}
+{"type":"text","text":"The test never presents, contacts a service, persists a setting or changes provider."}
+{"type":"break"}
+{"type":"text","text":"The independent CPU expectation is `9*i + 28` for all 64 output words. First is 28,"}
+{"type":"text","text":"last is 595. A pass requires every word to match, visibility across dependent"}
+{"type":"text","text":"dispatches, explicit pending-read/release rejection, and early caller release"}
+{"type":"text","text":"without premature native destruction. Preserve the exact command and executable,"}
+{"type":"text","text":"SPIR-V, source, adapter and driver identities with the output. One passing run is"}
+{"type":"text","text":"only this tuple's smoke evidence, not complete feature, lifecycle or performance"}
+{"type":"text","text":"qualification."}
+{"type":"break"}
+{"type":"text","text":"For software reproduction only, an already-present SwiftShader ICD may be selected"}
+{"type":"text","text":"with process-local `VK_ICD_FILENAMES=/verified/path/vk_swiftshader_icd.json` and"}
+{"type":"text","text":"`--allow-software`. Never create or modify system ICD configuration."}

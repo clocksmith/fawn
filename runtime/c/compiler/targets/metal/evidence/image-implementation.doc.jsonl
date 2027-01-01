@@ -1,0 +1,96 @@
+{"type":"document","version":1,"sha256":"681abfce70b3b4251763d924c9ca0d7b1d940961228936da4490f77b732adc93","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Metal image author controls, 2026-10-23"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"authored, strict GCC-compiled and developer-exercised. Not independently"}
+{"type":"text","text":"accepted, Metal SDK validated, native-consumed or hardware-qualified. No SDK,"}
+{"type":"text","text":"software installation, remote device or physical GPU was used. Production"}
+{"type":"text","text":"selection and the shared compiler/runtime were not changed by this owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implemented boundary"}
+{"type":"break"}
+{"type":"text","text":"`handles.c` owns native handle types, resource-table validation and bounded typed"}
+{"type":"text","text":"call-closure argument propagation. `image.c` owns typed operation decoding,"}
+{"type":"text","text":"independent integer guards, native method arguments and result publication."}
+{"type":"text","text":"Existing scalar/control/resource paths call these owners; there is no source"}
+{"type":"text","text":"parser, runtime shader substitution, null texture context, or copied writable"}
+{"type":"text","text":"texture local. Shared numeric/layout/entry/resource identity remains authoritative."}
+{"type":"break"}
+{"type":"text","text":"The seven image operations cover sampled 1D/2D/2D-array/cube/cube-array/3D,"}
+{"type":"text","text":"multisampled 2D, admitted depth shapes, and the sixteen admitted storage formats"}
+{"type":"text","text":"in 1D/2D/2D-array/3D with read/write/read-write access. Source admission still"}
+{"type":"text","text":"rejects meaningless operation/type combinations. MSL handles pixel conversion"}
+{"type":"text","text":"and unspecified-channel defaults; host checks do not qualify those conversions."}
+{"type":"break"}
+{"type":"text","text":"Buffer slots remain 0..29 and size metadata remains buffer slot 30. Separate"}
+{"type":"text","text":"texture slots 0..30 and sampler slots 0..15 use group * 16 + binding, binding <16."}
+{"type":"text","text":"The host must bind those indices and valid WebGPU views. 1D uses the WebGPU"}
+{"type":"text","text":"single-level invariant, avoiding the nonexistent MSL explicit-LOD sampling"}
+{"type":"text","text":"signature. Integer LOD remains independently guarded before dimension queries."}
+{"type":"break"}
+{"type":"text","text":"The obsolete blanket image rejection controls were replaced, not retained as"}
+{"type":"text","text":"live behavior. Existing historical `image-guards.json` is unchanged. Test fixture"}
+{"type":"text","text":"preparation was moved into one shared test header; duplicated buffer address-space"}
+{"type":"text","text":"selection was consolidated. No claims of reduced total source or improved speed"}
+{"type":"text","text":"follow from these changes. Per-file/total counts are in the JSON receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Primary references checked"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Official Apple MSL specification, version 4.1, dated 2026-06-04:"}
+{"type":"text","text":"  https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf"}
+{"type":"text","text":"  SHA-256: `41538b30d2f1140a5b2a0c84ce0a9f7b67bf0c707e224cfea0bfe5a44aa26cf5`."}
+{"type":"text","text":"  Sections 2.9/2.10 cover texture/sampler types and writable local restrictions;"}
+{"type":"text","text":"  section 5.2.1 covers separate argument tables; sections 6.13.1..6.13.14 cover"}
+{"type":"text","text":"  dimension-specific methods. Only existing MSL 3.0 baseline methods are emitted."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Official Apple argument-table baseline:"}
+{"type":"text","text":"  https://developer.apple.com/library/archive/documentation/Miscellaneous/Conceptual/MetalProgrammingGuide/Render-Ctx/Render-Ctx.html"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WebGPU 1D/single-level rule:"}
+{"type":"text","text":"  https://www.w3.org/TR/webgpu/#enumdef-gputexturedimension"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Retained source: `runtime/zig/src/compiler/wgsl/emit/msl/emit_msl_texture.zig`,"}
+{"type":"text","text":"  `emit_msl_ir.zig`, `emit_msl_shared.zig`, and `compiler/targets/msl.zig`."}
+{"type":"text","text":"  Their source hashes are retained with the tested C-source hashes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decisive commands and observations"}
+{"type":"break"}
+{"type":"text","text":"An immutable disposable source copy avoids racing parallel shared-core authors."}
+{"type":"text","text":"The receipt binds the exact target, core and retained-reference source files."}
+{"type":"text","text":"The temporary output directory name used in the raw terminal is not a"}
+{"type":"text","text":"qualification verdict; all results in this receipt are author controls only."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make check host-control image-host-control library`: strict C11 flags include"}
+{"type":"text","text":"  conversion, shadow, missing-prototype and exhaustive-switch warnings as errors."}
+{"type":"text","text":"  Both C tests, scalar/aggregate controls, image operation controls and private"}
+{"type":"text","text":"  target archive build passed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C image fixtures exercise 192 storage format/dimension/access combinations,"}
+{"type":"text","text":"  18 sampled shape/scalar combinations, five depth shapes, helper formals,"}
+{"type":"text","text":"  per-entry binding aliases, empty entries, unsupported slots, malformed typed"}
+{"type":"text","text":"  identities and atomic no-partial-output failure. Same-size publication is"}
+{"type":"text","text":"  checked against measurement; short outputs are left untouched."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Emitted C++ operation controls pass signed/unsigned coordinate, mip, layer and"}
+{"type":"text","text":"  sample edges including negative values, INT_MIN, INT_MAX and unsigned wrap;"}
+{"type":"text","text":"  source-order load/store effects; raw floating sampling coordinates/LOD;"}
+{"type":"text","text":"  integer layer clamps; 1D base level; distinct-entry resource identity; and"}
+{"type":"text","text":"  per-iteration zero reset. Operation spies are not texture/filter emulation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Four wrong-but-typed emitted mutants compiled, then failed the corresponding"}
+{"type":"text","text":"  checks: inclusive sample bound; layer checked against width; substituted"}
+{"type":"text","text":"  sampling coordinate; removed image-result zero reset. These are author test"}
+{"type":"text","text":"  sensitivity controls, not an independent WGSL correctness oracle."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"AddressSanitizer plus UndefinedBehaviorSanitizer passed both C executables and"}
+{"type":"text","text":"  the emitted image host control with `ASAN_OPTIONS=detect_leaks=0`. Leak checking"}
+{"type":"text","text":"  was unavailable under the executor's ptrace environment and is not claimed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Repository C/header limit check passed at observation time. The owned source"}
+{"type":"text","text":"  maximum is far below 999 physical lines. Native MSL parsing, native binding,"}
+{"type":"text","text":"  filtering/format conversions, synchronization and hardware performance remain"}
+{"type":"text","text":"  untested here."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"First failures retained"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"The initial strict compile encountered the shared core author's in-flight"}
+{"type":"text","text":"   unhandled IR_STAGE_INPUT switch. The shared owner closed that switch; this"}
+{"type":"text","text":"   target added explicit new-opcode and graphics-function-flag rejection."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"An unused-declaration fixture initially used group 9/binding 99. Shared"}
+{"type":"text","text":"   admission correctly rejected it before target emission. The fixture now uses"}
+{"type":"text","text":"   legal shared group 3/binding 31, outside the target sampler table, to test that"}
+{"type":"text","text":"   unused resources do not create native bindings. Shared admission was unchanged."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Default LeakSanitizer terminated with its documented ptrace fatal error."}
+{"type":"text","text":"   The same ASan/UBSan executables passed with leak detection disabled. This"}
+{"type":"text","text":"   limits the sanitizer claim; it is not recategorized as a successful leak test."}

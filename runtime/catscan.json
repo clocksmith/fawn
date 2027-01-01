@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Runtime",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own native execution and integration surfaces that implement Doe's explicit provider, lifecycle, and backend contracts."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns native runtime implementations and bounded host integration bridges.\n- Does not own package UX, benchmark verdicts, browser policy, or application orchestration."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Runtime architecture: [`../docs/architecture.doc.jsonl`](../docs/architecture.doc.jsonl).\n- Support matrix: [`../docs/doe-support-matrix.doc.jsonl`](../docs/doe-support-matrix.doc.jsonl).\n\nOutputs:\n- Native libraries, compiler artifacts, backend execution, and integration bridges."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Runtime behavior is native or explicitly unsupported; synthetic runtime state is forbidden.\n- Provider, backend, lifecycle, and failure state remain observable.\n- Compatibility bridges do not silently become canonical implementations.\n- Shared pinned interface inputs and distribution notices live in `vendor/`."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Native surfaces remain within the declared architecture and import boundaries.\n- Evidence: [migration gates](../docs/c-migration/MIGRATION.doc.jsonl)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Owning evidence policy, external application behavior, or browser-wide responsibilities."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

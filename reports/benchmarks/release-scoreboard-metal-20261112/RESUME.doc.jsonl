@@ -1,0 +1,76 @@
+{"type":"document","version":1,"sha256":"089a4300a3550e5865754ed3ed9b73d8773af33cfa7cd74b3b81a9ba47b3f535","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Metal release scoreboard rounds: resume note (paused 2026-11-12)"}
+{"type":"break"}
+{"type":"text","text":"Paused on owner direction after the decode profile. Results are in"}
+{"type":"text","text":"[summary.json](summary.json); raw receipts and profile data are in ignored"}
+{"type":"text","text":"`bench/out/release-scoreboard/metal-20261112-*` on mac-host."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Finished"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C stage and Doe Node addon rebuilt from fawn 83d379802d. The runner is at 6e8909e49d."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Round r1 is the full scoreboard with Doe first. All 11 workloads are comparable, and"}
+{"type":"text","text":"  `release_scoreboard_gate.py --backend metal` says the summary is admissible."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Rows 1-3 have four timed rounds: r1 (Doe first), r2 (Dawn first), r3 (Doe first) and"}
+{"type":"text","text":"  r4b (Dawn first, clean Doppler worktree at e520bf0c). r4 was refused because"}
+{"type":"text","text":"  `../doppler` had another session's uncommitted edit; it carries no timing."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Rows 4-5 were re-run once, in r1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Decode profile, Doe versus Dawn: per-token host API time, the submit/map timeline,"}
+{"type":"text","text":"  `/usr/bin/sample`, and Metal System Trace GPU intervals."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Candidate Doe patch, not committed:"}
+{"type":"text","text":"  `bench/out/release-scoreboard/metal-20261112-profile/doe-metal-recording-use-lookup.patch`."}
+{"type":"text","text":"  It finds a recording's buffer use through the buffer's own use chain in"}
+{"type":"text","text":"  `runtime/c/backends/metal/src/commands.c`. Checks run so far:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`make check` for the Metal backend passed (mock native calls, no GPU)."}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`make check-style` passed."}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"An interleaved A/B and a trace both used a stage built from a local detached"}
+{"type":"text","text":"    commit, 4e9f6695ef."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pending"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Per-kernel GPU time for decode. Doppler's `profile: true` fails on batched decode."}
+{"type":"text","text":"   The next step is Metal System Trace with the shader timeline enabled, or a"}
+{"type":"text","text":"   per-dispatch timestamp harness."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Tests on the patch:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`make -C runtime/c check` on the full patched tree."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"The doe-gpu Node integration tests (`make -C runtime/c check-js STAGE=<patched stage>`)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"A clean interleaved decode round, scoreboard rows 1-3, with the patched stage. Use"}
+{"type":"text","text":"   at least 3 rounds and alternate `--first-provider`."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Prefill. Its result depends on provider order, and its samples climb within a run."}
+{"type":"text","text":"   Before any prefill claim, rerun with pauses between providers and a measured"}
+{"type":"text","text":"   thermal state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Quiet-machine check (run before every timed row)"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"uptime                                   # 1-min load must be < 3"}
+{"type":"code","text":"ps -Ao pcpu,comm -r | head -8            # no other process >= 50% CPU (Chrome, node, chrome-headless-shell)"}
+{"type":"code","text":"pgrep -fl \"[c]hrome-headless-shell|[p]laywright\"   # another agent's browser runs: wait"}
+{"type":"code","text":"pgrep -fl \"[d]oppler-generation.js|[r]un_release_scoreboard|[x]ctrace record\"  # leftovers: none"}
+{"type":"code","text":"git -C ../doppler status --porcelain --untracked-files=no   # must be empty, or use a clean worktree"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Resume commands (from `deco/fawn`)"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"S=<scratch dir>"}
+{"type":"code","text":"make -C runtime/c package REVISION=HEAD CC=clang CXX=clang++ BUILD=$S/cbuild STAGE=$S/cstage"}
+{"type":"code","text":"(cd packages/doe-gpu && node scripts/build-addon.js)"}
+{"type":"code","text":"git -C ../doppler worktree add --detach $S/doppler-e520 e520bf0c   # if ../doppler is dirty"}
+{"type":"code","text":"ln -s \"$PWD/../doppler/node_modules\" $S/doppler-e520/node_modules"}
+{"type":"code","text":"export DOE_C_STAGE=$S/cstage FAWN_SCOREBOARD_DOPPLER_ROOT=$S/doppler-e520"}
+{"type":"code","text":"R=qwen35-2b-decode,qwen35-2b-prefill-2k,cold-first-token"}
+{"type":"code","text":"python3 bench/runners/run_release_scoreboard.py --backend metal --quiet-load 3 --first-provider doe  --rows $R --out bench/out/release-scoreboard/<run-id>-a"}
+{"type":"code","text":"python3 bench/runners/run_release_scoreboard.py --backend metal --quiet-load 3 --first-provider dawn --rows $R --out bench/out/release-scoreboard/<run-id>-b"}
+{"type":"code","text":"python3 bench/gates/release_scoreboard_gate.py --backend metal --summary bench/out/release-scoreboard/<full-run-id>/scoreboard-summary.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"To test the patch, apply it in a detached worktree. A submodule worktree needs"}
+{"type":"text","text":"`git config --worktree core.worktree <dir>`. Commit it locally there and build its"}
+{"type":"text","text":"stage with `REVISION=HEAD`. Then run:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make -C runtime/c check"}
+{"type":"code","text":"make -C runtime/c check-js STAGE=<patched stage>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Set `DOE_C_STAGE=<patched stage>` for the rounds above."}

@@ -1,0 +1,69 @@
+{"type":"document","version":1,"sha256":"7d90690bfe8f8ad505016a4846c870e3d79f5bbfcedd1a5d91f7c6fa2b0020a0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser local AI workloads contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define the browser local AI workload set for embeddings, ranking, image/video"}
+{"type":"text","text":"transforms, and model inference under Chromium. Each workload row must carry"}
+{"type":"text","text":"the receipt fields needed to identify the model, shader, pipeline cache state,"}
+{"type":"text","text":"input contract, output digest, and fallback status."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The workload schema is"}
+{"type":"text","text":"[`config/browser-local-ai-workloads.schema.json`](../../../config/browser-local-ai-workloads.schema.json)."}
+{"type":"text","text":"Each artifact declares runtime identity, workload rows, model identity, shader"}
+{"type":"text","text":"identity, pipeline cache receipt, input contract, output digest, fallback"}
+{"type":"text","text":"status, and capture privacy policy."}
+{"type":"text","text":"When `--runtime-identity-root` is supplied, the checker resolves"}
+{"type":"text","text":"`runtimeIdentity.runtimeIdentityPath` and requires its selected runtime and"}
+{"type":"text","text":"fallback state to match either a `browser_runtime_identity` artifact or the"}
+{"type":"text","text":"referenced browser smoke report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_local_ai_workloads`. Artifacts remain diagnostic"}
+{"type":"text","text":"until Chromium-generated runs populate the same fields from forced-Doe browser"}
+{"type":"text","text":"execution."}
+{"type":"break"}
+{"type":"text","text":"`browser/chromium/scripts/build-browser-local-ai-workloads.py` converts"}
+{"type":"text","text":"Playwright smoke compute evidence into a hashed workload set for embeddings,"}
+{"type":"text","text":"ranking, image/video transforms, and model inference. The builder carries"}
+{"type":"text","text":"runtime identity, source/IR/backend shader hashes, and redacts input/output"}
+{"type":"text","text":"values into digests."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_workload_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_workload_id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_receipt_field`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_output_digest`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_fallback_reason`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_privacy_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime identity reference failures from the shared browser runtime-identity"}
+{"type":"text","text":"  reference checker"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. Any applied fallback must carry a reason code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke artifact builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-local-ai-workloads.py --report <browser-smoke.json> --mode doe --out <browser-local-ai-workloads.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-local-ai-workloads.py --workloads examples/browser-local-ai-workloads.sample.json --runtime-identity-root .`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires browser-generated workload artifacts with all required"}
+{"type":"text","text":"workload kinds, no hidden fallback, model identity, shader source/IR/backend"}
+{"type":"text","text":"identity, cache receipt, input/output digests, and origin-scoped redaction."}

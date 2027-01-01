@@ -1,0 +1,78 @@
+{"type":"document","version":1,"sha256":"a782627682bbbfb65efb6ff630468ac1ff85b718f2970cf9616496c3e1535420","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted M10: typed aggregates, layout and reflection"}
+{"type":"break"}
+{"type":"text","text":"The [frozen contract](MILESTONE_10.md) at `cbad7b0` passes independent acceptance"}
+{"type":"text","text":"on final candidate v6. One shared pipeline now owns vectors, fixed arrays, nested"}
+{"type":"text","text":"nominal structures, aggregate constants/construction, by-value calls, access paths,"}
+{"type":"text","text":"checked resource layout, typed reflection and explicit legacy projection failures."}
+{"type":"text","text":"The additive ABI4 header does not change the three earlier public headers. The"}
+{"type":"text","text":"unchanged binary-only CLI consumer uses this pipeline without requiring old metadata."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decisive evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 576 semantic/layout/byte-execution cases pass, with default Vulkan 1.1"}
+{"type":"text","text":"  validation, plus five boundary probes and five nominal-lookup cases in six modes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 839 earlier, 997 M8 and 380 M9 semantic checks pass through explicitly"}
+{"type":"text","text":"  enumerated representation/admission adapters. All 12 M9 and 17 M8 emitted"}
+{"type":"text","text":"  validator-valid mutants are detected. Original sources and first failures remain."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The unchanged real consumer freshly emits, validates and independently executes"}
+{"type":"text","text":"  **37 of 98 paths**, totaling 13,434 CPU invocations. The four new paths are three"}
+{"type":"text","text":"  fluid shaders and `stress_many_bindings.wgsl`. The latter's independent oracle"}
+{"type":"text","text":"  is a disclosed post-discovery supplement, not a presealed witness. The"}
+{"type":"text","text":"  [ledger](../../../docs/c-migration/corpus-coverage-m10.json) preserves 61 explicit"}
+{"type":"text","text":"  rejections (55 parsing, six semantic) and separate unrelated prebuilt observations."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native C/C++ source/archive/shared/prebuilt, ABI, capacity, ownership,"}
+{"type":"text","text":"  concurrency, no-allocation, fenv/errno, fault and ASan/UBSan checks pass. The"}
+{"type":"text","text":"  sealed native lane has 59 commands and 15 consumer runs. Retained coverage"}
+{"type":"text","text":"  exercises 8,352 public exits in each archive/shared/sanitized route, 432 host"}
+{"type":"text","text":"  profiles and 16 threads. CLI checks include 19 fault/rollback cases."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fresh portable source-only orchestration passes all 32 main stages without a"}
+{"type":"text","text":"  prebuilt compiler. Separate portable native lanes preserve their own seals."}
+{"type":"text","text":"  Existing capacity/postdisclosure gates retain 31 and eight passing cases."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The 65,533-member target-width probe validates with an explicitly raised"}
+{"type":"text","text":"  validator member-resource limit after preserving the default-limit failure;"}
+{"type":"text","text":"  65,534 members reject atomically. This is target-format evidence, not default"}
+{"type":"text","text":"  resource or physical-device qualification. Saturated target-ID status is tested"}
+{"type":"text","text":"  with a private boundary probe, not an execution claim for 2^32 target IDs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Costs and corrections"}
+{"type":"break"}
+{"type":"text","text":"GCC/G++ 14.2, Linux x86-64, strict C11/FP flags and libm; no Zig participates in"}
+{"type":"text","text":"compiler generation, build, link or execution. Fixed workspace grows from"}
+{"type":"text","text":"119,408 to 140,056 bytes; ABI1 wrapper frame grows from 119,520 to 140,208."}
+{"type":"text","text":"Independent conservative combined library bounds are 197,160 fixed and 192,120"}
+{"type":"text","text":"maximum-depth job bytes. Parser/semantic/emitter recursive-family allowances"}
+{"type":"text","text":"measure 448/1,296/272. These are derived bounds, not observed stack peaks, and"}
+{"type":"text","text":"exclude external libraries, OS and sanitizer frames. All frozen ceilings pass."}
+{"type":"break"}
+{"type":"text","text":"Independent evaluation found and preserved three real candidate defects:"}
+{"type":"text","text":"valid excluded matrices had the wrong diagnostic category; saturated target-ID"}
+{"type":"text","text":"exhaustion had the wrong failure category; nominal constructors named like"}
+{"type":"text","text":"predeclared builtins/generators lost module lookup precedence. General fixes now"}
+{"type":"text","text":"pass exact regressions. The first nominal fix also exceeded the semantic frame"}
+{"type":"text","text":"ceiling (1,552 versus 1,536); one shared constructor-dispatch site restores the"}
+{"type":"text","text":"bound without increasing it. Earlier candidates and that attempt remain retained."}
+{"type":"break"}
+{"type":"field","key":"Evaluator repairs are separate","space":" ","value":"a vec3 buffer supplied 44 rather than 48 bytes;"}
+{"type":"text","text":"old scalar oracles assumed a flat uniform target type; new valid aggregate cases"}
+{"type":"text","text":"need named positive checks; initial lookup probes had invalid output descriptors."}
+{"type":"text","text":"The [full accounting](independent_tests_m10/POSTDISCLOSURE_ACCOUNTING.md) preserves"}
+{"type":"text","text":"their first outcomes and exact adapters. No malformed/type-invalid family was"}
+{"type":"text","text":"broadly relaxed. Current Git-tracked prebuilt inventory differs from M9's on-disk"}
+{"type":"text","text":"inventory; neither is candidate source coverage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction and qualification boundary"}
+{"type":"break"}
+{"type":"text","text":"Use the [source-only instructions](independent_tests_m10/REPRODUCE_FINAL.md),"}
+{"type":"text","text":"[accepted source manifest](independent_tests_m10/ACCEPTED_COMPILER_SOURCE.sha256),"}
+{"type":"text","text":"and [independent verdict](independent_tests_m10/ACCEPTANCE_FINAL.json)."}
+{"type":"text","text":"Candidate manifest SHA256:"}
+{"type":"text","text":"`e818441e6c93feb04a7722fc1602f255cfd2e596d806604821aa7bbd178e1e11`."}
+{"type":"text","text":"Verdict SHA256:"}
+{"type":"text","text":"`ddbb3ef36870045afb79d58cc5ab6da0c7af134d14f81c3c892fc6385819bfda`."}
+{"type":"text","text":"Acceptance navigation and imported tests do not alter those 30 bound inputs."}
+{"type":"break"}
+{"type":"text","text":"Workgroup synchronization/uniformity, other remaining language/target owners,"}
+{"type":"text","text":"native TranslationInfo/cache/adoption, descriptor overlap/races, physical GPUs,"}
+{"type":"text","text":"performance and whole-Doe migration remain unqualified. No production-default"}
+{"type":"text","text":"owner is replaced by this standalone compiler acceptance."}

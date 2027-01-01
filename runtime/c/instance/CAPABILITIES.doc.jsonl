@@ -1,0 +1,57 @@
+{"type":"document","version":1,"sha256":"751eac8ab76fa43a177f8776ee675deec47869da37a3dfc90d88717aa5f5beb7","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Instance capability amendment, 2026-10-25"}
+{"type":"break"}
+{"type":"text","text":"The owner authorized advertising `TimedWaitAny` and"}
+{"type":"text","text":"`MultipleDevicesPerAdapter`, conditional on verification with the C Metal"}
+{"type":"text","text":"backend. This amendment supersedes the empty capability result in the original"}
+{"type":"text","text":"[sealed contract](CONTRACT.md#native-waitpump-and-capability-semantics)."}
+{"type":"text","text":"Original seals, independent tests and historical acceptance remain unchanged;"}
+{"type":"text","text":"they describe their bound source, not this amendment's acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current contract"}
+{"type":"break"}
+{"type":"text","text":"The instance owner returns one immutable, process-lifetime array containing"}
+{"type":"text","text":"exactly these two pinned WebGPU feature values. `has_feature` reads that same"}
+{"type":"text","text":"array. FreeMembers is a no-op. `ShaderSourceSPIRV` and unknown features remain"}
+{"type":"text","text":"unsupported. No instance ABI record, allocation, lease or queue changes."}
+{"type":"break"}
+{"type":"text","text":"`timedWaitAnyMaxCount` is 64. A nonzero timeout with more than 64 records"}
+{"type":"text","text":"returns Error before reading or changing records or allocating wait storage."}
+{"type":"text","text":"Zero-time polling retains its checked size and allocation rules. Count zero"}
+{"type":"text","text":"still succeeds without reading instance or records; a nonzero count with NULL"}
+{"type":"text","text":"records returns Error. Finite timeout never retires pending work. The accepted"}
+{"type":"text","text":"future queue remains the only readiness, ordering and delivery owner."}
+{"type":"break"}
+{"type":"text","text":"The public C frontend validates required features and limits before allocation:"}
+{"type":"text","text":"all requested features must appear in the owner's array; a nonempty feature"}
+{"type":"text","text":"list requires storage; unknown descriptor/limit chains and a requested count"}
+{"type":"text","text":"above 64 reject. NULL/default descriptors and limits at or below 64 succeed."}
+{"type":"text","text":"The retained Zig instance seam validates descriptors before allocating either"}
+{"type":"text","text":"selected instance owner. Required features use that owner's advertised list"}
+{"type":"text","text":"(repeated supported features are permitted), and required limits cannot exceed"}
+{"type":"text","text":"that owner's result. Unsupported instance and limit chains reject. The default"}
+{"type":"text","text":"retained owner still advertises no optional features and a zero timed-wait"}
+{"type":"text","text":"limit; selecting the C seam observes this amendment's capability values."}
+{"type":"text","text":"Production selection is unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Focused acceptance"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/instance check`: finite timeout leaves a pending callback"}
+{"type":"text","text":"  undelivered; readiness then delivers once through 64 duplicate wait records;"}
+{"type":"text","text":"  limit overflow and NULL-record rejection preserve caller state. Existing"}
+{"type":"text","text":"  allocation, lease, fault and concurrency checks remain in this gate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/native check-instance-devices`: typed C++ procedure calls"}
+{"type":"text","text":"  verify descriptor rejection and capability consistency. The public C client"}
+{"type":"text","text":"  requires both features and creates two devices from the same adapter, checks"}
+{"type":"text","text":"  independent upload/copy/readback contents, then releases the first device and"}
+{"type":"text","text":"  uses the second again. Adapter, device, map and WorkDone callbacks use"}
+{"type":"text","text":"  WaitAnyOnly and finite five-second waits."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The public client ran on Linux CPU Vulkan (lavapipe) and on Apple M3 Metal,"}
+{"type":"text","text":"  macOS 26.6.2, SDK 26.0, from `685128c86` plus this amendment's source changes."}
+{"type":"text","text":"  The Metal process had a 20-second deadline; both passed. This is focused"}
+{"type":"text","text":"  developer evidence, not physical-backend or complete ONNX qualification."}
+{"type":"break"}
+{"type":"text","text":"The test selects adapters through `tests/adapter_class.h`; physical execution"}
+{"type":"text","text":"requires `DOE_C_TEST_ADAPTER=physical` and the intended `DOE_C_TEST_BACKEND`."}
+{"type":"text","text":"Default execution requests software Vulkan. Preserve each backend's independent"}
+{"type":"text","text":"qualification gates and existing hardware holds."}

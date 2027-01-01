@@ -1,0 +1,187 @@
+{"type":"document","version":1,"sha256":"400079786945b3bfa9c1c58050234366f461dbe458625cc9c2733bce2ff00981","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Resource-aware C compiler increment"}
+{"type":"break"}
+{"type":"text","text":"ABI6 is an additive developer checkpoint, not physical execution or complete WGSL"}
+{"type":"text","text":"qualification. Production selection stays unchanged. The public owner is"}
+{"type":"text","text":"[doe_compiler_resources.h](include/doe_compiler_resources.h); ABI1–5 headers,"}
+{"type":"text","text":"record layouts and original milestone seals remain unchanged. There is one"}
+{"type":"text","text":"parser, semantic pipeline, resource identity domain and SPIR-V emitter."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source and target scope"}
+{"type":"break"}
+{"type":"text","text":"The shared type owner represents sampled 1D/2D/2D-array/3D/cube/cube-array textures,"}
+{"type":"text","text":"multisampled 2D textures, corresponding depth textures, storage 1D/2D/2D-array/3D"}
+{"type":"text","text":"textures, samplers and comparison samplers. Every storage format in the"}
+{"type":"text","text":"ABI header supports read, write and read_write declarations; whether a device"}
+{"type":"text","text":"admits the pair is the pipeline's check, not the module's. Handles have"}
+{"type":"text","text":"no host-shareable layout, cannot be fabricated with constructors, and cannot be"}
+{"type":"text","text":"stored in structs, arrays, workgroup variables or function variables. Typed helper"}
+{"type":"text","text":"parameters can receive handles. Handle-valued returns and texture_and_sampler_let"}
+{"type":"text","text":"remain unsupported, not inferred from ordinary numeric constructibility."}
+{"type":"break"}
+{"type":"text","text":"The common typed operation owner implements textureLoad, textureStore,"}
+{"type":"text","text":"textureDimensions, textureNumLevels, textureNumLayers, textureNumSamples, and"}
+{"type":"text","text":"non-depth textureSampleLevel without optional offsets, depth textureSampleLevel,"}
+{"type":"text","text":"textureSampleCompareLevel, textureSample and textureSampleCompare. Integer coordinates,"}
+{"type":"text","text":"array indices and mip/sample indices accept independently selected i32/u32;"}
+{"type":"text","text":"abstract integers materialize to i32. Non-depth explicit-level sampling uses f32 coordinates"}
+{"type":"text","text":"and LOD, an ordinary sampler and an integer array layer. Depth loads return scalar"}
+{"type":"text","text":"f32; other loads return vec4 of the declared sample type. Unsupported overloads,"}
+{"type":"text","text":"formats, external textures and remaining bias/gradient/gather operations are"}
+{"type":"text","text":"rejected rather than recognized from a particular shader's text."}
+{"type":"break"}
+{"type":"text","text":"All operands evaluate once in source order. Handles use resolved typed resource"}
+{"type":"text","text":"loads and ordinary helper formal values. Source-static resource closure retains"}
+{"type":"text","text":"references in unused helpers, dead code and constant-skipped expressions under"}
+{"type":"text","text":"the existing module rules. Ordinary name lookup precedes builtin classification."}
+{"type":"text","text":"Storage texture read_write loads remain potentially nonuniform; readonly loads"}
+{"type":"text","text":"retain the dated dependency rules, not a fabricated workgroup-uniform result."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V 1.3 emission uses real OpTypeImage/OpTypeSampler, UniformConstant resource"}
+{"type":"text","text":"variables, OpImageFetch/Read/Write, image queries and OpImageSampleExplicitLod."}
+{"type":"text","text":"Distinct semantic access/comparison identities share identical target declarations"}
+{"type":"text","text":"where SPIR-V requires canonical non-aggregate types. No host shader replay occurs."}
+{"type":"break"}
+{"type":"text","text":"Integer texel accesses check each signed lower bound and independent coordinate,"}
+{"type":"text","text":"layer, sample and mip upper bound. Invalid loads return zero and stores discard;"}
+{"type":"text","text":"image access occurs only in the admitted branch. Mip levels are checked against"}
+{"type":"text","text":"OpImageQueryLevels and sanitized before OpImageQuerySizeLod. Query results for an"}
+{"type":"text","text":"invalid mip are zero. Sampling coordinates retain sampler addressing semantics;"}
+{"type":"text","text":"only the separate array layer is clamped before constructing sample coordinates."}
+{"type":"text","text":"No image-pointer operation, undefined query or invalid fetch is hidden behind an"}
+{"type":"text","text":"after-the-fact select."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit depth sampling"}
+{"type":"break"}
+{"type":"text","text":"`textureSampleLevel` admits depth 2D, 2D-array, cube and cube-array textures,"}
+{"type":"text","text":"an ordinary sampler, floating coordinates and an independently selected i32/u32"}
+{"type":"text","text":"mip level. Its result is scalar f32. `textureSampleCompareLevel` admits the same"}
+{"type":"text","text":"shapes with a comparison sampler and f32 depth reference; it always requests mip"}
+{"type":"text","text":"zero. Both operations are allowed in compute, vertex and fragment stages and"}
+{"type":"text","text":"retain ordinary sampler addressing/filtering. Array indices clamp independently"}
+{"type":"text","text":"to the valid layer range, including negative signed and large unsigned indices."}
+{"type":"break"}
+{"type":"text","text":"The optional offset on the 2D and 2D-array overloads is a const-expression"}
+{"type":"text","text":"vec2<i32>, with each component in [-8,7]. Const evaluation and range checking also"}
+{"type":"text","text":"apply in skipped runtime branches; let, mutable and override-stage offsets reject."}
+{"type":"text","text":"Cube overloads do not accept an offset. The offset retains its typed constant DAG"}
+{"type":"text","text":"identity through target lowering; a runtime value is not substituted for an"}
+{"type":"text","text":"immediate native operand. All other arguments retain eager once-only source order."}
+{"type":"break"}
+{"type":"text","text":"The existing DEPTH and COMPARISON handle flags are the complete public facts;"}
+{"type":"text","text":"there is no new ABI, implicit runtime sampler choice or target-specific grammar."}
+{"type":"text","text":"SPIR-V uses OpImageSampleDrefExplicitLod with LOD zero for comparisons and preserves"}
+{"type":"text","text":"ConstOffset module constants. Non-comparison depth sampling extracts the scalar"}
+{"type":"text","text":"from the sampled vector and converts its integer LOD to target floating LOD."}
+{"type":"text","text":"MSL uses depth texture methods sample/sample_compare; HLSL uses SampleLevel and"}
+{"type":"text","text":"SampleCmpLevelZero with their matching sampler types. The comparison sampler"}
+{"type":"text","text":"compares the supplied reference with the sampled depth, as specified by"}
+{"type":"text","text":"[WebGPU GPUCompareFunction](https://www.w3.org/TR/webgpu/#enumdef-gpucomparefunction)."}
+{"type":"break"}
+{"type":"text","text":"`make depth-sampling-check` exercises every admitted depth shape across the three"}
+{"type":"text","text":"public target adapters, sampler/type/arity errors, const offsets, stage admission,"}
+{"type":"text","text":"exact handle metadata, measurement symmetry and untouched failure outputs. The"}
+{"type":"text","text":"optional test arguments are an empty artifact directory and the unchanged"}
+{"type":"text","text":"[depth_sampling.wgsl](tests/depth_sampling.wgsl) runtime fixture. It adds observable"}
+{"type":"text","text":"argument order, mip/layer/addressing differences and OOB buffer guards. Actual"}
+{"type":"text","text":"SPIR-V/DXC/MSL validation and public CPU execution are separate recorded checks;"}
+{"type":"text","text":"host admission is not an execution oracle or physical-device qualification."}
+{"type":"break"}
+{"type":"text","text":"SampleBias, sampleGrad, gather, external textures and optional offsets on"}
+{"type":"text","text":"explicit non-depth sampling remain outside this slice."}
+{"type":"text","text":"The authoritative overloads are [WGSL explicit level sampling](https://www.w3.org/TR/WGSL/#texturesamplelevel)"}
+{"type":"text","text":"and [explicit comparison sampling](https://www.w3.org/TR/WGSL/#texturesamplecomparelevel)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implicit fragment sampling"}
+{"type":"break"}
+{"type":"text","text":"`textureSample` admits all declared non-multisampled f32 sampled shapes and the"}
+{"type":"text","text":"four depth shapes. `textureSampleCompare` admits those depth shapes with a"}
+{"type":"text","text":"comparison sampler and f32 reference. Results and layer handling match the"}
+{"type":"text","text":"explicit family. Optional const offsets are vec2<i32> for 2D/2D-array and"}
+{"type":"text","text":"vec3<i32> for non-depth 3D sampling, with the same [-8,7] component bounds."}
+{"type":"text","text":"Other shapes have no offset. Ordinary name resolution still precedes the builtin"}
+{"type":"text","text":"registry, including user functions and aliases named textureSample."}
+{"type":"break"}
+{"type":"text","text":"The existing bounded source call graph enforces fragment-only reachability,"}
+{"type":"text","text":"including helpers, dead syntax and unselected invalid entries. The call's original"}
+{"type":"text","text":"source offset identifies a stage violation. The existing uniformity analysis also"}
+{"type":"text","text":"runs when these derivative operations appear, propagating call-site requirements"}
+{"type":"text","text":"and formal dependencies through the same summaries and scratch. Calls require"}
+{"type":"text","text":"uniform control flow, while their coordinate/reference arguments may vary. Their"}
+{"type":"text","text":"results are always potentially nonuniform, even with constant coordinates. This"}
+{"type":"text","text":"prevents using an earlier sample to justify a later divergent sample. Explicit"}
+{"type":"text","text":"level operations retain their previous unrestricted-stage/non-derivative rules."}
+{"type":"text","text":"The default derivative_uniformity error is enforced; diagnostic filter syntax"}
+{"type":"text","text":"remains explicitly unsupported. No new ABI, stage flag, workspace or limit is"}
+{"type":"text","text":"introduced."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V uses OpImageSampleImplicitLod/OpImageSampleDrefImplicitLod, with optional"}
+{"type":"text","text":"ConstOffset. HLSL uses Sample/SampleCmp and MSL uses sample/sample_compare without"}
+{"type":"text","text":"a level modifier. No target substitutes a fixed mip or host-calculated gradients."}
+{"type":"text","text":"The existing DEPTH/COMPARISON handle records remain authoritative for native"}
+{"type":"text","text":"layout and sampler admission. Native backends retain their independently declared"}
+{"type":"text","text":"texture/graphics envelopes."}
+{"type":"break"}
+{"type":"text","text":"`make implicit-sampling-check` exercises all three public target adapters,"}
+{"type":"text","text":"transitive fragment/stage restrictions, divergent control and early returns,"}
+{"type":"text","text":"nonuniform sample results, offset bounds, measurement and untouched failures."}
+{"type":"text","text":"The exact retained Zig compute sources are preserved as rejection controls in"}
+{"type":"text","text":"[implicit_sample_compute_retained.wgsl](tests/implicit_sample_compute_retained.wgsl)"}
+{"type":"text","text":"and [implicit_compare_compute_retained.wgsl](tests/implicit_compare_compute_retained.wgsl):"}
+{"type":"text","text":"those historical opcode-only tests use stages forbidden by WGSL. The new"}
+{"type":"text","text":"[implicit_sampling.wgsl](tests/implicit_sampling.wgsl) fragment fixture declares"}
+{"type":"text","text":"independent literal RGBA8 mip/compare results for future public execution. Target"}
+{"type":"text","text":"validators alone do not establish its pixel results or hardware qualification."}
+{"type":"break"}
+{"type":"text","text":"See [WGSL textureSample](https://www.w3.org/TR/WGSL/#texturesample),"}
+{"type":"text","text":"[textureSampleCompare](https://www.w3.org/TR/WGSL/#texturesamplecompare) and"}
+{"type":"text","text":"[uniformity](https://www.w3.org/TR/WGSL/#uniformity)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public metadata and physical requirements"}
+{"type":"break"}
+{"type":"text","text":"ABI6 reuses module capacities and selection. A separate sparse HandleV6 span has"}
+{"type":"text","text":"one record per texture/sampler, indexed into the unchanged module resource table."}
+{"type":"text","text":"Handle resources have NONE type/runtime-array indices and zero buffer byte-layout"}
+{"type":"text","text":"fields; they do not pretend to be host data graph nodes. Buffer metadata retains"}
+{"type":"text","text":"its prior exact meaning. Resource-aware reflection reports schema6. ABI1–5"}
+{"type":"text","text":"reflection rejects truly unrepresentable handles, while binary-only paths do not"}
+{"type":"text","text":"inherit that projection limit. All span sizing/preflight/failure publication and"}
+{"type":"text","text":"workspace reuse rules are shared. A zero-capacity selected handle span is valid"}
+{"type":"text","text":"but insufficient when the exact count is nonzero."}
+{"type":"break"}
+{"type":"text","text":"Runtime admission must check actual native view dimension, sample count, access,"}
+{"type":"text","text":"format storage/sample/filter properties and enabled device features. Emitted"}
+{"type":"text","text":"capabilities are Shader1, ImageQuery50 where needed, Sampled1D43/Image1D44 for 1D,"}
+{"type":"text","text":"SampledCubeArray45 for cube arrays, and StorageImageExtendedFormats49 for storage"}
+{"type":"text","text":"formats outside the SPIR-V base set. Explicit formats avoid the"}
+{"type":"text","text":"read/write-without-format capabilities, except bgra8unorm: SPIR-V has no name for"}
+{"type":"text","text":"it, so it takes StorageImageWriteWithoutFormat56 (or ReadWithoutFormat55)."}
+{"type":"text","text":"Compiler validation does not enable any physical device feature. Other targets"}
+{"type":"text","text":"must implement the same typed operations or explicitly reject them."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bounded ownership and developer checks"}
+{"type":"break"}
+{"type":"text","text":"No persistent record, public logical pool or queried workspace byte size grows."}
+{"type":"text","text":"Image descriptors occupy the existing TypeRecord tagged state, and calls use the"}
+{"type":"text","text":"existing checked argument, IR and operand pools. Target descriptors, words and"}
+{"type":"text","text":"IDs remain checked on every append; image operations fit the retained 64-ID/IR"}
+{"type":"text","text":"allowance (the longest guarded texel expansion uses fewer than forty IDs)."}
+{"type":"text","text":"There is no dense entry-by-resource graph or private allocation."}
+{"type":"break"}
+{"type":"text","text":"The new recursive image-call frame initially exceeded the inherited semantic"}
+{"type":"text","text":"family subtotal. Nonrecursive numeric/swizzle finalizers now own their constant"}
+{"type":"text","text":"lane temporaries outside the recursive SCC; the image argument walker reuses its"}
+{"type":"text","text":"explicit result value, retaining only type/result identities between arguments."}
+{"type":"text","text":"Normal/PIC complete GCC .su/.ci audits include all seven semantic SCC members at"}
+{"type":"text","text":"1520/1536 bytes, preserving the ceiling. They also charge every finalizer and"}
+{"type":"text","text":"wrapper in complete acyclic paths, not merely the SCC. The fixed workspace remains"}
+{"type":"text","text":"146048 bytes. These are source-bound developer bounds, not sanitizer stack peaks."}
+{"type":"break"}
+{"type":"text","text":"`make test-resources` runs public C/C++ ABI checks and texture-family target checks."}
+{"type":"text","text":"The target tests cover all sixteen formats, dimensions, depth/MS cases, access,"}
+{"type":"text","text":"shadowing, whole-source validation, guard ordering, capability declarations,"}
+{"type":"text","text":"canonical target types, source-order calls and the unchanged retained image shader."}
+{"type":"text","text":"The semantic anchor is [WGSL CRD 2026-10-21](https://www.w3.org/TR/2026/CRD-WGSL-20261021/),"}
+{"type":"text","text":"sections6.6,15.2,17.7; target rules are the version1.3 instructions and capability"}
+{"type":"text","text":"requirements in the [SPIR-V specification](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)."}
+{"type":"text","text":"Independent/integrated qualification and image instruction execution are separate."}

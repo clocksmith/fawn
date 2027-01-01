@@ -1,0 +1,77 @@
+{"type":"document","version":1,"sha256":"90cd72d06af2a106fe7fa47d268dd6744a5d87fa446ff56b40086833fc65ade3","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Source trace and disposition"}
+{"type":"break"}
+{"type":"field","key":"Observed repository","space":" ","value":"/workspace/shared/doe-c-migration-20261023."}
+{"type":"text","text":"Original review branch experimental/c-migration-dot-20261023 and HEAD"}
+{"type":"text","text":"da9b75a09e93248f52749d5aa7dd414f4d8a0016. Installation rebinds accepted M12 HEAD"}
+{"type":"text","text":"e8c1b2ecb1f94bf0a8cf871835fed9038a0bc572 and its accepted MIGRATION.md bytes. Common guide was published at"}
+{"type":"text","text":"03d7a5cc311c46f0fa5df01f4e3383d126e3253c. The original design pass was /tmp-only. After independent review, the lead"}
+{"type":"text","text":"authorized contract-only installation here with its narrow validation/status/errno"}
+{"type":"text","text":"corrections. No implementation, shared-file edit, build, test, dependency installation or"}
+{"type":"text","text":"publication is included. Original draft inputs and seal remain unchanged in"}
+{"type":"text","text":"review/original-draft/."}
+{"type":"text","text":"All paths below are repository-relative. SOURCE_INPUTS.json contains byte hashes,"}
+{"type":"text","text":"line counts, tracked HEAD comparisons and source-backed call-site snippets."}
+{"type":"break"}
+{"type":"field","key":"Direct owner","space":" ","value":"runtime/zig/src/runtime/diagnostics/error_scope.zig, 260 lines at"}
+{"type":"text","text":"inspection (manifest is authoritative). Its stack portion is proposed C-owned;"}
+{"type":"text","text":"classification, constants, callback declarations and ScopedError compatibility"}
+{"type":"field","key":"remain explicitly retained. Tests","space":" ","value":"runtime/zig/tests/core/error_scope_test.zig."}
+{"type":"text","text":"Existing tests cover only part of the concurrency/reentry/filter-edge obligation."}
+{"type":"break"}
+{"type":"field","key":"Lifecycle","space":" ","value":"native/support/doe_native_object_types.zig embeds one stack and supplies"}
+{"type":"text","text":"requireAlive. native/lifecycle/doe_instance_device_native.zig creates the final"}
+{"type":"text","text":"stable object, clears the handler at logical destroy and frees at final release."}
+{"type":"text","text":"Object allocation/refcount helpers remain native/support/doe_native_object_helpers.zig."}
+{"type":"text","text":"Shared build/source-layout/inventory files already contain unrelated dirty work;"}
+{"type":"text","text":"they are observations, not permission to edit or exact-seal acceptance inputs yet."}
+{"type":"break"}
+{"type":"text","text":"Six shared classifier calls:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native/surface/doe_surface_native.zig: configuration errors, with two overrides."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native/compute/doe_compute_fast.zig: construction errors, with two overrides."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native/render/doe_bundle_native.zig: recording-contract failure diagnostics."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native/command/doe_command_recording.zig: first encoder-state failure only."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native/resource/doe_bind_group_native.zig: unsupported immediate layout."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native/vulkan/vulkan_render_pipeline_native.zig: shader retention failures."}
+{"type":"text","text":"Paths above are relative to runtime/zig/src. Complete direct .error_scopes producer"}
+{"type":"text","text":"rows, including native resource/queue/render/compute/backend paths, are enumerated"}
+{"type":"text","text":"in SOURCE_INPUTS.json; no extra error classifier was inferred from filenames."}
+{"type":"break"}
+{"type":"field","key":"Native exports","space":" ","value":"native/diagnostics/doe_error_scope_native.zig -> API core facade ->"}
+{"type":"text","text":"mod/native facade and actual drop-in proc registration. Public standard pop is"}
+{"type":"field","key":"in dropin/wgpu_dropin_ext_a_exports.zig","space":" ","value":"ScopeReply copies the synchronous result,"}
+{"type":"text","text":"retains actual device ownership and enters the separately owned callback/future"}
+{"type":"text","text":"path. callbacks/CONTRACT.md and instance/CONTRACT.md define that boundary; they"}
+{"type":"text","text":"are not rewritten by this design. Public callback delivery does not move here."}
+{"type":"break"}
+{"type":"text","text":"Actual external users include runtime/bridge/webgpu-addon/doe_napi_{caps,helpers,"}
+{"type":"text","text":"internal,globals} and packages/doe-gpu/src/vendor/webgpu/{index,bun-ffi}. They remain"}
+{"type":"text","text":"source-traced but unqualified. The Node addon prefers standard pop when available but shares its"}
+{"type":"text","text":"native callback declaration even though standard pop adds status: this inherited"}
+{"type":"text","text":"problem requires separate repair/qualification, not a wider claim here. Bun's"}
+{"type":"text","text":"flattened ABI assumptions likewise are not validated by this read-only design."}
+{"type":"text","text":"Browser WebGPU uses its own provider; no browser success is Doe adoption evidence."}
+{"type":"break"}
+{"type":"field","key":"Pinned upstream ABI authority","space":" ","value":"config/webgpu-abi-source.json,"}
+{"type":"text","text":"runtime/zig/vendor/webgpu-headers/webgpu.h and generated/webgpu_upstream.zig."}
+{"type":"text","text":"Doe's native callback is not either standard upstream callback type. The C owner"}
+{"type":"text","text":"may reuse the actual WGPUStringView declaration, but must not copy or replace it."}
+{"type":"text","text":"Top-level source license is MIT, Copyright (c) 2026 Doe contributors. Retain source"}
+{"type":"text","text":"attribution and upstream header LICENSE; no implementation code from an oracle,"}
+{"type":"text","text":"new dependency or relabelled upstream license is proposed."}
+{"type":"break"}
+{"type":"text","text":"The private typed bridge mirrors the admitted pattern in"}
+{"type":"text","text":"runtime/c/futures/integration/doe_futures_zig_bridge.h and"}
+{"type":"text","text":"runtime/zig/src/native/support/doe_future_c_adapter.zig. The new owner does not"}
+{"type":"text","text":"copy the queue, its state machine or reference policy. New synchronization means"}
+{"type":"text","text":"new init/destroy failure gates, not inherited future-owner acceptance."}
+{"type":"break"}
+{"type":"text","text":"Instruction/authority inspection included AGENTS, GOALS, INTENT, root/runtime/C/"}
+{"type":"text","text":"Zig charters, runtime/c/STYLE.md, futures/STYLE.md, runtime map and native-adapter"}
+{"type":"text","text":"subset, MIGRATION, QUALITY_TARGET, public callback/device-lifecycle contracts,"}
+{"type":"text","text":"C callback/instance contracts, source and actual consumers. No test receipts were"}
+{"type":"text","text":"rewritten; no full-C completion, production-default or physical claim is made."}
+{"type":"break"}
+{"type":"text","text":"Installed specification retains route/build/producer candidate3 bytes as held,"}
+{"type":"text","text":"unaccepted source observations. No accepted M12 result qualifies that owner or"}
+{"type":"text","text":"these future error-scope tests. The source manifest records this distinction."}

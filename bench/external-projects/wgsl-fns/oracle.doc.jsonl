@@ -1,0 +1,67 @@
+{"type":"document","version":1,"sha256":"215ade603bca88b038f126b35281ea8ff5ff08b91acafaa518bf4988a5dd2e23","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"wgsl-fns compilation and semantic oracle"}
+{"type":"break"}
+{"type":"text","text":"The harness executes the pinned upstream `test/index.test.js` unchanged with"}
+{"type":"text","text":"`CI` and `GITHUB_ACTIONS` unset. The only substitution is resolution of the"}
+{"type":"text","text":"existing exact `webgpu` package specifier to the requested provider wrapper."}
+{"type":"break"}
+{"type":"text","text":"The source workload contains 13 assertions. Four WebGPU assertions generate"}
+{"type":"text","text":"compute shaders from the package's complete 110-function corpus: every"}
+{"type":"text","text":"function with resolved dependencies, three function combinations, the full"}
+{"type":"text","text":"corpus together, and five collision-prone groups. The upstream oracle requires"}
+{"type":"text","text":"zero error-severity `getCompilationInfo()` messages. The other nine assertions"}
+{"type":"text","text":"check source assembly and dependency ordering."}
+{"type":"break"}
+{"type":"text","text":"That upstream oracle is necessary but not sufficient. Some providers can emit"}
+{"type":"text","text":"native compiler failures without returning them from `getCompilationInfo()`."}
+{"type":"text","text":"The reviewed harness therefore also requires:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the test worker and parent process to exit without a signal or timeout;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"exactly 13 passed assertions with no failures, cancellations, or skips; and"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"zero native shader-translation or `createShaderModule` failure diagnostics."}
+{"type":"break"}
+{"type":"text","text":"Any native compiler failure invalidates the sample even if the upstream test"}
+{"type":"text","text":"process reports success. This replacement check does not alter upstream source,"}
+{"type":"text","text":"shader strings, corpus membership, dependency resolution, or acceptance rules;"}
+{"type":"text","text":"it closes a false-positive channel at the provider API boundary."}
+{"type":"break"}
+{"type":"text","text":"The harness also executes one independently reviewed semantic workload without"}
+{"type":"text","text":"editing the upstream package. It obtains the exact upstream `smoothStep`"}
+{"type":"text","text":"function through `getFns`, embeds that source in a compute shader, and evaluates"}
+{"type":"text","text":"these eight exactly representable inputs:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"-0.25, 0, 0.125, 0.25, 0.5, 0.75, 1, 1.25"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The CPU oracle expects:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"0, 0, 0.04296875, 0.15625, 0.5, 0.84375, 1, 1"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The provider must dispatch two workgroups of four invocations, copy the output"}
+{"type":"text","text":"to a staging buffer, await queue completion, map the buffer, and return all"}
+{"type":"text","text":"eight values exactly. The result binds the upstream function source, generated"}
+{"type":"text","text":"shader, input, expected output, actual output, dispatch, synchronization,"}
+{"type":"text","text":"readback, provider, and adapter identities by SHA-256 where applicable."}
+{"type":"break"}
+{"type":"text","text":"This semantic check proves only the frozen `smoothStep` execution path. The"}
+{"type":"text","text":"remaining upstream corpus is still compilation-only, and no performance claim"}
+{"type":"text","text":"is admissible unless the incumbent completes equivalent work. Physical-GPU"}
+{"type":"text","text":"comparability additionally requires an accessible render node, non-software"}
+{"type":"text","text":"adapter, and complete adapter/driver identity."}
+{"type":"break"}
+{"type":"text","text":"The P0 control uses the independently prepared `webgpu@0.3.10` package and"}
+{"type":"text","text":"Node's explicit no-isolation test mode. That invocation leaves the test file,"}
+{"type":"text","text":"shader corpus, semantic dispatch, diagnostics, and output oracle unchanged"}
+{"type":"text","text":"while removing the test-worker IPC channel that the native addon intermittently"}
+{"type":"text","text":"corrupts. The package receipt, module path, and isolation mode are replay-bound."}
+{"type":"break"}
+{"type":"text","text":"The reviewed"}
+{"type":"text","text":"[`public compilation-observer admission`](../../../reports/ecosystem/wgsl-fns/wgsl-fns-public-compilation-observer-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"binds the semantic workload's returned `getCompilationInfo()` result to the"}
+{"type":"text","text":"exact observed shader module while preserving the provider return object and"}
+{"type":"text","text":"exact output. The valid shader produces no messages, so this result does not"}
+{"type":"text","text":"establish non-empty native-diagnostic exposure or alter the terminal ownership"}
+{"type":"text","text":"decision."}

@@ -1,0 +1,42 @@
+{"type":"document","version":1,"sha256":"e144fda12d611212771ddef19780194c3557e2259602fe90b06c2f892f45bc41","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Boolean reductions"}
+{"type":"break"}
+{"type":"text","text":"The ordinary typed builtin registry owns `all` and `any`. Each takes exactly one"}
+{"type":"text","text":"bool scalar or vec2/vec3/vec4<bool> and returns scalar bool. Scalar input is an"}
+{"type":"text","text":"identity; vector input reduces every component by conjunction or disjunction."}
+{"type":"text","text":"Numeric and aggregate operands reject without implicit conversion. Name lookup"}
+{"type":"text","text":"continues to admit ordinary user functions and aliases with these spellings."}
+{"type":"text","text":"The [WGSL logical builtin contract](https://www.w3.org/TR/WGSL/#logical-builtin-functions)"}
+{"type":"text","text":"is the semantic authority."}
+{"type":"break"}
+{"type":"text","text":"Argument evaluation uses the existing ordered call owner. The complete operand,"}
+{"type":"text","text":"including every effectful vector constructor component, evaluates once before"}
+{"type":"text","text":"reduction. Constant evaluation projects the existing scalar/zero/repeat/composite"}
+{"type":"text","text":"DAG. Override and runtime stages retain their independent flags; an unknown"}
+{"type":"text","text":"required override is never replaced with false. ABI13 controls exercise the"}
+{"type":"text","text":"result as a deferred workgroup-size dependency and check both supplied values."}
+{"type":"break"}
+{"type":"text","text":"The existing unary IR_BUILTIN record carries the saved operand. Scalar lowering"}
+{"type":"text","text":"copies that value; vector lowering uses SPIR-V OpAll/OpAny and explicit HLSL/MSL"}
+{"type":"text","text":"all/any intrinsics. These are per-invocation logical operations. Targets validate"}
+{"type":"text","text":"boolean input/scalar output and keep their closed intrinsic mapping. No public"}
+{"type":"text","text":"ABI, workspace, parser, pool, traversal or recursive-depth limit changes."}
+{"type":"break"}
+{"type":"text","text":"`make all-any-check` exercises all three public target adapters, exhaustive"}
+{"type":"text","text":"constant vector masks through independently expected reflected array sizes,"}
+{"type":"text","text":"scalar identities, wrong kinds/arity, name shadowing, eager snapshots, failed"}
+{"type":"text","text":"publication and caller FP/errno state. `make test-specialization` includes the"}
+{"type":"text","text":"all/any override-stage dependency controls; `make sanitize-all-any` instruments"}
+{"type":"text","text":"the full compiler source. SDK validation and public execution retain separate"}
+{"type":"text","text":"source-bound evidence."}
+{"type":"break"}
+{"type":"text","text":"[all_any_retained.wgsl](tests/all_any_retained.wgsl) preserves the literal source"}
+{"type":"text","text":"from the retained Zig builtin test."}
+{"type":"text","text":"Dispatching one invocation writes the literal value 3 to its one-word binding."}
+{"type":"text","text":"[all_any_cases.wgsl](tests/all_any_cases.wgsl) declares a 32-word input/output"}
+{"type":"text","text":"contract and a literal result table for two seed flags. It covers vector widths,"}
+{"type":"text","text":"an OOB read at the binding edge and a maximum index (clamped to the last word,"}
+{"type":"text","text":"seed 99, on every target), traces 1234/5678 proving"}
+{"type":"text","text":"all constructor effects occur, and once-only scalar/vector-producing helper"}
+{"type":"text","text":"calls. Allocation prefix/suffix guards belong to its eventual public consumer;"}
+{"type":"text","text":"compiler/SDK checks alone do not establish GPU pixel/data results or qualification."}

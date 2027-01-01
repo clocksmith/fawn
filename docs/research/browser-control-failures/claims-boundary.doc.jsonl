@@ -1,0 +1,113 @@
+{"type":"document","version":1,"sha256":"bf9797db35a639a09d8af66500ef2c2d1309170cf96f1eefccf901d28fe21413","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser control, GPU inspection and experiment boundaries"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"accepted research constraints, not implemented capability claims. Fawn"}
+{"type":"text","text":"owns durable actions above stock Chromium; its optional trace cache can reduce"}
+{"type":"text","text":"repeated planning only within its admitted coverage. Doe's execution benefits"}
+{"type":"text","text":"require separate measurements. GPU inspection is optional and coverage-specific."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Prior art and comparison"}
+{"type":"break"}
+{"type":"text","text":"[WebGPU Inspector](https://github.com/brendan-duncan/webgpu_inspector/blob/main/docs/capture.md#pixel-history)"}
+{"type":"text","text":"documents pixel history and rendering identifiers, including draw, primitive and"}
+{"type":"text","text":"instance information. [WebGPUReconstruct](https://github.com/Chainsawkitten/WebGPUReconstruct)"}
+{"type":"text","text":"documents browser capture and native replay using Dawn or wgpu, with known"}
+{"type":"text","text":"limitations. These are documented capabilities, not independently qualified"}
+{"type":"text","text":"coverage or performance results. They are also retained in the catalogue's"}
+{"type":"text","text":"`priorArt` array, separately from failure cases and incident counts."}
+{"type":"break"}
+{"type":"text","text":"Claims that wrappers cannot provide these capabilities, or that native replay"}
+{"type":"text","text":"alone is a new breakthrough, are withdrawn. Compare supported workloads,"}
+{"type":"text","text":"correctness, capture overhead, retained resource coverage and recovery before"}
+{"type":"text","text":"claiming a Doe advantage. A replay record needs resource bytes, initialization,"}
+{"type":"text","text":"dependencies, pipeline state and ordering; a command-name list is insufficient."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Attribution and application meaning"}
+{"type":"break"}
+{"type":"text","text":"An operation identifier is not an application entity or an authorized action."}
+{"type":"text","text":"An entity-ID pass is initially scoped to applications supplying stable mappings,"}
+{"type":"text","text":"such as Simulatte and D4DA; this does not claim implemented support in either."}
+{"type":"text","text":"Generic inspection must retain operational identifiers without inventing meaning."}
+{"type":"break"}
+{"type":"text","text":"Use a bounded `u32` lookup or explicitly packed identifiers. `rg32uint` contains"}
+{"type":"text","text":"two 32-bit unsigned components, not four independently addressable integers."}
+{"type":"text","text":"Declare limits for attachments, blending, alpha coverage, postprocessing and"}
+{"type":"text","text":"multisampling. Detect required features rather than assuming support. In"}
+{"type":"text","text":"particular, a variant using `primitive_index` requires its applicable feature;"}
+{"type":"text","text":"other ID strategies do not inherit that dependency. See the"}
+{"type":"text","text":"[WebGPU formats](https://www.w3.org/TR/webgpu/#texture-format-caps) and"}
+{"type":"text","text":"[WGSL built-ins](https://www.w3.org/TR/WGSL/#builtin-values)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Render control and presentation"}
+{"type":"break"}
+{"type":"text","text":"Headless render control is a hypothesis for each binary/configuration until a"}
+{"type":"text","text":"receipt establishes availability. Chrome and `chrome-headless-shell` are"}
+{"type":"text","text":"different candidates; Chromium's [headless documentation](https://chromium.googlesource.com/chromium/src/+/main/headless/README.md)"}
+{"type":"text","text":"does not establish method availability in every stock Chrome build."}
+{"type":"break"}
+{"type":"text","text":"Run the explicit-binary probe in an isolated profile, from a Gamma checkout"}
+{"type":"text","text":"(the probe moved with Gammatron to Gamma `projects/workspace`):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"node projects/workspace/test/browser/headless-render-control.js --executable /absolute/browser/binary --out bench/out/new-render-control-probe"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"It records the executable digest, protocol/browser versions, effective arguments"}
+{"type":"text","text":"and actual method result. Method absence is `unsupported`; launch, transport,"}
+{"type":"text","text":"parameter or invocation failures remain failures. Method presence alone does not"}
+{"type":"text","text":"qualify controlled cadence, application readiness or presentation."}
+{"type":"break"}
+{"type":"text","text":"Queue completion and screenshot evidence have separate lifetimes. The"}
+{"type":"text","text":"[presentation control](https://github.com/clocksmith/gamma/blob/main/projects/workspace/test/browser/gpu-presentation.js)"}
+{"type":"text","text":"retains queue receipts and verifies distinctive PNG pixels against each submitted"}
+{"type":"text","text":"pattern. A screenshot cannot settle outstanding GPU work, including during"}
+{"type":"text","text":"failure cleanup. This bounded control does not prove D4DA terrain, physical"}
+{"type":"text","text":"scanout or arbitrary scene semantics."}
+{"type":"break"}
+{"type":"text","text":"A D4DA experiment must independently bind its screenshot to the intended scene"}
+{"type":"text","text":"revision, application frame/state and camera, then pass an image oracle that"}
+{"type":"text","text":"rejects missing terrain, stale frames and incorrect content. Queue settlement,"}
+{"type":"text","text":"double animation callbacks or a screenshot response alone do not establish that."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scheduling and cancellation"}
+{"type":"break"}
+{"type":"text","text":"Shared hardware and provider code do not establish shared queues, memory budgets"}
+{"type":"text","text":"or process authority. No cross-session scheduler is claimed before explicit"}
+{"type":"text","text":"cross-process accounting and admission control exist. Cancellation in the"}
+{"type":"text","text":"[reusable-program contract](../../reusable-compute-programs.md) does not preempt"}
+{"type":"text","text":"an already running kernel. Cooperative submission boundaries and dispatch"}
+{"type":"text","text":"preemption remain different capabilities."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Redaction"}
+{"type":"break"}
+{"type":"text","text":"Redaction means a policy applied at capture, with declared pixel coverage and"}
+{"type":"text","text":"failure behavior. DOM read grants and DOM hit-testing do not prove screenshot"}
+{"type":"text","text":"redaction. Test duplicate text, images, overlays, frames and copies already"}
+{"type":"text","text":"painted into canvases. If a sensitive region cannot be located or covered, refuse"}
+{"type":"text","text":"the capture or mask a conservatively broader region under the declared policy."}
+{"type":"text","text":"Do not return an unmasked image as a successful redacted capture. No general"}
+{"type":"text","text":"canvas-redaction implementation is established by this contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Local planning"}
+{"type":"break"}
+{"type":"text","text":"The [decision probe](https://github.com/clocksmith/gamma/blob/main/projects/workspace/qualification/planner-decision-probe.js)"}
+{"type":"text","text":"compares cloud and loopback-local planners on identical synthetic contexts,"}
+{"type":"text","text":"permissions and output grammar. It records per-call wall time, correctness,"}
+{"type":"text","text":"interventions, model identities, fixture hashes and failures, with alternating"}
+{"type":"text","text":"provider order. Request wall time includes any provider-side preparation; a"}
+{"type":"text","text":"preload does not prove that the first request reuses it. Preparation and steady"}
+{"type":"text","text":"execution need separate instrumentation before attributing a latency result."}
+{"type":"text","text":"Secrets and real applicant data are not inputs. The historical"}
+{"type":"text","text":"3.5–6.9-second range is user-supplied context until source receipts are recovered;"}
+{"type":"text","text":"it is not a measured baseline for this probe. Run it from a Gamma checkout:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"node projects/workspace/qualification/planner-decision-probe.js --cloud-model MODEL --local-model MODEL --local-url http://127.0.0.1:4878/v1/chat/completions --key-file /private/key/file --out bench/out/new-planner-probe"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Six decisions cannot establish complete-task reliability, latency percentiles,"}
+{"type":"text","text":"replacement quality or performance superiority. Promotion still needs repeated"}
+{"type":"text","text":"complete tasks, actual permission/effect boundaries, preparation and fallback"}
+{"type":"text","text":"costs, changed-site cases, uncertainty recovery and the competent stock/replay"}
+{"type":"text","text":"controls. Planner decisions, cached workflow execution and GPU performance"}
+{"type":"text","text":"remain separately measured surfaces."}

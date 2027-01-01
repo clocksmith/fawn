@@ -1,0 +1,29 @@
+{"type":"document","version":1,"sha256":"01e84a49e3f0b62f67361e31b3396a76408f1d76130ed3444413f64a7b9bbc98","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native-instance borrowed queue-view amendment"}
+{"type":"break"}
+{"type":"text","text":"This additive experimental amendment accompanies the reviewed"}
+{"type":"text","text":"[C native-instance contract](../../instance/CONTRACT.md#stable-queue-and-lease-without-a-zig-instance-shell)."}
+{"type":"text","text":"The original [integration contract](CONTRACT.md) and its seal remain historical"}
+{"type":"text","text":"accepted inputs; the standalone public C queue contract and implementation policy"}
+{"type":"text","text":"are unchanged. No implementation acceptance is implied by this amendment."}
+{"type":"break"}
+{"type":"text","text":"For the new opaque instance selection, the retained adapter receives a copied"}
+{"type":"text","text":"non-owning QueueView containing the actual C queue pointer and saved owner hooks,"}
+{"type":"text","text":"not a pointer to a temporary view or a lifetime-owning Zig instance shell."}
+{"type":"text","text":"Completion registration snapshots that value. Readiness snapshots it before C"}
+{"type":"text","text":"entry and holds an independent full-call lease until return, without rereading"}
+{"type":"text","text":"a completion that its callback may free. Late dispatch still uses the current"}
+{"type":"text","text":"callback at delivery, not the value at registration."}
+{"type":"break"}
+{"type":"text","text":"The two older selected-native combinations retain their explicitly initialized"}
+{"type":"text","text":"PendingCompletions storage and delegate through a borrowed value. No queue storage"}
+{"type":"text","text":"is copied or moved, no second identity domain is created, and copying a view does"}
+{"type":"text","text":"not retain. The facade consistently selects the matching reference type for all"}
+{"type":"text","text":"consumers. Standalone ownerless fixtures retain their explicit external lifetime"}
+{"type":"text","text":"preconditions."}
+{"type":"break"}
+{"type":"text","text":"Every changed adapter path requires new independent regression coverage for the"}
+{"type":"text","text":"futures-only and futures-plus-callback selections, as well as the new instance"}
+{"type":"text","text":"selection. Historical passes do not qualify the amendment. The original Zig"}
+{"type":"text","text":"future and callback owners and default linkage remain unchanged. Actual device"}
+{"type":"text","text":"completion, configured surface/backend success and GPU qualification remain open."}

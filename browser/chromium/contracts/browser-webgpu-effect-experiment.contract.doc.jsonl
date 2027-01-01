@@ -1,0 +1,73 @@
+{"type":"document","version":1,"sha256":"c37bbd13f2edf097a4bb9f42af703145512ede7de0333f325509bedb4db12f82","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser WebGPU effect experiment contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define browser effect experiments that keep HTML, CSS, layout, accessibility,"}
+{"type":"text","text":"permissions, and security semantics owned by Chromium while allowing explicit"}
+{"type":"text","text":"WebGPU-backed visual effect probes through Doe-visible artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The experiment schema is"}
+{"type":"text","text":"[`config/browser-webgpu-effect-experiment.schema.json`](../../../config/browser-webgpu-effect-experiment.schema.json)."}
+{"type":"text","text":"Each artifact declares effect surfaces, WGSL-backed pipelines, structural"}
+{"type":"text","text":"probes, fallback policy, runtime identity, and capture privacy policy."}
+{"type":"text","text":"When `--runtime-identity-root` is supplied, the checker resolves"}
+{"type":"text","text":"`runtimeIdentity.runtimeIdentityPath` and requires its selected runtime and"}
+{"type":"text","text":"fallback state to match either a `browser_runtime_identity` artifact or the"}
+{"type":"text","text":"referenced browser smoke report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_webgpu_effect_experiment`. Experiment artifacts"}
+{"type":"text","text":"remain diagnostic until forced-Doe browser runs generate them with runtime"}
+{"type":"text","text":"identity, no hidden fallback, and output evidence."}
+{"type":"break"}
+{"type":"text","text":"`browser/chromium/scripts/build-browser-webgpu-effect-experiment.py` converts"}
+{"type":"text","text":"Playwright smoke output into a WebGPU-backed visual-effect experiment for the"}
+{"type":"text","text":"selected runtime mode. The builder uses smoke render output as the visual probe"}
+{"type":"text","text":"while keeping layout, accessibility, and security ownership explicitly browser"}
+{"type":"text","text":"owned."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface_not_webgpu_backed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_surface_id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_pipeline_id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_probe_id`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_doe_boundary`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser_semantics_escaped`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unknown_pipeline_surface`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_probe_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unknown_probe_surface`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_fallback_reason`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_privacy_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime identity reference failures from the shared browser runtime-identity"}
+{"type":"text","text":"  reference checker"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. Fallback-behavior probes must carry an"}
+{"type":"text","text":"explicit reason code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke artifact builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-webgpu-effect-experiment.py --report <browser-smoke.json> --mode doe --out <browser-webgpu-effect-experiment.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-webgpu-effect-experiment.py --experiment examples/browser-webgpu-effect-experiment.sample.json --runtime-identity-root .`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires browser-generated artifacts that prove the effect is"}
+{"type":"text","text":"WebGPU-backed, keep browser semantics browser-owned, record output hashes, and"}
+{"type":"text","text":"explain every unsupported capability or fallback path."}

@@ -1,0 +1,268 @@
+{"type":"document","version":1,"sha256":"b20c239f336f11b9c108e463f2ea8b63b2c999ca2302a3b1c49d97487831e336","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M11 frozen contract: typed workgroup state and uniformity"}
+{"type":"break"}
+{"type":"text","text":"2026-10-23. Frozen implementation contract, not implementation acceptance. Baseline is independently"}
+{"type":"text","text":"accepted M10 `2220c64cff0bd87b1eed6b246515941ce7d18d24`, isolated branch"}
+{"type":"text","text":"`experimental/c-migration-dot-20261023`. This owner was independently reviewed and sealed before implementation. Production Zig/default/main and historical evidence stay."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decision and real boundary"}
+{"type":"break"}
+{"type":"field","key":"Implement ONE shared owner","space":" ","value":"fixed-footprint typed workgroup roots, their default"}
+{"type":"text","text":"initialization, `workgroupBarrier()`, and transitive workgroup uniformity across"}
+{"type":"text","text":"the already admitted compute/control/call language. No shader/source recognizers,"}
+{"type":"text","text":"per-API grammar, mechanical translation, generic graph/arena framework, new target,"}
+{"type":"text","text":"runtime adoption or physical-GPU/performance claim."}
+{"type":"break"}
+{"type":"text","text":"The current caller is the binary-only CLI (`--shader-path` / `--out`) through the"}
+{"type":"text","text":"shared typed compiler. It does not consume runtime TranslationInfo. Keep all FOUR"}
+{"type":"text","text":"public headers byte-identical and all SEVEN exports. No new ABI/version or public"}
+{"type":"text","text":"projection is needed here. ABI4 remains named-struct plus descriptor-resource"}
+{"type":"text","text":"closure, NOT reflection of every module root or dispatch requirements. A workgroup"}
+{"type":"text","text":"root never occupies a resource slot, group/binding coordinate, or resource count."}
+{"type":"text","text":"Workgroup-only anonymous types need not appear in ABI4; named structs still do."}
+{"type":"text","text":"Old reflection projections apply their existing representability rules to exactly"}
+{"type":"text","text":"the same descriptor/named-struct surface, not to hidden workgroup variables."}
+{"type":"break"}
+{"type":"field","key":"This choice does not erase host metadata","space":" ","value":"emitted Workgroup declarations are the"}
+{"type":"text","text":"current standalone artifact. This compiler computes checked logical type/aggregate"}
+{"type":"text","text":"storage totals internally, but these are not a physical-device allocation size."}
+{"type":"text","text":"Before ANY runtime adoption, a separately reviewed, versioned metadata boundary"}
+{"type":"text","text":"must expose reachable workgroup requirements, device-limit checks and target layout"}
+{"type":"text","text":"as required by that caller. Existing ABI4 structs cannot be grown in place or"}
+{"type":"text","text":"claimed to provide those data. That later gate is open, not silently fulfilled."}
+{"type":"break"}
+{"type":"text","text":"contracts/m11_source_inputs.json binds 67 current sources, all equal to the prior trace where"}
+{"type":"text","text":"compared. The trace's candidate status is superseded only by accepted M10; its"}
+{"type":"field","key":"original files are untouched. Current same-98 source ledger","space":" ","value":"37 admitted/executed,"}
+{"type":"text","text":"61 explicit rejects. Workgroup-first classification (34 paths) is a dependency"}
+{"type":"text","text":"inventory, NOT a promised admission count. Unrelated runtime work in the shared"}
+{"type":"text","text":"checkout is not part of this owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exact language boundary"}
+{"type":"break"}
+{"type":"text","text":"Retain all accepted M10 semantics/capacities/projections except named intentional"}
+{"type":"text","text":"new admissions and current-library private workspace bytes described in MILESTONE_11_LEDGER.md."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Module `var<workgroup> name: T;` accepts concrete bool/i32/u32/f32 scalars,"}
+{"type":"text","text":"  vectors, positive fixed arrays and nominal structures recursively composed of"}
+{"type":"text","text":"  them. Resolve types/counts/attributes with the existing declaration owner,"}
+{"type":"text","text":"  including forward declarations, shadowing and mixed dependency-cycle checks."}
+{"type":"text","text":"  No initializer and no source access-mode argument are valid on workgroup vars."}
+{"type":"text","text":"  Runtime arrays, runtime-tail structs, abstract store types and nonconstructible"}
+{"type":"text","text":"  elements are invalid here. Atomic/pointer/override-sized and other excluded"}
+{"type":"text","text":"  type families remain UNSUPPORTED where they are valid WGSL outside this owner."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Names are hoisted in the existing module namespace. Root lookup obeys ordinary"}
+{"type":"text","text":"  nearest local/formal/module precedence. Helpers can read/write module roots;"}
+{"type":"text","text":"  their parameters/results are still by value, never source references."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workgroup roots have independent per-workgroup identity and lifetime, shared by"}
+{"type":"text","text":"  the group's invocations. They are not Function storage, descriptors, Private"}
+{"type":"text","text":"  globals or aliases across groups. Source copies still snapshot whole values."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Existing typed reference access, single-component stores, whole-value stores,"}
+{"type":"text","text":"  compound-assignment evaluation order and independent per-step bounds apply."}
+{"type":"text","text":"  Out-of-bounds read is typed zero and store discards, after required evaluation."}
+{"type":"text","text":"  This robustness policy does not make racing accesses defined. Concurrent writes"}
+{"type":"text","text":"  to components of the same vector can conflict on that vector's memory locations;"}
+{"type":"text","text":"  the compiler/evaluator may not invent independent scalar race granularity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Add only no-argument/no-result `workgroupBarrier()` as a builtin call statement."}
+{"type":"text","text":"  Normal module/lexical lookup precedes builtin dispatch. Helpers may contain it."}
+{"type":"text","text":"  It is neither constant nor a value. Wrong arity/use is a semantic error, not a"}
+{"type":"text","text":"  dropped no-op. Source synchronization is statically checked even without roots."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Single compute entry, admitted five input kinds, source dimension/product"}
+{"type":"text","text":"  envelope 1..256, numerical and target profiles remain unchanged."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"storageBarrier, workgroupUniformLoad, atomics, source pointers, private globals,"}
+{"type":"text","text":"  aliases, overrides, multiple entries, vector math builtins, matrices/f16,"}
+{"type":"text","text":"  subgroups/textures/graphics and non-SPIR-V targets remain separate owners."}
+{"type":"text","text":"  Valid unimplemented source is UNSUPPORTED, not presented as invalid WGSL."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Initialization and target behavior"}
+{"type":"break"}
+{"type":"text","text":"Use SPIR-V 1.3, Logical/GLSL450 memory model and default Vulkan 1.1 validation."}
+{"type":"text","text":"Do not add VulkanMemoryModel capabilities or platform extensions in this owner."}
+{"type":"break"}
+{"type":"text","text":"Each declared root has an actual module-scope Workgroup OpVariable, typed pointer,"}
+{"type":"text","text":"and compact typed zero declaration. Emit every declared root (including unused"}
+{"type":"text","text":"ones), as M10 emits declared resources. No descriptor decorations or synthetic"}
+{"type":"text","text":"storage block wrappers are applied to these roots. Access-chain pointers carry"}
+{"type":"text","text":"Workgroup storage class; natural type facts and existing per-step guards remain"}
+{"type":"text","text":"shared with other typed references. Source parameters/reflection do not acquire"}
+{"type":"text","text":"synthetic inputs."}
+{"type":"break"}
+{"type":"text","text":"When there is at least one workgroup root, the entry begins, AFTER Function variable"}
+{"type":"text","text":"declarations but BEFORE every source operation/call/early return, with this fixed"}
+{"type":"text","text":"compiler-owned prologue:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Read LocalInvocationIndex; reuse its source input when present, otherwise add"}
+{"type":"text","text":"   one private target input/interface entry (not a sixth source input)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Lane index 0 alone writes one whole typed zero value to each root. Use"}
+{"type":"text","text":"   OpConstantNull and whole-root OpStore, not a host-generated flattened list or"}
+{"type":"text","text":"   cross-lane scalar-component writes. All roots are finished before merge."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Reconverge, then every invocation executes one OpControlBarrier with execution"}
+{"type":"text","text":"   scope Workgroup (2), memory scope Workgroup (2), semantics"}
+{"type":"text","text":"   AcquireRelease|WorkgroupMemory (0x108)."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Execute the source body. Source early returns cannot bypass step 3."}
+{"type":"break"}
+{"type":"text","text":"The prologue executes once per invocation/group/dispatch, never at helper entry."}
+{"type":"text","text":"There is NO compiler prologue/input when there are no roots. It is retained for a"}
+{"type":"text","text":"one-invocation workgroup for a simple exact boundary. Source barriers emit the"}
+{"type":"text","text":"same exact OpControlBarrier, including barriers in helpers/loops; each dynamic"}
+{"type":"text","text":"instance matters. Neither source nor generated barrier fences storage buffers or"}
+{"type":"text","text":"synchronizes different groups. Do not infer uniform load values from a barrier."}
+{"type":"text","text":"No driver-zeroing, CPU-model-zeroing or extension-based initialization assumption."}
+{"type":"text","text":"No speed claim for serial lane-0 initialization; cooperative optimization is later."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Uniformity: required analysis, not retained-gap parity"}
+{"type":"break"}
+{"type":"field","key":"Normative anchor","space":" ","value":"WGSL CRD 2026-10-21, sections 7.3, 9.7, 15.2.3/5/6/7/8 and"}
+{"type":"text","text":"17.11, https://www.w3.org/TR/2026/CRD-WGSL-20261021/ . The workgroup-scope dependency"}
+{"type":"text","text":"rules of that dated version define acceptance. Synchronization uniformity failure"}
+{"type":"text","text":"is an error with no diagnostic-filter escape. Retained Zig lacks an identified"}
+{"type":"text","text":"analysis, so its acceptance alone is not an oracle. The bounded representation"}
+{"type":"text","text":"below is an implementation proposal for those rules, not new language semantics."}
+{"type":"text","text":"Analyze the retained VALIDATED SOURCE AST, not runtime-folded IR: constant-skipped"}
+{"type":"text","text":"short-circuit RHS expressions/calls still participate under the dated rules."}
+{"type":"text","text":"This differs from the explicit no-Next statement exclusion. Preserve runtime"}
+{"type":"text","text":"short-circuit emission; do not execute its skipped RHS merely to expose analysis."}
+{"type":"text","text":"The resolution/behavior retention, storage and work bounds are in MILESTONE_11_LEDGER.md."}
+{"type":"break"}
+{"type":"text","text":"Run after complete typing/behavior/call-cycle checking and before target planning."}
+{"type":"text","text":"Use all validated function bodies, including unused functions. Follow the dated"}
+{"type":"field","key":"behavior rule for statically unreachable statements","space":" ","value":"they remain name/type/grammar"}
+{"type":"text","text":"validated but do not contribute dependency edges after a no-Next statement."}
+{"type":"text","text":"Compiler-generated zeroing is a separately proven uniform prologue, not a fake"}
+{"type":"text","text":"source barrier that makes all user source require uniform entry."}
+{"type":"break"}
+{"type":"text","text":"The logical graph has value, reaching-local, control-flow, RequiredUniform,"}
+{"type":"text","text":"MayNonUniform, entry-CF, formal and return nodes. A dependency edge is implication;"}
+{"type":"text","text":"failure means RequiredUniform reaches MayNonUniform. It is acceptable to solve"}
+{"type":"field","key":"this graph without materializing an adjacency arena","space":" ","value":"MILESTONE_11_LEDGER.md freezes a Boolean"}
+{"type":"text","text":"sensitivity/structured-fixpoint implementation with bounded storage. It must match"}
+{"type":"text","text":"the normative graph, not a 'once varying, always varying' taint shortcut."}
+{"type":"break"}
+{"type":"text","text":"Closed transfer obligations:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Constants/read-only roots and workgroup_id/num_workgroups start with current"}
+{"type":"text","text":"  control dependency. local/global invocation IDs and local index are intrinsic"}
+{"type":"text","text":"  varying sources. Uniform and read-only storage loads additionally depend on all"}
+{"type":"text","text":"  index expressions; mutable storage and ALL workgroup loads are intrinsically"}
+{"type":"text","text":"  potentially varying, even same-address reads immediately after a barrier."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Local values/let snapshots/formals carry value dependency plus control dependency"}
+{"type":"text","text":"  at use. Whole-local assignment kills the previous value dependency. Partial"}
+{"type":"text","text":"  struct/array/vector assignment retains prior whole-root dependency and includes"}
+{"type":"text","text":"  RHS, current control and index dependencies. Aggregates are one conservative"}
+{"type":"text","text":"  uniformity value, matching the dated analysis, not independent-component facts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Unary/binary/composite/access operations propagate their operands. Short-circuit"}
+{"type":"text","text":"  RHS is analyzed under the LHS value dependency; it is not eager. Apply source"}
+{"type":"text","text":"  control dependency even when runtime IR reuses a let/formal/constant ValueId and"}
+{"type":"text","text":"  therefore has no new instruction for that source read. Constant folding is"}
+{"type":"text","text":"  NEVER a uniformity proof: `false && varying` retains the varying dependency,"}
+{"type":"text","text":"  and a constant-skipped helper call retains its call-site uniformity requirement."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both sides of if are analyzed. Resulting control reconverges to incoming CF ONLY"}
+{"type":"text","text":"  when the statement behavior is exactly {Next}; otherwise outgoing control joins"}
+{"type":"text","text":"  both branches. Local next-values join only branches that can reach Next."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Loop head depends on entry CF and the applicable body/continuing backedge CF."}
+{"type":"text","text":"  Loop-local reaching values join entry and live backedges to the least fixed point."}
+{"type":"text","text":"  Continue feeds its correct continuing block, break its correct loop exit; normal,"}
+{"type":"text","text":"  continue, break and return channels remain distinct. A varying break/continue"}
+{"type":"text","text":"  can invalidate a barrier on a later iteration even if the first is uniform."}
+{"type":"text","text":"  Use actual behavior sets, including continuing break-if; do not use trip-count"}
+{"type":"text","text":"  guesses or execute source numerics to prove control uniformity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A barrier-free loop with whole-loop behavior {Next} reconverges to incoming CF,"}
+{"type":"text","text":"  even when lanes execute different iteration counts. This is required for the"}
+{"type":"text","text":"  unchanged matmul witness. A path that returns while other lanes continue cannot"}
+{"type":"text","text":"  be forgotten when checking a later barrier. Neither 'all loops reconverge' nor"}
+{"type":"text","text":"  'no varying loop ever reconverges' is acceptable."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Analyze callees before callers using the already acyclic call graph. Summaries"}
+{"type":"text","text":"  retain uniform-callsite requirement, intrinsic return variability, and each"}
+{"type":"text","text":"  formal's required-uniform / return-dependency bits. Use these at each actual"}
+{"type":"text","text":"  call, with all argument effects in source order. Caller CF reconverges after a"}
+{"type":"text","text":"  function call as specified; a helper return does not terminate the caller."}
+{"type":"text","text":"  Mutable module loads remain varying across calls. No recursive callee expansion."}
+{"type":"break"}
+{"type":"text","text":"One deterministic first error identifies the original builtin/helper-call source"}
+{"type":"text","text":"location and says uniform control cannot be established. Existing diagnostic"}
+{"type":"text","text":"record/status/offset/line/column/message capacity stays; no trace API or warning"}
+{"type":"text","text":"channel is introduced. A full causal graph diagnostic is not promised. Failure"}
+{"type":"text","text":"from the normative rules is SEMANTIC_ERROR; genuinely valid-but-unimplemented"}
+{"type":"text","text":"analysis/target cases are UNSUPPORTED with an explicit reason, never success or a"}
+{"type":"text","text":"false 'invalid WGSL' claim. The listed language/control family is REQUIRED, so an"}
+{"type":"text","text":"unsupported fallback cannot be used to evade its acceptance tests. The one explicit"}
+{"type":"text","text":"analysis-resource exclusion is the frozen, counted work ceiling in MILESTONE_11_LEDGER.md;"}
+{"type":"text","text":"exhaustion is UNSUPPORTED, not a proof of invalidity. Mandatory witnesses must fit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source-bound mandatory witnesses"}
+{"type":"break"}
+{"type":"text","text":"Hashes are full in contracts/m11_source_inputs.json, source files must remain byte-for-byte."}
+{"type":"text","text":"These SIX small paths cover distinct aspects; count is not the entire admission"}
+{"type":"text","text":"promise. The whole same-98 ledger must still be freshly rerun and classified."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bench/kernels/zero_initialize_workgroup_memory_2048.wgsl: 256 lanes, 8192 logical"}
+{"type":"text","text":"  shared bytes, no source barrier, all 2048 meaningful f32 outputs exactly +0."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bench/kernels/workgroup_non_atomic.wgsl: 256 lanes, integer indexed cross-lane"}
+{"type":"text","text":"  shared reads, two source barriers; exact independently computed u32 outputs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bench/kernels/workgroup_non_atomic_1024x100.wgsl: actually 256 lanes, 100 reuse"}
+{"type":"text","text":"  iterations and 200 dynamic source barriers. Do not derive size from filename."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bench/inference-pipeline/kernels/dot_product_pairwise_f32.wgsl: 8 lanes, no dot"}
+{"type":"text","text":"  builtin, guarded partial input, short circuit and continuing reduction phases."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bench/inference-pipeline/kernels/matmul_logits_tree64_f32.wgsl: 64 lanes,"}
+{"type":"text","text":"  workgroup-uniform early return, varying barrier-free accumulation loop, uniform"}
+{"type":"text","text":"  reduction loop. Use cols unequal to 64 and an out-of-range whole workgroup."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bench/kernels/monte_carlo_reduce_vec4.wgsl: 64 lanes, vector shared elements,"}
+{"type":"text","text":"  partial final input group, barrier before a uniform break; whole-vector ownership."}
+{"type":"break"}
+{"type":"text","text":"The zero-init and pairwise source outputs are not group-indexed. Execute their"}
+{"type":"text","text":"unchanged witnesses with ONE group per dispatch and repeated dispatch, not an"}
+{"type":"text","text":"invalid multi-group race. Use the other group-indexed witnesses and dedicated"}
+{"type":"text","text":"independent fixtures for multiple groups/shared-group isolation. Multiple groups"}
+{"type":"text","text":"are an overall acceptance obligation, not permission to race a particular source."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent acceptance and stop conditions"}
+{"type":"break"}
+{"type":"text","text":"Freeze exact fixtures, input bytes, expected semantics and controls BEFORE"}
+{"type":"text","text":"candidate inspection/execution, separately from author developer tests. Preserve"}
+{"type":"text","text":"all first failures, repairs, disclosure and source/manifest/contract identities."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Fresh C11 CLI/library build and default Vulkan 1.1 validation of exact emitted"}
+{"type":"text","text":"   bytes. Inspect Workgroup types/pointers/roots, no descriptor masquerading,"}
+{"type":"text","text":"   zero stores/order and exact barrier scopes/semantics. Extend the single shared"}
+{"type":"text","text":"   parser/sema/IR/emitter; no oracle source import or host shader execution."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"A separately owned instruction executor must maintain separate invocation"}
+{"type":"text","text":"   frames/call stacks, per-group shared state and per-dispatch lifetime. Dynamic"}
+{"type":"text","text":"   barrier rendezvous includes static instruction, caller chain, loop phase and"}
+{"type":"text","text":"   workgroup identity, not a static opcode counter. All required invocations"}
+{"type":"text","text":"   arrive before release; early-exit/mismatched phase/deadlock is detected."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Run fair round-robin, reverse, seeded shuffle and bounded-burst schedules,"}
+{"type":"text","text":"   repeated dispatch over poisoned reused shared memory, more than one group,"}
+{"type":"text","text":"   unequal input/output lengths and partial groups. CPU workgroup memory starts"}
+{"type":"text","text":"   nonzero/poison, never implicitly default-zero. Maintain cross-invocation"}
+{"type":"text","text":"   read/write happens-before/race checking; order only Workgroup memory at this"}
+{"type":"text","text":"   barrier. Do not treat racy source as a positive numerical witness."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Oracle self-controls remove init, remove/skip barriers, privatize shared roots,"}
+{"type":"text","text":"   alias distinct groups, change memory/execution scope or semantics, and mismatch"}
+{"type":"text","text":"   dynamic helper/loop phases. Each must fail the intended check. Include a"}
+{"type":"text","text":"   storage-buffer race control proving this barrier is not a storage fence and a"}
+{"type":"text","text":"   same-vector component-write conflict control. Distinguish validator-invalid"}
+{"type":"text","text":"   mutations from validator-valid semantic controls; do not count either as GPU."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Independent uniform/nonuniform pairs cover all listed transfers, function"}
+{"type":"text","text":"   chains, partial assignments, mutable/read-only roots, constant-skipped and runtime"}
+{"type":"text","text":"   short circuit (including syntactically present barrier helpers), return,"}
+{"type":"text","text":"   break/continue/continuing/backedges and valid reconvergence. A small explicit"}
+{"type":"text","text":"   dependency-graph oracle is preferable to copying the proposed Boolean solver."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Use exact integer/zero and controlled representable f32 inputs where possible;"}
+{"type":"text","text":"   independently derive source reduction order. Preserve accepted numerical"}
+{"type":"text","text":"   classes for the rest. No universal GPU bit identity claim."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Native source/archive/shared/prebuilt C/C++ consumption, current query and stale"}
+{"type":"text","text":"   workspace rejection, exact/short/disjoint spans, repeated/concurrent calls,"}
+{"type":"text","text":"   no allocation, fenv/errno, failure atomicity and ASan/UBSan. WORDS/REFLECTION/"}
+{"type":"text","text":"   MEASURE still perform the same semantic/uniformity and private-emission work."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Reproduce historical accepted M10/M9/M8/earlier successes, capacity and control"}
+{"type":"text","text":"   detection. Enumerate exact new positive replacements for old workgroup/barrier"}
+{"type":"text","text":"   negatives and query-size assertions. Original tests/evidence remain unchanged;"}
+{"type":"text","text":"   no class-wide skip or relaxed outcome set. Publish fresh same-98 per-source"}
+{"type":"text","text":"   results, not rejected or unrelated prebuilt counts as new coverage."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"Verify actual private records, phase lifetimes, target counts and `.su` call"}
+{"type":"text","text":"   graph bounds against MILESTONE_11_LEDGER.md. If an implementation needs a larger envelope,"}
+{"type":"text","text":"   obtain a reasoned pre-candidate amendment; do not rewrite limits after failure."}
+{"type":"break"}
+{"type":"text","text":"Acceptance stops at standalone compiler/CPU-model/target validity. No physical GPU"}
+{"type":"text","text":"exists here. Vulkan/Metal/D3D12 runtime adoption, hardware behavior, performance,"}
+{"type":"text","text":"native metadata and whole-Doe migration are NOT established by this milestone."}

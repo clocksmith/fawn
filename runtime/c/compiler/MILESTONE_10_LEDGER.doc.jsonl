@@ -1,0 +1,313 @@
+{"type":"document","version":1,"sha256":"9230a960cef5bf9ff08cdb5f8cc4f0c26bf97d48858f280941b9121fcba39d4b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M10 frozen storage and lowering ledger"}
+{"type":"break"}
+{"type":"text","text":"Frozen contract ledger. Read with MILESTONE_10.md. The source at"}
+{"type":"text","text":"contracts/m10_layout_probe.c is a standalone record-layout probe, not candidate"}
+{"type":"text","text":"compiler code or a candidate test. Original planning revisions and measurement"}
+{"type":"text","text":"receipts remain unchanged in the isolated milestone10/planning evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Measured layout, not claimed implementation performance"}
+{"type":"break"}
+{"type":"text","text":"Reproduce from runtime/c/compiler with GCC Debian14.2.0-19 on Linux x86-64,"}
+{"type":"text","text":"placing generated outputs outside source:"}
+{"type":"text","text":"`gcc -std=c11 -Wall -Wextra -Werror -O2 -fstack-usage contracts/m10_layout_probe.c -o \"$OUT/layout_probe\"`"}
+{"type":"text","text":"then `\"$OUT/layout_probe\" > \"$OUT/layout_probe.txt\"`. The compiler also writes"}
+{"type":"text","text":"a stack-usage receipt beside its output. Original probe output reported the"}
+{"type":"text","text":"record/frame values below; this is not future implementation evidence."}
+{"type":"break"}
+{"type":"text","text":"All record declarations are in contracts/m10_layout_probe.c. Payload arrays there stand for"}
+{"type":"text","text":"closed typed union alternatives of that exact maximum size; they are NOT a"}
+{"type":"text","text":"proposal for erased domain dispatch. The diagnostic pointer is likewise a"}
+{"type":"text","text":"layout-only stand-in for DoeCompilerDiagnostic*. Production declarations must"}
+{"type":"text","text":"name typed alternatives and fields. Source offsets/IDs are validated u32."}
+{"type":"break"}
+{"type":"text","text":"Measured size/alignment in bytes:"}
+{"type":"break"}
+{"type":"columns","cells":[" Record "," Size "," Alignment "," Owner "]}
+{"type":"alignment","cells":["---","---:","---:","---"]}
+{"type":"row","cells":[" Core ","512","8"," capacities, typed slice pointers/counts, entry inputs "]}
+{"type":"row","cells":[" Expr / Stmt ","40 /56","4"," retained AST and source positions "]}
+{"type":"row","cells":[" ConstantDecl ","40","8"," inline scalar value OR aggregate ConstId, resolver links "]}
+{"type":"row","cells":[" Function / Formal / Argument ","80 /16 /8","4"," same M9 ownership/ranges "]}
+{"type":"row","cells":[" GenericSyntax ","24","4"," generic annotation only, not every scalar spelling "]}
+{"type":"row","cells":[" Type ","56","8"," nominal/composite shape and one checked layout "]}
+{"type":"row","cells":[" Member ","56","8"," source annotation/attributes, resolved type/layout "]}
+{"type":"row","cells":[" Resource ","104","8"," syntax, validated root type/range metadata, target identity "]}
+{"type":"row","cells":[" Constant / ConstValue ","32 /16","8"," compact aggregate DAG / inline scalar-or-ID "]}
+{"type":"row","cells":[" Access ","24","4"," checked typed source access step "]}
+{"type":"row","cells":[" Ir ","32","4"," concrete value type, source offset, closed four-word payload "]}
+{"type":"row","cells":[" Local / Binding ","8 /48","4 /8"," Function slot / source-linked lexical binding "]}
+{"type":"row","cells":[" TargetDecl / Walk ","32 /16","8 /4"," target descriptor / explicit traversal work "]}
+{"type":"break"}
+{"type":"text","text":"Primitive TypeIds0..6 encode void/bool/i32/u32/f32/AbstractInt/AbstractFloat;"}
+{"type":"text","text":"they need no Type records. Other IDs are7+index in the Q pool. TypeRef is8 bytes:"}
+{"type":"text","text":"source offset plus generic-syntax index or NONE. Resolve the original spelling"}
+{"type":"text","text":"through scope before mapping to a primitive, so compactness does not bypass"}
+{"type":"text","text":"shadowing. Repeated scalar/nominal annotations retain TypeRefs, never allocate"}
+{"type":"text","text":"new shape records. Intern composite shapes only after resolution commits."}
+{"type":"break"}
+{"type":"text","text":"ConstantDecl stores ordinary scalar bits inline, as M9 does. K counts only"}
+{"type":"text","text":"aggregate constant nodes; L edges are16-byte ConstValues containing an inline"}
+{"type":"text","text":"scalar value or a child ConstId. A scalar-only old program consumes K=L=0."}
+{"type":"text","text":"Copies share immutable aggregate nodes. ZERO costs one node, no edges regardless"}
+{"type":"text","text":"of array length. REPEAT is used only for vector splats (count<=4) in this owner;"}
+{"type":"text","text":"arrays with nonzero contents use explicit COMPOSITE child edges, not speculative"}
+{"type":"text","text":"compression followed by uncharged target expansion. Struct/array materialization"}
+{"type":"text","text":"creates committed converted nodes keyed by source ConstId and destination TypeId."}
+{"type":"text","text":"No full scalar-leaf expansion or speculative losing type/node insertions."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exact compatibility profiles and preservation proof"}
+{"type":"break"}
+{"type":"text","text":"For fixed ABI1/v2 retain T2048,E320,S16,I385,W4096,physical expressions337,"}
+{"type":"text","text":"F341,P512,source65536,depth18/4. New compatibility budgets are:"}
+{"type":"text","text":"Q32 aggregate/nominal types; TS32 generic syntax; M64 members; R8 resources;"}
+{"type":"text","text":"X=E+S+1=337 access steps; K64 aggregate constants; L128 constant edges;"}
+{"type":"text","text":"V=Q+K+1=97 walk items; O=E=320 typed operands;"}
+{"type":"text","text":"D=6Q+2R+K+L+M=464 dynamic target descriptors."}
+{"type":"break"}
+{"type":"text","text":"Old-job adapter retains its old source/T/E/S/W/depth admission and exact legacy"}
+{"type":"text","text":"query overflow checks. F=floor(T/6), P=floor(T/4), physical expressions=E+1,"}
+{"type":"text","text":"I=1+4E+8S, module constants=E+1. Q,TS,M,R,K,L,V,D are the SAME compact constants"}
+{"type":"text","text":"above, not Q32+T. X=E+S+1 and O=E. New aggregate programs exceeding these named"}
+{"type":"text","text":"pools fail capacity explicitly; ABI4 exposes larger pools. Extra physical bytes"}
+{"type":"text","text":"do not expand any limits. This is capacity, not a second grammar."}
+{"type":"break"}
+{"type":"text","text":"Why no old successful program is lost:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Eight nominal flat structs plus one shared input vec3 and two scalar storage"}
+{"type":"text","text":"  array shapes use at most11 aggregate shapes, below Q32. Their scalar members"}
+{"type":"text","text":"  are primitive IDs. Primitive types and guard constants are not charged Q."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Old generic annotations are at most five builtin inputs plus eight resource"}
+{"type":"text","text":"  array annotations, hence at most13 TS records, below32. Arbitrarily many"}
+{"type":"text","text":"  scalar helper formals need no TS/Q records, including M9's65532-formal case."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Old structs total<=64 members and resources<=8. No old scalar const needs an"}
+{"type":"text","text":"  aggregate node/edge, even with long const chains or many const initializers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Each old resource/member read has its own source expression; each assignment"}
+{"type":"text","text":"  adds at most one LHS access. Hence X=E+S+1 covers old access metadata including"}
+{"type":"text","text":"  the single historical exempt expression. Compound load and store SHARE the"}
+{"type":"text","text":"  once-evaluated path/index records; they do not append it twice."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Calls' explicit operand roots remain charged once to E. Function/formal counts,"}
+{"type":"text","text":"  signature streaming, original scalar IR385/four-expression/eight-statement"}
+{"type":"text","text":"  bounds, word budgets and source accounting exemptions are unchanged. Bigger"}
+{"type":"text","text":"  target expansion is not charged as extra scalar semantic IR."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Module const/function graph walks still use embedded iterative cursor/parent"}
+{"type":"text","text":"  fields, not V items proportional to their arbitrary declaration-chain length."}
+{"type":"text","text":"  Tagged parent kind lives in state flags; parent index remains a full u32."}
+{"type":"text","text":"  Type graph color/cursor/parent reuse Type flags/target/aux before target IDs are"}
+{"type":"text","text":"  assigned. Cross-domain dependency traversal is one iterative dispatcher, not"}
+{"type":"text","text":"  mutually recursive C functions. V covers aggregate projection/materialization"}
+{"type":"text","text":"  and reflection traversal; scalar-only flat layouts need no deep V stack."}
+{"type":"break"}
+{"type":"field","key":"ABI4 derives only physical source-backed auxiliary slices","space":" ","value":"source token T+1;"}
+{"type":"text","text":"physical expressions E+1 (the original first-constant exemption); ConstantDecl"}
+{"type":"text","text":"E+1; F=floor(T/6); P=floor(T/4); syntax arguments E; generic syntax TS=floor(T/2)"}
+{"type":"text","text":"(each reserved generic prefix owns name and '<', even malformed prefixes);"}
+{"type":"text","text":"local/source-scope S+1; generated Function temporaries at most X; semantic map"}
+{"type":"text","text":"I+P+1; reflection type map Q+7. The named public Q/M/R/X/K/L/I/O/D/V/W limits"}
+{"type":"text","text":"control actual appends. Scalar values do not need aggregate pool records."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Exact slice formula and phase overlap"}
+{"type":"break"}
+{"type":"text","text":"For each slice apply checked align_up(cursor,alignof(record)), then checked"}
+{"type":"text","text":"count*sizeof(record), then add. This ordered layout is the size query, not a"}
+{"type":"text","text":"serialized ABI. All counts/products/IDs are validated before binding storage."}
+{"type":"break"}
+{"type":"text","text":"Persistent, in order: Core; Expr[physicalE]; Stmt[S]; ConstantDecl[E+1];"}
+{"type":"text","text":"Function[F]; Formal[P]; Argument[E]; callee_map[physicalE]; GenericSyntax[TS];"}
+{"type":"text","text":"Type[Q]; Member[M]; Resource[R]; Constant[K]; ConstValue[L]; Access[X]."}
+{"type":"break"}
+{"type":"text","text":"Phase union starts at the maximum alignment of its alternatives:"}
+{"type":"text","text":"A. Token[T+1]."}
+{"type":"text","text":"B. Ir[I]; Local[S+1+X]; Binding[S+1]; u32 semantic_map[I+P+1];"}
+{"type":"text","text":"u32 typed_operands[O]; u32 reflection_map[Q+7]; TargetDecl[D]; Walk[V]; u32 words[W]."}
+{"type":"text","text":"The union consumes max(bytesA,bytesB), rounded to its maximum alignment."}
+{"type":"break"}
+{"type":"text","text":"Tokens die after parse. Syntax/member source spans persist through validation;"}
+{"type":"text","text":"all types/constants/layout/IR/access/target metadata and staged words remain alive"}
+{"type":"text","text":"through output admission/publication. No overlapping scratch slice is reused"}
+{"type":"text","text":"while any resolver, graph validation or reflection walk can still read it."}
+{"type":"text","text":"Scope dies after sema, but this conservative profile does not rely on reusing it."}
+{"type":"text","text":"Target operands stream from existing typed operand/member/constant spans into W;"}
+{"type":"text","text":"there is NO separate target-operands array or public pool in revised ABI4."}
+{"type":"text","text":"Every variable instruction checks `1+operand_count<=65535` before streaming."}
+{"type":"break"}
+{"type":"field","key":"Probe result","space":" ","value":"persistent86272 bytes, token alternative24588, lowered53784;"}
+{"type":"text","text":"Fixed total140056/alignment8. Probe's actual address-escaping stack frame140080."}
+{"type":"field","key":"Proposed reviewed ceilings","space":" ","value":"fixed workspace147456 bytes (144KiB), ABI1 wrapper"}
+{"type":"text","text":"147968 bytes (workspace ceiling+512). This is explicit growth from accepted M9"}
+{"type":"text","text":"119408/119520. No implicit malloc/OOM contract and no additional large workspace."}
+{"type":"text","text":"All other compiler frames retain<=8192. Actual implementation must reproduce"}
+{"type":"text","text":"record widths and fit the ceiling, or obtain a pre-implementation amendment."}
+{"type":"break"}
+{"type":"text","text":"The probe cannot measure future recursive code. Proposed implementation budgets,"}
+{"type":"field","key":"not measurements","space":" ","value":"non-wrapper acyclic frame sum<=16384; combined parser"}
+{"type":"text","text":"expression/type-syntax SCC sum<=512 and parser-control SCC<=256; semantic"}
+{"type":"text","text":"expression SCC sum<=1536 and semantic-control SCC<=768; structured-emitter"}
+{"type":"text","text":"SCC sum<=384. Active expression/type counters cover every mutual parser"}
+{"type":"text","text":"transition, including extent and attribute expressions, without restarting at"}
+{"type":"text","text":"nested parser entrypoints. Fixed Dtype=18; old job Dtype=64; ABI4 uses its"}
+{"type":"text","text":"explicit Dtype<=64. The parser phase is bounded by"}
+{"type":"text","text":"512*(Dexpr+Dtype+2)+256*(3C+4):23552 fixed and92160 maximum-job."}
+{"type":"text","text":"The semantic phase retains1536*(Dexpr+2)+768*(3C+4):43008 fixed and178176"}
+{"type":"text","text":"maximum-job; emitter phase retains384*(2C+Dexpr+4). Combine phase contributions"}
+{"type":"text","text":"by max. The corrected parser row is smaller than the semantic bound, so no"}
+{"type":"text","text":"combined ceiling increases. Dependency/layout/materialization graph walks stay"}
+{"type":"text","text":"iterative; their declaration-chain lengths add no C recursion multiplier."}
+{"type":"text","text":"Type/dependency/materialization graph traversal is iterative and adds no type"}
+{"type":"text","text":"chain multiplier. This yields fixed combined library bound207360 with ABI1"}
+{"type":"text","text":"ceiling and maximum-job bound195584 with caller-workspace wrapper<=1024."}
+{"type":"text","text":"Propose rounded combined ceilings212992 and196608 respectively; verify from the"}
+{"type":"text","text":"actual future source/call graph, not from this data-layout probe. Excludes libc,"}
+{"type":"text","text":"OS, caller and sanitizer frames. No observed-stack-peak claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Semantic IR and operand charging"}
+{"type":"break"}
+{"type":"text","text":"ABI4 I/O are explicit. Actual IR append checks, not a source formula, determine"}
+{"type":"text","text":"capacity failure. Preserve old scalar appends exactly. New source constructors,"}
+{"type":"text","text":"vector operators/conversions, value extraction and reference load/store each"}
+{"type":"text","text":"append at most one typed semantic IR operation after evaluating operands."}
+{"type":"text","text":"The operation carries shape/path metadata; lane safety and target spilling are"}
+{"type":"text","text":"TARGET expansion, not duplicated semantic expressions."}
+{"type":"break"}
+{"type":"text","text":"Each emitted explicit call/constructor operand owns one charged source child"}
+{"type":"text","text":"root; append once to O. A vector source operand remains one value operand, not"}
+{"type":"text","text":"four hidden IR operands. Composite constant children belong to L, not O."}
+{"type":"text","text":"Implicit materialization is folded into the existing typed operation or produces"}
+{"type":"text","text":"one checked IR conversion for an actual runtime value, charged to I; no subtree"}
+{"type":"text","text":"replay. An access step is appended only on the emitting visit, never validation-"}
+{"type":"text","text":"only traversal. Each root-to-leaf access range is source-owned; compound uses may"}
+{"type":"text","text":"reuse it at most twice (load then store). IR values need at most I identities;"}
+{"type":"text","text":"formal values occupy I+1..I+P; slot0 stays sentinel. Generated local/temp slots"}
+{"type":"text","text":"are<=S+1+X, and the target map is never indexed by target IDs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Target descriptors and exact operation rows"}
+{"type":"break"}
+{"type":"text","text":"Every descriptor emits at most one result ID; no descriptor per target ID or"}
+{"type":"text","text":"per source scalar annotation. Functions/signatures remain in Function/Formal"}
+{"type":"text","text":"records; scalar IR constants remain in IR, with their target ID in semantic_map."}
+{"type":"text","text":"The fixed primitive/guard declaration owner retains bounded static slots."}
+{"type":"text","text":"The compatibility/profile bound D=6Q+2R+K+L+M covers: Q aggregate types; <=3Q pointer"}
+{"type":"text","text":"variants for Function/Uniform/StorageBuffer; <=Q array-length constants; <=Q"}
+{"type":"text","text":"implicit typed zeros; <=2R root wrapper type/pointer pairs; <=K aggregate"}
+{"type":"text","text":"constants; <=L inline leaf constants; <=M member-index constants. Interning only"}
+{"type":"text","text":"reduces these counts. Input pointers and scalar guard types/constants fit the"}
+{"type":"text","text":"retained static allowance256. Vector safety is scalarized by lane to avoid an"}
+{"type":"text","text":"unaccounted family of vector guard/splat constants. Type masks, if used for"}
+{"type":"text","text":"vector comparison results, are committed logical types and charge Q."}
+{"type":"break"}
+{"type":"text","text":"Rows below count SPIR-V words INCLUDING opcode and ALL new result/label IDs."}
+{"type":"text","text":"Count actual operands first and check16-bit instruction width. Names use"}
+{"type":"text","text":"s=ceil((UTF8 name length+1)/4). n is actual path indices including a synthetic"}
+{"type":"text","text":"root index; a is actual call/constructor arity; p is formal count; w<=4 lanes."}
+{"type":"break"}
+{"type":"columns","cells":[" Target operation "," IDs "," Words "]}
+{"type":"alignment","cells":["---","---:","---:"]}
+{"type":"row","cells":[" TypeVoid/TypeBool ","1","2"]}
+{"type":"row","cells":[" TypeInt / TypeFloat ","1","4 /3"]}
+{"type":"row","cells":[" TypeVector / TypeArray / TypeRuntimeArray ","1","4 /4 /3"]}
+{"type":"row","cells":[" TypeStruct(m members), its Offset decorations ","1","2+m+5m"]}
+{"type":"row","cells":[" TypePointer ","1","4"]}
+{"type":"row","cells":[" ArrayStride decoration / Block decoration ","0","4 /3"]}
+{"type":"row","cells":[" TypeFunction(p) ","1","3+p"]}
+{"type":"row","cells":[" Scalar bool / other scalar constant ","1","3 /4"]}
+{"type":"row","cells":[" ConstantNull / ConstantComposite(a) ","1","3 /3+a"]}
+{"type":"row","cells":[" OpName ","0","2+s"]}
+{"type":"row","cells":[" Variable / Load / Store ","1 /1 /0","4 /4 /3"]}
+{"type":"row","cells":[" Function header + entry label + end ","2","8"]}
+{"type":"row","cells":[" FunctionParameter / FunctionCall(a) ","1 /1","3 /4+a"]}
+{"type":"row","cells":[" Return / ReturnValue / Unreachable ","0","1 /2 /1"]}
+{"type":"row","cells":[" Unary, bitcast, simple conversion ","1","4"]}
+{"type":"row","cells":[" Native binary/compare ","1","5"]}
+{"type":"row","cells":[" Select / Phi(two incoming) ","1","6 /7"]}
+{"type":"row","cells":[" CompositeConstruct(a) ","1","3+a"]}
+{"type":"row","cells":[" CompositeExtract(d) / Insert(d) ","1","4+d /5+d"]}
+{"type":"row","cells":[" VectorShuffle(w) ","1","5+w"]}
+{"type":"row","cells":[" VectorExtractDynamic / InsertDynamic ","1","5 /6"]}
+{"type":"row","cells":[" AccessChain(n) ","1","4+n"]}
+{"type":"row","cells":[" ArrayLength(root,direct member) ","1","5"]}
+{"type":"row","cells":[" SelectionMerge / LoopMerge ","0","3 /4"]}
+{"type":"row","cells":[" Branch / BranchConditional / Label ","0 /0 /1","2 /4 /2"]}
+{"type":"break"}
+{"type":"field","key":"TypeArray is four words","space":" ","value":"opcode,id,element,length-ID. Decorated arrays add4."}
+{"type":"text","text":"Struct member-offset literals are checked u32 before any target planning success."}
+{"type":"text","text":"Every named struct/resource/type dependency is validated for target format even"}
+{"type":"text","text":"if unused and every output mode uses the same admitted declaration set."}
+{"type":"break"}
+{"type":"text","text":"Derived retained scalar sequences:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Unsigned safe div/rem: one zero comparison, safe-denominator select, division,"}
+{"type":"text","text":"  final select =>4 IDs/22 words. Signed adds4 comparison/logical operations =>"}
+{"type":"text","text":"  8 IDs/42 words. Float div/rem =>1 ID/5 words."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Float-to-integer safe conversion: IsNan, select, lower compare/select, upper"}
+{"type":"text","text":"  compare/select, convert =>7 IDs/36 words. Numeric-to-bool =>1/5;"}
+{"type":"text","text":"  bool-to-numeric=>1/6; other conversion=>1/4."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Masked shift=>2 IDs/10 words. Min/max=>2/11; clamp=>4/22;"}
+{"type":"text","text":"  scalar exp/tanh/sqrt=>1/6 (one shared import declaration separately)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Scalarized two-vector safe operation: each lane costs two extracts (2 IDs,"}
+{"type":"text","text":"  10 words) plus that scalar sequence, then one vector construct (1 ID,3+w)."}
+{"type":"text","text":"  Worst signed div/rem at w4 is41 IDs/215 words. Float conversion at w4 needs"}
+{"type":"text","text":"  one extract per lane and is33 IDs/171 words. Mixed scalar/vector operands"}
+{"type":"text","text":"  reuse the scalar value, never evaluate it w times. Ordinary mixed arithmetic"}
+{"type":"text","text":"  may add one splat construct (1 ID,3+w) before the native operation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Plain if scaffolding:3 labels, merge/conditional, two live branch-to-merge,"}
+{"type":"text","text":"  labels =>3 IDs/17 words; both-terminated alternative adds at most1 Unreachable."}
+{"type":"text","text":"  Loop scaffolding <=5 IDs/29 words outside its already-counted body/test/tail."}
+{"type":"text","text":"  Short-circuit scaffolding outside RHS=>3 IDs/20 words (two labels plus Phi)."}
+{"type":"break"}
+{"type":"field","key":"Robust access","space":" ","value":"evaluate source base/indices beforehand. For q indexed steps,"}
+{"type":"text","text":"unsigned check costs1 ID/5 words; signed nonnegative+bitcast+upper+and costs"}
+{"type":"text","text":"4 IDs/19 words. Conjoining q predicates costs max(q-1,0) IDs and5 each."}
+{"type":"text","text":"A runtime tail adds1 ID/5 words from the correct root ArrayLength. A valid-path"}
+{"type":"text","text":"load then adds5 IDs/(28+n) words for two labels, merge/branch, AccessChain,"}
+{"type":"text","text":"Load and Phi; store adds3 IDs/(20+n). Pointer formation is in the valid branch."}
+{"type":"text","text":"A checked vector value extraction uses4 IDs/25 words after the bound predicate."}
+{"type":"text","text":"An array value spill adds one Function variable (1/4) and source-point store(0/3)"}
+{"type":"text","text":"then the same guarded access. Spills initialize on each dynamic execution."}
+{"type":"text","text":"The path never forms an invalid subobject pointer; OOB read is a typed zero,"}
+{"type":"text","text":"OOB store is discarded after required source evaluation. Per-step bounds remain"}
+{"type":"text","text":"independent even if predicates for ONE reference are conjoined. Unrelated source"}
+{"type":"text","text":"loads have their own guards and may return a valid zero index for an outer load."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Whole-module conservative envelopes"}
+{"type":"break"}
+{"type":"text","text":"For configured capacities, these conservative estimates account for the listed"}
+{"type":"text","text":"rows. They are reviewable implementation budgets, not a completeness theorem"}
+{"type":"text","text":"requiring every new source to fit. ABI4 uses explicit D and other append-checked"}
+{"type":"text","text":"pools; exact successful planning/emission establishes actual counts:"}
+{"type":"break"}
+{"type":"text","text":"`target_ID_bound <= 256 + D + 64I + 3F + P + (S+1+X) + 10X + R`"}
+{"type":"break"}
+{"type":"text","text":"`words <= 2048 + 256I + 32F + 4P + O + 9D + 6M + L + 4K + 57X + 40R`"}
+{"type":"break"}
+{"type":"text","text":"Explanation:64/256 cover every constant/native/vector safety/body/control IR row;"}
+{"type":"text","text":"10X/50X cover at most two guard walks per owned step; n indices are included in"}
+{"type":"text","text":"50X; extra7X words covers spill variable/store; source+spill local IDs are separate."}
+{"type":"text","text":"D covers actual type/pointer/constant descriptors;6M covers variable struct member"}
+{"type":"text","text":"operands and offsets; L/4K cover composite child/vector-repeat operands; formal/"}
+{"type":"text","text":"argument variable operands contribute4P/O; functions<=32F; resource variable,"}
+{"type":"text","text":"coordinates/access decoration and max63-byte OpName<=40R. The2048 base covers"}
+{"type":"text","text":"header, fixed primitive/guard/input declarations, entry/interface/import metadata."}
+{"type":"text","text":"This is a safety envelope, not minimum requested W or allocation by array length."}
+{"type":"break"}
+{"type":"text","text":"Use checked uint64 for these estimates; clamp the internal target reservation"}
+{"type":"text","text":"ceiling to UINT32_MAX-1 when a conservative bound exceeds the target format,"}
+{"type":"text","text":"then check every actual reservation. Do not reject a previously valid old-job"}
+{"type":"text","text":"capacity vector merely because a new conservative multiplier would overflow:"}
+{"type":"text","text":"retain old query admission checks, not a stricter aggregate bound at query time."}
+{"type":"text","text":"ABI4 counts themselves must fit their concrete ID/slice domains. The target"}
+{"type":"text","text":"header bound is actual highest ID+1, never a saturated/conservative estimate."}
+{"type":"text","text":"Staging W remains caller-selected and actual writes are independently checked."}
+{"type":"text","text":"Same W and all other scratch limits apply to MEASURE and every output selection."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CLI profile and unselected output surface"}
+{"type":"break"}
+{"type":"text","text":"Keep source65536,T8192,S1024,E4096,W65536,depth32/16. Binary-only ABI4 profile:"}
+{"type":"text","text":"Q256,M1024,R32,X5121,K1024,L4096,I24577,O4096,D7744,V1281,type-syntax-depth32;"}
+{"type":"text","text":"TS derives T/2=4096. These are explicit reviewed caller budgets, not claims that"}
+{"type":"text","text":"all valid source below65536 fits. No automatic retry/growth after a failing test."}
+{"type":"text","text":"Existing --reflection and --reflection-v2 keep old schemas and adapter profiles."}
+{"type":"text","text":"No --reflection-v4 JSON option is selected for M10; typed native reflection is"}
+{"type":"text","text":"the new projection. This removes an unnecessary unclosed JSON schema surface."}
+{"type":"text","text":"No-reflection binary consumer keeps unchanged --shader-path/--out syntax."}
+{"type":"break"}
+{"type":"text","text":"These records/rows/profiles and ceilings are now frozen. Candidate implementation"}
+{"type":"text","text":"and independent acceptance must verify actual sizes/frames/rows and historical"}
+{"type":"text","text":"success, without changing this ledger retroactively to excuse a failure."}

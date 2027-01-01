@@ -1,0 +1,86 @@
+{"type":"document","version":1,"sha256":"36c851b3ea2ae49d29b26ca1a74b4bd98b1c7e0cb4830c93d181d32d1d3517be","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Tiled matmul with Q4_K_M B input — TSIR schema fit report"}
+{"type":"break"}
+{"type":"field","key":"Source","space":" ","value":"WGSL pinned at `runtime/zig/tests/wgsl/emit_csl_matmul_q4k_test.zig`"}
+{"type":"text","text":"(`Q4K_TILED_MATMUL_WGSL`)."}
+{"type":"break"}
+{"type":"text","text":"CSL emit sites:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"PE program: `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_matmul_q4k.zig`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Layout:     `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_layout.zig::emitMatmulQ4kLayout`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Classifier: `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_classify.zig::classify`"}
+{"type":"text","text":"              (returns `tiled_matmul_q4k_dequant_b`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validator:  `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_validate.zig::validateTiledMatmulQ4k`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Host plan:  `bench/runners/csl-runners/int4ple_summa_layout.py::b_tiles_from_q4k_bytes`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Runner:     `bench/runners/csl-runners/int4ple_compile_target_sim_runner.py`"}
+{"type":"text","text":"              (dtype `q4k_block256`, transform `weight_matrix_to_summa_q4k_tiles`)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Why this directory holds only notes"}
+{"type":"break"}
+{"type":"text","text":"The current `SemanticBody.op` enum in `config/doe-tsir-semantic.schema.json`"}
+{"type":"field","key":"does not include a matmul shape. Available body ops are","space":" ","value":"`unknown`,"}
+{"type":"text","text":"`fused_gemv`, `rms_norm`, `gather`, `residual_add`, `gelu_gated`,"}
+{"type":"text","text":"`kv_write`, `kv_read`, `attention_scores`. None expresses"}
+{"type":"text","text":"`C[m, n] = sum_k A[m, k] * dequantize(B_q4k)[n, k]`."}
+{"type":"break"}
+{"type":"text","text":"Adding `matmul` (and a Q4K-input variant) to the body op enum is a real"}
+{"type":"field","key":"schema migration","space":" ","value":"it cascades to the reference interpreter dispatch, the"}
+{"type":"text","text":"frontend's body inference, the digest tests, and the Lean proof"}
+{"type":"text","text":"preconditions. That migration is out of scope for the fused-dequant SUMMA"}
+{"type":"text","text":"wedge — which is intentionally a pure-emit + host-plan change that does"}
+{"type":"text","text":"not touch the proof surface."}
+{"type":"break"}
+{"type":"text","text":"This kernel is therefore validated end-to-end through a different path:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WGSL → classifier → CSL emit is pinned by"}
+{"type":"text","text":"  `runtime/zig/tests/wgsl/emit_csl_matmul_q4k_test.zig` (tests Wedges"}
+{"type":"text","text":"  1–5 — emit string contract, classifier routing, layout/PE-program"}
+{"type":"text","text":"  pipeline)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Host plan → fabric bytes is pinned by"}
+{"type":"text","text":"  `bench/tests/test_int4ple_q4k_passthrough.py` (Wedge 6 — Q4K block"}
+{"type":"text","text":"  alignment, byte-exact identity passthrough, output-dtype guard)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"End-to-end correctness is pinned by the validation-gate receipt pair:"}
+{"type":"text","text":"  `bench/out/r3-1-31b-multi-token-decode/receipt.json` (baseline,"}
+{"type":"text","text":"  `b_dtype=.f32_dense`) and `bench/out/r3-1-31b-multi-token-decode-q4k/"}
+{"type":"text","text":"  receipt.json` (wedge, `b_dtype=.q4k_block256`). The pair is structurally"}
+{"type":"text","text":"  validated by `bench/tests/test_q4k_summa_receipt_parity.py`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What lands here when the schema migration happens"}
+{"type":"break"}
+{"type":"text","text":"When `matmul` (or `tiled_matmul_q4k`) is added to `SemanticBody.op`:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Drop `tiled_matmul_q4k.wgsl` here as a pinned snapshot of"}
+{"type":"text","text":"   `Q4K_TILED_MATMUL_WGSL`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Add `tiled_matmul_q4k.tsir-semantic.json` with `body.op = \"matmul\"`"}
+{"type":"text","text":"   (or the chosen variant) and binding roles A=matrix, B=quant_matrix,"}
+{"type":"text","text":"   C=output. Reductions array carries the K-axis sum with"}
+{"type":"text","text":"   `accumulation = \"f32\"`, `associativity = \"strict_ordered\"`."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Add `tiled_matmul_q4k.tsir-realization.wse3.json` with a P×P PE grid,"}
+{"type":"text","text":"   row-sliced A/C, broadcast-then-dequant B, K-axis reduction PE-local"}
+{"type":"text","text":"   on the inner tile and SUMMA-stepped across the outer P tiles."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Add `tiled_matmul_q4k.tsir-realization.webgpu-generic.json` (1×1 PE"}
+{"type":"text","text":"   grid, single device)."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Register in `bench/tools/generate_tsir_real_manifest_fixtures.py"}
+{"type":"text","text":"   ::KERNEL_EXACTNESS` with `(\"algorithm_exact\", (\"reduction_order\","}
+{"type":"text","text":"   \"accum_dtype\", \"dequant_path\"), \"\", 0.0)` — the dequant-path"}
+{"type":"text","text":"   invariant is what distinguishes the Q4K variant from a plain f32"}
+{"type":"text","text":"   matmul."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Update the kernel-name allowlist in"}
+{"type":"text","text":"   `bench/tests/test_generate_tsir_real_manifest_fixtures.py"}
+{"type":"text","text":"   ::test_generated_entries_are_schema_valid_and_non_sentinel`."}
+{"type":"break"}
+{"type":"text","text":"The `algorithm_exact` class is correct here: the f32 SUMMA path and the"}
+{"type":"text","text":"Q4K-on-PE path execute the same reduction order and the same f32"}
+{"type":"text","text":"accumulation; the dequant arithmetic is bit-identical to Doppler's WGSL"}
+{"type":"text","text":"`fused_matmul_q4_widetile.wgsl`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR semantic / realization JSONs: NOT LANDED (blocked on body-op"}
+{"type":"text","text":"  schema migration)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Pin tests for the emit + classifier + host plan: GREEN (see file"}
+{"type":"text","text":"  references above)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validation-gate receipt parity test: structure-only until both"}
+{"type":"text","text":"  receipts exist (the f32_dense baseline must continue to land"}
+{"type":"text","text":"  unchanged; the q4k_block256 receipt requires a simfabric run that"}
+{"type":"text","text":"  invokes the new dispatch)."}

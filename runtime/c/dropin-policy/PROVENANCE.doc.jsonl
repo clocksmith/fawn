@@ -1,0 +1,18 @@
+{"type":"document","version":1,"sha256":"6b44f6b708959d19c22d4fc02614a3d257fe4220e50c2583242ac2b6ba5d081e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Drop-in policy source provenance"}
+{"type":"break"}
+{"type":"field","key":"SPDX-License-Identifier","space":" ","value":"MIT. Copyright (c) 2026 Doe contributors."}
+{"type":"text","text":"The repository [MIT license](../../../LICENSE) applies. No external implementation"}
+{"type":"text","text":"or new toolchain is imported."}
+{"type":"break"}
+{"type":"field","key":"Accepted predecessor","space":" ","value":"fbd5f079edc8f397eae16adc4240f5b2598e318b."}
+{"type":"field","key":"Campaign baseline","space":" ","value":"665475907494d2095a760596218b4c2d363cb436."}
+{"type":"text","text":"[Source inputs](SOURCE_INPUTS.json) bind 61 repository inputs and nine pinned Zig"}
+{"type":"text","text":"standard-library parser sources inspected to distinguish retained behavior from"}
+{"type":"text","text":"Python defaults. Those standard-library sources are references, not copied into"}
+{"type":"text","text":"this owner. [Scope](SCOPE.md) records the reviewed admission and failure-site deltas."}
+{"type":"break"}
+{"type":"text","text":"The historical source trace and planning seal remain preserved; [installation](INSTALLATION.json)"}
+{"type":"text","text":"records the title/status/navigation-only installation edits. No tests or native"}
+{"type":"text","text":"qualification are implied by the reviewed header or contract. Implementation"}
+{"type":"text","text":"waits for the independent case seal."}

@@ -1,0 +1,23 @@
+{"type":"document","version":1,"sha256":"4349a97d70dc21f4e8f40d26fad8ac4fd0802a190950fd686c21a9c08f7d3059","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native instance C implementation style"}
+{"type":"break"}
+{"type":"text","text":"Follow the original contract and [capability amendment](CAPABILITIES.md), repository native adapter subset and explicit"}
+{"type":"text","text":"[future-owner style](../futures/STYLE.md)."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep allocation/reference ownership in typed C state. The public instance is"}
+{"type":"text","text":"  opaque; no layout cast from a retained Zig instance or mirrored atomic count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Snapshot allocator, hook and lease values before a callback/free can invalidate"}
+{"type":"text","text":"  their former container. Borrowed queue views never acquire an implicit lease."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Check alignment, allocation and wait-copy arithmetic before mutation/narrowing."}
+{"type":"text","text":"  Use distinct typed WGPU/future records, never layout-only aliasing."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep functions small and domain-specific, with descriptive names, ordinary"}
+{"type":"text","text":"  indentation and one nontrivial state change per line. Avoid code golf, generic"}
+{"type":"text","text":"  macro frameworks, hidden globals and mechanical line-for-line translation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve the actual inherited atomic orders and external-texture guard. C alone"}
+{"type":"text","text":"  decides finalization. No hook may resurrect unpublished or dying state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat terminal uncertain cleanup explicitly; never relabel it rollback or free"}
+{"type":"text","text":"  storage containing still-owned synchronization."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Inject failures at real allocation/platform boundaries; do not replace accepted"}
+{"type":"text","text":"  queue policy with a test model or add public state mutation APIs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep default/selected source identity, first failures and instrumentation limits"}
+{"type":"text","text":"  explicit. A smaller line count is not maintainability or performance evidence."}

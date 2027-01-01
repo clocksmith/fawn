@@ -1,0 +1,113 @@
+{"type":"document","version":1,"sha256":"13c0703132dfeeb40c54416c65c3c04c20a37af285ed8290a1220877785bd70a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"PARTIAL DXIL and TSIR C parity, not full parity"}
+{"type":"break"}
+{"type":"text","text":"This commit adds a partial, tested snapshot of DXIL and TSIR C code to"}
+{"type":"text","text":"`runtime/c/compiler/src/dxil/` and `runtime/c/compiler/src/tsir/`."}
+{"type":"text","text":"It is NOT full Zig to C parity, and it must not be presented as such."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is included, frozen snapshot"}
+{"type":"break"}
+{"type":"field","key":"Source tree for this snapshot","space":" ","value":"`~/workspace/part1-snapshot/` in the"}
+{"type":"text","text":"coordinator workspace, copied from `~/workspace/doe-c-work/dxil/` and"}
+{"type":"text","text":"`~/workspace/doe-c-work/tsir/` at the time of this commit. Workers were"}
+{"type":"text","text":"still editing those directories, so live counts have since moved; the"}
+{"type":"text","text":"counts below are the frozen snapshot counts, verified by the coordinator."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"DXIL: 45 C/header files, 11,402 lines, in the snapshot."}
+{"type":"text","text":"  Pushed here, minus the excluded files below: 19 .c files, 17 .h files,"}
+{"type":"text","text":"  6 test .c files, plus test_util.h, gaps.md, parity-test.md,"}
+{"type":"text","text":"  test-results.md. Total pushed DXIL C/header files: 43, plus docs."}
+{"type":"text","text":"  DXIL tests in this tree: 6 programs, 745 checks, 0 failures, Linux"}
+{"type":"text","text":"  GCC 13.3.0, standalone flags."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR: 41 C/header files, 13,082 lines, in the snapshot."}
+{"type":"text","text":"  Pushed here: 20 .c files, 16 .h files, 3 test .c files, plus"}
+{"type":"text","text":"  test_common.h, gaps.md, parity-mapping.md, parity-test.md,"}
+{"type":"text","text":"  test-results.md. Total pushed TSIR C/header files: 40, plus docs."}
+{"type":"text","text":"  TSIR tests in this tree: 3 programs (sha_scalar, digest, planner),"}
+{"type":"text","text":"  179 checks, 0 failures, Linux GCC 13.3.0, with ASan/UBSan."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Combined pushed C/header files: 83, plus docs and Makefile targets."}
+{"type":"text","text":"  Combined passing test checks in this tree: 924 (745 DXIL + 179 TSIR)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is excluded, exactly"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CSL entirely: `runtime/zig/src/compiler/wgsl/emit/csl/` (37 files,"}
+{"type":"text","text":"  13,508 lines) and `runtime/zig/src/spatial/csl/` (8 files, 2,525"}
+{"type":"text","text":"  lines), plus the 7 CSL-only TSIR files. No CSL code is in this commit."}
+{"type":"text","text":"  The local CSL output at `~/workspace/doe-c-work/csl/` (12 files,"}
+{"type":"text","text":"  859 lines, written before the NO CSL correction) was NOT copied here."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"DXIL: `dxil_translate.c` and `dxil_translate.h` are excluded."}
+{"type":"text","text":"  `dxil_translate.c` in the snapshot includes `dxil_analyze.h`, which"}
+{"type":"text","text":"  does not exist in the snapshot; the WGSL analyzer it needs is still"}
+{"type":"text","text":"  being built by the DXIL worker. Including it would break compilation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR: `test_reference_emit.c` is excluded. With all TSIR sources"}
+{"type":"text","text":"  compiled together, that test fails 2 of 92 checks"}
+{"type":"text","text":"  (test_reference_emit.c:865,869: kernel-body status got 2, INVALID,"}
+{"type":"text","text":"  want 3, UNSUPPORTED, for a NULL input). The test expectation is stale"}
+{"type":"text","text":"  relative to the new kernel-body implementation; it is NOT pushed as"}
+{"type":"text","text":"  passing, and fixing that expectation/behavior is Part 2 work."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR standalone `tests/Makefile` is excluded; its SRC list is stale"}
+{"type":"text","text":"  (it omits the new extended, frontend, kernel-body, transcendental,"}
+{"type":"text","text":"  and WGSL IR sources, and its old-source-only build fails to link)."}
+{"type":"text","text":"  Tests in this tree are named by `runtime/c/compiler/Makefile`"}
+{"type":"text","text":"  targets `test-dxil-tsir-partial` and `test-dxil-tsir-sanitize`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is NOT yet wired, and why"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"These sources are NOT yet added to `src/sources.txt`, so they are"}
+{"type":"text","text":"  NOT yet linked into `libdoe_compiler.so`. That wiring was attempted"}
+{"type":"text","text":"  and rejected for this commit because many of these files fail the"}
+{"type":"text","text":"  compiler owner's strict flags (`-Wconversion`, `-Wshadow`,"}
+{"type":"text","text":"  `-Wstrict-prototypes`, `-Wmissing-prototypes`, `-Wswitch-enum`,"}
+{"type":"text","text":"  `-Werror`), for example `dxil_builder.c` and `dxil_mapping.c` on"}
+{"type":"text","text":"  `-Wswitch-enum`, and `tsir_planner.c`, `tsir_scalar.c`,"}
+{"type":"text","text":"  `tsir_frontend.c` on conversion/missing-prototype rules."}
+{"type":"text","text":"  Adding them to `sources.txt` would break the compiler lib build and"}
+{"type":"text","text":"  the aggregate check. Fixing those strict-flag issues and then adding"}
+{"type":"text","text":"  them to `sources.txt` is Part 2 work, listed in the commit message"}
+{"type":"text","text":"  as remaining, not hidden."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The compiler lib build itself (`make -C runtime/c/compiler all`)"}
+{"type":"text","text":"  is unchanged by this commit, because `sources.txt` is unchanged,"}
+{"type":"text","text":"  and it still passes. The new tests use their own"}
+{"type":"text","text":"  `PARTIAL_CFLAGS` (standalone C11 flags, matching the workers'"}
+{"type":"text","text":"  flags), documented here, not the compiler owner's strict flags."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integrated tree results verified by the coordinator on Linux"}
+{"type":"text","text":"  GCC 13.3.0 before this push: `make -C runtime/c/compiler"}
+{"type":"text","text":"  test-dxil-tsir-partial` 924 checks, 0 failures;"}
+{"type":"text","text":"  `test-dxil-tsir-sanitize` (ASan/UBSan) same 924 checks, 0 failures;"}
+{"type":"text","text":"  `make -C runtime/c/compiler all` passes;"}
+{"type":"text","text":"  `python3 runtime/c/tools/check_style.py` 1305 sources, 0 failures"}
+{"type":"text","text":"  (up from 1222, plus the 83 C/header files in this commit);"}
+{"type":"text","text":"  `make -C runtime/c check` passes, including check-build for all"}
+{"type":"text","text":"  owners and check-globals (333 artifacts, 11 writable objects,"}
+{"type":"text","text":"  0 failures). That is the runtime/c aggregate defined by"}
+{"type":"text","text":"  `runtime/c/Makefile`, not a claim about any other aggregate,"}
+{"type":"text","text":"  GPU, or release qualification."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No Mac ASan result, no Doe advantage over Dawn, no GPU, release,"}
+{"type":"text","text":"  or full-browser qualification is claimed. The Linux-GCC archive"}
+{"type":"text","text":"  gate that stops the aggregate, and the Mac ASan hang on the user's"}
+{"type":"text","text":"  Mac, remain unresolved and are not claimed here."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gaps still open, from the workers' gaps.md files"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"DXIL: native IR walk, primary emit path, and translate entry"}
+{"type":"text","text":"  points are in progress in this snapshot (ir, hlsl, native, emit"}
+{"type":"text","text":"  files are present and compile, but translate is excluded above and"}
+{"type":"text","text":"  full parity is not yet established). See `src/dxil/gaps.md`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR: WGSL-IR frontend, kernel-body emitters, extended-op"}
+{"type":"text","text":"  interpreter, and bootstrap tools JSON layer are in progress in"}
+{"type":"text","text":"  this snapshot; see `src/tsir/gaps.md`. The 103-row capability"}
+{"type":"text","text":"  registry was not found in the repo tree; the registry mapping"}
+{"type":"text","text":"  from the repo tree is Part 2 work, with missing rows listed as"}
+{"type":"text","text":"  missing, never invented."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fawn launcher gap (installed Mac launcher defaults to the Zig"}
+{"type":"text","text":"  library while repository scripts select C) is untouched by this"}
+{"type":"text","text":"  commit, and remains last, as its own small commit, if still present."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"How to run the tests in this tree"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"make -C runtime/c/compiler test-dxil-tsir-partial"}
+{"type":"code","text":"make -C runtime/c/compiler test-dxil-tsir-sanitize"}
+{"type":"code","text":"make -C runtime/c/compiler all"}
+{"type":"code","text":"python3 runtime/c/tools/check_style.py"}
+{"type":"endCode","marker":"```"}

@@ -1,0 +1,214 @@
+{"type":"document","version":1,"sha256":"be7309e061c6b28c91c2fd15e83f775fbbf6ad20e3d0439fc6f854a71ad09ed5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Physical storage, phase and work ledger"}
+{"type":"break"}
+{"type":"text","text":"Frozen design only. `contracts/m13_layout_probe.c` and its `.txt` output are an isolated"}
+{"type":"text","text":"ordinary-GCC layout calculation, not compiler code, tests, measured compiler stack or"}
+{"type":"text","text":"acceptance. Current source and both M12 candidate identities are in contracts/m13_source_inputs.json."}
+{"type":"text","text":"Accepted M12 commit `e8c1b2ecb1f94bf0a8cf871835fed9038a0bc572`, tree"}
+{"type":"text","text":"`624939bef7c91b3dc8623f3995d6b98fb393d0e6`, binds those dependencies. No apparent"}
+{"type":"text","text":"spare stack is available."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Units and exact slice populations"}
+{"type":"break"}
+{"type":"field","key":"Retain M10/M11 symbols","space":" ","value":"source bytes H, tokens T, source expressions E, physical"}
+{"type":"text","text":"expressions Ep, statements S, types Q, members M, resources R, access steps X,"}
+{"type":"text","text":"constant nodes K, constant edges L, IR I, operands O, target descriptors D,"}
+{"type":"text","text":"type traversal V, staged uint32 words W. All are physical capacities, not counts"}
+{"type":"text","text":"in an emitted target or permanent language maxima."}
+{"type":"break"}
+{"type":"text","text":"Derived slices, not additional user-sized pools:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tokens T+1 (end token). Ep=E+1 normally; fixed Ep337 retains all exemptions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ConstantSyntax E+1; Function F=floor(T/6); helper Formal P=floor(T/4);"}
+{"type":"text","text":"  Argument E; GenericSyntax TS=floor(T/2), except old compact TS32."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workgroup roots G=floor(T/8), from eight tokens in the shortest complete root."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source bindings S+1; IR locals S+1+X; semantic value map I+P+1; type map Q+7."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SourceReference Ep expression slots plus S statement-root slots, each8 bytes."}
+{"type":"text","text":"  A reference is a typed kind/index pair, NOT an allocation per repeated use,"}
+{"type":"text","text":"  call execution, array element, graph edge copy or target instruction."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Graph scratch: R+G mark bytes, plus aligned uint32[R] for collision sorting."}
+{"type":"text","text":"  Function graph cursor/parent/color uses existing FunctionRecord state."}
+{"type":"text","text":"  No J×F/R/G mark matrix or unbounded adjacency arena."}
+{"type":"break"}
+{"type":"field","key":"ABI5 adds only three explicit logical pools","space":" ","value":"J entries, B aggregate entry inputs,"}
+{"type":"text","text":"C flattened entry-reference slots. All zero capacities are valid queries. No new"}
+{"type":"text","text":"function/formal cap is needed. Actual entries<=floor(T/13): the shortest admitted"}
+{"type":"text","text":"entry `@compute @workgroup_size(1) fn a(){}` has13 tokens. Aggregate inputs<=floor(T/8)"}
+{"type":"text","text":"and <=5J: each shortest admitted builtin parameter costs8 tokens and a valid entry"}
+{"type":"text","text":"cannot duplicate one of the five admitted builtin kinds. A malformed prefix may fail"}
+{"type":"text","text":"its checked reservation before a grammar diagnosis; it can never consume unchecked"}
+{"type":"text","text":"storage or become accepted. Inputs append only complete parameter records."}
+{"type":"break"}
+{"type":"text","text":"C counts the sum over all entries of unique resource counts plus unique workgroup"}
+{"type":"text","text":"root counts. Within each entry, append resource indices in declaration order, then"}
+{"type":"text","text":"workgroup indices in declaration order. Record both ranges. No duplicated binding"}
+{"type":"text","text":"metadata, per-element workgroup data or target IDs enter this pool. Actual C<=J(R+G),"}
+{"type":"text","text":"but ABI5 need only allocate its explicitly chosen sparse C, not that Cartesian bound."}
+{"type":"field","key":"Every attempted append checks C before write. C exhausted","space":" ","value":"pool22, minimum=attempted"}
+{"type":"text","text":"extent, INPUT_ERROR at active entry. B/J use pools21/20 similarly. Exact output"}
+{"type":"text","text":"entry_references equals actual private C, independent of which entry was selected."}
+{"type":"break"}
+{"type":"text","text":"Compatibility adapter capacities:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fixed ABI1/v2 and old job: J1, B5, C=R+G. A second entry is an unrepresentable"}
+{"type":"text","text":"  singular projection, not an implicit selection. Other physical caps unchanged."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ABI4: J=floor(T/13), B=floor(T/8), C=min(UINT32_MAX-1, J*(R+G)), with checked"}
+{"type":"text","text":"  arithmetic. This supplies every representable closure; saturation is the public"}
+{"type":"text","text":"  uint32 reference-index format, not a silent truncation. Any actual format overflow"}
+{"type":"text","text":"  rejects UNSUPPORTED. The requirement query has no flags and therefore must reserve"}
+{"type":"text","text":"  this module-capable layout even when a caller later requests singular reflection."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The unchanged binary CLI retains its exact T/E/S/Q/M/R/X/K/L/I/O/D/V/W/depth"}
+{"type":"text","text":"  profile and calls ABI4 WORDS. Its workspace query grows; no profile auto-retry."}
+{"type":"text","text":"  ABI5 is the explicit sparse-memory alternative, not a second parser/emitter."}
+{"type":"break"}
+{"type":"field","key":"Original fixed caps","space":" ","value":"T2048,E320,Ep337,S16,F341,P512,G256,Q32,TS32,M64,R8,"}
+{"type":"text","text":"X337,K64,L128,I385,O320,D464,V97,W4096, depths18/4/18."}
+{"type":"field","key":"Binary CLI caps","space":" ","value":"T8192,E4096,Ep4097,S1024,F1365,P2048,G1024,Q256,TS4096,"}
+{"type":"text","text":"M1024,R32,X5121,K1024,L4096,I24577,O4096,D7744,V1281,W65536, depths32/16/32."}
+{"type":"text","text":"Thus ABI4 CLI derives J630,B1024,C665280. Report this cost rather than hiding it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Planned records and lifetime proof"}
+{"type":"break"}
+{"type":"field","key":"Probed x86-64 C11 size/alignment","space":" ","value":"core480/8, limits112/8, Entry64/8,"}
+{"type":"text","text":"EntryInput20/4, SourceReference8/4. Existing Function80/4, Formal16/4,"}
+{"type":"text","text":"Expression40/4, Statement56/4, Type56/8, Member56/8, Resource104/8,"}
+{"type":"text","text":"WorkgroupRoot24/4, IR32/4, TargetDeclaration32/8 and Walk16/4 stay unchanged."}
+{"type":"text","text":"Function formal_start/entry_index is a tagged union of uint32, not added storage."}
+{"type":"text","text":"Entry owns function/input range/static input mask and one phase union:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"parse: three Integer attribute records, including original spans/expressions;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"resolved: three dimensions, resource/workgroup ranges, local-index target,"}
+{"type":"text","text":"  target input mask and checked uint64 logical workgroup bytes."}
+{"type":"text","text":"Do not overwrite parsed dimensions until every attribute value is fully resolved;"}
+{"type":"text","text":"save three scalar values in bounded temporaries before publishing the resolved state."}
+{"type":"text","text":"EntryInput keeps source name/kind/type-spelling flags plus its target ID. No embedded"}
+{"type":"text","text":"per-entry five-input array. Fixed single-entry adapters reuse the same records."}
+{"type":"break"}
+{"type":"field","key":"For every slice","space":" ","value":"checked align_up(cursor,alignof(record)), checked count*size, then"}
+{"type":"text","text":"checked add. Round phase starts/total to their maximum alignment. Layout query and"}
+{"type":"text","text":"binding use one owner; no stable private offsets are public. Name/source offsets fit"}
+{"type":"text","text":"uint32; every count reserves its NO_ID sentinel; Q+7, I+P+1 and S+1+X are separately"}
+{"type":"text","text":"checked. Ep+S, R+G and J(R+G) use checked size/uint64 arithmetic before narrowing."}
+{"type":"text","text":"Extra caller workspace never raises logical caps. No allocation or VLA is introduced."}
+{"type":"break"}
+{"type":"text","text":"Persistent ordered slices:"}
+{"type":"text","text":"Core; Expression[Ep]; Statement[S]; ConstantSyntax[E+1]; Function[F]; Formal[P];"}
+{"type":"text","text":"Argument[E]; GenericSyntax[TS]; Type[Q]; Member[M]; Resource[R]; WorkgroupRoot[G];"}
+{"type":"text","text":"Constant[K]; ConstantValue[L]; Access[X]; Entry[J]; EntryInput[B]; uint32[C]."}
+{"type":"text","text":"The former persistent uint32[Ep] callee-only map is removed, not retained in parallel."}
+{"type":"break"}
+{"type":"field","key":"Phase A","space":" ","value":"Token[T+1]. It dies completely after parse."}
+{"type":"field","key":"Phase B common","space":" ","value":"IR[I]; Local[S+1+X]; Binding[S+1]; uint32[I+P+1] values;"}
+{"type":"text","text":"uint32[O] operands; byte[S] statement behaviors; aligned scratch start."}
+{"type":"field","key":"B-analysis","space":" ","value":"SourceReference[Ep]; SourceReference[S]; then max(U, Gscratch)."}
+{"type":"text","text":"  U = byte[Ep], byte[S+1], byte[P], byte[F], aligned 32-byte frames[A],"}
+{"type":"text","text":"      byte[6*A*(S+1)], with A=2*control_depth+expression_depth+4."}
+{"type":"text","text":"  Gscratch = byte[R+G], aligned uint32[R]."}
+{"type":"field","key":"B-target","space":" ","value":"uint32[Q+7] reflection map; TargetDeclaration[D]; Walk[V]; uint32[W]."}
+{"type":"text","text":"Total = persistent + max(A, B-common + max(B-analysis, B-target)), including"}
+{"type":"text","text":"actual ordered alignment padding. The probe computes offsets, not merely sums."}
+{"type":"break"}
+{"type":"field","key":"Legal sequence","space":" ","value":"parse → full sema/reference capture → source cycle checking →"}
+{"type":"text","text":"all-entry closure building → uniformity → target plan/emission → reflection prepare →"}
+{"type":"text","text":"selection/projection/capacity/FP restoration → publication. Closure may precede or follow"}
+{"type":"text","text":"uniformity, never overlap its scratch live interval. Both finish before targets overwrite"}
+{"type":"text","text":"source-reference/graph scratch; immutable closure indices persist through publication."}
+{"type":"text","text":"Entry/function target IDs are assigned only after graph state dies. Source AST/types,"}
+{"type":"text","text":"IR/accesses, declared tables, source name spans, selection input and copied diagnostics"}
+{"type":"text","text":"remain valid through publication. Reflection needs no source-reference/call-graph pass."}
+{"type":"text","text":"A separate after-emit closure recomputation is prohibited by output atomicity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Isolated layout results"}
+{"type":"break"}
+{"type":"text","text":"No compiler library was built or called. GCC compiled only the record/layout probe."}
+{"type":"field","key":"Proposed public sizes on this ABI","space":" ","value":"capacities160, selection24, workgroup32, entry64,"}
+{"type":"text","text":"counts64, outputs168, module16, result376 bytes. Public source names/records remain"}
+{"type":"text","text":"ordinary typed fields; these are local C ABI observations, not serialized byte formats."}
+{"type":"field","key":"Planning fixed singular","space":" ","value":"persistent92256 + common20856 + target32944 =146056 bytes."}
+{"type":"text","text":"Its token alternative24588 and analysis2824+max(5232,296)=8056 are smaller."}
+{"type":"text","text":"Current fixed146256 is200 bytes larger. Existing147456 workspace ceiling need not"}
+{"type":"text","text":"rise for this proposed layout; this is not proof the implementation will fit."}
+{"type":"break"}
+{"type":"field","key":"ABI4 unchanged binary profile","space":" ","value":"persistent3701336 + common1008744 + target531504"}
+{"type":"text","text":"=5241584 bytes, versus historical2536128. Analysis40968+max(428912,1184)=469880,"}
+{"type":"text","text":"still below target scratch. The growth is explicitly the all-entry representation"}
+{"type":"text","text":"and conservative closure slice, not a new grammar or hidden library allocation."}
+{"type":"text","text":"ABI5 illustrative SAME base pools with J32/B160/C2048:2533104 bytes. This example"}
+{"type":"text","text":"is a layout demonstration, not a selected CLI policy or assurance every shader fits."}
+{"type":"text","text":"Native query/size/alignment/reuse/one-short evidence must validate actual changed code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Names, target IDs, words and format limits"}
+{"type":"break"}
+{"type":"field","key":"No separate private name copy","space":" ","value":"source NameSpans survive the call, and public names are"}
+{"type":"text","text":"caller-owned output. Exact N=sum(length+1) over every entry, named reflected type,"}
+{"type":"text","text":"reflected member, resource and (V5) workgroup. Unnamed scalar/anonymous types consume0."}
+{"type":"text","text":"N<=64*(J+named_struct_count+M+R+G) under current63-byte admission, calculated checked;"}
+{"type":"text","text":"actual N and all offsets must fit uint32. Output N-1 is atomic OUTPUT_TOO_SMALL."}
+{"type":"text","text":"No entry×name matrix. Serialize target strings directly into checked staged words,"}
+{"type":"text","text":"not a module-size automatic array. String words n(s)=floor(length/4)+1 include NUL."}
+{"type":"break"}
+{"type":"text","text":"Exact changed target rows (word counts include opcode):"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"EntryPoint: 3+n(name)+b words, zero IDs; b is that entry's emitted input interface."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"LocalSize execution mode:6 words, zero IDs, correct target function identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Entry OpName:2+n(name) words, zero IDs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source input variable:1 ID/4 words, BuiltIn decoration4, debug name2+n(name)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hidden LocalInvocationIndex:1 ID/8 variable+decoration words, one interface operand."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One used workgroup root declaration:1 ID/4 words; debug name<=18 words. All declared"}
+{"type":"text","text":"  roots may remain declared; only closure roots receive entry initialization stores."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prologue for an entry with roots:4 IDs/26 words plus3 words per closure root."}
+{"type":"text","text":"  Typed-zero/pointer descriptors use existing D; shared scope/semantics constants"}
+{"type":"text","text":"  remain bounded shared declarations, not one duplicated declaration per entry."}
+{"type":"break"}
+{"type":"text","text":"All existing M12 admitted IR rows remain bounded by64I IDs /256I words, pending"}
+{"type":"text","text":"accepted M12 identity. Let Cr/Cg be actual reference counts, Cg<=C; Z<=J be entries"}
+{"type":"text","text":"with nonempty workgroup closure; Bactual<=B and hidden Hinit<=Z. Exact added input"}
+{"type":"text","text":"IDs=Bactual+Hinit, prologue IDs=4Z. Existing helper formal IDs remain P, not B."}
+{"type":"text","text":"Semantic value map remains I+P+1; generated target temporaries never index it."}
+{"type":"text","text":"A safe conservative replacement envelope is:"}
+{"type":"text","text":"  ID_bound <= 256+D+64I+3F+P+(S+1+X)+10X+R+G+B+5J+8."}
+{"type":"text","text":"  words <= 2048+256I+32F+4P+O+9D+6M+L+4K+57X+40R+22G"}
+{"type":"text","text":"           +96J+32B+3C+64."}
+{"type":"text","text":"Overcounted shared/single-entry terms are intentional safety slack, not measured use."}
+{"type":"text","text":"D's envelope remains7Q+2R+K+L+M; source inputs/roots use record target fields, not D"}
+{"type":"text","text":"per variable. Actual D/W appends decide success. Evaluate envelopes with checked"}
+{"type":"text","text":"uint64 operations; never wrap before saturating the ID ceiling at UINT32_MAX-1."}
+{"type":"text","text":"Output header records actual highest target ID+1. Word capacity and format capacity"}
+{"type":"text","text":"are separate. Format failure is UNSUPPORTED, never a fabricated growable pool."}
+{"type":"text","text":"Every streamed instruction independently requires word_count<=65535. EntryPoint"}
+{"type":"text","text":"requires 3+n(name)+b<=65535; helper signatures/arguments, structs and composites"}
+{"type":"text","text":"keep their existing checks. Never invoke newer SPIR-V interface rules accidentally."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit graph work and composed stack"}
+{"type":"break"}
+{"type":"text","text":"Per-entry traversal visits each reachable function once, its expression slots once,"}
+{"type":"text","text":"its assignment-root slots once; scans R+G marks and stores at most R+G references."}
+{"type":"text","text":"Collision sorting is an iterative heap sort of at most R IDs; no source spelling,"}
+{"type":"text","text":"array-length flattening or host recursion. With Lr=ceil(log2(max(2,R))), a conservative"}
+{"type":"text","text":"new owner work bound is J*[20*(F+Ep+S+R+G+1)+8*R*(Lr+1)], plus the existing cycle walk."}
+{"type":"text","text":"A work unit is a scalar slot inspection/write, resolved-reference visit or constant-size"}
+{"type":"text","text":"binding-key comparison/swap; implementation must bind its accounting to this algorithm."}
+{"type":"text","text":"Use checked uint64 count/bound arithmetic; an unrepresentable actual bound is an explicit"}
+{"type":"text","text":"UNSUPPORTED work-format failure, not partial acceptance. This derived finite bound is"}
+{"type":"text","text":"not an arbitrary new shader-specific cutoff. Report actual graph/closure counts and"}
+{"type":"text","text":"adversarial scaling in evaluation. M11's separate2^26 uniformity operation limit remains"}
+{"type":"text","text":"unchanged, including its complete sensitivity/fixedpoint accounting and no-barrier rule."}
+{"type":"break"}
+{"type":"text","text":"No new graph/entry recursion; entry descriptor parsing, closure/collision processing and"}
+{"type":"text","text":"publication are iterative. Preserve all accepted stack ceilings, not just frame sizes:"}
+{"type":"text","text":"fixed workspace<=147456, ABI1 wrapper<=147968, caller-workspace wrapper<=1024;"}
+{"type":"text","text":"other individual frames<=8192 and non-wrapper acyclic path sum<=16384."}
+{"type":"field","key":"Recursive SCC sums","space":" ","value":"parser expression/type512, parser control256, semantic expression1536,"}
+{"type":"text","text":"semantic control768, emitter384, uniformity expression/control256. Phase bounds remain:"}
+{"type":"text","text":"parser512*(Dexpr+Dtype+2)+256*(3Cdepth+4);"}
+{"type":"text","text":"sema1536*(Dexpr+2)+768*(3Cdepth+4);"}
+{"type":"text","text":"emitter384*(2Cdepth+Dexpr+4);"}
+{"type":"text","text":"uniformity256*(Dexpr+2)+256*(3Cdepth+4)."}
+{"type":"text","text":"Combined = max(phase)+acyclic+wrapper: fixed<=212992, max-job<=196608."}
+{"type":"text","text":"These are requirements, not new measurements. Every compiler call path must be checked."}
+{"type":"break"}
+{"type":"field","key":"M12 candidate2 report","space":" ","value":"normal semantic SCC1520/1536 and other-frame sum16368/16384;"}
+{"type":"text","text":"PIC1488/16264. The FULL semantic SCC includes expression, postfix, call, builtin,"}
+{"type":"text","text":"type_reference and integer_attribute. The earlier author subtotal was incomplete."}
+{"type":"text","text":"No new entry/reference helper may assume spare recursive/acyclic stack. A64-byte"}
+{"type":"text","text":"Entry automatic temporary or extra helper path can break a budget despite the smaller"}
+{"type":"text","text":"workspace. Prefer direct caller-slice construction and bounded scalar temporaries;"}
+{"type":"text","text":"prove actual .su, SCC membership, composed path and normal/PIC shapes after implementation."}
+{"type":"text","text":"If unavoidable growth is found, report exact cause and seek a revised contract before"}
+{"type":"text","text":"freeze/implementation, not a late ceiling increase or test reclassification."}

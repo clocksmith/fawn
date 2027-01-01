@@ -1,0 +1,220 @@
+{"type":"document","version":1,"sha256":"a73b7c31bf33279e7fe87189df531510728d2a92feda58e48726398da2c314fb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler implementation style"}
+{"type":"break"}
+{"type":"text","text":"Follow repository native adapter rules and the frozen milestone. This guide"}
+{"type":"text","text":"records current implementation choices, not expanded qualification claims."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use C11, explicit boolean/status results and caller-owned spans. Check lengths,"}
+{"type":"text","text":"  multiplication, alignment, capacities, IDs and publication before use."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep lexical, syntax, scalar/type/constant, IR and target ownership distinct."}
+{"type":"text","text":"  One grammar/sema/emitter serves fixed and job adapters; capacity differences"}
+{"type":"text","text":"  are not alternate language dialects."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prefer typed bounded records and named domain helpers to generic containers,"}
+{"type":"text","text":"  callback frameworks, erased domain values or mechanically translated Zig."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve original source offsets. Private source spans borrow caller bytes only"}
+{"type":"text","text":"  for the call; published IR/reflection names are copied. Token storage dies at"}
+{"type":"text","text":"  parse return before fixed union storage becomes IR/target scratch."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Expression depth storage becomes resolved semantic type storage after parsing."}
+{"type":"text","text":"  Record types at the existing expression completion point without adding a"}
+{"type":"text","text":"  recursive wrapper. WGSL source rewriting consumes these types, then re-lexes"}
+{"type":"text","text":"  with the canonical lexer in dead IR storage to verify exact edit boundaries."}
+{"type":"text","text":"  It preserves untouched bytes and never infers semantics from source patterns."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No library allocation, retained pointer, mutable global or hidden second"}
+{"type":"text","text":"  workspace. CLI allocations/file descriptors have visible ownership and cleanup."}
+{"type":"text","text":"  Only owned temporary/published artifacts may be removed after failure."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep original tests/seals/receipts immutable. Classify each intentional former"}
+{"type":"text","text":"  rejection explicitly; do not relax whole classes to obtain a passing suite."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scalar and stage ownership"}
+{"type":"break"}
+{"type":"text","text":"NumericValue carries independent IrType and bit payload. AbstractInt is signed64;"}
+{"type":"text","text":"AbstractFloat is binary64. Do not use a u32 payload for abstract integers, fold"}
+{"type":"text","text":"abstract floats at f32, propagate a destination type through an abstract subtree,"}
+{"type":"text","text":"or treat explicit conversion as automatic materialization. Overload selection"}
+{"type":"text","text":"precedes conversion, including concrete-only f32 constructor and runtime shift"}
+{"type":"text","text":"rules. Let snapshots are runtime-stage reads; consts retain their numeric stage."}
+{"type":"text","text":"Override-stage values retain that stage after specialization. Validate every"}
+{"type":"text","text":"module declaration and body before selecting a pipeline closure; do not replace"}
+{"type":"text","text":"source text or invent values/counts to validate uninitialized declarations."}
+{"type":"text","text":"Unknown override IR and deferred array footprints are validation-only facts;"}
+{"type":"text","text":"every executable target rejects them. API-provided doubles use numeric.c's"}
+{"type":"text","text":"checked override conversion, never constructor saturation/truncation. Replaced"}
+{"type":"text","text":"and unselected initializers are not evaluated during specialization. Keep the"}
+{"type":"text","text":"original module identity separate from each independently owned specialization."}
+{"type":"text","text":"Keep argument evaluation in the existing recursive call owner; a builtin's"}
+{"type":"text","text":"typed finishing helper consumes snapshots without re-entering source. Measure"}
+{"type":"field","key":"the complete semantic recursion group when adding a call path","space":" ","value":"individually"}
+{"type":"text","text":"small frames do not establish the group's unchanged stack ceiling."}
+{"type":"break"}
+{"type":"text","text":"numeric.c owns locale-free bounded literal parsing, rounding, const arithmetic and"}
+{"type":"text","text":"checked conversions; numeric_math.c owns declared-width component math."}
+{"type":"field","key":"Check literal overflow after rounding and significand carry","space":" ","value":"a decimal slightly"}
+{"type":"text","text":"above the largest finite value may round to it. Concrete hexadecimal literals"}
+{"type":"text","text":"retain their separate exact-representation requirement."}
+{"type":"text","text":"Typed signatures own operand roles and widths across const evaluation and target"}
+{"type":"text","text":"lowering. Evaluate operands once in source order and preserve them in the IR."}
+{"type":"text","text":"The compiler guide maintains the [component math](README.md#component-numeric-family-developer-increment),"}
+{"type":"text","text":"[reflection](README.md#reflection-direction-builtin) and"}
+{"type":"text","text":"[ternary geometry](README.md#ternary-geometry-builtins) contracts."}
+{"type":"text","text":"Lexer/parser preserve raw literal spans, not floating host values. Const evaluation checks every evaluated intermediate. Skipped short-circuit"}
+{"type":"text","text":"numeric evaluation is distinct from required name/type/dependency validation and"}
+{"type":"text","text":"mandatory divisor/count checks. Runtime operators never call the const evaluator."}
+{"type":"break"}
+{"type":"text","text":"The pipeline owns one NumericEnvironment through numeric_environment.c."}
+{"type":"text","text":"Save/hold/normalize caller rounding, precision, traps, exception flags and native"}
+{"type":"text","text":"subnormal modes; restore before publication on both success and failure. Use the frozen strict FP build flags and qualified IEEE host,"}
+{"type":"text","text":"with no contraction/reassociation or process-global locale changes. A failed"}
+{"type":"text","text":"restore is a specific host error, not a claim of successful state preservation."}
+{"type":"text","text":"WebAssembly has fixed nearest/ties-even arithmetic, gradual underflow and no"}
+{"type":"text","text":"mutable exception flags. Its explicit numeric host owner still runs the same"}
+{"type":"text","text":"runtime arithmetic probes; it does not impersonate native floating-point state."}
+{"type":"text","text":"The browser adapter owns allocations and four per-instance job slots. The core"}
+{"type":"text","text":"compiler retains caller-owned storage and no mutable global state. Link a WASI"}
+{"type":"text","text":"reactor, initialize once, reject every host import, and cap memory at 64 MiB."}
+{"type":"break"}
+{"type":"text","text":"Typed IR uses concrete scalar and aggregate TypeIds; abstract constants stay in"}
+{"type":"text","text":"the typed constant owner until materialization. Keep safe-operation guards in the"}
+{"type":"field","key":"emitter","space":" ","value":"normalize integer denominators, mask shifts, and sanitize/clamp float"}
+{"type":"text","text":"conversion inputs before potentially invalid target instructions. Do not select"}
+{"type":"text","text":"over an already-invalid result. Signed robust indices test nonnegativity before"}
+{"type":"text","text":"combining with the independent resource length check. Target bitcast semantics do"}
+{"type":"text","text":"not prove universal physical NaN/subnormal payload preservation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Namespace and caller storage"}
+{"type":"break"}
+{"type":"text","text":"Module declarations are hoisted and source-order independent. Constants, aliases"}
+{"type":"text","text":"and struct dependencies share one iterative resolution graph. Unresolved"}
+{"type":"text","text":"ConstantSyntax value storage holds scan/parent links; only a resolved constant"}
+{"type":"text","text":"publishes a numeric payload into that union. `expression==NO_ID` marks an alias:"}
+{"type":"text","text":"its type slot holds the parsed expression end until resolution publishes the"}
+{"type":"text","text":"canonical underlying TypeId. An alias creates neither nominal identity nor a"}
+{"type":"text","text":"second type registry. Validate unused aliases and all initializer references,"}
+{"type":"text","text":"including skipped expressions. Constants and aliases share the existing"}
+{"type":"text","text":"E-capacity+1 declaration pool (aliases need no initializer node); retain the exact"}
+{"type":"text","text":"legacy constant exemption. No recursive stack proportional to module declarations"}
+{"type":"text","text":"or private heap worklist is allowed."}
+{"type":"break"}
+{"type":"text","text":"Local scopes save/restore visible record counts. A binding enters scope after its"}
+{"type":"text","text":"initializer; same-scope duplicates reject and nested/module shadowing is ordinary"}
+{"type":"text","text":"WGSL lookup across all adapters. Type names, constructors, max and bitcast must"}
+{"type":"text","text":"resolve normally before builtin dispatch. Immutable runtime bindings retain IDs,"}
+{"type":"text","text":"not ASTs to replay; const bindings retain typed numeric values."}
+{"type":"break"}
+{"type":"text","text":"storage.c owns checked typed caller slices and the fixed compatibility adapters."}
+{"type":"text","text":"The [M10 ledger](MILESTONE_10_LEDGER.md) owns exact syntax/type/member/resource,"}
+{"type":"text","text":"access-step, constant-DAG, IR/operand, target-declaration and traversal accounting."}
+{"type":"text","text":"Do not flatten storage proportional to array lengths, hide a second allocator,"}
+{"type":"text","text":"reuse target IDs as semantic indices, or enlarge pools after a failing case."}
+{"type":"text","text":"Every append/reservation checks its domain; word capacity and target-format"}
+{"type":"text","text":"capacity are distinct. Saturated format exhaustion is not a growable input error."}
+{"type":"break"}
+{"type":"text","text":"Fixed adapters retain exact leading-constant/global-x-alias/old-if/bare-attribute"}
+{"type":"text","text":"accounting and public limits. M10 explicitly reviews workspace<=147456 and ABI1"}
+{"type":"text","text":"frame<=147968, with every other library frame<=8192 and separate recursive-family"}
+{"type":"text","text":"and combined ceilings. Earlier measurements remain historical, not current limits."}
+{"type":"text","text":"The parser's active expression/type counters span mutual transitions; declaration,"}
+{"type":"text","text":"layout/materialization and call graphs use bounded iterative traversal."}
+{"type":"break"}
+{"type":"text","text":"The [M11 ledger](MILESTONE_11_LEDGER.md) extends phase accounting for uniformity"}
+{"type":"text","text":"without changing public pools or those ceilings. Analyze validated source before"}
+{"type":"field","key":"target emission","space":" ","value":"constant-skipped syntax still carries uniformity dependencies."}
+{"type":"text","text":"Reuse only dead phase storage; never overlay persistent typed IR or resource data."}
+{"type":"text","text":"Bound fixed-point work explicitly and fail atomically on exhaustion. Initialization"}
+{"type":"text","text":"writes whole typed workgroup roots before user code; a workgroup barrier must not"}
+{"type":"text","text":"become a storage-buffer fence or a cross-group ordering promise."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Structured state and resources"}
+{"type":"break"}
+{"type":"text","text":"Validate all source after return; only emission suppresses dead operations. Keep"}
+{"type":"text","text":"actual current labels through robust and short-circuit merges. Both-return ifs"}
+{"type":"text","text":"retain OpUnreachable at their structural merge; no block receives a second"}
+{"type":"text","text":"terminator. Each runtime logical RHS needs a branch/Phi, not eager evaluation."}
+{"type":"break"}
+{"type":"text","text":"Function variables are declared at target entry but initialized at their source"}
+{"type":"text","text":"point on every iteration. For-header scope survives test/update/body; body locals"}
+{"type":"text","text":"cannot leak into update. Continuing may reference body scope only when targeted"}
+{"type":"text","text":"continue cannot bypass its declaration. Validate behavior sets and continuing"}
+{"type":"text","text":"restrictions even in dead source. A predecessorless continuing block retains only"}
+{"type":"text","text":"the required structural back edge. Observation step limits are not source limits."}
+{"type":"break"}
+{"type":"text","text":"Resource/member identity is a typed declaration index, not spelling. Typed ABI4"}
+{"type":"text","text":"resources and legacy scalar projections are explicit separate output capabilities."}
+{"type":"text","text":"One checked natural-layout result feeds validation, reflection and emission; uniform"}
+{"type":"text","text":"constraints validate rather than repack. Standard-uniform layout is explicit"}
+{"type":"text","text":"caller-selected language support in flags-bearing APIs; `requires` checks that"}
+{"type":"text","text":"support and never enables it. Keep conservative TYPE_UNIFORM classification for"}
+{"type":"text","text":"baseline physical lowering, preserve the default, and publish the selected profile."}
+{"type":"text","text":"Compact uniforms use the existing exact-byte raw uniform owner, including tail-only"}
+{"type":"text","text":"blocks below 16 bytes; never infer a Vulkan feature requirement or emit zero arrays."}
+{"type":"text","text":"Minimum extents are distinct from"}
+{"type":"text","text":"storage robustness. Every target clamps each indexed step of a storage/uniform"}
+{"type":"text","text":"path to its own last element (see the README robustness paragraph); other roots"}
+{"type":"text","text":"guard each array access before even forming an element pointer, and an OOB load"}
+{"type":"text","text":"zero there can be a valid outer index. No combined-length shortcut suppresses an"}
+{"type":"text","text":"otherwise valid outer operation."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V Workgroup arrays/structs use separate undecorated target declarations,"}
+{"type":"text","text":"including nested members, because baseline Vulkan forbids the explicit buffer"}
+{"type":"text","text":"layout there. Preserve canonical semantic identity and buffer decorations. Whole"}
+{"type":"text","text":"aggregate transfers convert through same-typed leaves under the shared traversal,"}
+{"type":"text","text":"target-descriptor and word budgets; do not reuse a decorated type or change a"}
+{"type":"text","text":"resource's byte layout to avoid the conversion. Zero initialization and robust"}
+{"type":"text","text":"load-zero/store-discard retain their existing control-flow owner."}
+{"type":"break"}
+{"type":"text","text":"Expression/control depths remain64/32 for jobs and18/4 fixed. The parser's"}
+{"type":"text","text":"compound ceiling2C+1 bounds malformed continuing syntax too. Re-measure per-function"}
+{"type":"text","text":"frames and derive conservative combined parse/sema/emission call paths whenever"}
+{"type":"text","text":"recursive owners change. Caller capacity and spare workspace never increase depth."}
+{"type":"break"}
+{"type":"text","text":"The emitter's local EMIT macro only serializes a bounded typed operand array and"}
+{"type":"text","text":"propagates failure; it is not an IR or dispatch framework. Preserve MIT notices,"}
+{"type":"text","text":"source provenance and the separation of developer tests from independent acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Module functions and selected builtins"}
+{"type":"break"}
+{"type":"text","text":"One function record owns ranges in shared syntax/IR/local storage. Parse all"}
+{"type":"text","text":"signatures before resolving bodies. Formals are separate immutable typed values,"}
+{"type":"text","text":"not mutable-local records or entry interface variables. Reserve all target callee"}
+{"type":"text","text":"IDs before emission and emit each validated body once. Never recurse over callee"}
+{"type":"text","text":"bodies or replay runtime source on the host. Whole-module iterative cycle checking"}
+{"type":"text","text":"uses resolved expression callee slots, including non-emitted calls."}
+{"type":"break"}
+{"type":"text","text":"Reserve contiguous typed user-call arguments only on emitting visits, before"}
+{"type":"text","text":"nested arguments, then fill once in source order. Helpers receive fresh function"}
+{"type":"text","text":"locals and cannot capture entry locals/builtin inputs. Every user call may write"}
+{"type":"text","text":"storage; no load cache crosses it. Scalar builtin names use ordinary lexical and"}
+{"type":"text","text":"module lookup before the closed typed registry. Clamp lowers to safe min/max"}
+{"type":"text","text":"composition, and constant bounds receive mandatory validation even in skipped"}
+{"type":"text","text":"expressions. Save entry errno in every public wrapper and restore it on every exit."}
+{"type":"break"}
+{"type":"text","text":"Stream parameter and argument operands into checked private staging, with the"}
+{"type":"text","text":"separate 16-bit instruction count guard before writes. No operand-count VLA or"}
+{"type":"text","text":"arbitrary arity cap. Formal debug names are not emitted under the 4P word ledger."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Aggregate layout, values and projections"}
+{"type":"break"}
+{"type":"text","text":"Keep nominal type identity separate from structural layout. Resolve lexical and"}
+{"type":"text","text":"module declarations before every predeclared spelling, including constructors."}
+{"type":"text","text":"Use one constructor path, not name-specific exceptions. Preserve source-order"}
+{"type":"text","text":"argument snapshots and no load caching across calls/stores."}
+{"type":"break"}
+{"type":"text","text":"Use checked uint64 size/alignment/stride/offset arithmetic before target narrowing."}
+{"type":"text","text":"Runtime-tail types cannot silently become by-value constructible values. Typed"}
+{"type":"text","text":"constant DAGs and access paths retain their own IDs/pool bounds; zero aggregates"}
+{"type":"text","text":"must not force recursive host flattening. Every indexed subobject is guarded"}
+{"type":"text","text":"before pointer formation, with independent load-zero/store-discard behavior."}
+{"type":"break"}
+{"type":"text","text":"Typed reflection publishes the declared graph/resource closure atomically. Legacy"}
+{"type":"text","text":"projection failure identifies an unrepresentable declaration rather than silently"}
+{"type":"text","text":"omitting it. MEASURE and each output selection still perform full private emission"}
+{"type":"text","text":"and honor the same capacities. Preserve each frozen version's symbol and record"}
+{"type":"text","text":"contract; new exports require an explicit additive versioned facade. No private"}
+{"type":"text","text":"cross-file helper or test hook becomes a public export."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Typed builtins and images"}
+{"type":"break"}
+{"type":"text","text":"Resolve builtin argument types and source evaluation order before target lowering."}
+{"type":"text","text":"Carry the resource and sampler relationships into reflection. The operation owners"}
+{"type":"text","text":"specify the constant, runtime, and target behavior for"}
+{"type":"text","text":"[value selection](README.md#eager-value-selection), [Boolean reductions](LOGICAL_BUILTINS.md),"}
+{"type":"text","text":"and [texture sampling](TEXTURES.md#explicit-depth-sampling)."}

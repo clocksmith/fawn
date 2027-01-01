@@ -1,0 +1,15 @@
+{"type":"document","version":1,"sha256":"f4c6a1e70e0b207a417d24565f7e0325ffbecfebabaf3f53f8e970861234ffb4","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Drop-in policy C implementation style"}
+{"type":"break"}
+{"type":"text","text":"Follow the repository native adapter subset, [contract](CONTRACT.md) and Python tooling style."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep identity projection data-only. One C authority owns decisions and lazy publication."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use explicit fixed-width domain codes, typed spans and checked count/byte arithmetic."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep cold locking separate from acquire/release publication. Never call a loader,"}
+{"type":"text","text":"  diagnostic callback or native procedure while holding the policy lock."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep parsing and classification explicit; preserve ordered pairs and raw numeric"}
+{"type":"text","text":"  tokens instead of accidental Python coercion or recursive unbounded parsing."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use small readable domain helpers, not a macro framework or per-symbol recognizers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not silently retain environment/name pointers, allocate runtime registries or"}
+{"type":"text","text":"  introduce public reset/testing mutation APIs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve first failures, exact source/build identities and unrun boundaries."}

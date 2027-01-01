@@ -1,0 +1,168 @@
+{"type":"document","version":1,"sha256":"6b08d0ad0330b3a9b92dca272a643e3cef2d1f58e37d784e3799ee779911eb6f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C label owner, ABI 1"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"source/header contract frozen after design review and the explicit cleanup"}
+{"type":"text","text":"precedence correction. CONTRACT.sha256 seals this installed contract-only snapshot;"}
+{"type":"text","text":"no implementation or executable tests exist. Independently authored cases MUST be"}
+{"type":"text","text":"sealed before implementation or executable test realization. The header, seam,"}
+{"type":"text","text":"source inputs and author evaluation requirements form one review packet. Shared"}
+{"type":"text","text":"route/build inputs remain candidate3-bound and unaccepted, not accepted producers."}
+{"type":"text","text":"Any later change requires an explicit source-drift delta and reseal."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bounded owner and baseline"}
+{"type":"break"}
+{"type":"text","text":"Baseline checkout HEAD da9b75a09e93248f52749d5aa7dd414f4d8a0016 on"}
+{"type":"text","text":"experimental/c-migration-dot-20261023. Published guide reference supplied by lead:"}
+{"type":"text","text":"03d7a5cc311c46f0fa5df01f4e3383d126e3253c (not a remote-verification claim)."}
+{"type":"text","text":"The M12 front-door documentation-only rebind is recorded in SOURCE_REBIND.json."}
+{"type":"field","key":"Actual retained owner","space":" ","value":"runtime/zig/src/native/support/doe_label_store.zig,"}
+{"type":"text","text":"SHA-256 242c2172d17015277fdd1ee19c75551bff9ea1760e80f8b5539a78320dce782d."}
+{"type":"text","text":"Its 71 physical lines own one synchronized pointer-address map, byte copies and"}
+{"type":"text","text":"three C ABI exports. Source inventory and full callsites are in SOURCE_INPUTS.json"}
+{"type":"text","text":"and SOURCE_TRACE.md. MIT attribution and upstream notices remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"C replaces only label allocation, key lookup, replacement and removal. It does"}
+{"type":"text","text":"not own object counts, provider selection, object validation, callbacks/futures,"}
+{"type":"text","text":"error scopes, native rendering, instance destruction or GPU completion. Labels"}
+{"type":"text","text":"are arbitrary copied bytes, not text, UTF-8, C strings or interned values. No new"}
+{"type":"text","text":"registry framework, object shell, reference count, callback mechanism or owned-copy"}
+{"type":"text","text":"read API is introduced. No actual consumer presently requires an owned-copy read."}
+{"type":"text","text":"Standalone C11/POSIX Linux x86-64 and strict C++17 static-archive callers are the"}
+{"type":"text","text":"initial envelope. The standalone archive invokes/links no Zig. The separate"}
+{"type":"text","text":"retained-consumer seam is explicitly mixed-language and default-off."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"API and external lifetime"}
+{"type":"break"}
+{"type":"text","text":"The header is authoritative for record members, enum values and prototypes."}
+{"type":"text","text":"Each successful create returns one independently owned store. The copied allocator"}
+{"type":"text","text":"binding owns the control allocation, table and all label allocations. No hidden"}
+{"type":"text","text":"fallback allocator is used by this API. Stores never share entries, locks or"}
+{"type":"text","text":"allocator state implicitly. The same key in two stores has unrelated values."}
+{"type":"break"}
+{"type":"text","text":"Keys are opaque pointer tokens converted to uintptr_t, never dereferenced,"}
+{"type":"text","text":"classified, retained or validated as GPU objects. NULL is the missing key. Live"}
+{"type":"text","text":"object callers must keep their existing external object lifetime and call remove"}
+{"type":"text","text":"before reuse/free. A query using a preserved integer key after release is a map"}
+{"type":"text","text":"query only, not permission to call an object operation through a stale pointer."}
+{"type":"field","key":"Pointer-key reuse has no generation magic","space":" ","value":"after remove, a reused address starts"}
+{"type":"text","text":"absent. A missing remove is a lifecycle bug, not something this map can infer."}
+{"type":"break"}
+{"type":"text","text":"Input config/output storage is valid, properly aligned and nonoverlapping for"}
+{"type":"text","text":"the full call. A non-no-op set requires length readable source bytes through"}
+{"type":"text","text":"copy. Outputs may not overlap store-owned storage. Invalid non-NULL pointers"}
+{"type":"text","text":"are caller violations, not safe rejection inputs. A source may alias an existing"}
+{"type":"text","text":"label if caller exclusion keeps that source alive through the call; the new copy"}
+{"type":"text","text":"is made before the previous allocation can be freed. No label length cap or"}
+{"type":"text","text":"implicit SIZE_MAX/NUL-terminated string convention is added. Upstream string-view"}
+{"type":"text","text":"normalization, where needed, belongs to its existing caller."}
+{"type":"break"}
+{"type":"text","text":"A get view remains valid until that key is successfully replaced, removed or the"}
+{"type":"text","text":"store is destroyed. Successful no-op set and failed replacement preserve both"}
+{"type":"text","text":"bytes AND the old pointer. Mutations of other keys, including table growth, do"}
+{"type":"text","text":"not move label allocations. The internal lock is released before get returns."}
+{"type":"text","text":"It does NOT make subsequent dereference safe across concurrent replacement or"}
+{"type":"text","text":"remove. Callers must exclude same-key invalidation through their entire use;"}
+{"type":"text","text":"holding the object alive alone does not prevent another caller's set."}
+{"type":"break"}
+{"type":"text","text":"Set/get/remove serialize map state with one mutex. Shared-store mutation is"}
+{"type":"text","text":"supported under external store/object lifetime. Concurrent readers may dereference"}
+{"type":"text","text":"only with the stated exclusion, or on distinct keys whose ownership excludes"}
+{"type":"text","text":"invalidation. Destroy requires complete external exclusion. No operation admits"}
+{"type":"text","text":"asynchronous cancellation, signal-handler use, longjmp, exceptions through C,"}
+{"type":"text","text":"fork-with-active-threads or allocator reentry into any label-store operation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit failure and allocation"}
+{"type":"break"}
+{"type":"text","text":"Create validates out first, initializes *out=NULL, checks config and ABI version"}
+{"type":"text","text":"before nested fields, then both allocator hooks. It copies the config, allocates"}
+{"type":"text","text":"the control record, initializes exactly one mutex and publishes only on success."}
+{"type":"text","text":"Control allocation failure returns OUT_OF_MEMORY. Mutex-init failure returns"}
+{"type":"text","text":"SYNCHRONIZATION_INIT and frees the control record without destroying a mutex"}
+{"type":"text","text":"whose initialization failed. No earlier resource requires fallible rollback."}
+{"type":"text","text":"Allocator state/vtable/hooks remain live until destroy succeeds."}
+{"type":"break"}
+{"type":"text","text":"Set first rejects NULL store as INVALID_ARGUMENT. A valid closing store then"}
+{"type":"text","text":"returns CLEANUP_REQUIRED, before examining the NULL-key/NULL-data/length-zero"}
+{"type":"text","text":"no-op branches, without locking, allocating, calling hooks or reading source data."}
+{"type":"text","text":"Only an active store preserves those no-op branches as OK without a lock or hook."}
+{"type":"field","key":"Remove uses the same precedence","space":" ","value":"NULL store, closing store, then NULL/absent key."}
+{"type":"text","text":"Get checks NULL out first (INVALID_ARGUMENT without inspecting store), then NULL"}
+{"type":"text","text":"store (INVALID_ARGUMENT), then closing state (CLEANUP_REQUIRED with output unchanged)."}
+{"type":"text","text":"Thus closing-state rejection-only set/get/remove probes are defined and inert;"}
+{"type":"text","text":"they do not recover storage or authorize any ordinary operation. For a nonempty write it privately"}
+{"type":"text","text":"prepares the new byte copy and any required replacement table before publishing."}
+{"type":"text","text":"Every size multiply, addition and capacity expansion is checked before allocation"}
+{"type":"text","text":"or pointer formation. Layout/capacity overflow is LAYOUT_OVERFLOW; NULL allocation"}
+{"type":"text","text":"is OUT_OF_MEMORY. On either, all temporary allocations are freed, no prior entry"}
+{"type":"text","text":"or borrowed pointer changes, and no partial table/value becomes visible. No"}
+{"type":"text","text":"arbitrary new fixed capacity, truncated key/length or success-on-failure is allowed."}
+{"type":"text","text":"Exact allocation request pointer/extent/alignment/state/vtable pairs match free."}
+{"type":"break"}
+{"type":"text","text":"A small typed entry {uintptr_t key; byte pointer; size_t length} and private"}
+{"type":"text","text":"open-addressed table is the proposed implementation, with separate label bytes."}
+{"type":"text","text":"No generic macro/container abstraction is warranted. Collision and deletion logic"}
+{"type":"text","text":"must be independently tested; growth policy is private, not a semantic contract."}
+{"type":"text","text":"One cohesive store owner and a separate native-singleton binding suffice."}
+{"type":"break"}
+{"type":"text","text":"Allocator calls during mutation occur under the map mutex, matching the actual"}
+{"type":"text","text":"retained source's allocation serialization. This is an explicit narrow exception"}
+{"type":"text","text":"to the usual no-foreign-callback-under-lock guideline, not permission for user"}
+{"type":"text","text":"callbacks, loader operations or reentry. Hook state must support any admitted"}
+{"type":"text","text":"calling thread, including other independent stores, and deallocation need not be"}
+{"type":"text","text":"on the allocation thread. Allocator invalid/misaligned/undersized returns are"}
+{"type":"text","text":"contract violations; any diagnosable alignment failure terminates explicitly."}
+{"type":"break"}
+{"type":"text","text":"Remove frees a matching label once without allocation. Table storage may remain"}
+{"type":"text","text":"until store destruction, matching retained amortized storage behavior; no leak is"}
+{"type":"text","text":"excused by that policy. Get allocates nothing. On invalid public arguments or"}
+{"type":"text","text":"CLEANUP_REQUIRED, get leaves its output unchanged. Recoverable statuses must be"}
+{"type":"text","text":"handled by every direct C caller, not ignored as an assumed success."}
+{"type":"break"}
+{"type":"text","text":"Destroy(NULL) succeeds. Exclusive destroy first marks the store closing and"}
+{"type":"text","text":"attempts mutex destruction before freeing any data. If destruction reports failure,"}
+{"type":"text","text":"return CLEANUP_REQUIRED and retain control/table/labels/allocator and mutex"}
+{"type":"text","text":"obligations. Rejection-only ordinary probes remain defined under the validation"}
+{"type":"text","text":"precedence above, without a mutex operation or allocator hook. Only an exclusive"}
+{"type":"text","text":"destroy retry can recover and release this storage. A failed POSIX destroy leaves"}
+{"type":"text","text":"its mutex unmodified; wrappers must respect that when injecting a recoverable error. A successful retry frees"}
+{"type":"text","text":"all allocations. This is not concurrent destruction or implicit leak recovery."}
+{"type":"field","key":"Unexpected lock/unlock errors are not ordinary statuses","space":" ","value":"because synchronization"}
+{"type":"text","text":"or publication may be uncertain, terminate with operation/code diagnostics and"}
+{"type":"text","text":"never pretend a recoverable successful mutation. These paths require subprocess"}
+{"type":"text","text":"negative/fault evidence, not a hidden panic or ignored pthread return."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Known retained gaps, not silently expanded claims"}
+{"type":"break"}
+{"type":"text","text":"The accepted instance cleanup callback removes labels after queue teardown and"}
+{"type":"text","text":"before object free. It must reach the SAME selected store as exported setters."}
+{"type":"text","text":"All observed calls are enumerated in SOURCE_TRACE.md, including shared fence and"}
+{"type":"text","text":"shared texture-memory owners outside native/."}
+{"type":"break"}
+{"type":"text","text":"Real wgpuSurfaceSetLabel writes this map, but doeNativeSurfaceRelease currently"}
+{"type":"text","text":"destroys the surface without remove. That is an inherited cleanup/pointer-reuse"}
+{"type":"text","text":"bug, not safe lifetime semantics. Freeze a CPU unconfigured-surface regression"}
+{"type":"text","text":"before a coordinated, provider-independent one-call lifecycle repair. Until it is"}
+{"type":"text","text":"fixed in both controls, surface-release cleanup cannot be claimed. The existing"}
+{"type":"text","text":"accepted instance test labels the instance, not the surface, so does not cover it."}
+{"type":"break"}
+{"type":"text","text":"wgpuExternalTextureSetLabel delegates to a separate retained no-op after cast;"}
+{"type":"text","text":"wgpuSharedBufferMemorySetLabel is also a no-op. Those are excluded from label"}
+{"type":"text","text":"owner migration, not retroactively called implemented. Generic SetLabel can label"}
+{"type":"text","text":"an external-texture token, but its finalizer currently lacks generic-map remove;"}
+{"type":"text","text":"record that separate cleanup gap rather than assert arbitrary object release"}
+{"type":"text","text":"cleans arbitrary labels. Native object helpers are not a universal destructor."}
+{"type":"text","text":"The package device label getter/setter are stubs; the real N-API objectSetLabel"}
+{"type":"text","text":"and request-device/default-queue descriptor paths are traced but package adoption"}
+{"type":"text","text":"is not established by a C/native CPU result."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance and scope"}
+{"type":"break"}
+{"type":"text","text":"Independent tests bind this contract/header, real source hashes, candidate and"}
+{"type":"text","text":"producer identities before execution; preserve first failure and repair evidence."}
+{"type":"text","text":"Actual C/C++ archive consumption, native ABI identity, singleton/provider isolation,"}
+{"type":"text","text":"real instance cleanup and the separately repaired surface case are mandatory."}
+{"type":"text","text":"C-only sanitizer success does not instrument retained Zig allocators/refcounts."}
+{"type":"text","text":"No GPU/backend/device-success, package/browser adoption, performance, production"}
+{"type":"text","text":"replacement or 50% size claim follows from this bounded owner. Charge C/header/"}
+{"type":"text","text":"private binding, build verification and transitional Zig glue in the quality"}
+{"type":"text","text":"closure. Do not manipulate formatting or hide required code to meet a size goal."}

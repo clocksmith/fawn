@@ -1,0 +1,71 @@
+{"type":"document","version":1,"sha256":"ba950be70fc1e2b73d9ea34c44f3b831da6684904663a9a37c9da3c44a6bae1f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Experimental subgroup extension"}
+{"type":"break"}
+{"type":"text","text":"This authored extension follows the M13 checkpoint, without changing its frozen"}
+{"type":"text","text":"headers, original seal, public layouts or exports. It is focused-tested, not an"}
+{"type":"text","text":"integrated or physical execution qualification. Production selection stays Zig."}
+{"type":"break"}
+{"type":"text","text":"The shared parser accepts leading `enable subgroups;` and"}
+{"type":"text","text":"`requires subgroup_uniformity;`, including repeated names and trailing commas."}
+{"type":"text","text":"Unknown enable/language extensions remain explicitly unsupported. Subgroup use"}
+{"type":"text","text":"without the enable directive is a semantic error, including unused declarations"}
+{"type":"text","text":"and non-emitted source. Diagnostic filtering is not implemented by this owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Typed operations and interfaces"}
+{"type":"break"}
+{"type":"text","text":"The shared numeric builtin registry admits scalar and vector i32/u32/f32"}
+{"type":"text","text":"`subgroupAdd`, `subgroupMin`, `subgroupMax`, `subgroupMul`, and inclusive/exclusive"}
+{"type":"text","text":"Add/Mul scans. `subgroupAnd`, `subgroupOr` and `subgroupXor` admit i32/u32 shapes."}
+{"type":"text","text":"Abstract numeric arguments undergo ordinary concrete default materialization."}
+{"type":"text","text":"All operations remain runtime-stage, even with constant arguments. Ordinary"}
+{"type":"text","text":"lookup/shadowing, exact arity, used-result and whole-module validation still apply."}
+{"type":"break"}
+{"type":"text","text":"The scalar u32 inputs are `subgroup_size`, `subgroup_invocation_id`,"}
+{"type":"text","text":"`num_subgroups` and `subgroup_id`. Their declared/source-static reflection masks"}
+{"type":"text","text":"are named in optional `include/doe_compiler_features.h`. Actual emitted entry"}
+{"type":"text","text":"interfaces retain the separate target-use mask. The original ABI5 header and"}
+{"type":"text","text":"schema layout remain unchanged; callers must not infer new meanings from old"}
+{"type":"text","text":"headers or confuse an interface mask with device authorization."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V 1.3 emission uses real GroupNonUniform arithmetic with Subgroup scope,"}
+{"type":"text","text":"Reduce/InclusiveScan/ExclusiveScan operations and the concrete signed/unsigned/"}
+{"type":"text","text":"floating opcode. No host reduction, invocation-order assumption, workgroup"}
+{"type":"text","text":"replacement, synthesized barrier or fixed subgroup width is used. Input-only"}
+{"type":"text","text":"modules require GroupNonUniform; emitted arithmetic additionally requires"}
+{"type":"text","text":"GroupNonUniformArithmetic. Runtime callers must check the selected device's"}
+{"type":"text","text":"compute-stage subgroup operations and enabled feature requirements. Successful"}
+{"type":"text","text":"`spirv-val --target-env vulkan1.1` is not that check. Other targets must implement"}
+{"type":"text","text":"their own verified lowering or reject this extension explicitly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Uniformity and bounded ownership"}
+{"type":"break"}
+{"type":"text","text":"The normative language anchor is"}
+{"type":"text","text":"[WGSL CRD 2026-10-21](https://www.w3.org/TR/2026/CRD-WGSL-20261021/), sections"}
+{"type":"text","text":"13.3.1.1, 15.2 and 17.12. The target anchor is the"}
+{"type":"text","text":"[Khronos SPIR-V specification](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html),"}
+{"type":"text","text":"the version-1.3 GroupNonUniform instructions and capability requirements."}
+{"type":"break"}
+{"type":"text","text":"Workgroup and subgroup analyses are distinct sensitivity passes sharing the"}
+{"type":"text","text":"existing checked scratch and one bounded operation budget. Subgroup return tags"}
+{"type":"text","text":"never establish workgroup barrier uniformity. Reduction return tags differ from"}
+{"type":"text","text":"scan tags; the dated argument-return dependency edges remain intact. Subgroup"}
+{"type":"text","text":"size and number of subgroups are compute-uniform; subgroup ID is uniform only"}
+{"type":"text","text":"at subgroup scope; invocation ID remains varying. Resolved source identities,"}
+{"type":"text","text":"skipped expression dependencies and transitive function summaries are retained."}
+{"type":"break"}
+{"type":"text","text":"No public capacity, workspace record size or recursive ceiling grows. The"}
+{"type":"text","text":"formerly unused private uniformity flags word now records module extensions."}
+{"type":"text","text":"Target planning adds bounded capability bookkeeping. All fallible work remains"}
+{"type":"text","text":"before caller publication. Normal/PIC complete graph audits and focused ABI5"}
+{"type":"text","text":"reuse tests are developer evidence, not independent acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence and remaining scope"}
+{"type":"break"}
+{"type":"text","text":"`make test-subgroups` checks the overload/target matrix, malformed declarations,"}
+{"type":"text","text":"namespace and runtime-stage rules, separate uniformity scopes, source-static"}
+{"type":"text","text":"validation, input types/interfaces and ABI5 mask publication. It validates actual"}
+{"type":"text","text":"SPIR-V words but does not execute collective instructions. Six unchanged retained"}
+{"type":"text","text":"true-subgroup benchmark paths compile and validate; their execution is pending."}
+{"type":"text","text":"Votes, ballot, elect, broadcast, shuffle, quad operations, f16 subgroup values and"}
+{"type":"text","text":"diagnostic filtering remain open. No complete compiler migration or final 50%"}
+{"type":"text","text":"full-feature size reduction is claimed."}

@@ -1,0 +1,62 @@
+{"type":"document","version":1,"sha256":"7472990f659680997c9a01a0dd958119bb706bfd6fd080e26510dbe3b6303d7c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Error-scope candidate, not accepted"}
+{"type":"break"}
+{"type":"text","text":"The reviewed ABI-1 contract is implemented by `src/error_scopes.c`. Its private"}
+{"type":"text","text":"typed storage is imported through `integration/doe_error_scopes_zig_bridge.h`."}
+{"type":"text","text":"The public header, contract seal, retained Zig stack/tests and original single"}
+{"type":"text","text":"classifier remain unchanged. This is a partial stack owner, not full-C native"}
+{"type":"text","text":"runtime completion. Production defaults remain retained Zig."}
+{"type":"break"}
+{"type":"text","text":"Seven public operations own one mutex, fixed 64-entry/512-byte storage and no heap"}
+{"type":"text","text":"allocation. The callback tuple/result/message are snapshotted before unlock, with"}
+{"type":"text","text":"no stack access after foreign dispatch. Native integration uses explicit COLD"}
+{"type":"text","text":"storage, final-address initialization after backend whole-object assignment,"}
+{"type":"text","text":"existing `ReleaseInternal` rollback and checked deinit immediately before free."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build and focused checks"}
+{"type":"break"}
+{"type":"text","text":"From this owner:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make BUILD=/absolute/output check` builds the standalone developer C/C++,"}
+{"type":"text","text":"  pthread-fault, concurrency and layout checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make BUILD=/absolute/output native-archive` always recompiles a strict GCC PIC"}
+{"type":"text","text":"  archive and creates its source/tool/object/archive receipt."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 tools/archive.py --archive /absolute/output/libdoe_error_scopes.a`"}
+{"type":"text","text":"  refuses source, flags, compiler, archive or member drift. It is local build"}
+{"type":"text","text":"  evidence, not an adversarial signing service."}
+{"type":"break"}
+{"type":"text","text":"From `runtime/zig`, select only with"}
+{"type":"text","text":"`-Dexperimental-c-error-scopes-archive=/absolute/output/libdoe_error_scopes.a`."}
+{"type":"text","text":"Use `test-c-error-scopes-integration` for explicitly initialized CPU fixtures and"}
+{"type":"text","text":"`test-c-error-scopes-library` for the test-only native DSO. Its sole test factory,"}
+{"type":"text","text":"`doeTestErrorScopesCreateDevice(WGPUInstance *)`, returns one external device"}
+{"type":"text","text":"reference and a borrowed real instance. It does not establish GPU/backend success."}
+{"type":"text","text":"No fixture symbol enters ordinary production roots. Retained generic native suites"}
+{"type":"text","text":"and browser-WASM reject selection. Main, compute, full and the configured native"}
+{"type":"text","text":"artifact closure receive the same archive and bridge; other owner selections stay"}
+{"type":"text","text":"independent."}
+{"type":"break"}
+{"type":"text","text":"`integration/APPLIED.json` records exact applied native/build/test source identities."}
+{"type":"text","text":"`integration/CONSTRUCTION_AUDIT.json` records the disposition of the 22 frozen"}
+{"type":"text","text":"construction leads. Staged copies preserve the earlier handoff layout; the actual"}
+{"type":"text","text":"compiled Zig files live under `runtime/zig` and remain charged transitional code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current checks and remaining gates"}
+{"type":"break"}
+{"type":"text","text":"The executor reset erased the original temporary outputs. Recovery is explicitly"}
+{"type":"field","key":"new evidence","space":" ","value":"the independent executable cases were reconstructed from retained"}
+{"type":"text","text":"inputs and all eleven files matched the original seal before candidate inspection."}
+{"type":"text","text":"The original frozen contract/seal remains unchanged."}
+{"type":"break"}
+{"type":"text","text":"Fresh standalone qualification passed 65 candidate cases, four terminal-unlock"}
+{"type":"text","text":"cases, C++ ABI, 56 shared retained cases, the original 33 tests, 30 classifier"}
+{"type":"text","text":"inputs, 15 mutation controls, TSan and ASan/UBSan. LeakSanitizer is unavailable"}
+{"type":"text","text":"under ptrace; no universal leak or race-freedom claim is made."}
+{"type":"break"}
+{"type":"text","text":"A combined build with the retired Zig runtime passed C/C++ no-adapter and"}
+{"type":"text","text":"private-bridge interposition checks. A missing pinned header Make prerequisite was"}
+{"type":"text","text":"reproduced and fixed; [test_header_dependencies.py](tests/test_header_dependencies.py)"}
+{"type":"text","text":"checks it. Full selected lifecycle,"}
+{"type":"text","text":"package/Node callback ABI, physical GPU and integrated acceptance remain pending."}
+{"type":"text","text":"This code is authored and focused-checked, not production-default promotion or a"}
+{"type":"text","text":"50% reduction claim. Historical recovery receipts remain separate from later bytes."}

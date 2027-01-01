@@ -1,0 +1,113 @@
+{"type":"document","version":1,"sha256":"01a3f21fda2208e409935764cac4475d58b8dd49416f325e19413fe59a450062","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe Contributor License Agreement"}
+{"type":"break"}
+{"type":"text","text":"**Version 1.0 — 2026-04-27**"}
+{"type":"break"}
+{"type":"text","text":"By submitting a contribution to this project (a \"Contribution\"), you (\"the"}
+{"type":"text","text":"Contributor\") agree to the following terms."}
+{"type":"break"}
+{"type":"text","text":"This agreement exists so the project owner (the \"Owner\") can accept your"}
+{"type":"text","text":"work, distribute it under the project's current license, and — if commercial"}
+{"type":"text","text":"or operational circumstances require it later — relicense the project under"}
+{"type":"text","text":"different terms (including, for example, a more restrictive source-available"}
+{"type":"text","text":"license such as AGPL, BSL, or Elastic License). Without this grant, every"}
+{"type":"text","text":"external contributor would have to be individually re-asked for permission"}
+{"type":"text","text":"each time the license changed, which is impractical at any non-trivial"}
+{"type":"text","text":"contributor count."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1. Grant of Copyright License"}
+{"type":"break"}
+{"type":"text","text":"You grant the Owner a perpetual, worldwide, non-exclusive, royalty-free,"}
+{"type":"text","text":"irrevocable copyright license to use, reproduce, modify, prepare derivative"}
+{"type":"text","text":"works of, publicly display, publicly perform, sublicense, and distribute the"}
+{"type":"text","text":"Contribution and any such derivative works, **under any license terms the"}
+{"type":"text","text":"Owner chooses now or in the future**, including but not limited to permissive,"}
+{"type":"text","text":"copyleft, source-available, or proprietary commercial licenses."}
+{"type":"break"}
+{"type":"text","text":"This grant does not require the Owner to ever distribute the Contribution at"}
+{"type":"text","text":"all."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2. Grant of Patent License"}
+{"type":"break"}
+{"type":"text","text":"You grant the Owner and all recipients of software distributed by the Owner a"}
+{"type":"text","text":"perpetual, worldwide, non-exclusive, royalty-free, irrevocable (except as"}
+{"type":"text","text":"stated below) patent license to make, have made, use, offer to sell, sell,"}
+{"type":"text","text":"import, and otherwise transfer the Contribution. This patent grant covers"}
+{"type":"text","text":"only patent claims you control that are necessarily infringed by the"}
+{"type":"text","text":"Contribution alone, or by combination of the Contribution with the project to"}
+{"type":"text","text":"which it was submitted."}
+{"type":"break"}
+{"type":"text","text":"If any party institutes patent litigation against you or any other entity"}
+{"type":"text","text":"(including a cross-claim or counterclaim in a lawsuit) alleging that your"}
+{"type":"text","text":"Contribution, or the project to which you contributed, infringes a patent,"}
+{"type":"text","text":"then any patent licenses granted to that party under this CLA terminate as of"}
+{"type":"text","text":"the date such litigation is filed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3. Representations"}
+{"type":"break"}
+{"type":"text","text":"You represent that:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The Contribution is your original work, OR you have sufficient rights to"}
+{"type":"text","text":"  submit it under the terms of this CLA (for example, your employer has"}
+{"type":"text","text":"  waived rights in writing, or the Contribution is already under a license"}
+{"type":"text","text":"  compatible with the project license and you have noted its provenance in"}
+{"type":"text","text":"  the Contribution itself)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"You are legally able to enter into this agreement (you are of legal age in"}
+{"type":"text","text":"  your jurisdiction; if contributing on behalf of an entity, you have"}
+{"type":"text","text":"  authority to bind that entity)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The Contribution does not knowingly include any third-party material whose"}
+{"type":"text","text":"  inclusion would conflict with this CLA, the project's current license, or"}
+{"type":"text","text":"  any future license the Owner adopts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4. Disclaimer"}
+{"type":"break"}
+{"type":"text","text":"The Contribution is provided **AS-IS**, without warranty of any kind, express"}
+{"type":"text","text":"or implied, including but not limited to warranties of merchantability,"}
+{"type":"text","text":"fitness for a particular purpose, title, or non-infringement. You are not"}
+{"type":"text","text":"required to provide support for your Contribution, and the Owner is not"}
+{"type":"text","text":"required to incorporate or maintain it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5. Notice of Third-Party Encumbrance"}
+{"type":"break"}
+{"type":"text","text":"If any portion of your Contribution is not your original work, you will"}
+{"type":"text","text":"identify the source and any associated license, copyright, or patent"}
+{"type":"text","text":"notices, and include them in the Contribution itself (e.g. in the file"}
+{"type":"text","text":"header or accompanying NOTICE)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"6. Acceptance"}
+{"type":"break"}
+{"type":"text","text":"You accept this CLA in **either** of the following ways. One is sufficient."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"A. Per-commit sign-off (preferred)"}
+{"type":"break"}
+{"type":"text","text":"Add a `Signed-off-by` trailer to every commit containing a Contribution,"}
+{"type":"text","text":"using your real name and a verified email address:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"Signed-off-by: Your Name <your.email@example.com>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"This is the [Developer Certificate of"}
+{"type":"text","text":"Origin](https://developercertificate.org/) sign-off form, with the addition"}
+{"type":"text","text":"that signing commits in this project also constitutes acceptance of this"}
+{"type":"text","text":"CLA. You can add the trailer automatically with `git commit -s`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"B. One-time written acceptance"}
+{"type":"break"}
+{"type":"text","text":"If per-commit sign-off is impractical for your workflow, send the following"}
+{"type":"text","text":"to the Owner (open a PR adding your row to `CONTRIBUTORS.md`, or email the"}
+{"type":"text","text":"Owner directly):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"Name:           __________________________________"}
+{"type":"code","text":"GitHub handle:  __________________________________"}
+{"type":"code","text":"Email:          __________________________________"}
+{"type":"code","text":"Date:           __________________________________"}
+{"type":"code","text":"Entity (if signing on behalf of one): _____________"}
+{"type":"code","text":""}
+{"type":"code","text":"I agree to the Doe Contributor License Agreement v1.0."}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Either form covers all past and future Contributions you make to this"}
+{"type":"text","text":"project unless and until you withdraw the agreement in writing for"}
+{"type":"text","text":"Contributions not yet submitted."}

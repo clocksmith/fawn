@@ -16,4 +16,4 @@ Python's independently summed float64 expectations and the JavaScript CPU
 reference remain separate from WGSL. These repository search routines are
 diagnostic examples, not third-party application adoption or incumbent GPU
 comparisons. Commands and evidence semantics are in
-[`reusable-compute-programs.md`](../../../docs/reusable-compute-programs.md#bounded-candidate-jobs).
+[`reusable-compute-programs.doc.jsonl`](../../../docs/reusable-compute-programs.doc.jsonl#bounded-candidate-jobs).

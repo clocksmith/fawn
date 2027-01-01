@@ -1,0 +1,134 @@
+{"type":"document","version":1,"sha256":"695fe9310eae6c4fece5a39c186ea5f09d77a53068e31c531d58295d47239385","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Author acceptance obligations, not independent cases"}
+{"type":"break"}
+{"type":"text","text":"Nothing listed here has been run. The evaluator must author and seal independent"}
+{"type":"text","text":"cases/expected observations against this reviewed contract before implementation."}
+{"type":"text","text":"No heavy build/campaign is permitted while the outstanding compiler CPU100 oracle"}
+{"type":"text","text":"is occupying the host. Re-evaluate host/storage availability before later runs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source-bound controls and standalone proof"}
+{"type":"break"}
+{"type":"text","text":"Use accepted fbd5f079edc8f397eae16adc4240f5b2598e318b as the reference; bind exact"}
+{"type":"text","text":"source/toolchain/header/config/descriptor/generator/archive/DSO/consumer hashes,"}
+{"type":"text","text":"target/options/environment and loaded library/dependency paths. Preserve first"}
+{"type":"text","text":"failure and repaired reruns. Independent expected data must not be calculated by"}
+{"type":"text","text":"the candidate helper or copied as its branch structure. Pin nonzero test counts."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"GCC C11 independently compiles/archives/links/runs with no Zig executable,"}
+{"type":"text","text":"   generated Zig output, Zig libraries or policy callbacks. Strict C++17 consumer"}
+{"type":"text","text":"   links the same archive. Verify header size/alignment/offsetof/array-stride and"}
+{"type":"text","text":"   explicit owner/mode/tier/status mappings against native C import, including"}
+{"type":"text","text":"   all three tiers. Check native WGPUStringView data/length/SIZE_MAX translation"}
+{"type":"text","text":"   against the existing pinned header, not a handwritten WGPU replica."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Evaluate all 50 owner/mode/strict combinations, original/effective owners and"}
+{"type":"text","text":"   fallback=false including nonstrict Dawn reroutes. Exercise invalid codes and"}
+{"type":"text","text":"   NULL output, descriptors, pointer/count/length arithmetic, alias integrity,"}
+{"type":"text","text":"   wrong size/version/profile/reserved values, exact bind identity and late"}
+{"type":"text","text":"   rebind failure, specified error precedence and duplicate lane-mode keys."}
+{"type":"text","text":"   Include valid no-laneModes/non-Dawn defaults. No forged unreadable pointers or"}
+{"type":"text","text":"   stale-object dereferences."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Run matched native route-off/route-on controls with both retained Zig owners"}
+{"type":"text","text":"   and the accepted FCI selection, plus F and FC linking/reversibility smoke."}
+{"type":"text","text":"   Test compute/headless/full manifest identity projections. Any tested subset"}
+{"type":"text","text":"   stays labelled; no inheritance of physical, OS or performance qualification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Real native consumer, not a proc stub"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Compile and run the unchanged tests/instance_feature_lookup.c against actual"}
+{"type":"text","text":"   freshly source-built DSOs. Its explicit/sentinel lookup must equal the direct"}
+{"type":"text","text":"   exported feature address and its capability answers must match enumeration."}
+{"type":"text","text":"   A test exporting stub wgpuGetProcAddress does not qualify this requirement."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Extend actual DSO probes for first lookup of a native manifest name, JSON-only"}
+{"type":"text","text":"   wgpuGetProcAddress, local nonmanifest feature name, unknown name, null view,"}
+{"type":"text","text":"   explicit-empty and sentinel-empty, explicit slice, exact mixed-case mismatch,"}
+{"type":"text","text":"   embedded NUL, and explicit/sentinel length boundary forms (255/256/257 where"}
+{"type":"text","text":"   sidecar conversion matters). Compare actual function identity to the correct"}
+{"type":"text","text":"   direct native/export target, not only non-NULL. Ensure no recursive wrapper."}
+{"type":"text","text":"   Full unsafe pointer extents are caller-precondition violations, not tests."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Invoke actual required-proc routing with real typed manifest consumers in a"}
+{"type":"text","text":"   source-bound native fixture; test successful cache reuse and missing-required"}
+{"type":"text","text":"   termination. Observe the existing optional sidecar lookup through the real"}
+{"type":"text","text":"   resolver path without pretending it has a route initializer. Any controlled"}
+{"type":"text","text":"   sidecar fixture may prove loader/cache behavior only and must be clearly"}
+{"type":"text","text":"   separated from the unchanged real DSO identity consumer."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Observe process-wide last-error and original-owner diagnostics across threads"}
+{"type":"text","text":"   using the actual retained ring/error owners. Pin the current Metal-local"}
+{"type":"text","text":"   resolved=false quirk, early Vulkan/D3D12 rejection, late symbol_missing"}
+{"type":"text","text":"   overwrite and fallback=false. Do not replace their storage with TLS or infer"}
+{"type":"text","text":"   GPU/backend execution from address availability. Test-only exports/hooks must"}
+{"type":"text","text":"   be source-bound, read-only observations, absent from release export surface."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Initialization and configuration"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Fresh-process behavior: unset/empty/invalid lane, every accepted canonical name,"}
+{"type":"text","text":"   accepted-but-unconfigured names, ASCII uppercase/hyphen spellings, alias,"}
+{"type":"text","text":"   canonical-versus-alias key disagreement, too-long lane and whitespace. Change"}
+{"type":"text","text":"   environment only sequentially: before first use versus after first behavior"}
+{"type":"text","text":"   publication. Environment read must be zero without laneModes object and once"}
+{"type":"text","text":"   with a valid object, even empty. Never use concurrent getenv/setenv as evidence"}
+{"type":"text","text":"   of portable publication behavior."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"Cold concurrent manifest hits/misses, same/different names, behavior-only and"}
+{"type":"text","text":"   ownership-only calls: no partial result, deadlock, duplicate publication or"}
+{"type":"text","text":"   leaked caller string. Required-proc's existing g_state_lock -> C lock path"}
+{"type":"text","text":"   must terminate under contention. Instrument platform boundaries or explicit"}
+{"type":"text","text":"   private read-only counters; no public reset/mutation testing API. Repeat with"}
+{"type":"text","text":"   short-lived lookup buffers overwritten after return and immutable descriptor"}
+{"type":"text","text":"   storage separately demonstrated. All calls must end before DSO unload."}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"Lazy death cases: invalid string modes (selected/unselected), both invalid"}
+{"type":"text","text":"    default and lane mode, ownership mismatch in an UNUSED row and a LATER"}
+{"type":"text","text":"    duplicate row. Manifest hit must bypass ownership fatal; a manifest miss must"}
+{"type":"text","text":"    validate all rows. Invalid/null/explicit-empty view initializes behavior only;"}
+{"type":"text","text":"    sentinel-empty is a valid empty name and can trigger ownership. Pin the newly"}
+{"type":"text","text":"    specified ownership-first combined-fatal ordering as a deliberate delta,"}
+{"type":"text","text":"    not an invented preexisting guarantee. Compare fatal classification/text,"}
+{"type":"text","text":"    not platform panic backtrace or one fixed signal number."}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"Behavior corpus: malformed/nonobject, missing/wrong-type strict, missing/"}
+{"type":"text","text":"    wrong-type/unknown default, strict true/false, string/nonstring lane members,"}
+{"type":"text","text":"    nonobject laneModes, schemaVersion ignored, unknown fields, duplicate keys"}
+{"type":"text","text":"    including unused nested objects, trailing bytes, UTF-8/surrogate/escaped-NUL,"}
+{"type":"text","text":"    syntactically valid giant integer/exponent tokens and invalid NaN/Infinity."}
+{"type":"item","indent":"","marker":"12.","space":" ","text":"Ownership corpus: version2/3/other, missing/wrong known fields, known-key"}
+{"type":"text","text":"    duplicate versus ignored-key/nested duplicate, unknown tier/fields, mixed-case"}
+{"type":"text","text":"    owner, bad token, partial valid-prefix rejection, duplicate/empty/exact-case"}
+{"type":"text","text":"    symbol and active-tier mismatch. Seal explicit old/new cases for quoted/"}
+{"type":"text","text":"    floating schemaVersion and byte-array symbol/owner (including byte coercion),"}
+{"type":"text","text":"    rejected lazily only by profile1. Confirm no additional semantic tightening."}
+{"type":"item","indent":"","marker":"13.","space":" ","text":"Generator boundary: empty and 64KiB inputs, over-limit/read failure distinct"}
+{"type":"text","text":"    from invalid config, nesting beyond Python default recursion without recursion"}
+{"type":"text","text":"    failure, duplicate escaped keys, non-ASCII bytes, all malformed JSON grammar"}
+{"type":"text","text":"    classes, deterministic ordering/content, emitted exact byte lengths and no"}
+{"type":"text","text":"    partial replacement on generator failure. No default Python dict/numeric/"}
+{"type":"text","text":"    surrogate assumptions. Removed allocation sites need no fake OOM parity;"}
+{"type":"text","text":"    inject genuine remaining platform/build failures and state their scope."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build and reversibility gates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"14.","space":" ","text":"Incremental edit each JSON, schema, generator, header/C source, manifest source,"}
+{"type":"text","text":"    active tier, backend lane declaration and adapter. Require regenerated data/"}
+{"type":"text","text":"    rebuilt consumer or explicit stale-archive failure as appropriate. Test a"}
+{"type":"text","text":"    changed JSON with an old otherwise-linkable archive, wrong target/profile,"}
+{"type":"text","text":"    missing archive/receipt, and failed generation with previous output present."}
+{"type":"text","text":"    Verify all linked artifacts share selected state and no hidden Zig policy"}
+{"type":"text","text":"    callback/fallback. A handwritten receipt hash without a dependency edge fails."}
+{"type":"item","indent":"","marker":"15.","space":" ","text":"Rebuild route-off from the same source after route-on, with no C archive on"}
+{"type":"text","text":"    the path. Re-exercise original retained consumers and expected exports. Repeat"}
+{"type":"text","text":"    with F/FC/FCI option combinations in their supported domains. Run touched"}
+{"type":"text","text":"    import/source-layout/line-limit/charter/inventory/schema gates and record"}
+{"type":"text","text":"    commands, nonzero counts and unrun checks separately."}
+{"type":"item","indent":"","marker":"16.","space":" ","text":"Once host is free, source-bound Debug AND ReleaseFast real-library proc probes"}
+{"type":"text","text":"    for matched Z, FCI, Z+route and FCI+route. The contemporary Debug"}
+{"type":"text","text":"    PageAllocator.map failures are matched observations, not a diagnosis. Record"}
+{"type":"text","text":"    whether the failure remains/moves/disappears and the first stack/input; none"}
+{"type":"text","text":"    establishes root cause or a promised fix. Do not hide a failure by declaring"}
+{"type":"text","text":"    ReleaseFast-only equivalence after seeing it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Honest completion boundary"}
+{"type":"break"}
+{"type":"text","text":"Acceptance closes only this embedded-config/process-route owner on exercised"}
+{"type":"text","text":"targets. Proc bindings/completeness, sidecar ownership, last-error/diagnostic"}
+{"type":"text","text":"storage, broader native lifetimes, all GPU execution, full ABI compatibility,"}
+{"type":"text","text":"public release and product performance remain separate. Record source/production"}
+{"type":"text","text":"versus generated/test/doc lines, allocation sites eliminated, cold/warm targeted"}
+{"type":"text","text":"test/build costs, added binding/projection indirection and actual integration"}
+{"type":"text","text":"defects. Missing measurements are not improvement claims. No implementation or"}
+{"type":"text","text":"acceptance is implied by this contract, source hash or syntactically valid header."}

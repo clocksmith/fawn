@@ -6,11 +6,11 @@ to its typed API; [native source composition](../native/sources.mk) includes its
 implementation. Default selection does not establish independent acceptance,
 backend qualification or complete WebGPU parity.
 
-- [Contract](CONTRACT.md) and [public declarations](include/doe_error_scopes.h).
-- [Author acceptance obligations](EVALUATION.md), not independent test results.
-- [Provenance](PROVENANCE.md), [source identities](SOURCE_INPUTS.json), and
-  [review dispositions](REVIEW.md).
-- [Style](STYLE.md), [charter](CATSCAN.md), and [installed seal](CONTRACT.sha256).
+- [Contract](CONTRACT.doc.jsonl) and [public declarations](include/doe_error_scopes.h).
+- [Author acceptance obligations](EVALUATION.doc.jsonl), not independent test results.
+- [Provenance](PROVENANCE.doc.jsonl), [source identities](SOURCE_INPUTS.json), and
+  [review dispositions](REVIEW.doc.jsonl).
+- [Style](STYLE.doc.jsonl), [charter](catscan.json), and [installed seal](CONTRACT.sha256).
 - [Unchanged original draft seal](review/original-draft/DRAFT.sha256).
 
 The C owner uses explicit caller storage and one mutex. Native adoption requires

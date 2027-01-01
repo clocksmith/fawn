@@ -1,0 +1,75 @@
+{"type":"document","version":1,"sha256":"4133de93b8017144f72b2991ea6c65d3a4b19fa3d18d6267a94b8edb4a841aff","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe toolchain upgrade policy"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"text","text":"This policy governs upgrades for:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Lean"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Zig, used only as the C cross compiler of release builds"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Config-first upgrade"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Update `config/toolchains.json` first."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Dedicated branch"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `upgrade/lean-<version>` or `upgrade/zig-<version>`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Mandatory gate coverage"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run all blocking gates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run advisory gates and attach reports."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"No silent degradation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Any correctness failure blocks merge."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Perf regressions are reported in v0 and may block only when gate mode is promoted to blocking."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Reproducibility"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Persist before/after reports with:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"toolchain versions"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"quirk set hash"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"validator hash"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"benchmark deltas"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"baseline ids (`dawn`, `wgpu`)"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"run metadata conforming to `config/run-metadata.schema.json`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rollback"}
+{"type":"break"}
+{"type":"text","text":"Rollback is config-based:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"restore previous `toolchains.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"rebuild and rerun gates"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"no manual patching of runtime behavior"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native Vulkan surface completion"}
+{"type":"break"}
+{"type":"text","text":"Native Vulkan windowed presentation now requires `VK_EXT_swapchain_maintenance1`,"}
+{"type":"text","text":"`swapchainMaintenance1`, and its instance extension dependencies. Unsupported"}
+{"type":"text","text":"hosts retain offscreen execution but reject surface configuration. The requirement"}
+{"type":"text","text":"is recorded in `config/webgpu-capability-inventory.json`; no public configuration"}
+{"type":"text","text":"field or ABI layout changes. Surface acquisition waits before exposing an image;"}
+{"type":"text","text":"presentation fences authorize semaphore reuse and destruction. Unknown completion"}
+{"type":"text","text":"retains resources using the existing configured retirement retry interval."}
+{"type":"text","text":"Out-of-date presentation returns an error, and presented/unconfigured textures"}
+{"type":"text","text":"expire while caller-held objects remain reference counted. See"}
+{"type":"text","text":"`reports/maintenance/20260928-surface-handoff/README.md` for scoped evidence and"}
+{"type":"text","text":"remaining capability-admission limits."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native Vulkan surface admission"}
+{"type":"break"}
+{"type":"text","text":"The public surface capability query now inspects the requested adapter and window"}
+{"type":"text","text":"and returns owned arrays; consumers must call `wgpuSurfaceCapabilitiesFreeMembers`"}
+{"type":"text","text":"once per successful result. Pre-device probing uses the adapter's captured queue"}
+{"type":"text","text":"selection policy and checks its retained identity. Configuration admits exact"}
+{"type":"text","text":"linear/sRGB formats, native usage, extent, alpha and present modes. Unavailable"}
+{"type":"text","text":"formats, HDR, additional view formats, descriptor extensions and unsupported usage"}
+{"type":"text","text":"bits reject explicitly rather than substituting formats or truncating flags."}
+{"type":"text","text":"Invalid reconfiguration leaves an existing texture/swapchain usable; a native"}
+{"type":"text","text":"creation failure after retirement leaves the surface unconfigured and permits"}
+{"type":"text","text":"retry. The existing public descriptor layout and serialized schemas are unchanged."}
+{"type":"break"}
+{"type":"text","text":"FIFO's neutral command default and Vulkan present/alpha translations now match"}
+{"type":"text","text":"the pinned WebGPU header and existing JSON command parser. Vulkan host/device"}
+{"type":"text","text":"allocation failures preserve `OutOfMemory` through the shared backend error set"}
+{"type":"text","text":"and public error scopes; they previously became `InvalidState`. This is an"}
+{"type":"text","text":"internal error taxonomy addition, with no new wire field. Retained evidence and"}
+{"type":"text","text":"platform limitations live in"}
+{"type":"text","text":"`reports/maintenance/20260928-surface-admission/README.md`."}

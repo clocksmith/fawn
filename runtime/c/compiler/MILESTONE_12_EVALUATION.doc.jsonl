@@ -1,0 +1,232 @@
+{"type":"document","version":1,"sha256":"85c508d5aa53d059657709f7254c1b55317656534e1e740a9ce08892515632ae","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M12 independent acceptance design"}
+{"type":"break"}
+{"type":"text","text":"REVIEWED DESIGN ONLY. These are contract cases/oracle requirements, not author tests,"}
+{"type":"text","text":"executed acceptance results or access to a current evaluator's cases. Freeze the"}
+{"type":"text","text":"independent implementation/case hashes before candidate implementation and keep"}
+{"type":"text","text":"them separately owned. Do not expose hidden evaluator inputs to the implementer."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decisive first check and hierarchy"}
+{"type":"break"}
+{"type":"field","key":"First decisive compiler check after release to implement","space":" ","value":"fresh native source"}
+{"type":"text","text":"build, then one dynamic vec4 clamp with reversed lower/upper lanes plus one"}
+{"type":"text","text":"unsigned integer dot that overflows32-bit products. Decode and execute the"}
+{"type":"text","text":"actual emitted SPIR-V, checking complete storage outputs, exact argument-effect"}
+{"type":"text","text":"sentinels and typed result. These expose wrong clamp poison/ordering, signedness,"}
+{"type":"text","text":"wrong return shape and missed integer modulo without requiring a full suite."}
+{"type":"break"}
+{"type":"text","text":"This first check is NOT acceptance. Complete gates below preserve accepted M10"}
+{"type":"text","text":"and accepted M11 successes, source-bound native/API checks and unchanged corpus"}
+{"type":"text","text":"accounting. Whole-application numerical execution, physical GPU qualification,"}
+{"type":"text","text":"runtime metadata adoption and other backends are separate gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Full overload and stage matrix"}
+{"type":"break"}
+{"type":"field","key":"Resolved signature coverage","space":" ","value":"min/max/clamp each5 leaves*4 shapes=60 total;"}
+{"type":"text","text":"exp/tanh/sqrt each2 leaves*4 shapes=24 total; dot5 leaves*3 widths=15;"}
+{"type":"text","text":"length/distance each2 leaves*4 shapes=16; normalize2 leaves*3 widths=6;"}
+{"type":"text","text":"cross2 leaves=2. Total123 legal signatures in the selected type envelope."}
+{"type":"text","text":"All123 get creation-time coverage. The69 concrete signatures also get genuine"}
+{"type":"text","text":"runtime inputs (storage/formals or let snapshots), not constant-folded aliases."}
+{"type":"text","text":"These are planned matrix counts, not executed-case counts or admissions."}
+{"type":"break"}
+{"type":"text","text":"Each family needs module const, local const, a constant nested in a runtime"}
+{"type":"text","text":"argument, helper result, vector member/array element and swizzle cases. Test all"}
+{"type":"text","text":"three widths, all argument positions, and nonuniform lanes so one splat cannot"}
+{"type":"text","text":"pass as full vector coverage. Module forward references and dependencies must"}
+{"type":"text","text":"use the same result/type behavior as local const and must reject real cycles."}
+{"type":"break"}
+{"type":"field","key":"Add ranked-conversion controls","space":" ","value":"AI->AF for floating families; AI/AF+f32 same-"}
+{"type":"text","text":"shape common overload; AI+i32 and AI+u32 in numeric families; an out-of-range"}
+{"type":"text","text":"abstract lane failing materialization; a representable whole AI result that"}
+{"type":"text","text":"does not fit default i32; explicit constructor versus implicit materialization;"}
+{"type":"text","text":"mixed concrete i32/u32/f32 rejects. A type-only visit must not mutate runtime"}
+{"type":"text","text":"effects or allocate losing speculative overload records."}
+{"type":"break"}
+{"type":"field","key":"Negative signature suite","space":" ","value":"scalar dot/normalize, vec2/vec4 cross, bool arguments,"}
+{"type":"text","text":"arrays/structs, unequal widths, scalar+vector calls for every multiargument"}
+{"type":"text","text":"family, concrete integer exp/tanh/sqrt/length/distance/normalize/cross, wrong"}
+{"type":"text","text":"arity0..4 as applicable, explicit generic arguments, bare function-call statements. Distinguish phony assignment (a valid WGSL use"}
+{"type":"text","text":"but an existing unadmitted statement feature), not a builtin must-use error."}
+{"type":"text","text":"Repeat errors in unused helpers/dead code/skipped RHS. Excluded f16/matrix/floor"}
+{"type":"text","text":"remain explicitly unsupported, not accidentally accepted via generic registry."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Namespace, evaluation and uniformity cases"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"For every new name, test user function, nominal constructor and module value"}
+{"type":"text","text":"  shadowing. Local/formal/input names produce ordinary lexical-value call errors."}
+{"type":"text","text":"  Nested scope exit restores the original binding. No string-based dot/barrier"}
+{"type":"text","text":"  treatment survives semantic resolution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Helper arguments increment a storage counter and write unique sentinels."}
+{"type":"text","text":"  Two/three arguments must execute once in source order. Earlier vector loads"}
+{"type":"text","text":"  are captured before a later argument mutates that resource. Repeat with vec3"}
+{"type":"text","text":"  padding, swizzles, array elements and nested builtin/user-call arguments."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Robust OOB argument loads return their own typed zero, OOB stores discard,"}
+{"type":"text","text":"  and a zero returned by an inner OOB index may be a valid outer index. Preserve"}
+{"type":"text","text":"  untouched guards beyond each allocation; no lane expansion creates pointers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Skipped runtime RHS has no argument side effects. Nonetheless illegal names,"}
+{"type":"text","text":"  overloads, cycles and mandatory const clamp bounds are checked. Test bad lower"}
+{"type":"text","text":"  vs upper in each lane, both const bounds with runtime value, bounds hidden in"}
+{"type":"text","text":"  module/local consts, and bounds constructors in skipped expressions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Runtime reversed integer clamp deterministically yields the upper bound in"}
+{"type":"text","text":"  each reversed lane; floats use the selected min(max()) behavior within WGSL"}
+{"type":"text","text":"  latitude. Mixed const/runtime bound stages are runtime, not mandatory errors."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"M11 barrier cases: dot(varying_input,zero_vector), length/distance of varying"}
+{"type":"text","text":"  input, clamp(varying_value,const,const) and exp/sqrt/normalize/cross dependence"}
+{"type":"text","text":"  must not be declared uniform from numeric simplification. Put varying values"}
+{"type":"text","text":"  in each argument position. A varying argument on a skipped numeric RHS still"}
+{"type":"text","text":"  contributes to the source graph. User function/constructor shadowing must use"}
+{"type":"text","text":"  their actual summaries, not builtin identity. Include positive uniform source"}
+{"type":"text","text":"  controls so always-reject is detected. Charge the existing budget exactly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Integer and exact finite-value oracle"}
+{"type":"break"}
+{"type":"text","text":"The independent oracle parses input bit patterns into Python integers/Fraction"}
+{"type":"text","text":"or an equivalently independently reviewed bounded integer model. No signed C"}
+{"type":"text","text":"overflow or calls into candidate helpers. Concrete dot computes unbounded"}
+{"type":"text","text":"sum(a_i*b_i), reduces once modulo2^32, and interprets i32 from the resulting bits."}
+{"type":"text","text":"Include INT32_MIN*INT32_MIN, UINT32_MAX products, cross-lane cancellation, product-"}
+{"type":"text","text":"only overflow, addition-only overflow, and result zero with every nonzero lane."}
+{"type":"text","text":"Widths2/3/4 and lane permutations must all be covered. Five-limb AI internals"}
+{"type":"text","text":"are not used by the oracle; use arbitrary integers and signed64 final checks."}
+{"type":"break"}
+{"type":"text","text":"contracts/m12_numeric_interpretation.md supplies the mandatory narrow interpretation/divergence"}
+{"type":"text","text":"cases. Keep explicit-source arithmetic overflow controls separate so a shared"}
+{"type":"text","text":"unchecked add/multiply implementation cannot accidentally pass them."}
+{"type":"break"}
+{"type":"text","text":"Mathematical geometry controls include dot((1,2,3),(4,5,6))=32;"}
+{"type":"text","text":"length((3,4))=5; distance((-1,2),(2,6))=5; scalar length(-7)=7;"}
+{"type":"text","text":"scalar distance(-2,3)=5; cross((1,0,0),(0,1,0))=(0,0,1) and reverse=(0,0,-1);"}
+{"type":"text","text":"cross((1,2,3),(4,5,6))=(-3,6,-3). For length/distance/normalize these are exact mathematical centers, NOT"}
+{"type":"field","key":"mandatory target bit patterns","space":" ","value":"carry the inherited sqrt/division accuracy."}
+{"type":"text","text":"Axis normalization checks direction and the permitted unit-component interval;"}
+{"type":"text","text":"normalize((3,4)) uses independently enclosed 3/5 and 4/5, not decimal equality."}
+{"type":"text","text":"Use nonzero mixed-sign lanes for component-wise min/max/clamp to discriminate"}
+{"type":"text","text":"unsigned/signed compare and dropped/reordered lanes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Two different floating oracles, never host-libm self-comparison"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Chosen const-policy oracle: software binary32/binary64 round-to-nearest-even"}
+{"type":"text","text":"   after each explicit primitive in the frozen graph. Parse exact input bits as"}
+{"type":"text","text":"   signed integer*power-of-two. Integer division/remainder and tie bits compute"}
+{"type":"text","text":"   adjacent endpoints/rounded bits. Check finite range per actual primitive."}
+{"type":"text","text":"   Transcendental/sqrt results use the mathematical enclosures below plus the"}
+{"type":"text","text":"   documented acceptable ULP bound; do not assume a particular host libm last"}
+{"type":"text","text":"   bit unless the contract separately proves it. This detects f32 folding at"}
+{"type":"text","text":"   binary64, premature concrete materialization, illegal contraction, wrong"}
+{"type":"text","text":"   constant stage and missing overflow errors."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"WGSL runtime-accuracy oracle: separately construct the allowed finite result"}
+{"type":"text","text":"   set/interval from the dated §15.7 accuracy rules. Addition/multiply may choose"}
+{"type":"text","text":"   either adjacent representable value; enumerate relevant N<=4 reduction trees,"}
+{"type":"text","text":"   rounding branches and permitted fused alternatives, or a proven conservative"}
+{"type":"text","text":"   outward enclosure. A driver's/independent model's one left-fold result is"}
+{"type":"text","text":"   not the universal expected answer. For exact small/orthogonal controls, use"}
+{"type":"text","text":"   the strict result to retain discriminatory power."}
+{"type":"break"}
+{"type":"text","text":"For f32 exp, apply the dated relative-ULP bound as a rational function of |x|;"}
+{"type":"text","text":"for sqrt, carry inverseSqrt's2ULP bound and subsequent division allowance rather"}
+{"type":"text","text":"than silently demanding correctly rounded sqrt. For tanh, account for the worse"}
+{"type":"text","text":"of the absolute1e-5 allowance and inherited sinh/cosh expression, whose exp-based"}
+{"type":"text","text":"error must be propagated separately. For dot/length/distance/normalize/cross,"}
+{"type":"text","text":"propagate the inherited arithmetic expression and explicit division range."}
+{"type":"text","text":"AF approximate builtin accuracy is not the same normative f32 guarantee: report"}
+{"type":"text","text":"the chosen qualified host envelope independently, with high-precision quality"}
+{"type":"text","text":"controls, without inventing a WGSL AF ULP mandate."}
+{"type":"break"}
+{"type":"text","text":"Mathematical enclosures require only bounded stdlib integer/Fraction/Decimal:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"sqrt of a nonnegative rational: choose fixed binary precision (e.g.192bits),"}
+{"type":"text","text":"  integer-square bracketing/isqrt and exact comparisons to produce L<=sqrt(x)<=U;"}
+{"type":"text","text":"  increase precision until the f32 decision is unambiguous, with a declared"}
+{"type":"text","text":"  oracle work ceiling and explicit inconclusive outcome, never a false pass."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"exp on bounded rational inputs: choose k so0<=r=|x|/2^k<=1/8; use Taylor terms"}
+{"type":"text","text":"  through m with next-term geometric bound next/(1-r/(m+2)); interval-square k"}
+{"type":"text","text":"  times; use reciprocal endpoints for negative x. Fixed m40 and |x|<=8 give a"}
+{"type":"text","text":"  small useful calibration set without importing libm. Beyond that range use"}
+{"type":"text","text":"  separately bounded precision/range policy, not an unbounded oracle loop."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tanh on bounded inputs: monotone interval transform(E-1)/(E+1) from an exp(2x)"}
+{"type":"text","text":"  enclosure, odd symmetry for negative inputs. Accuracy latitude is applied"}
+{"type":"text","text":"  outside this mathematical enclosure, not confused with Taylor truncation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Division and normalization: exact rational quotient plus outward rounding and"}
+{"type":"text","text":"  dated denominator-range constraints. Geometric interval input dependencies"}
+{"type":"text","text":"  must not be treated as independent where that creates false exclusions."}
+{"type":"break"}
+{"type":"text","text":"Zero sign, subnormals/flush-to-zero, near overflow, negative sqrt, zero normalize,"}
+{"type":"text","text":"NaN/Inf runtime inputs and infinities introduced during evaluation form a"}
+{"type":"text","text":"separately labelled latitude/error suite. Do not accept ordinary finite-domain"}
+{"type":"text","text":"wrong answers merely because the edge suite permits indeterminate values. A"}
+{"type":"text","text":"wide interval that contains a deliberately wrong-lane mutation is not a useful"}
+{"type":"text","text":"acceptance oracle. Report vacuous/inconclusive cases explicitly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual target execution and mutation controls"}
+{"type":"break"}
+{"type":"text","text":"Independently decode the produced SPIR-V words and types. Validate with the"}
+{"type":"text","text":"existing already-installed validator under Vulkan1.1, recording hash/version."}
+{"type":"text","text":"Execution must read actual instructions and complete memory outputs, not source"}
+{"type":"text","text":"spelling or the compiler's own IR. Implement OpDot and selected GLSL operations"}
+{"type":"text","text":"in the independent model with the integer/rational oracle; do not route both"}
+{"type":"text","text":"compiler and evaluator through the same host exp/tanh/sqrt and call agreement"}
+{"type":"text","text":"independence. The model may pick a documented deterministic allowed result;"}
+{"type":"text","text":"the separate WGSL oracle must still accept/check that result."}
+{"type":"break"}
+{"type":"field","key":"Required killed mutations","space":" ","value":"wrong scalar/vector return TypeId, signed compare for"}
+{"type":"text","text":"u32, swapped/minimized clamp ordering, direct poison-prone target Clamp,"}
+{"type":"text","text":"dropped/swapped dot lane, missing modulo, missing AI final range, checked AI"}
+{"type":"text","text":"product contrary to chosen interpretation, reversed cross orientation, duplicate"}
+{"type":"text","text":"argument execution, reload after later effect, omitted const-bound check,"}
+{"type":"text","text":"dropped varying-argument dependency, enum-order import omission, and one target"}
+{"type":"text","text":"ID/word undercount. Mutations must be independently introduced into output/model"}
+{"type":"text","text":"or separately built throwaway candidates, never kept in production sources or"}
+{"type":"text","text":"allowed to rewrite frozen cases after failure."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pools, native boundaries and regressions"}
+{"type":"break"}
+{"type":"text","text":"For every affected pool E/Q/K/L/I/O/D/V/W, create an actual exact-capacity success"}
+{"type":"text","text":"and one-short failure whose first exhausted pool is isolated; include nested"}
+{"type":"text","text":"builtin arguments and mandatory skipped const bounds. Preserve T/S/R/X controls"}
+{"type":"text","text":"and their previous owners. Verify fixed, v2, job and typed APIs with identical"}
+{"type":"text","text":"source semantics, explicitly capacity-adjusting only where the old public"}
+{"type":"text","text":"adapter actually lacks storage or aggregate reflection. WORDS/REFLECTION/MEASURE"}
+{"type":"text","text":"all perform emission and fail with no partial output at the same private limits."}
+{"type":"break"}
+{"type":"text","text":"Check exact-sized/disjoint/aligned workspace spans, stale/misaligned/overlapping"}
+{"type":"text","text":"inputs, output canaries, output required counts and source diagnostics; header"}
+{"type":"text","text":"sizes/enums/seven exports unchanged; no malloc/new/subprocess/fallback; ordinary"}
+{"type":"text","text":"C11 and C++ consumers; strict FP/fenv/MXCSR/errno restoration on every new error"}
+{"type":"text","text":"exit; simultaneous distinct workspaces. Sanitizer builds and complete .su/call-"}
+{"type":"text","text":"graph bounds must bind actual source, not the planning ledger. Keep individual,"}
+{"type":"text","text":"recursive-SCC and combined-stack ceilings independent."}
+{"type":"break"}
+{"type":"text","text":"Historical original tests/receipts stay unchanged. Derived adapters name each"}
+{"type":"text","text":"newly admitted vector builtin negative and preserve every other assertion."}
+{"type":"text","text":"Exact scalar-only prior sources retain their behavior and reasonable target"}
+{"type":"text","text":"footprint; no mandatory extra import/Q/K/L allocation. A zero-new-admissions"}
+{"type":"text","text":"result can be honest, but cannot replace the selected semantic obligations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Unchanged-source and cleanup evidence"}
+{"type":"break"}
+{"type":"text","text":"First unchanged whole-source candidates are stable_fluids_seed and naive-swizzle"}
+{"type":"text","text":"matrix-vector WGSL. Shared matrix-vector/matmul-gemv/attention-decode depend on"}
+{"type":"text","text":"accepted M11 identity, full reduction and independent output tolerances. Bind"}
+{"type":"text","text":"each file hash from existing WITNESSES.json; record compile/validate/execute,"}
+{"type":"text","text":"first-error and full-source secondary blockers separately. The same98 corpus"}
+{"type":"text","text":"must state new emitted, validated, executed, validation-only and rejected counts"}
+{"type":"text","text":"without turning a first-error disappearance into a full admission claim. Keep"}
+{"type":"text","text":"the floor/texture/graphics-blocked witnesses as explicit remaining exclusions."}
+{"type":"break"}
+{"type":"text","text":"Report measured owner/first-test discovery time, files read/touched, production"}
+{"type":"text","text":"versus test/doc line changes, eliminated duplicate decisions, focused/full gates"}
+{"type":"text","text":"run, build/test latency and blocked time. This draft has no measured performance,"}
+{"type":"text","text":"line-removal, allocation-growth, stack-peak or regression-escape improvement."}
+{"type":"text","text":"No broad rerun beyond the named acceptance gate is requested for prose alone."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained planning arithmetic"}
+{"type":"break"}
+{"type":"text","text":"contracts/m12_planning_cases.json contains 24 concrete contract examples and 21 mathematical"}
+{"type":"text","text":"enclosure calibrations (seven each for exp, tanh and sqrt). It was generated"}
+{"type":"text","text":"using only standard-library arbitrary integers/Fraction, directed Decimal"}
+{"type":"text","text":"printing at75 digits, and integer isqrt. Exp uses m40 and reduction to |r|<=1/8;"}
+{"type":"text","text":"sqrt uses192 binary fraction bits. No candidate code, shader, build or host-libm"}
+{"type":"text","text":"transcendental was called. Those data are public-to-author planning examples,"}
+{"type":"text","text":"not the later independently sealed acceptance suite and not an executed pass."}
+{"type":"text","text":"The 123/69 exhaustive signature matrix is specified above, not claimed to be"}
+{"type":"text","text":"expanded into these24 examples. Narrow AI disagreement cases are labelled."}

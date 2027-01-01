@@ -1,0 +1,130 @@
+{"type":"document","version":1,"sha256":"dcf49d423cc8ad1e890439a62fb3c9cf275d983b71d7494120e6a8e16892ca05","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted-source rebind and boundary corrections"}
+{"type":"break"}
+{"type":"text","text":"Source-only planning at fbd5f079edc8f397eae16adc4240f5b2598e318b. Historical"}
+{"type":"text","text":"planning/native-dispatch-owner/SOURCE_TRACE.md and its 42-input manifest remain"}
+{"type":"text","text":"unchanged. SOURCE_INPUTS.json rebinds those 42 paths plus 19 newly inspected"}
+{"type":"text","text":"dependencies and nine pinned Zig standard-library source files. All 61 repository"}
+{"type":"text","text":"paths match accepted HEAD. Of the prior trace's observed bytes, only"}
+{"type":"text","text":"docs/c-migration/MIGRATION.md changed by this checkpoint; the runtime/build/config"}
+{"type":"text","text":"bytes described in that trace are unchanged. SOURCE_REBIND.json records that"}
+{"type":"text","text":"comparison rather than rewriting its historical accepted-HEAD claims."}
+{"type":"break"}
+{"type":"text","text":"The observed working tree contains held compiler M11 edits/untracked sources and"}
+{"type":"text","text":"root.o. They were not read for this owner or changed. WORKTREE_STATUS.txt is an"}
+{"type":"text","text":"observation, not cleanup authority. Overlay had about 24 MiB free at task start;"}
+{"type":"text","text":"the package is compact planning text. No build/test/install/cleanup/commit/push"}
+{"type":"text","text":"was performed. Existing software-engineering instructions and the applicable"}
+{"type":"text","text":"AGENTS, GOALS, INTENT, charter, native C style, architecture, verification,"}
+{"type":"text","text":"configuration, Python and artifact-retention owners were read."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual callers and immutable-input provenance"}
+{"type":"break"}
+{"type":"text","text":"dropin_runtime_config.zig:10-11 obtains both documents only from build_options."}
+{"type":"text","text":"build.zig:462-479 reads their two fixed config paths, with 64 KiB maximum from"}
+{"type":"text","text":"line13, and embeds raw bytes without schema enforcement. It is called for"}
+{"type":"text","text":"default/selected, compute and full build options. There is no runtime file path,"}
+{"type":"text","text":"JSON setter/reload/export, or public API supplying raw JSON to this runtime owner."}
+{"type":"break"}
+{"type":"text","text":"A repository search for parse_symbol_ownership_config found only its definition,"}
+{"type":"text","text":"the runtime config loader, dropin_symbol_ownership_test.zig and"}
+{"type":"text","text":"dropin_proc_manifest_test.zig. Both tests parse the same embedded build-option"}
+{"type":"text","text":"file. Actual ownership data is unquoted integer schemaVersion3 and 18 entries"}
+{"type":"text","text":"whose symbol/owner fields are JSON strings. The actual behavior document is an"}
+{"type":"text","text":"object with ordinary string mode values and strictFallbackForbidden=true."}
+{"type":"text","text":"The private helper accepts a raw slice for internal tests; that does not make its"}
+{"type":"text","text":"incidental coercions a published configuration interface. No concrete supported"}
+{"type":"text","text":"noncanonical-input dependency was found. This is a bounded source/caller finding,"}
+{"type":"text","text":"not proof that no downstream private experiment has ever modified an embedded"}
+{"type":"text","text":"file. Selected profile1's deliberate admission delta remains explicit and tested."}
+{"type":"break"}
+{"type":"text","text":"The ownership schema admits integer3, not the runtime's version2 compatibility;"}
+{"type":"text","text":"the behavior schema is likewise stricter than Value parsing. The design keeps"}
+{"type":"text","text":"version2 and all stated malformed/default/fatal/lazy behavior rather than"}
+{"type":"text","text":"substituting schema validation. No actual JSON input is changed by this plan."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Corrected caller path"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"wgpu_dropin_lib.zig:572-603 invokes symbolRouteForView before invalid-view"}
+{"type":"text","text":"   rejection/local proc resolution. runtime_config:174-189 distinguishes null,"}
+{"type":"text","text":"   explicit0 and sentinel-empty exactly as specified in the contract."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"symbolOwnerForName at runtime_config:156-164 checks the active native manifest"}
+{"type":"text","text":"   first; only a miss reaches ownership parse/publication. That first miss"}
+{"type":"text","text":"   validates every config row against active manifest identities (:100-108)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Behavior has a different once flag/lock (:110-125). Manifest hits still"}
+{"type":"text","text":"   initialize behavior on routing. Invalid views initialize behavior but skip"}
+{"type":"text","text":"   ownership. Environment name is FAWN_BACKEND_LANE (:61), observed only if"}
+{"type":"text","text":"   laneModes is an object. backend.zig:54-105 owns canonical/alias identities,"}
+{"type":"text","text":"   ASCII lower/hyphen normalization and max length40. There are18 canonical"}
+{"type":"text","text":"   names and alias vulkan_dawn_directional -> vulkan_dawn_release."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"dropin_router.zig:9-29 is the complete 50-combination pure route policy."}
+{"type":"text","text":"   Every branch returns fallback_used=false; rerouting is not recorded as"}
+{"type":"text","text":"   fallback. Diagnostic owner is independently recomputed from original"}
+{"type":"text","text":"   manifest/config in wgpu_dropin_lib.zig:161-174."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"loadRequiredProc (:189-238) routes while holding the existing loader state"}
+{"type":"text","text":"   lock, then tries linked native entries/sidecar according to that decision."}
+{"type":"text","text":"   Its successful typed cache has separate publication. Missing required symbol"}
+{"type":"text","text":"   terminates after recording failure/error."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"CORRECTION: loadOptionalProc (:240-264) has NO route/config call. It ensures"}
+{"type":"text","text":"   the sidecar and performs direct library lookup, caching results. Its sole"}
+{"type":"text","text":"   found caller is resolveNativeProc's optional sidecar wgpuGetProcAddress"}
+{"type":"text","text":"   (:552-570), reached after public routing/local lookup. Adding a route here"}
+{"type":"text","text":"   would be an unrequested semantic change, not migration completeness."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Actual local resolver bindings/proc implementations, sidecar loader/cache,"}
+{"type":"text","text":"   error atomic and ring storage remain outside this owner. The actual C feature"}
+{"type":"text","text":"   consumer tests/instance_feature_lookup.c invokes the real loaded DSO and"}
+{"type":"text","text":"   checks explicit/sentinel function identity and actual capabilities. The"}
+{"type":"text","text":"   manifest unit test exports a stub GetProcAddress and cannot substitute for it."}
+{"type":"break"}
+{"type":"text","text":"The original route expression supplies owner/mode/strict as multiple arguments."}
+{"type":"text","text":"This source trace does not independently characterize cross-state fatal ordering."}
+{"type":"text","text":"The candidate declares ownership-first for a valid name and labels that precision"}
+{"type":"text","text":"change, instead of claiming a proven old ordering."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pinned std.json admission, not Python assumptions"}
+{"type":"break"}
+{"type":"text","text":"Toolchain source directory supplied by the lead:"}
+{"type":"text","text":"/workspace/shared/doe-language-experiment-20261023/phase1/deps/zig-x86_64-linux-0.15.2/lib/std."}
+{"type":"text","text":"The binary was not executed. The source files below are hashed in SOURCE_INPUTS."}
+{"type":"text","text":"Later acceptance must bind actual compiler version/binary identity separately."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"json/Scanner.zig:15-41 documents strict UTF-8, valid Unicode scalars, paired"}
+{"type":"text","text":"  surrogate escapes, RFC8259 syntax, ordered duplicate keys and no fixed nesting"}
+{"type":"text","text":"  limit apart from allocation. skipValue at252-293 still scans complete syntax,"}
+{"type":"text","text":"  including unknown nested values, without rejecting duplicate keys itself."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"json/static.zig:17-55 sets duplicate_field_behavior=error and alloc_if_needed"}
+{"type":"text","text":"  for complete slice parsing. parseFromSlice passes full bytes to Scanner and"}
+{"type":"text","text":"  parseFromTokenSourceLeaky requires end_of_document, so trailing tokens fail."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"json/dynamic.zig:26-42 interprets numeric tokens as integer/float/number_string,"}
+{"type":"text","text":"  preserving oversized integers/nonfinite numeric results rather than rejecting"}
+{"type":"text","text":"  valid JSON syntax. No config policy checks a numeric value's exact magnitude."}
+{"type":"text","text":"  Value.jsonParse and handleCompleteValue at83-200 reject decoded duplicate keys"}
+{"type":"text","text":"  in ALL objects by default, including unknown nested behavior fields."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"json/static.zig:334-385 rejects duplicate KNOWN typed struct fields, skips"}
+{"type":"text","text":"  unknown field values when ignore_unknown_fields=true, and enforces missing"}
+{"type":"text","text":"  required fields after parsing. Duplicate ignored keys/nested objects are not"}
+{"type":"text","text":"  rejected. The behavior and ownership policies therefore cannot share a"}
+{"type":"text","text":"  blanket duplicate-key rejection rule."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"static.zig:239-247 admits numeric and string tokens for integer fields;"}
+{"type":"text","text":"  :767-774 uses base10 parseInt or f128 parseFloat followed by integrality/range"}
+{"type":"text","text":"  checks. fmt.zig and fmt/parse_float.zig expose the broader string numeric"}
+{"type":"text","text":"  grammar. This is NOT Python int/float equivalence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"static.zig:452-513 admits arrays for []const u8 as well as strings. Array byte"}
+{"type":"text","text":"  elements use the same numeric/string integer coercion and u8 range checks."}
+{"type":"text","text":"  Thus ownership symbol/owner can be byte arrays in the retained parser even"}
+{"type":"text","text":"  though actual embedded inputs/schema use strings. Profile1's explicit delta"}
+{"type":"text","text":"  removes this accidental parser coupling, not an observed consumer contract."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"process.zig:399-422 copies getenv's bytes on POSIX and has separate Windows"}
+{"type":"text","text":"  WTF-16/WTF-8 handling. The proposed initial Linux C owner consumes getenv bytes"}
+{"type":"text","text":"  without copying and does not claim Windows encoding parity or allocation-fault"}
+{"type":"text","text":"  parity for removed allocation sites."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope of these observations"}
+{"type":"break"}
+{"type":"text","text":"This package establishes source custody, a candidate ownership boundary and"}
+{"type":"text","text":"reviewable acceptance obligations. It does not establish compiler invocation,"}
+{"type":"text","text":"header layout, C archive execution, generator admission behavior, actual native"}
+{"type":"text","text":"consumer success, concurrency, incremental dependency correctness or Debug crash"}
+{"type":"text","text":"cause. All those remain UNRUN. Matched contemporary Debug PageAllocator.map"}
+{"type":"text","text":"crashes in Z/FCI are observations to retest with bound inputs, never a diagnosis"}
+{"type":"text","text":"that moving this policy owner must fix them."}

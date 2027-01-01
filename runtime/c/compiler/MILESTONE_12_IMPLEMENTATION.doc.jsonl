@@ -1,0 +1,173 @@
+{"type":"document","version":1,"sha256":"6c324a4c81a658e67efa78b49beb65d3ac10d713370eaaeee1efcbfc159193bc","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M12 implementation handoff"}
+{"type":"break"}
+{"type":"text","text":"Author candidate 2, 2026-10-23. Not independent acceptance, physical qualification,"}
+{"type":"text","text":"production-default promotion, or complete compiler/runtime migration."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Boundaries and source identity"}
+{"type":"break"}
+{"type":"text","text":"The implementation began only after the independent input/oracle seal"}
+{"type":"text","text":"`98a6656e0b3bf2bb2a6e74bb5977afabdab2ac2ac07c664468a8026dea43b281`"}
+{"type":"text","text":"was released. Its private cases and oracle were not inspected. The installed"}
+{"type":"text","text":"`CONTRACT_12.sha256` remains"}
+{"type":"text","text":"`f3fef320194d5a81fa67d1cd394bd675c287e25b5ea492260758929bd1f274a4`;"}
+{"type":"text","text":"all nine entries still verify. Accepted M11 was"}
+{"type":"text","text":"`f01effdf070edf2f25cf0f2016c995df1e4d3bab`. No earlier tests, receipts, public"}
+{"type":"text","text":"headers, export map, CLI schema, pool limits or runtime source were changed."}
+{"type":"break"}
+{"type":"text","text":"One eleven-entry `NumericBuiltin` registry owns arity, shape family and explicit"}
+{"type":"text","text":"extended-instruction identity. `sema_builtin.c` captures arguments in source order,"}
+{"type":"text","text":"selects one operand type, validates mandatory constant clamp bounds and publishes"}
+{"type":"text","text":"one runtime IR instruction. `builtin.c` projects existing typed constants and"}
+{"type":"text","text":"assembles only the completed vector result. `numeric.c` retains the scalar"}
+{"type":"text","text":"floating owner and adds bounded two-sum five-limb AI dot accumulation. Concrete"}
+{"type":"text","text":"integer dot wraps modulo 32; the selected exact-final AI interpretation and its"}
+{"type":"text","text":"Tint disagreement remain as disclosed in the frozen interpretation document."}
+{"type":"break"}
+{"type":"text","text":"The emitter consumes captured semantic IDs. Shape-reducing operations recover"}
+{"type":"text","text":"operand types from the existing semantic owner. Vector min/max/clamp use scalar"}
+{"type":"text","text":"compare/select; integer dot uses vector multiplication then extract/add reduction."}
+{"type":"text","text":"No generic dispatch framework, heap, second numeric environment or scratch pool"}
+{"type":"text","text":"was added. Three duplicated vector-width queries now share `types.c`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit diagnostic correction"}
+{"type":"break"}
+{"type":"text","text":"A bounded syntax-only single-type template-call lookahead lets `dot<f32>(...)`"}
+{"type":"text","text":"and nested single-type variants reach ordinary callee resolution. Their former"}
+{"type":"text","text":"comparison parse error becomes a semantic call error. The same route rejects"}
+{"type":"text","text":"explicitly templated shadowing user functions and nominal constructors. No"}
+{"type":"text","text":"builtin-name recognizer, general template-expression grammar, multiargument"}
+{"type":"text","text":"extension or new semantic admission was added. Comparison fallback and actual"}
+{"type":"text","text":"TypeRef depth/pool charging remain. Read-only lookahead is bounded by"}
+{"type":"text","text":"`3*(type_depth+1)+2` tokens per visit and reserves no syntax."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Developer verification"}
+{"type":"break"}
+{"type":"text","text":"The focused front door is:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"make -C runtime/c/compiler test-numeric-builtins SPIRV_VAL=/path/to/spirv-val"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"It does not replace the independently sealed gate or rewrite historical negative"}
+{"type":"text","text":"expectations. The following full developer evidence belongs to candidate 1; the"}
+{"type":"text","text":"candidate-2 reruns and still-pending independent gates are distinguished below."}
+{"type":"text","text":"Author tests exercise:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 123 creation-time signatures and all 69 concrete runtime signatures through"}
+{"type":"text","text":"  actual compiled/validated/decoded SPIR-V. The developer model's host math is one"}
+{"type":"text","text":"  deterministic execution choice, not an independent floating-accuracy oracle."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Exact complete output and source-order effects for reversed vec4 clamp and"}
+{"type":"text","text":"  overflowing unsigned dot; snapshots across later mutations; swizzles; geometry;"}
+{"type":"text","text":"  signed64 final range/cancellation and the exact `2^128` accumulator magnitude."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every concrete lowering row's exact result-ID and word counts, including the"}
+{"type":"text","text":"  29-ID/155-word vec4 clamp and 8-ID/40-word integer vec4 dot."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Invalid overloads, skipped mandatory clamp bounds, lexical/module shadowing,"}
+{"type":"text","text":"  M11 varying dependencies, comparisons and nested type-depth exact/one-over cases."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Four native adapters, six output modes, exact/short/stale spans, atomic outputs,"}
+{"type":"text","text":"  and 768 concurrent mode iterations with numeric-error controls. Caller errno,"}
+{"type":"text","text":"  rounding, exception flags and SSE subnormal modes are preserved in these checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fresh strict GCC and ASan/UBSan runs, retained scalar numeric controls and M11"}
+{"type":"text","text":"  workgroup/API regressions, ordinary C11/C++17 shared-library consumers."}
+{"type":"break"}
+{"type":"field","key":"Observed unchanged layout","space":" ","value":"Core 552, Type 56, Constant 32, ConstantValue 16, IR 32,"}
+{"type":"text","text":"TargetDeclaration 32, fixed workspace 146256. Registry records are 24 bytes."}
+{"type":"text","text":"The shared library exports exactly the retained seven functions and imports no"}
+{"type":"text","text":"allocation or subprocess API. All four public headers and export map match M11."}
+{"type":"break"}
+{"type":"field","key":"The original author subtotal of 1440 bytes was incomplete","space":" ","value":"it omitted the"}
+{"type":"text","text":"integer-attribute and type-reference members of the semantic recursive SCC."}
+{"type":"text","text":"It was not a valid recursive-family pass. Candidate 1's independent full graph"}
+{"type":"text","text":"measured 1616 > 1536 for that SCC and 16424 > 16384 for all other frames."}
+{"type":"text","text":"Its immutable source snapshot and complete failure receipts remain unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Candidate 2: complete stack correction"}
+{"type":"break"}
+{"type":"field","key":"Only five production files differ from candidate 1","space":" ","value":"`src/builtin.c`,"}
+{"type":"text","text":"`src/builtin.h`, `src/sema.h`, `src/sema_builtin.c`, and `src/sema_call.c`."}
+{"type":"text","text":"No developer or independent test, build flag, ceiling, record, pool, numerical"}
+{"type":"text","text":"operation, public ABI or target lowering changed."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builtin lookup borrows the existing source `NameSpan`, rather than copying a"}
+{"type":"text","text":"  72-byte `Name`. The prior identifier-length check and lookup precedence remain."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Mandatory skipped clamp validation follows its two existing argument links,"}
+{"type":"text","text":"  rather than retaining three syntax IDs across recursive expression calls."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Call-context validation stays in the dispatcher, before argument evaluation;"}
+{"type":"text","text":"  the typed builtin handler no longer retains an unused statement-context flag."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Clamp-bound validation borrows two immutable `ConstantValue` addresses only"}
+{"type":"text","text":"  until its return, instead of copying both values into another frame. The"}
+{"type":"text","text":"  argument snapshots own those values throughout the call; no pointer is retained."}
+{"type":"break"}
+{"type":"text","text":"All 16 library units were rebuilt with fresh `.su` and `.ci` outputs under both"}
+{"type":"text","text":"unchanged flag profiles. Complete graph discovery includes optimized clones,"}
+{"type":"text","text":"address-proved local aliases, exact `.su`/`.ci` coverage and all seven recursive"}
+{"type":"text","text":"families. The full semantic SCC is integer_attribute, postfix_value,"}
+{"type":"text","text":"sema_builtin_value, sema_call_value, sema_expression and sema_type_reference."}
+{"type":"break"}
+{"type":"text","text":"Normal Makefile flags measure those six frames as 96/352/368/304/288/112 bytes,"}
+{"type":"text","text":"SCC 1520 <= 1536, all-other-frame sum 16368 <= 16384, and combined fixed/job"}
+{"type":"text","text":"bounds 205776/194544 <= 212992/196608. Exact independent PIC flags measure"}
+{"type":"text","text":"96/320/368/304/288/112, SCC 1488, all-other sum 16264, and combined bounds"}
+{"type":"text","text":"205672/194440. Other SCCs are parser expression/type 448, parser control 160,"}
+{"type":"text","text":"semantic control 464, emitter 288, uniformity control 208 and uniformity"}
+{"type":"text","text":"expression 112 normal / 128 PIC, each below its frozen ceiling. Both profiles"}
+{"type":"text","text":"have ABI1 frame 146400 and largest other frame numeric_parse_literal 1344."}
+{"type":"text","text":"The normal/PIC graphs cover 162/159 optimized frames respectively. The combined"}
+{"type":"text","text":"bounds conservatively add all non-wrapper frames once plus the unchanged phase"}
+{"type":"text","text":"envelopes; they are not observed peaks and exclude external libc/libm, OS,"}
+{"type":"text","text":"caller and sanitizer frames."}
+{"type":"break"}
+{"type":"text","text":"Candidate 2's unchanged nine-method developer builtin suite passes in 1.145"}
+{"type":"text","text":"seconds, the six unchanged M11 workgroup methods pass in 0.260 seconds, and"}
+{"type":"text","text":"fresh private exact-accumulator/layout controls pass. No sanitizer or native"}
+{"type":"text","text":"stress run was repeated while the independent numeric gate was active."}
+{"type":"text","text":"Source-bound independent semantic/numerical, sanitizer, native and complete"}
+{"type":"text","text":"ledger acceptance must be rerun for candidate 2; candidate 1 passes do not"}
+{"type":"text","text":"qualify these changed bytes."}
+{"type":"break"}
+{"type":"text","text":"Five unchanged source-hashed selected witnesses compile and validate under"}
+{"type":"field","key":"Vulkan 1.1","space":" ","value":"stable fluids seed, naive/shared matrix-vector, matmul-gemv and attention"}
+{"type":"text","text":"decode. These are compile/validate results, not full numerical execution. Both"}
+{"type":"text","text":"fluids advection witnesses still reject at excluded floor, at offsets 1017/994."}
+{"type":"text","text":"No new full-corpus, physical-device or runtime-adoption claim is made."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Measured process and retained author evidence"}
+{"type":"break"}
+{"type":"text","text":"Candidate 1's first strict build took 4.89 seconds. Its final nine-method developer suite"}
+{"type":"text","text":"with all 69 exact target rows took 1.224 seconds; its sanitizer run took 2.627 seconds."}
+{"type":"text","text":"Read-only preparation began 13:49 UTC, implementation was released 13:58 UTC, the first"}
+{"type":"text","text":"fresh native build passed 14:03 UTC and the first unchanged witness validations"}
+{"type":"text","text":"passed 14:05 UTC. Owner/first-test discovery and a representative agent-edit control"}
+{"type":"text","text":"were not separately timed; no productivity/performance improvement is claimed."}
+{"type":"break"}
+{"type":"text","text":"Relative to M11, 13 production/build files changed. The current compiler source,"}
+{"type":"text","text":"headers and Makefile closure moves 7167→7564 physical lines (+397), with 682 new"}
+{"type":"text","text":"separate developer-test lines. These are bounded compiler closure measurements,"}
+{"type":"text","text":"not full-Doe like-for-like normalized LOC or the migration's 50% target. There is"}
+{"type":"text","text":"no claim of line removal; duplicate decisions were consolidated instead."}
+{"type":"break"}
+{"type":"text","text":"Candidate-1 author evidence is retained at `/tmp/doe-m12-author-20261023`, including"}
+{"type":"text","text":"first failures, final logs, `.su`/call graphs, exact witness results and the"}
+{"type":"text","text":"root-relative `AUTHOR_SOURCE.sha256`. That manifest's SHA-256 is"}
+{"type":"text","text":"`0c01ff844b4ad98ef88439bf5d0cdf4ac9ad8cd6f22143de52fdf77aa9381a7a`."}
+{"type":"text","text":"It binds production and four new developer-test files; this note is not included."}
+{"type":"text","text":"Its CLI SHA-256 is"}
+{"type":"text","text":"`6153502fee41f04fe6788548761c9b996aa2a5d6475dc422c2d52934d8ed1d79`."}
+{"type":"text","text":"Candidate-2 evidence is retained at `/tmp/doe-m12-author-candidate2-20261023`."}
+{"type":"text","text":"Its root-relative 34-file `AUTHOR_SOURCE.sha256` has SHA-256"}
+{"type":"text","text":"`73b51c7355912608f71f3f19c44b7f57f17ef3f8b05be9fbf05bccd5331aaaf4`."}
+{"type":"text","text":"The `doe-compiler-c-final` SHA-256 is"}
+{"type":"text","text":"`62d4b7ab942d40e744ff27af1312face9b781eec9c67f4dac07ea65f6695f9e9`."}
+{"type":"text","text":"`FINAL_BUILD_COMMANDS.json` records every fresh command and source identity;"}
+{"type":"text","text":"`qualified-final/COMPLETE_STACK.json` and `audit-final/COMPLETE_STACK.json`"}
+{"type":"text","text":"contain the two complete graph/frame/bound receipts. Intermediate author failures"}
+{"type":"text","text":"are retained separately, not overwritten by these final receipts. Production and"}
+{"type":"text","text":"test bytes were held before independent candidate-2 snapshotting; this handoff"}
+{"type":"text","text":"note is outside the manifest."}
+{"type":"break"}
+{"type":"text","text":"Independent evaluation must build from its own exact source snapshot, not trust"}
+{"type":"text","text":"these binaries or the author model. No commit or push was performed by this owner."}
+{"type":"break"}
+{"type":"field","key":"Component","space":" ","value":"experimental C compiler. Intent: preserved within frozen M12."}
+{"type":"field","key":"Boundary effects","space":" ","value":"none outside compiler; additional admitted numeric builtins and"}
+{"type":"text","text":"one explicitly recorded malformed-call diagnostic correction within that owner."}

@@ -1,0 +1,37 @@
+{"type":"document","version":1,"sha256":"c7fe328065ae15b227699e1d4bd2e007e4d6cc4c26013055f0814b45f6f9d1de","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Direct-IR HLSL texture serialization"}
+{"type":"break"}
+{"type":"text","text":"`dxil_hlsl_texture.c` serializes the caller-built `DxilIrModule` texture"}
+{"type":"text","text":"operations through the existing HLSL writer. It is not a parser or an alternate"}
+{"type":"text","text":"semantic pipeline. The production WGSL source route keeps the shared compiler's"}
+{"type":"text","text":"admission, effects and target owners."}
+{"type":"break"}
+{"type":"text","text":"The dispatcher covers all 14 names in the retained"}
+{"type":"text","text":"`runtime/zig/src/compiler/wgsl/emit/hlsl/emit_hlsl_texture.zig`: load, store,"}
+{"type":"text","text":"sample, explicit level, compare, compare level zero, gather, gather compare,"}
+{"type":"text","text":"gradients, sample offset, level offset, dimensions, mip levels and array layers."}
+{"type":"text","text":"Metadata helpers use the bound resource identity and its actual dimensionality."}
+{"type":"text","text":"Sampling uses the declared regular/comparison sampler kind. Gather components"}
+{"type":"text","text":"0–3 select the corresponding HLSL channel rather than silently always using red."}
+{"type":"break"}
+{"type":"text","text":"Bound 1D/2D loads and float storage-2D loads/stores call typed helpers. Coordinates,"}
+{"type":"text","text":"mip levels and stored values occur once in the call, not repeatedly inside the"}
+{"type":"text","text":"bounds condition. Negative coordinates, excessive coordinates and invalid sampled"}
+{"type":"text","text":"mip levels return zero or suppress the store. Read-only storage textures use"}
+{"type":"text","text":"`Load(int3(coord, 0))`; writable storage textures use typed indexing. Bound helper"}
+{"type":"text","text":"names never stand in for unbound resource parameters."}
+{"type":"break"}
+{"type":"text","text":"The compatibility IR retains narrower coverage than the shared compiler:"}
+{"type":"text","text":"multisampled loads, sampled 3D/array loads, array-sampling argument packing and"}
+{"type":"text","text":"integer storage texture operations are not admitted here. Wrong arity, shape,"}
+{"type":"text","text":"sampler kind, result type or malformed argument spans fail rather than publishing"}
+{"type":"text","text":"successful invalid text. No new source fallback is used. Offset-expression"}
+{"type":"text","text":"constant legality and stage restrictions remain the shared semantic/DXC owner's"}
+{"type":"text","text":"responsibility, not a new evaluator inside this serializer."}
+{"type":"break"}
+{"type":"text","text":"`make -C runtime/c/compiler test-dxil-hlsl-texture` exercises caller-built IR for"}
+{"type":"text","text":"all names, dimensionality/register identity, comparison samplers, all gather"}
+{"type":"text","text":"channels, guarded load/store output, once-emitted call operands, malformed spans,"}
+{"type":"text","text":"unsupported forms and writer-capacity canaries. These host serialization controls"}
+{"type":"text","text":"and sanitizer runs do **not** establish actual DXC acceptance or physical D3D12"}
+{"type":"text","text":"execution; those still require the Windows target lane."}

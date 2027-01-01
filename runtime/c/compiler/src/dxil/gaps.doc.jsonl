@@ -1,0 +1,89 @@
+{"type":"document","version":1,"sha256":"a8d690b4e31c663a6728d6086c3eb1550c4344a366a60ba80b8bd6fc84097bd9","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"DXIL compatibility and qualification limits"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shared source frontend, not a duplicate parser"}
+{"type":"break"}
+{"type":"text","text":"`dxil_analyze.c` now adapts the canonical C compiler into native IR."}
+{"type":"text","text":"`dxil_source.c` adapts the same compiler's production HLSL output into DXC."}
+{"type":"text","text":"The old standalone parser implementation has been removed. Source `for`,"}
+{"type":"text","text":"forward struct references, composite/negative initializers, typed matrix"}
+{"type":"text","text":"indexing, override IDs/defaults, graphics interfaces and semantic validation"}
+{"type":"text","text":"are owned by the canonical compiler. See"}
+{"type":"text","text":"[source-integration.md](source-integration.md) for contracts and test commands."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained native backend placeholders"}
+{"type":"break"}
+{"type":"text","text":"`dxil_native_walk.c` preserves the behavior of retained Zig"}
+{"type":"text","text":"`emit/dxil/emit_dxil_native.zig`: references and constructs produce zero,"}
+{"type":"text","text":"user calls do not execute their bodies, assignments evaluate the RHS without a"}
+{"type":"text","text":"store, and branch/loop/switch bodies are walked without executable control flow."}
+{"type":"text","text":"Address/dereference expressions fail explicitly. These are shared backend"}
+{"type":"text","text":"capability limitations, not C-only migration regressions. A structurally valid"}
+{"type":"text","text":"native container does not establish a correct executable shader."}
+{"type":"break"}
+{"type":"text","text":"The native projection retains explicit `dxil_ir.h` table budgets and checked"}
+{"type":"text","text":"source/workspace/depth limits. The canonical source owners do not promise"}
+{"type":"text","text":"unbounded admission matching Zig's growable lists. Invalid native identities"}
+{"type":"text","text":"return errors rather than copying Zig traps."}
+{"type":"break"}
+{"type":"text","text":"The bounds view shares canonical extent/constant facts and read-only guarded"}
+{"type":"text","text":"loop facts. It does not infer a second semantic graph. Broader retained interval"}
+{"type":"text","text":"policies require actual byte/error comparisons; neither a source inventory nor"}
+{"type":"text","text":"the focused differential corpus proves identity for every program. Concrete"}
+{"type":"text","text":"integer folds through immutable aliases and typed integer/boolean identities"}
+{"type":"text","text":"reuse the shared numeric owner. The retained reference is deliberately corrected"}
+{"type":"text","text":"for large runtime shift counts and discarded effectful call subtrees; these"}
+{"type":"text","text":"comparisons are not against an unchanged historical oracle. Production HLSL uses its canonical typed owner and checked memory-access"}
+{"type":"text","text":"lowering instead."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Caller-built IR HLSL boundary"}
+{"type":"break"}
+{"type":"text","text":"`dxil_hlsl_emit(DxilIrModule*)` is a checked representation serializer, not another"}
+{"type":"text","text":"WGSL semantic engine. Graphics wrappers, clip-distance output snapshots, typed"}
+{"type":"text","text":"numeric/texture helpers, real-global atomic helpers, reference index snapshots,"}
+{"type":"text","text":"and runtime-array write guards are implemented. Floating-point text shares the"}
+{"type":"text","text":"finite decimal owner; float packing shares the production target definitions."}
+{"type":"text","text":"Structural table/range/identity validation precedes output and also protects the"}
+{"type":"text","text":"native emitter. These APIs observe current caller IR, never a cached source copy."}
+{"type":"break"}
+{"type":"text","text":"The retained typed-structured-buffer model for a structure with an unsized tail"}
+{"type":"text","text":"and its `arrayLength` formula is preserved, not certified as valid device layout."}
+{"type":"text","text":"Formal-pointer-only atomic targets lacking a concrete global origin reject"}
+{"type":"text","text":"instead of using HLSL copy-in/out parameters as if they named shared atomic"}
+{"type":"text","text":"storage. The source compiler's production target owns full pointer specialization"}
+{"type":"text","text":"and byte-layout lowering. See [texture-serialization.md](texture-serialization.md)"}
+{"type":"text","text":"for the direct-IR texture shape contract and deliberate fail-closed differences."}
+{"type":"text","text":"Extra conservative pointer captures may change text while preserving snapshots."}
+{"type":"text","text":"Runtime pointer validity and direct-store index/RHS effects are captured once;"}
+{"type":"text","text":"these explicitly correct retained lowering that could replay an index or skip"}
+{"type":"text","text":"RHS effects on an invalid store. They are not described as unchanged text parity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained source differences"}
+{"type":"break"}
+{"type":"text","text":"The shared C frontend admits valid forward-struct private initializers and"}
+{"type":"text","text":"composite constant arithmetic that retained Zig rejects. It rejects duplicate"}
+{"type":"text","text":"`@id` declarations that retained Zig accepts. These are explicit admission"}
+{"type":"text","text":"comparisons, not silently counted as parity matches or reasons to regress the"}
+{"type":"text","text":"canonical frontend. Native table/depth/work budgets also remain explicit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Deliberate host differences"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Diagnostics are caller-owned, not thread-local. The old allocation-free"}
+{"type":"text","text":"  compiler ABI is unchanged; host allocation is an explicit companion boundary."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Integer/container narrowing and native identity errors fail visibly instead"}
+{"type":"text","text":"  of copying Zig panics. Native/direct output budgets remain 256 KiB."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"DXC temporary ownership uses an exclusive per-call directory, not a timestamp"}
+{"type":"text","text":"  nonce. Filesystem messages include host error detail. Both output streams"}
+{"type":"text","text":"  have bounded retention, while the process drains excess bytes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Caller output is staged and published only on success. Cleanup errors cannot"}
+{"type":"text","text":"  overwrite an earlier compiler/process error."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"External qualification"}
+{"type":"break"}
+{"type":"text","text":"Controlled-child tests establish argument, file, lifetime and error behavior;"}
+{"type":"text","text":"they do not establish that DXC accepts a shader. The Windows process runner's"}
+{"type":"text","text":"separate real-DXC receipt does not automatically qualify the new whole-source"}
+{"type":"text","text":"adapter or its filesystem boundary. Windows execution, real DXC source"}
+{"type":"text","text":"compilation, D3D12/device behavior and release admission require fresh receipts"}
+{"type":"text","text":"for the actual integrated path. No GPU performance or Doe-versus-Dawn claim"}
+{"type":"text","text":"follows from these compiler tests."}

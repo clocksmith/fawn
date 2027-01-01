@@ -1,0 +1,164 @@
+{"type":"document","version":1,"sha256":"8fd1a3474cd510429027b0e1fd50a5b69959532f7de8e00885e7ddc61833f14c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Shared texture memory and fences"}
+{"type":"break"}
+{"type":"text","text":"`include/doe_native_shared_memory.h` and `SHARED_MEMORY_SYMBOLS.txt` name the"}
+{"type":"text","text":"25 shared fence/memory entrypoints. The procedure table resolves all of them."}
+{"type":"text","text":"The adapter advertises the pinned Dawn `SharedTextureMemoryIOSurface`"}
+{"type":"text","text":"(`0x50024`) only when IOSurface APIs and the selected Metal device's import"}
+{"type":"text","text":"selector are available. `SharedFenceMTLSharedEvent` (`0x5002a`) requires a real"}
+{"type":"text","text":"event allocated on the adapter context through the existing timeline owner."}
+{"type":"text","text":"Device requests, `HasFeature` and feature enumeration share the native feature"}
+{"type":"text","text":"owner's compact mapping; ordinary device defaults do not enable these features."}
+{"type":"text","text":"Adapter probing does not select a device's synchronization policy. The legacy"}
+{"type":"text","text":"compatibility exports remain callable as before; this adds truthful capability"}
+{"type":"text","text":"disclosure for Dawn's browser import gate, without changing provider defaults."}
+{"type":"break"}
+{"type":"text","text":"Browser-facing descriptor layouts match Chromium `4a6fb385` / Dawn `758e5e6a`,"}
+{"type":"text","text":"including independent fence/value counts, buffer initialization and usage/size"}
+{"type":"text","text":"field order. Begin requires equal fence and value spans before reserving access"}
+{"type":"text","text":"or retaining inputs. End publishes both counts; FreeMembers frees each owned"}
+{"type":"text","text":"array independently, including a values-only output. These representation fixes"}
+{"type":"text","text":"do not expand the shared-image policy described below."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implemented path and ownership"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A Metal device imports a retained `MTLSharedEvent` or a single-plane"}
+{"type":"text","text":"  `IOSurface`. Import failures leave no published object. The original native"}
+{"type":"text","text":"  handle, channel order and device identity are preserved."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Import inspects the IOSurface's physical packed RGBA8/BGRA8 unorm format and"}
+{"type":"text","text":"  dimensions. `GetProperties` publishes them before any texture exists;"}
+{"type":"text","text":"  unsupported pixel layouts fail import without retaining the surface."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Shared texture creation requires that physical format, exact 2D surface"}
+{"type":"text","text":"  dimensions, one mip, one layer and one sample. Compatible sRGB formats are"}
+{"type":"text","text":"  declared as view formats and do not change the shared memory's properties. The existing"}
+{"type":"text","text":"  resource owner validates descriptors and owns ordinary textures, views and"}
+{"type":"text","text":"  command references. The Metal external-plane adopter preserves producer"}
+{"type":"text","text":"  contents instead of clearing the imported allocation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Each texture retains its shared-memory provenance. Begin/End require that"}
+{"type":"text","text":"  exact memory/texture association, and End requires the same texture as Begin."}
+{"type":"text","text":"  A weak active identity avoids a reference cycle; the resource finalizer clears"}
+{"type":"text","text":"  it only when that exact published texture disappears."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Begin snapshots and retains all input fences, then records GPU-side waits on an"}
+{"type":"text","text":"  ordinary accepted command before first use. Registration never polls or sleeps"}
+{"type":"text","text":"  for producer values. The command retains native event leases through retirement,"}
+{"type":"text","text":"  including unknown completion. Failed admission preserves access state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"End exports the real queue timeline point after accepted producer dependencies"}
+{"type":"text","text":"  and texture work, without waiting for scheduling or GPU completion. Zero-work"}
+{"type":"text","text":"  accesses carry the accepted producer point, including across later zero-work"}
+{"type":"text","text":"  accesses. A reserved but uncommitted timeline value is never exported. Devices"}
+{"type":"text","text":"  without a timeline enqueue a fresh signal through the same pending owner."}
+{"type":"text","text":"  Failure leaves access and caller output unchanged with the original diagnostic."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Begin with `initialized=false` orders discard behind any accepted predecessor;"}
+{"type":"text","text":"  only the next recorded use initializes the required aspects. An uncommitted"}
+{"type":"text","text":"  recording remains BUSY. Shared textures have private attachment usage for clears."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fence export returns the original borrowed native event identity. Output-state"}
+{"type":"text","text":"  free-members releases each fence and both owned arrays. Imported memory and"}
+{"type":"text","text":"  fences retain their device independently of public device/queue references."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Deliberately retained limits"}
+{"type":"break"}
+{"type":"text","text":"This is **not** all Dawn shared-image policy. Like the retained implementation,"}
+{"type":"text","text":"Begin ignores `concurrentRead` and its extension chain: there is one exclusive"}
+{"type":"text","text":"access state, not concurrent readers."}
+{"type":"text","text":"Producer synchronization comes from the supplied fence/value pairs. End with a"}
+{"type":"text","text":"null state only closes access; it does not submit a completion signal. Successful"}
+{"type":"text","text":"End with a state reports `initialized=true`, as retained. These fields do not"}
+{"type":"text","text":"establish zero-initialization semantics for arbitrary shared allocations."}
+{"type":"break"}
+{"type":"text","text":"`allowStorageBinding` remains ABI-compatible but does not enable storage usage."}
+{"type":"text","text":"Only CopySrc, CopyDst, TextureBinding and RenderAttachment are admitted. Unlike"}
+{"type":"text","text":"retained loose handle checks, unrelated textures cannot acquire/end this memory's"}
+{"type":"text","text":"access, failed texture creation cannot clear another access reservation, and"}
+{"type":"text","text":"IsDeviceLost observes the actual retained device state."}
+{"type":"break"}
+{"type":"field","key":"All shared-buffer entrypoints remain explicitly unsupported","space":" ","value":"import/create return"}
+{"type":"text","text":"null, access/property queries return Error, IsDeviceLost returns true, and the"}
+{"type":"text","text":"retained cleanup/label operations have no created object to act on. Vulkan,"}
+{"type":"text","text":"D3D12, multi-plane shared surfaces and alternate native fence types are not"}
+{"type":"text","text":"silently substituted. Multiplanar features remain absent; advertising IOSurface"}
+{"type":"text","text":"import does not enable NV12 or unsupported pixel formats."}
+{"type":"break"}
+{"type":"text","text":"Ordinary external-texture planes also permit genuine Metal CopySrc blits, using"}
+{"type":"text","text":"the same native plane identity. This does not imply YUV or color conversion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Focused evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/native check-shared-memory`: public ABI over real resource,"}
+{"type":"text","text":"  device and pending owners with private Metal call ledgers. Covers exact"}
+{"type":"text","text":"  provenance, sRGB channel order, no import zero-overwrite, queued producer dependencies, early public fence/texture release,"}
+{"type":"text","text":"  zero-work timeline forwarding, fresh asynchronous signals, first-error detail,"}
+{"type":"text","text":"  unknown-work retention and"}
+{"type":"text","text":"  final cleanup. No GPU results are synthesized."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/native check-iosurface-metadata` on Darwin: actual BGRA/RGBA"}
+{"type":"text","text":"  IOSurface import, properties before texture creation, exact-format rejection,"}
+{"type":"text","text":"  compatible sRGB views and early native/public releases. This selects physical"}
+{"type":"text","text":"  Metal but submits no GPU work."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/native check-shared-features`: host-only independent queried"}
+{"type":"text","text":"  capability admission, duplicate request sets, enumeration, disabled device"}
+{"type":"text","text":"  features and unknown/private-slot alias rejection."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/native check-iosurface-shared` on Darwin: requests both"}
+{"type":"text","text":"  advertised features, imports actual producer-written BGRA pixels, begins"}
+{"type":"text","text":"  access, copies and reads back every pixel through the GPU, then ends access"}
+{"type":"text","text":"  with a fresh exported Metal shared event. Queue completion precedes cleanup;"}
+{"type":"text","text":"  native and public surface/texture leases are released early."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/backends/metal check`: existing ownership/native-call tests;"}
+{"type":"text","text":"  external typed-call controls include CF retain/release, single-plane admission,"}
+{"type":"text","text":"  shared format/usage arguments and encoded GPU waits without producer polling."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/backends/metal abi-compile`: host typed-call compilation for"}
+{"type":"text","text":"  the arm64/x86_64 branches, not Apple SDK verification."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/backends/metal sdk-abi`: actual Apple SDK comparison, including"}
+{"type":"text","text":"  CFTypeRef/event calls; requires an installed Apple SDK."}
+{"type":"break"}
+{"type":"text","text":"Both actual IOSurface consumers pass on Apple M3. This establishes their native"}
+{"type":"text","text":"metadata, pixel and new-event path. External producer-fence waits and Fawn browser"}
+{"type":"text","text":"external-image acceptance remain separate gates; native tests do not qualify them."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Linux Vulkan OPAQUE_FD memory and SYNC_FD fences"}
+{"type":"break"}
+{"type":"text","text":"On Linux Vulkan the adapter advertises Dawn's `SharedTextureMemoryOpaqueFD`"}
+{"type":"text","text":"(`0x50020`) and `SharedFenceSyncFD` (`0x50027`) together, only when both"}
+{"type":"text","text":"`VK_KHR_external_memory_fd` and `VK_KHR_external_semaphore_fd` exist, SYNC_FD"}
+{"type":"text","text":"semaphores are importable and exportable, and an optimal BGRA8 attachment image"}
+{"type":"text","text":"is importable from OPAQUE_FD memory. A device requesting either feature selects"}
+{"type":"text","text":"the extensions (`doe_vk_options.enable_external_fd`); creation fails if they are"}
+{"type":"text","text":"not really enabled. Other devices enable nothing new."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Import reads the producer's exact `VkImageCreateInfo` (2D, one mip, layer and"}
+{"type":"text","text":"  sample, optimal, exclusive, only `VkExternalMemoryImageCreateInfo` chained) and"}
+{"type":"text","text":"  recreates the image with those flags and usage, then imports a duplicate of the"}
+{"type":"text","text":"  memory descriptor (dedicated when the producer's was). One backend image serves"}
+{"type":"text","text":"  every texture created from the memory; textures admit only the producer's"}
+{"type":"text","text":"  format, size, a subset of its usage and, for mutable images, the srgb pair."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Begin records, without submitting, an acquire from `VK_QUEUE_FAMILY_EXTERNAL`"}
+{"type":"text","text":"  repeating the producer's release layouts into the device's access batch. Each"}
+{"type":"text","text":"  fence's sync file is imported into a fresh binary semaphore that submission"}
+{"type":"text","text":"  waits for. An UNDEFINED layout or `initialized=false` discards contents, which"}
+{"type":"text","text":"  the canonical attachment owner zero-initializes. An imported image is unusable"}
+{"type":"text","text":"  outside Begin/End. One acquire occupies the batch: a later Begin first submits"}
+{"type":"text","text":"  an earlier one, so a rejected acquire never discards another access's."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The next queue submission records its work after that acquire, so acquire and"}
+{"type":"text","text":"  work share one `vkQueueSubmit`. Every submission releases, at its end, each"}
+{"type":"text","text":"  imported image it used, back to `VK_QUEUE_FAMILY_EXTERNAL` without a layout"}
+{"type":"text","text":"  change, all sharing one exportable SYNC_FD signal exported once on acceptance."}
+{"type":"text","text":"  Within the same access, the next recording that uses the image transfers it"}
+{"type":"text","text":"  back from `VK_QUEUE_FAMILY_EXTERNAL` before any command touches it (same queue,"}
+{"type":"text","text":"  later in submission order: no producer wait, same layout and contents)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"End takes the last accepted release of the access as its fence, without a"}
+{"type":"text","text":"  submission, when the last submission that used the image released it. An"}
+{"type":"text","text":"  access no submission used adds its release to the batch, so acquire and release"}
+{"type":"text","text":"  share one submission; an image acquired by a submission that did not use it is"}
+{"type":"text","text":"  released by a new one. The end state reports the released layout and whether"}
+{"type":"text","text":"  contents are initialized; its one fence and value live inside that fence, which"}
+{"type":"text","text":"  FreeMembers recognizes and releases. End requires an output state. Destroy"}
+{"type":"text","text":"  leaves the shared image (BUSY); the last memory release frees it. Every"}
+{"type":"text","text":"  external semaphore lives until its recording is proven terminal; unknown"}
+{"type":"text","text":"  completion keeps it. A recording that never reached the queue undoes the"}
+{"type":"text","text":"  acquire, reacquire and release it recorded, so failure leaves the image's"}
+{"type":"text","text":"  ownership as it was; an access ending through texture destruction forgets any"}
+{"type":"text","text":"  queue release."}
+{"type":"break"}
+{"type":"field","key":"Evidence","space":" ","value":"forced-Doe Chromium canvas presentation on RADV and ANV with the exact"}
+{"type":"text","text":"pixel oracle (browser/chromium). The backend's two-device test"}
+{"type":"text","text":"(`backends/vulkan` `external-import`) covers acquire, release, a folded"}
+{"type":"text","text":"two-submission access with reacquire, and undo of an unsubmitted acquire; there"}
+{"type":"text","text":"is no native-level two-device test."}

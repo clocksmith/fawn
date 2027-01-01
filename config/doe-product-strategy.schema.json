@@ -172,7 +172,7 @@
               "properties": {
                 "id": { "const": "provider-attribution" },
                 "comparison": { "const": "Doppler+Doe versus Doppler+Dawn" },
-                "authorityPath": { "const": "docs/runtime-ownership-decision.md" },
+                "authorityPath": { "const": "docs/runtime-ownership-decision.doc.jsonl" },
                 "isolatesProvider": { "const": true }
               }
             },
@@ -223,7 +223,7 @@
           "minLength": 1
         },
         "acceptanceAuthorityPath": {
-          "const": "browser/chromium/acceptance.md"
+          "const": "browser/chromium/acceptance.doc.jsonl"
         },
         "admissionRule": {
           "type": "string",
@@ -457,10 +457,10 @@
       ],
       "properties": {
         "contractPath": {
-          "const": "docs/fawn-workspace-contract.md"
+          "const": "docs/fawn-workspace-contract.doc.jsonl"
         },
         "statusPath": {
-          "const": "docs/status/fawn-workspace.md"
+          "const": "docs/status/fawn-workspace.doc.jsonl"
         },
         "charterPath": {
           "description": "Fawn's pointer to the workspace owner; the implementation moved to Gamma.",

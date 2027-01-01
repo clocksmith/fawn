@@ -1,0 +1,134 @@
+{"type":"document","version":1,"sha256":"6b336565f957dec985ffc025f9a10fcb7aa1c3cbf8299dab05353c423d6c5804","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Public and internal tooling"}
+{"type":"break"}
+{"type":"text","text":"The machine-readable boundary is `config/tool-surfaces.json`. When prose and"}
+{"type":"text","text":"the manifest disagree, the manifest wins."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public surface"}
+{"type":"break"}
+{"type":"text","text":"`packages/doe-gpu/` is the public npm package. Its `package.json` owns exports"}
+{"type":"text","text":"and packaged files, including the `doe-proof-node` executable; its README owns"}
+{"type":"text","text":"user-facing installation, contract, and examples."}
+{"type":"break"}
+{"type":"text","text":"Advanced JavaScript helpers remain public when exported by the manifest, even"}
+{"type":"text","text":"when their primary use is repository evidence. That is semver surface, not"}
+{"type":"text","text":"authorization to describe repo-only CLIs as npm product features."}
+{"type":"break"}
+{"type":"text","text":"`doe-proof-node` is the narrow public exception: it operates only on the"}
+{"type":"text","text":"provider-neutral governed process contract and cannot promote benchmark,"}
+{"type":"text","text":"runtime-ownership, or release claims. Other benchmark and release CLIs remain"}
+{"type":"text","text":"repo-only."}
+{"type":"break"}
+{"type":"text","text":"The [ONNX Vulkan evaluation archive](onnx-vulkan-installation.md) is an explicit"}
+{"type":"text","text":"experimental public distribution exception. Its standalone installer, example"}
+{"type":"text","text":"runner and qualifier ship in the archive; the source-input builder remains"}
+{"type":"text","text":"contributor tooling. This does not add an npm export or promote general ONNX"}
+{"type":"text","text":"compatibility. The tooling manifest names these entrypoints separately."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Repo-only surface"}
+{"type":"break"}
+{"type":"text","text":"Use [`bench/cli.py`](../bench/cli.py) for benchmark operations and the"}
+{"type":"text","text":"[benchmark directory map](../bench/README.md#directory-map) to find their"}
+{"type":"text","text":"implementation. Current C implementation navigation starts at the"}
+{"type":"text","text":"[component index](component-index.md), [C compiler map](../runtime/c/compiler/README.md#storage-and-owner-map),"}
+{"type":"text","text":"[native frontend](../runtime/c/native/README.md#actual-ownership-and-execution-path),"}
+{"type":"text","text":"and [resource owner](../runtime/c/resources/README.md#owner-and-use)."}
+{"type":"text","text":"Repository health glue belongs in `scripts/`."}
+{"type":"break"}
+{"type":"text","text":"`node scripts/check-health.mjs` delegates config schema coverage and validation to"}
+{"type":"text","text":"`bench/gates/schema_gate.py`. It separately checks Python sizes and retired"}
+{"type":"text","text":"root directories. Generated output and dependency trees are outside"}
+{"type":"text","text":"the owned Python source scan. C size and style rules belong to"}
+{"type":"text","text":"`make -C runtime/c check-style`."}
+{"type":"break"}
+{"type":"text","text":"Vulkan is the current engineering focus. The [browser integration](../browser/chromium/README.md),"}
+{"type":"text","text":"[hosted demonstration pages](../browser/chromium/resources/), [demos](../demos/),"}
+{"type":"text","text":"[spatial/Cerebras path](cerebras.md), and"}
+{"type":"text","text":"[upstream research](../pipeline/agent/README.md) retain separate owners and"}
+{"type":"text","text":"acceptance boundaries. Their presence does not select another optimization"}
+{"type":"text","text":"campaign. Proof and trace tools remain consumers of governed artifacts."}
+{"type":"break"}
+{"type":"text","text":"Unless the manifest says otherwise, these are contributor/operator tooling:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/` compare, claim, release, and reporting commands;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/c/` build, compiler and developer checks;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser/chromium/` browser contracts, scripts, and diagnostics;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/` trace, proof, and upstream-intelligence tooling;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"top-level `scripts/`, `examples/`, and `demos/`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"archive navigation under `docs/archive/nursery/`."}
+{"type":"break"}
+{"type":"text","text":"`bench/gates/catscan_gate.py` is the internal component-charter validator and"}
+{"type":"text","text":"generated-index owner. It is a contributor gate, not a public package API."}
+{"type":"break"}
+{"type":"text","text":"`python3 -m bench.tools.render_implementation_peers` regenerates the internal"}
+{"type":"text","text":"[implementation peers view](implementation-peers.md) from its canonical config."}
+{"type":"text","text":"Its `--check` mode and the schema gate reject documentation drift."}
+{"type":"break"}
+{"type":"text","text":"`bench/tools/program_execution_identity_receipt.py` is the internal"}
+{"type":"text","text":"source-to-backend execution receipt builder and verifier. Its optional blocking"}
+{"type":"text","text":"gate rebuilds the receipt from every referenced byte; the tool is not an npm"}
+{"type":"text","text":"package surface."}
+{"type":"break"}
+{"type":"text","text":"`DOE_PROGRAM_IDENTITY_TRACE_PATH` enables the repo-governed native Vulkan"}
+{"type":"text","text":"program-identity journal. Its schema lives at"}
+{"type":"text","text":"`config/native-program-identity-trace-row.schema.json`; exact compute, vertex,"}
+{"type":"text","text":"and fragment SPIR-V bytes are materialized next to the journal under their"}
+{"type":"text","text":"digest. Direct-render rows are written once the runtime has seen their submission"}
+{"type":"text","text":"complete; compute rows remain joined to later outer queue submissions."}
+{"type":"text","text":"Application gates, not the runtime alone, must join those rows to public"}
+{"type":"text","text":"observations and an independent output oracle."}
+{"type":"break"}
+{"type":"text","text":"`bench/tools/validate_native_program_identity_trace.py` is the standalone"}
+{"type":"text","text":"repo-only validator for that journal. It checks every row against the registered"}
+{"type":"text","text":"schema, enforces per-process sequence integrity, requires later outer submission"}
+{"type":"text","text":"for compute dispatches, optionally requires the direct-render internal"}
+{"type":"text","text":"completion marker, hashes every materialized SPIR-V file, and runs `spirv-val`."}
+{"type":"text","text":"Its verdict deliberately stops before public-observer identity and output"}
+{"type":"text","text":"correctness; application admission still owns those joins."}
+{"type":"break"}
+{"type":"text","text":"`bench/executors/run-doppler-lifecycle-control.mjs` is the frozen repo-only"}
+{"type":"text","text":"Doppler teardown comparator. It runs clean W0, bounded-incumbent P0, and D0"}
+{"type":"text","text":"processes, preserving natural native termination instead of masking it."}
+{"type":"text","text":"`bench/executors/adjudicate-doppler-lifecycle-control.mjs` is the correction-only"}
+{"type":"field","key":"reader for the immutable q0 traces","space":" ","value":"it treats SIGABRT and SIGSEGV as distinct"}
+{"type":"text","text":"signals within one post-release native-failure property, compares exact output"}
+{"type":"text","text":"only across the same-runtime W0/P0 attribution pair, and retains any D0 output"}
+{"type":"text","text":"divergence separately. Neither tool can grant performance, ownership,"}
+{"type":"text","text":"promotion, or release credit."}
+{"type":"break"}
+{"type":"text","text":"`bench/executors/run-doppler-logit-divergence.mjs` is the separately frozen"}
+{"type":"text","text":"one-step correctness localizer. It captures the finalized f32 logit transcript"}
+{"type":"text","text":"from W0 and D0, verifies identical prompt/model geometry, and distinguishes a"}
+{"type":"text","text":"predictor-or-earlier divergence from sampling/token-selection divergence. It"}
+{"type":"text","text":"does not decide which provider is correct; that requires an independent logits"}
+{"type":"text","text":"oracle."}
+{"type":"break"}
+{"type":"text","text":"`bench/executors/run-doppler-logit-divergence-correction.mjs` is the bounded"}
+{"type":"text","text":"successor for a capture-mode W0 teardown hang. It runs the exact incumbent"}
+{"type":"text","text":"behind the already-proved post-inference cleanup wrapper, requires its prompt,"}
+{"type":"text","text":"selected token, and finalized-logit digest to match the persisted W0 transcript,"}
+{"type":"text","text":"and compares that trace with the hash-revalidated D0 trace. It changes the"}
+{"type":"text","text":"cleanup boundary only; it cannot reinterpret provider correctness."}
+{"type":"break"}
+{"type":"text","text":"`bench/executors/run-doppler-kv-divergence.mjs` is the next bounded correctness"}
+{"type":"text","text":"localizer. It captures exact used-byte key/value digests for every retained"}
+{"type":"text","text":"model layer in P0 and D0, rechecks each lane's predecessor logits, and reports"}
+{"type":"text","text":"the first observed differing KV layer or a downstream-of-KV boundary. A layer"}
+{"type":"text","text":"digest is a localization coordinate, not an independent correctness oracle."}
+{"type":"break"}
+{"type":"text","text":"Repo-only tooling may produce public evidence. The tool itself does not become"}
+{"type":"text","text":"a supported package interface."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim boundary"}
+{"type":"break"}
+{"type":"text","text":"Public measured claims come from `reports/claim-index.json` and referenced"}
+{"type":"text","text":"artifacts. Package docs must not hardcode benchmark percentages or promote"}
+{"type":"text","text":"diagnostic rows."}
+{"type":"break"}
+{"type":"text","text":"Run:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"node scripts/check-public-claim-surfaces.mjs"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Historical npm names and archived research are not active product surfaces."}

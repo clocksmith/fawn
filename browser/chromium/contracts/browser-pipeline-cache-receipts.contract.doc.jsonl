@@ -1,0 +1,72 @@
+{"type":"document","version":1,"sha256":"9aec82831409cf58962c8fce134c7689fc4f0c66cf50110d14652e5e2d0c8bb3","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser pipeline cache receipts contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define developer-visible browser receipts for cache hit/miss state and pipeline"}
+{"type":"text","text":"creation. Receipts must preserve workload identity, shader identity, cache key,"}
+{"type":"text","text":"cache state, pipeline creation path, fallback status, and the source workload"}
+{"type":"text","text":"artifact that produced the receipt set."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The receipt schema is"}
+{"type":"text","text":"[`config/browser-pipeline-cache-receipts.schema.json`](../../../config/browser-pipeline-cache-receipts.schema.json)."}
+{"type":"text","text":"The builder consumes `browser_local_ai_workloads` artifacts and emits one"}
+{"type":"text","text":"receipt per workload cache row. The emitted artifact records"}
+{"type":"text","text":"`sourceWorkloadsPath` and `sourceWorkloadSetId`, and each receipt copies the"}
+{"type":"text","text":"source shader, Doe IR, and backend-output hashes from the workload row."}
+{"type":"text","text":"When `--runtime-identity-root` is supplied, the checker resolves"}
+{"type":"text","text":"`runtimeIdentity.runtimeIdentityPath` and requires its selected runtime and"}
+{"type":"text","text":"fallback state to match either a `browser_runtime_identity` artifact or the"}
+{"type":"text","text":"referenced browser smoke report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_pipeline_cache_receipts`. Passing artifacts carry"}
+{"type":"text","text":"developer-visible cache receipts. Failing artifacts carry typed failures and no"}
+{"type":"text","text":"partial receipts."}
+{"type":"break"}
+{"type":"text","text":"The Playwright smoke runner can materialize this artifact directly after local"}
+{"type":"text","text":"AI workload emission by passing `--pipeline-cache-receipts-out`."}
+{"type":"text","text":"The checker can also resolve `sourceWorkloadsPath` with"}
+{"type":"text","text":"`--verify-workloads-root` and reject missing, duplicate, extra, or drifted"}
+{"type":"text","text":"workload receipts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The builder reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_cache_receipt_field`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_fallback_reason`"}
+{"type":"break"}
+{"type":"text","text":"The checker additionally reports source-linkage and coverage failures when"}
+{"type":"text","text":"`--verify-workloads-root` is supplied. It reports runtime identity reference"}
+{"type":"text","text":"failures when `--runtime-identity-root` is supplied. It also rejects"}
+{"type":"text","text":"top-level `schemaVersion` and `artifactKind` drift with"}
+{"type":"text","text":"`invalid_schema_version` and `invalid_artifact_kind`. Source workload paths"}
+{"type":"text","text":"must be repo-relative; unsafe paths fail with `unsafe_source_workloads_path`,"}
+{"type":"text","text":"and invalid source JSON fails with `invalid_source_workloads`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. Any applied fallback must carry a reason code"}
+{"type":"text","text":"into the cache receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-pipeline-cache-receipts.py --workloads examples/browser-local-ai-workloads.sample.json --out /tmp/browser-pipeline-cache-receipts.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Checker:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-pipeline-cache-receipts.py --receipts examples/browser-pipeline-cache-receipts.sample.json --verify-workloads-root . --runtime-identity-root .`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke hook:"}
+{"type":"text","text":"  `node browser/chromium/scripts/webgpu-playwright-smoke.mjs --local-ai-workloads-out <browser-local-ai-workloads.json> --pipeline-cache-receipts-out <browser-pipeline-cache-receipts.json>`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires browser-generated workload artifacts that emit cache receipts"}
+{"type":"text","text":"from real pipeline creation and cache lookup paths under forced-Doe execution."}

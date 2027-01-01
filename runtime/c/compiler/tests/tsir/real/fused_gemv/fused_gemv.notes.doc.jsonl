@@ -1,0 +1,96 @@
+{"type":"document","version":1,"sha256":"0d117a84c19539d43ece140566d99075b58f13f42eda99b6fead6b3e89945a26","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fused GEMV — TSIR schema fit report"}
+{"type":"break"}
+{"type":"field","key":"Source","space":" ","value":"[`fused_gemv.wgsl`](fused_gemv.wgsl)."}
+{"type":"field","key":"Hand-sketched TSIR","space":" ","value":"[`fused_gemv.tsir-semantic.json`](fused_gemv.tsir-semantic.json)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What fits the current schema"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Two iteration axes (`i`, `k`) with symbolic bounds. `IterationAxis` accepts"}
+{"type":"text","text":"  string bounds, so `\"M\"` / `\"K\"` is legal."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Three buffer bindings with the right read/write polarity. 2-D shape on"}
+{"type":"text","text":"  `W`, 1-D on `x` and `y`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One reduction region along axis `k` writing into `y`. `ReductionRegion.op"}
+{"type":"text","text":"  = \"sum\"` with `strict_ordered` associativity and `f32` accumulation is a"}
+{"type":"text","text":"  supported oracle dispatch path."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The reduction's fixed left-fold is bit-exact with respect to"}
+{"type":"text","text":"  `strict_ordered`; the reference interpreter's"}
+{"type":"text","text":"  `trySimpleReduction` path can honor it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What does NOT fit the current schema"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**The elementwise multiply `W[i,k] * x[k]` before the sum is not"}
+{"type":"text","text":"  representable.** `ReductionRegion` expresses a pure reduction of one"}
+{"type":"text","text":"  input buffer along one axis; it cannot express \"reduce the elementwise"}
+{"type":"text","text":"  product of two input buffers.\" The reference interpreter's Phase A"}
+{"type":"text","text":"  dispatch therefore cannot currently compute the kernel output value from"}
+{"type":"text","text":"  this TSIR; it can only prove that the reduction shape and numerical"}
+{"type":"text","text":"  contract are representable."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"There is no schema node for \"elementwise op before reduction\", no"}
+{"type":"text","text":"  multi-input reduction contract, and no fused multiply-reduce operator."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`logicalShape` entries use `[0, 0]` / `[0]` as placeholders because the"}
+{"type":"text","text":"  schema expects concrete integers. Symbolic dims (`M`, `K`) live only in"}
+{"type":"text","text":"  `IterationAxis.upperBound` as strings."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implied Step 3 schema extensions"}
+{"type":"break"}
+{"type":"text","text":"The missing coverage is not \"more fields on `ReductionRegion`.\" It is a"}
+{"type":"text","text":"declared **op-body representation** that the frontend can emit and the"}
+{"type":"text","text":"reference interpreter can dispatch. Options:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Fused reduction with pre-op.** Extend `ReductionRegion` with an"}
+{"type":"text","text":"   optional `preOp` enum (`identity`, `mul`, `square`, `abs`, ...) and a"}
+{"type":"text","text":"   list of input bindings/layouts. Narrow but clear for GEMV and"}
+{"type":"text","text":"   sum-of-squares."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Elementwise operations as first-class TSIR nodes.** A new"}
+{"type":"text","text":"   `operations: []const Operation` field on `SemanticFunction` carrying a"}
+{"type":"text","text":"   small AST of elementwise ops with input/output buffer references. The"}
+{"type":"text","text":"   reduction then consumes the AST's output as its \"virtual input\"."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Symbolic buffer-shape dims.** Separate from op-body work, but also"}
+{"type":"text","text":"   needed here since concrete `logicalShape` integers do not exist until"}
+{"type":"text","text":"   specialization. The current placeholder `[0, 0]` is a schema smell."}
+{"type":"break"}
+{"type":"text","text":"Option 2 is the cleanest architectural direction per the plan's parity-"}
+{"type":"field","key":"oracle-first discipline","space":" ","value":"once the interpreter can walk a declared op AST,"}
+{"type":"text","text":"gather / RMSNorm / other kernels become natural extensions of the same"}
+{"type":"text","text":"dispatch instead of per-kernel special cases."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Realization sketches"}
+{"type":"break"}
+{"type":"text","text":"Sketches landed for both targets. They describe target-specific placement,"}
+{"type":"text","text":"tiling, residency, and reduction-tree choices on top of the semantic, even"}
+{"type":"text","text":"though the semantic itself is still incomplete on op-body representation."}
+{"type":"text","text":"The sketches are schema-valid (`doe-tsir-realization.schema.json`) and"}
+{"type":"text","text":"validate under `test_every_realization_json_validates`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fused_gemv.tsir-realization.wse3.json`: 8×1 PE grid, row-sliced"}
+{"type":"text","text":"  `W`/`y`, replicated `x`, k-axis reduction is PE-local so no fabric"}
+{"type":"text","text":"  allreduce (tree shape `linear`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fused_gemv.tsir-realization.webgpu-generic.json`: single-device"}
+{"type":"text","text":"  target modeled as 1×1 PE grid, all bindings `pe_replicated`,"}
+{"type":"text","text":"  workgroup-local reduction."}
+{"type":"break"}
+{"type":"text","text":"Caveats that flow from the semantic gap above:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"These sketches describe the realization *layer* only. Until the schema"}
+{"type":"text","text":"  can express the elementwise `W[i,k] * x[k]` pre-reduction, neither the"}
+{"type":"text","text":"  semantic nor the realization is sufficient to drive the reference"}
+{"type":"text","text":"  interpreter to a numeric output for this kernel."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tile factors (`[8, 16]` wse3; `[8, 16]` webgpu-generic) are placeholders"}
+{"type":"text","text":"  driven by typical matmul tile shapes, not the Step 5 residency planner."}
+{"type":"text","text":"  The planner, when it lands, should reproduce these choices under the"}
+{"type":"text","text":"  per-PE memory budget or reject with a recorded reason."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fused_gemv.wgsl`: pinned WGSL snapshot."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fused_gemv.tsir-semantic.json`: hand-sketched TSIR, schema-valid. The"}
+{"type":"text","text":"  `SemanticBody` contract is declared (`op: fused_gemv`, binding roles"}
+{"type":"text","text":"  for matrix/vector/output, axis roles for output/reduction), and the"}
+{"type":"text","text":"  reference interpreter recognizes this shape end-to-end across"}
+{"type":"text","text":"  `{f32, f16, bf16}` with `strict_ordered` + `associative_allowed`"}
+{"type":"text","text":"  reductions. Original \"semantically incomplete\" framing referred to the"}
+{"type":"text","text":"  pre-`SemanticBody` schema state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fused_gemv.tsir-realization.wse3.json`: hand-sketched, schema-valid."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fused_gemv.tsir-realization.webgpu-generic.json`: hand-sketched,"}
+{"type":"text","text":"  schema-valid."}

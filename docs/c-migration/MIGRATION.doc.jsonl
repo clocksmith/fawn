@@ -1,0 +1,777 @@
+{"type":"document","version":1,"sha256":"b164927274419aaa860e648b1498f0232a5c438b617f9279be432dedd5390d93","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe C migration: retained baseline and acceptance gates"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope and present state"}
+{"type":"break"}
+{"type":"text","text":"CSL and dedicated Cerebras tooling are [quarantined optional components](../csl-quarantine.md),"}
+{"type":"text","text":"not active native Zig-to-C parity requirements. Their retained tools and the sealed"}
+{"type":"text","text":"baseline inventory remain; no native test or qualification gate is waived."}
+{"type":"break"}
+{"type":"text","text":"This records the immutable inventory and the explicitly requested C migration."}
+{"type":"text","text":"C is selected; this is not mechanical translation or a completed rewrite. The"}
+{"type":"text","text":"initial isolation branch preserved the retained implementation while owners were"}
+{"type":"text","text":"built. The subsequent explicit direction is to integrate focused-checked source"}
+{"type":"text","text":"progress into canonical main without force, rather than leave it on an unmerged"}
+{"type":"text","text":"branch. The package, compiler build, runtime CLI and Linux browser launcher use C."}
+{"type":"text","text":"Preserve reference consumers, shared inputs and historical receipts."}
+{"type":"field","key":"Source integration is not production promotion","space":" ","value":"authored, exercised, independently"}
+{"type":"text","text":"accepted and physically qualified remain distinct. System installation and"}
+{"type":"text","text":"external-machine operation require their own authorization; exposed or uncooled"}
+{"type":"text","text":"hardware must not be used for physical qualification."}
+{"type":"break"}
+{"type":"text","text":"The immutable baseline is commit"}
+{"type":"text","text":"`665475907494d2095a760596218b4c2d363cb436`. The"}
+{"type":"text","text":"[machine-readable manifest](zig-inventory.json) includes every tracked `.zig`"}
+{"type":"text","text":"blob at that revision, even when sparse checkout does not materialize the file:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"809 files, 9,810,557 bytes, 222,409 lines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"628 handwritten production-role files: 155,898 lines, including inline tests."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"137 handwritten test/suite/support files: 54,605 lines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"9 generated files: 1,804 lines, comprising 7 test suite roots and 2 production"}
+{"type":"text","text":"  definitions. Including generated definitions gives 630 production-use paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"1 build root: 1,746 lines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"34 other files: 8,356 lines, comprising 24 retained historical source/probe"}
+{"type":"text","text":"  snapshots and 10 repository-only benchmark/tool sources."}
+{"type":"break"}
+{"type":"text","text":"The prospective [quality and 50% size target](QUALITY_TARGET.md) and"}
+{"type":"text","text":"[common C guide](../../runtime/c/STYLE.md) govern new work without rewriting frozen"}
+{"type":"text","text":"receipts. The 77,949-line engineering target and the audited implementation-only"}
+{"type":"text","text":"comparison govern source-size claims. The [span audit](test-span-audit.json)"}
+{"type":"text","text":"records measured coverage and pending signoff. The size and feature-parity"}
+{"type":"text","text":"targets remain open."}
+{"type":"break"}
+{"type":"text","text":"**The immutable baseline contains zero C replacements.** Current bounded-owner"}
+{"type":"text","text":"results below do not turn partial compiler/runtime coverage into complete"}
+{"type":"text","text":"production replacement. Default C routing is implemented; complete migration,"}
+{"type":"text","text":"consumer acceptance and physical qualification remain separate obligations. This inventory itself establishes no GPU execution or"}
+{"type":"text","text":"Vulkan, Metal, or D3D12 physical qualification. Host compilation, sanitizer passes, fixture output,"}
+{"type":"text","text":"bytecode validation, and simulated completion never inherit that qualification."}
+{"type":"break"}
+{"type":"text","text":"The [current consistency audit ledger](CONSISTENCY_AUDIT.md) records concrete"}
+{"type":"text","text":"inspected paths, remaining implementation gaps, evidence and publication state."}
+{"type":"text","text":"It is not a full-layer certification."}
+{"type":"break"}
+{"type":"text","text":"Frozen subsystem contracts, integration results and their seals describe their"}
+{"type":"text","text":"recorded revisions, including the then-default Zig routes. They are historical"}
+{"type":"text","text":"evidence, not current selector policy. Keep those bytes and independent tests;"}
+{"type":"text","text":"current ownership follows the live architecture and executable selectors above."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Zig is retired"}
+{"type":"break"}
+{"type":"text","text":"The Zig runtime and compiler, and the parked [CSL emitter](../csl-quarantine.md#removed-emitter)"}
+{"type":"text","text":"in it, were removed on 2026-12-24. Nothing is built from Zig source any more. The Zig"}
+{"type":"text","text":"toolchain stays in `config/toolchains.json`: package builds use `zig cc` as a C cross"}
+{"type":"text","text":"compiler."}
+{"type":"break"}
+{"type":"text","text":"The last commit with the Zig source is `0e33d39054b1e4a9bcb4c366bf0d4456948c62fc`,"}
+{"type":"text","text":"where the Git tree of `runtime/zig` is `d0f037732c8ad0337efee961cc9729b6f4114a51`. To"}
+{"type":"text","text":"build it, use Zig 0.15.2:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"git worktree add ../doe-zig 0e33d39054b1e4a9bcb4c366bf0d4456948c62fc"}
+{"type":"code","text":"cd ../doe-zig/runtime/zig"}
+{"type":"code","text":"zig build dropin -Doptimize=ReleaseFast"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What was compared before Zig was removed"}
+{"type":"break"}
+{"type":"text","text":"Both runtimes ran the same work on the same computers, in the Node package and in the"}
+{"type":"text","text":"WebGPU conformance suite. The speed and memory limits were set before the first run."}
+{"type":"text","text":"The [report](../../reports/maintenance/20261223-c-zig-node/README.md) has every number,"}
+{"type":"text","text":"the failed rounds, the limits of the result and the steps to repeat it."}
+{"type":"break"}
+{"type":"columns","cells":[" "," Apple M3, Metal "," Radeon, Vulkan on Linux "," Radeon, D3D12 on Windows "]}
+{"type":"alignment","cells":["---","---","---","---"]}
+{"type":"row","cells":[" Time for 15 compute, upload and readback cases, C/Zig "," 0.942 "," 0.863 "," 0.271 "]}
+{"type":"row","cells":[" Peak memory, C/Zig "," 0.750 "," 0.843 "," 1.073 "]}
+{"type":"row","cells":[" Wrong outputs "," none "," none "," none "]}
+{"type":"row","cells":[" Texture and rendering operations that work, of 24 "," C 24, Zig 5 "," C 24, Zig 12 "," C 24, Zig 0 "]}
+{"type":"break"}
+{"type":"text","text":"Below 1 means C is faster or uses less memory. In the conformance suite, every"}
+{"type":"text","text":"difference in Zig's favour that was found has been fixed in C, except limits that Zig"}
+{"type":"text","text":"reports and cannot use. The report says which parts ran on which platform."}
+{"type":"break"}
+{"type":"field","key":"C is slower in two places","space":" ","value":"a large new shader takes 13 to 18 percent longer to compile"}
+{"type":"text","text":"and first run, and uploads of 64 KiB or less take up to 19 percent longer on Linux and"}
+{"type":"text","text":"13 percent on the M3. Rendering speed, Bun and browsers were not timed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current implementation workflow"}
+{"type":"break"}
+{"type":"text","text":"The 2026-10-25 owner-authorized [instance capability amendment](../../runtime/c/instance/CAPABILITIES.md)"}
+{"type":"text","text":"admits the timed-wait and multiple-device requirements used by ONNX consumers."}
+{"type":"text","text":"The public two-device copy/readback and finite-wait client passes on Apple M3"}
+{"type":"text","text":"Metal, Radeon Vulkan and CPU Vulkan. This closes the descriptor admission gap;"}
+{"type":"text","text":"backend and full consumer qualification gates remain open; current default"}
+{"type":"text","text":"selection does not close them."}
+{"type":"break"}
+{"type":"text","text":"The unchanged six-job ONNX consumer now passes on the Radeon with the C native"}
+{"type":"field","key":"library","space":" ","value":"callbacks, lifecycle, two application runs, native-disabled rejection"}
+{"type":"text","text":"and corrupted-oracle rejection. Corrections preserve finite-boundary literal"}
+{"type":"text","text":"rounding, map validation/loss delivery and synchronous mapped-range rejection."}
+{"type":"text","text":"The applications execute 123 WebGPU operators with 149 dispatch calls each;"}
+{"type":"text","text":"cleanup checks pass. This is focused developer evidence, not full stage-5 or"}
+{"type":"text","text":"physical-backend qualification. The C runs do not produce the Zig journal."}
+{"type":"text","text":"Regression routes are the compiler's numeric tests and the public native"}
+{"type":"text","text":"`compute`, `map-oom` and `instance-devices` clients. The retained Zig ONNX"}
+{"type":"text","text":"consumer also passes after restoring reflected types in automatic compute layouts."}
+{"type":"break"}
+{"type":"text","text":"The [C runtime CLI](../../runtime/c/runtime-cli/README.md) implements all 27"}
+{"type":"text","text":"retained command kinds, including asynchronous diagnostics and real windowed"}
+{"type":"text","text":"surface lifecycles. Its parser admits all 84 AMD Vulkan workload rows (81 unique"}
+{"type":"text","text":"paths). Separately, 91 of 98 tracked example files parse; seven `buffer_load`"}
+{"type":"text","text":"files enter through the normalized plan consumer instead. `check` and"}
+{"type":"text","text":"`check-dawn` exercise matching artifacts and independent readbacks on CPU"}
+{"type":"text","text":"Vulkan. Parser admission does not establish execution of every stream: the"}
+{"type":"text","text":"retained `copy_protocol` stream has an invalid tight row pitch and rejects."}
+{"type":"text","text":"ProcessEvents/WaitAny strategies, finite wait bounds, deferred queue completion,"}
+{"type":"text","text":"final draining and delayed callback ownership have focused consumer checks."}
+{"type":"break"}
+{"type":"text","text":"The three formerly failing Node integration files (`compute-program`,"}
+{"type":"text","text":"`native-reflection`, `shader-semantics`) now pass against the integrated C"}
+{"type":"text","text":"library on CPU Vulkan. The compiler supports invocation-private module storage,"}
+{"type":"text","text":"`countOneBits`, `unpack4xU8` and `mix` through its shared typed target pipeline."}
+{"type":"text","text":"Private roots retain per-invocation initialization and helper mutation without"}
+{"type":"text","text":"appearing as shared workgroup storage in reflection. Native post-loss invalid"}
+{"type":"text","text":"objects pass CPU Vulkan and Apple M3 checks; Windows remains unverified."}
+{"type":"text","text":"Retained Vulkan surface generations and terminal cleanup pass focused CPU and"}
+{"type":"text","text":"Radeon handoff/reconfiguration checks. These are scoped developer proofs."}
+{"type":"break"}
+{"type":"text","text":"The [C browser/offline WGSL adapter](../../runtime/c/compiler/README.md#browser-and-offline-wgsl-delivery)"}
+{"type":"text","text":"builds without Zig. Its import-free Wasm artifact passes the existing package"}
+{"type":"text","text":"interface tests and the unchanged particle application in Chrome 146 on Radeon"}
+{"type":"field","key":"8060S","space":" ","value":"offline and worker output match the independent CPU oracle, all three"}
+{"type":"text","text":"modes execute matched work, and lifecycle/cache/boundary controls pass. The"}
+{"type":"text","text":"observed optimized mode is slower in that run; no performance benefit is claimed."}
+{"type":"text","text":"The browser owns GPU execution. This does not qualify the native C GPU backend"}
+{"type":"text","text":"or complete broader WGSL coverage. Current browser-Wasm builds default to C;"}
+{"type":"text","text":"a previously shipped artifact is qualified only by its own source-bound receipt."}
+{"type":"break"}
+{"type":"text","text":"The later source checkpoints add gradient/bias/gather sampling, storage/texture"}
+{"type":"text","text":"barriers and uniform workgroup loads. Backend limits and explicit requests execute"}
+{"type":"text","text":"256/512/1024 invocations on CPU Vulkan and M3. Metal presentation and occlusion"}
+{"type":"text","text":"queries pass their actual M3 public consumers. The C module runner passes 36"}
+{"type":"text","text":"retained cases, unchanged package APIs and the 10-case module gate; its cost models"}
+{"type":"text","text":"remain host predictions. [Windows packaging](../../runtime/c/DEVELOPER_RECEIPT_PACKAGE_WINDOWS.json)"}
+{"type":"text","text":"passes C-only SDK build, moved C++ consumption, exact exports and immutable source"}
+{"type":"text","text":"checks at its recorded commit. These results qualify their named checks only."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Open completion checklist"}
+{"type":"break"}
+{"type":"text","text":"The lists below name known remaining work, not an exhaustive feature denominator"}
+{"type":"text","text":"or a percentage-complete claim. A command, API export or passing test is not an"}
+{"type":"text","text":"interchangeable unit of migration completion."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compiler: retained packed/numeric/bitfield/derivative builtins, f16 and subgroup"}
+{"type":"text","text":"  coverage; generalized pointer parameters and immediate storage;"}
+{"type":"text","text":"  complete TranslationInfo and retained consumer, non-CSL TSIR and DXIL"}
+{"type":"text","text":"  parity. The [compiler guide](../../runtime/c/compiler/README.md) tracks the"}
+{"type":"text","text":"  implemented subsets. Dedicated CSL follows the [quarantine boundary](../csl-quarantine.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Metal: qualify the public timestamp, draw-feature and depth/stencil transfer"}
+{"type":"text","text":"  paths across the supported configurations. Implement partial sample-mask support"}
+{"type":"text","text":"  under the existing semantics. The [backend](../../runtime/c/backends/metal/README.md)"}
+{"type":"text","text":"  rejects partial sample masks. The [native guide](../../runtime/c/native/README.md)"}
+{"type":"text","text":"  identifies exercised features and transfer limits."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"D3D12: verify the HWND surface, public queries, guarded indexed and indirect"}
+{"type":"text","text":"  draws, texture formats and resource lifetimes on supported hardware. The"}
+{"type":"text","text":"  [backend guide](../../runtime/c/backends/d3d12/README.md) and"}
+{"type":"text","text":"  [native HWND surface](../../runtime/c/native/README.md#d3d12-hwnd-surfaces)"}
+{"type":"text","text":"  describe the implemented paths and their evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI and consumers: close remaining argument, render, texture, GPU timing and"}
+{"type":"text","text":"  platform package/helper coverage. The [CLI guide](../../runtime/c/runtime-cli/README.md)"}
+{"type":"text","text":"  describes the implemented backend selector and persistent-cache support by backend."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Delivery and qualification: C-only builds for every retained consumer and"}
+{"type":"text","text":"  platform package. Track the audited source-size target under the"}
+{"type":"text","text":"  [quality target](QUALITY_TARGET.md)."}
+{"type":"break"}
+{"type":"text","text":"The requested workflow is broad, disjoint subsystem implementation in parallel,"}
+{"type":"text","text":"with review and focused compile/behavior checks as code changes. Exhaustive"}
+{"type":"text","text":"integrated qualification follows authoring, not every small port. This changes"}
+{"type":"text","text":"sequencing, not correctness, ownership, physical-backend or promotion gates."}
+{"type":"text","text":"Authored/unqualified code is not an accepted replacement. Follow"}
+{"type":"text","text":"[the C work guide](../../runtime/c/AGENTS.md), including the enforced 999-line"}
+{"type":"text","text":"source/header ceiling, one semantic owner and recoverable removal of superseded"}
+{"type":"text","text":"live helpers. Historical receipts and behavioral tests remain intact."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source-review corrections (2026-10-23)"}
+{"type":"break"}
+{"type":"text","text":"This live ledger tracks the seven findings from the source review of `d7cf74fb`."}
+{"type":"text","text":"Developer checks below are not physical qualification or full feature closure."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Operation-wide writable aliasing:** resource owner, `a147b360` and"}
+{"type":"text","text":"   `45f8264d`. One usage classifier covers dispatch bindings/dynamic offsets and"}
+{"type":"text","text":"   whole render-pass/bundle history. `resources/DEVELOPER_RECEIPT_SCOPES.json`"}
+{"type":"text","text":"   records conflicting/disjoint ranges, overwritten setters, subresources and"}
+{"type":"text","text":"   retirement checks. Follow-up review found stage-visibility false positives;"}
+{"type":"text","text":"   `97fb777c` now filters aliases by shared stage while preserving independent"}
+{"type":"text","text":"   whole-render history. Zero/disjoint/shared-stage buffer and texture controls"}
+{"type":"text","text":"   pass in49 host suites and sanitizers. Independent Suby source recheck at"}
+{"type":"text","text":"   `60f0ab17` closes the visibility finding; the separate exact graphics"}
+{"type":"text","text":"   composition below adds developer execution evidence."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Empty auto-layout holes:** resource/native owners, `45f8264d` and `c87e494f`."}
+{"type":"text","text":"   One required-group predicate normalizes ignored groups/offsets; explicit null"}
+{"type":"text","text":"   unbind works. Native admission tests execute sparse group 2 and ignored holes."}
+{"type":"text","text":"   Follow-up explicit-null layout slots and valid trailing layout queries now use"}
+{"type":"text","text":"   one lazy canonical empty-layout owner (`97fb777c`, `05444824`), including"}
+{"type":"text","text":"   untouched-output OOM/retry and all valid device indices. Independent recheck"}
+{"type":"text","text":"   found auto-created empty slots retained pipeline exclusivity. `f7a5383b`"}
+{"type":"text","text":"   normalizes these before ownership claims; the reproduced auto-hole getter"}
+{"type":"text","text":"   reused through explicit layouts now passes alongside NULL in56 host suites"}
+{"type":"text","text":"   and sanitizers. Independent Suby source review at `d5b80542` closes the final"}
+{"type":"text","text":"   auto-empty reuse defect, with all46 resource inputs matching."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Typed failure propagation:** native owner, `c87e494f`. Layout allocation"}
+{"type":"text","text":"   results are handled; one ABI status conversion preserves OOM versus internal"}
+{"type":"text","text":"   execution failure versus validation. Real allocation/backend fault tests are"}
+{"type":"text","text":"   recorded in `native/DEVELOPER_RECEIPT_ADMISSION.json`. Follow-up review found"}
+{"type":"text","text":"   pending-work recovery still collapsed status. `05444824` separates terminal"}
+{"type":"text","text":"   state from typed status; real submit/write/texture/work-done fault controls"}
+{"type":"text","text":"   preserve Internal/OOM/Pending and unknown leases. Independent Suby source"}
+{"type":"text","text":"   recheck at `60f0ab17` closes this finding; receipts remain exact-snapshot scoped."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Duplicate target semantics:** text-target owner. Shared read-only value IDs,"}
+{"type":"text","text":"   ordered access paths and runtime-tail identity now replace duplicate helpers in"}
+{"type":"text","text":"   `compiler/targets/ir_view.h`. Malformed-IR sanitizer controls and both targets"}
+{"type":"text","text":"   pass; `targets/DEVELOPER_RECEIPT_ARRAY_LENGTH.json` binds the checks. Target"}
+{"type":"text","text":"   syntax, address spaces and intrinsics remain separate."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Excess emitted helper closure:** text-target owner. `targets/closure.h` now"}
+{"type":"text","text":"   selects reachable access roots, transfer types and modes, plus aggregate child"}
+{"type":"text","text":"   and workgroup-initialization helpers. Duplicate HLSL call walking is removed;"}
+{"type":"text","text":"   Metal also omits unrelated function/context resources for a selected entry."}
+{"type":"text","text":"   `DEVELOPER_RECEIPT_CLOSURE.json` binds positive/absence tests, malformed-graph"}
+{"type":"text","text":"   sanitizers and unchanged emitted-operation controls. Independent recheck found"}
+{"type":"text","text":"   shared call DAGs revisit completed functions exponentially. A25-level doubling"}
+{"type":"text","text":"   graph reproduced bounded-work exhaustion. Explicit caller-owned completed"}
+{"type":"text","text":"   function/type maps now pass both source emitters and malformed-graph sanitizers"}
+{"type":"text","text":"   without higher work limits (`DEVELOPER_RECEIPT_DAG.json`). Independent Suby"}
+{"type":"text","text":"   source review at `d5b80542` closes this defect, with all44 target inputs"}
+{"type":"text","text":"   matching. The receipt pins an earlier core:15 of51 core inputs differ at"}
+{"type":"text","text":"   the reviewed merge, so this is not merged-runtime qualification. This trims"}
+{"type":"text","text":"   resource helper multiplication, not every unused declaration."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**Duplicate texture-copy footprint arithmetic:** resource/backend owners,"}
+{"type":"text","text":"   `45f8264d` and `a6901a80`. Both call the small checked arithmetic leaf in"}
+{"type":"text","text":"   `runtime/c/common`; 59,049 bounded independent arithmetic cases plus overflow"}
+{"type":"text","text":"   publication checks pass. Format, pitch defaults and zero-copy rules remain"}
+{"type":"text","text":"   with their respective callers. No generic utility framework was added."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"**Raw image-format integers:** compiler owner, `fa61e2c1`. Existing named format"}
+{"type":"text","text":"   constants replace raw values in `image.c`; unrelated enum domains stay distinct."}
+{"type":"break"}
+{"type":"text","text":"Fresh backend/pending-work review of `cbdee872` found three additional"}
+{"type":"text","text":"source-level gaps, separate from the seven corrections above:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Stable Vulkan device identity:** corrected at source. Native device creation"}
+{"type":"text","text":"  carries the selected device/driver UUID pair across independently owned contexts;"}
+{"type":"text","text":"  changed order, missing/duplicate identities and software-class mismatch reject"}
+{"type":"text","text":"  without substitution. Explicit CPU fallback searches CPU adapters rather than"}
+{"type":"text","text":"  depending on ordinal zero. Exact-ordinal private callers retain their contract."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Native error detail:** corrected at source for command wait/poll/recover,"}
+{"type":"text","text":"  settlement and Metal pipeline construction. Backend command owners retain the"}
+{"type":"text","text":"  first operation/code; native transport copies bounded detail into owned callback"}
+{"type":"text","text":"  messages. Rejected callback admission reports the failure before dropping its"}
+{"type":"text","text":"  protecting lease. Destroy preserves unobserved receipts. Exact-message, changed-"}
+{"type":"text","text":"  order and sanitizer controls:"}
+{"type":"text","text":"  [identity/error receipt](../../runtime/c/native/DEVELOPER_RECEIPT_IDENTITY_ERRORS.json)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Unattended pending retirement:** corrected at source with the existing pending"}
+{"type":"text","text":"  owner and one device progress lease. Nonblocking backend polls retain unknown"}
+{"type":"text","text":"  work and retire terminal success/failure after all public handles disappear."}
+{"type":"text","text":"  Idle final release joins; worker startup fails before device publication. A"}
+{"type":"text","text":"  bounded once-only loader reference retains provider code until process exit,"}
+{"type":"text","text":"  independently of GPU/resource cleanup, so `dlclose` cannot strand the worker"}
+{"type":"text","text":"  in unmapped instructions. CPU Vulkan release-all/startup/recovery/lifecycle"}
+{"type":"text","text":"  controls and real Linux/macOS loader controls pass. Exact inputs and limits:"}
+{"type":"text","text":"  [pending progress receipt](../../runtime/c/native/DEVELOPER_RECEIPT_PROGRESS.json)."}
+{"type":"text","text":"These corrections are developer evidence, not physical recovery qualification."}
+{"type":"text","text":"A later review of public surfaces (`e517f23b4`) found a separate WSI release-all"}
+{"type":"text","text":"retirement leak and acquisition-retry ordering gap. These are corrected with"}
+{"type":"text","text":"reserved typed surface records on the same pending owner, canonical presentation/"}
+{"type":"text","text":"acquisition retirement and surface-before-device cleanup. Cleanup-only readiness"}
+{"type":"text","text":"is separate from command WorkDone. CPU lavapipe fence-gated release-all,"}
+{"type":"text","text":"held-view, discard-failure, retry, pixel/readback and sanitizer controls are in the"}
+{"type":"text","text":"[surface progress receipt](../../runtime/c/native/DEVELOPER_RECEIPT_SURFACE_PROGRESS.json)."}
+{"type":"text","text":"This does not establish physical presentation qualification."}
+{"type":"break"}
+{"type":"text","text":"The additive [ABI11 HLSL facade](../../runtime/c/compiler/DEVELOPER_RECEIPT_HLSL_ABI11.json)"}
+{"type":"text","text":"now carries compiler-owned entry/register metadata through the shader owner;"}
+{"type":"text","text":"actual DXC outputs agree with its typed bindings. Existing ABI1–10 remain intact."}
+{"type":"text","text":"The additive [ABI13 contract](../../runtime/c/compiler/SPECIALIZATION.md) now"}
+{"type":"text","text":"separates whole-module validation from selected-entry specialization, with typed"}
+{"type":"text","text":"override values, concrete workgroup layouts and independent SPIR-V/MSL/HLSL"}
+{"type":"text","text":"artifacts. The [shader owner](../../runtime/c/shader/README.md) retains immutable"}
+{"type":"text","text":"module/source policy and exact specialization identity; native compute and graphics"}
+{"type":"text","text":"consume the selected artifact through the same resource/backend owners. Ordinary"}
+{"type":"text","text":"WGSL `select` uses one semantic owner with eager arguments on all three targets."}
+{"type":"text","text":"Focused public C and Node software-adapter controls exercise these paths; they do"}
+{"type":"text","text":"not establish full language, independent numerical or physical qualification."}
+{"type":"text","text":"The [Windows SDK build](../../runtime/c/backends/d3d12/DEVELOPER_RECEIPT_WINDOWS_SDK.json)"}
+{"type":"text","text":"compiles the private backend and links its clients. Public Windows native DLL"}
+{"type":"text","text":"composition, D3D12 execution and physical qualification remain separate gates."}
+{"type":"break"}
+{"type":"text","text":"The [public D3D12 receipt](../../runtime/c/native/DEVELOPER_RECEIPT_D3D12_PUBLIC.json)"}
+{"type":"text","text":"now binds one actual SDK-built native DLL and unchanged compute, uniform, alias"}
+{"type":"text","text":"and command-retention consumers to CPU WARP and the same binaries on Miles."}
+{"type":"text","text":"The separate [Windows Node receipt](../../runtime/c/native/DEVELOPER_RECEIPT_NODE_WINDOWS.json)"}
+{"type":"text","text":"binds an actual LLVM addon and unchanged public first kernel to WARP and the same"}
+{"type":"text","text":"provider/addon on Miles, with an isolated developer installation. It does not"}
+{"type":"text","text":"publish a platform package or promote production defaults."}
+{"type":"text","text":"The public native receipt preserves the failed build/control attempts, including the false-green abort"}
+{"type":"text","text":"status and first bind-group rejection. Unexercised APIs, later source and broader"}
+{"type":"text","text":"qualification remain separate."}
+{"type":"break"}
+{"type":"text","text":"The [Win32 host/loader receipt](../../runtime/c/platform/DEVELOPER_RECEIPT_WINDOWS_HOST.json)"}
+{"type":"text","text":"separately binds actual SDK execution of shared C/C++ primitives, real thread"}
+{"type":"text","text":"handles/deadlines, DLL unload and pinned-worker residency. It closes that bounded"}
+{"type":"text","text":"host prerequisite at its recorded source; it does not qualify later public D3D12"}
+{"type":"text","text":"source, native provider execution or GPU behavior."}
+{"type":"break"}
+{"type":"text","text":"The standalone [Windows compiler host receipt](../../runtime/c/compiler/DEVELOPER_RECEIPT_WINDOWS_HOST.json)"}
+{"type":"text","text":"binds an actual SDK-built x64 DLL, canonical exports and four ordinary CPU"}
+{"type":"text","text":"consumers to one source revision, retaining both earlier build/fixture failures."}
+{"type":"text","text":"It supplies bounded compiler host evidence, not full numerical acceptance,"}
+{"type":"text","text":"native Windows runtime/CLI execution, later platform-owner changes or GPU"}
+{"type":"text","text":"qualification. The first successful run did not record an SDK version."}
+{"type":"break"}
+{"type":"text","text":"Reusable compute programs now share the ordinary resource submission owner."}
+{"type":"text","text":"Unpublished preparation reserves a command buffer, publishes only after native"}
+{"type":"text","text":"recording succeeds, and aborts after releasing failed native artifacts. Failed"}
+{"type":"text","text":"preparation therefore preserves ordinary submission and host-replay fallback;"}
+{"type":"text","text":"published consumption remains permanent, including release during unknown replay."}
+{"type":"text","text":"The [resource reservation controls](../../runtime/c/resources/DEVELOPER_RECEIPT_PROGRAM_RESERVATION.json)"}
+{"type":"text","text":"and native `program-prepare` client cover rollback, callback reentry and terminal"}
+{"type":"text","text":"cleanup. Metal host replay uses its selected backend rather than requiring Vulkan;"}
+{"type":"text","text":"the [public Node control](../../runtime/c/native/DEVELOPER_RECEIPT_METAL_HOST_REPLAY.json)"}
+{"type":"text","text":"records changed-input execution on one Apple device before the separate transaction"}
+{"type":"text","text":"follow-up. GPU-recorded programs remain Vulkan-only. These developer checks do not"}
+{"type":"text","text":"close full language coverage, public Metal graphics, public D3D12, browser adoption"}
+{"type":"text","text":"or the production cutover gates."}
+{"type":"break"}
+{"type":"text","text":"The public Metal frontend now composes WGSL stage metadata, resource-owned"}
+{"type":"text","text":"textures/views/samplers, whole render passes and typed copies through the existing"}
+{"type":"text","text":"tagged backend and pending owner. A bounded [Apple M3 developer control](../../runtime/c/native/DEVELOPER_RECEIPT_METAL_PUBLIC_GRAPHICS.json)"}
+{"type":"text","text":"checks offscreen pixels, early release, discarded attachment zeros and packed"}
+{"type":"text","text":"texture uploads. Indirect/indexed guards, queries, depth/stencil transfers and"}
+{"type":"text","text":"sampling, partial sample masks and presentation remain separate missing paths;"}
+{"type":"text","text":"this slice is not full Metal qualification. Backend-specific format queries and"}
+{"type":"text","text":"fragment-write admission must inspect only the selected payload arm."}
+{"type":"break"}
+{"type":"text","text":"The separate [M3 vertex receipt](../../runtime/c/native/DEVELOPER_RECEIPT_METAL_VERTEX_FORMATS.json)"}
+{"type":"text","text":"binds exact public draw/readback for 33 selected formats, default component fill"}
+{"type":"text","text":"and admission controls to its source. Host/SDK checks cover all 41 conversions;"}
+{"type":"text","text":"the first host alignment failure is retained separately. The remaining formats,"}
+{"type":"text","text":"other devices, later source and broader graphics qualification remain separate."}
+{"type":"break"}
+{"type":"text","text":"The additive [Metal ABI12](../../runtime/c/compiler/include/doe_compiler_metal.h)"}
+{"type":"text","text":"replaces sparse-number slot arithmetic for new consumers with compiler-owned,"}
+{"type":"text","text":"per-entry dense buffer/texture/sampler records. Shared helper bounds retain logical"}
+{"type":"text","text":"resource identity through entry-local byte-length facts. Legacy ABIs retain their"}
+{"type":"text","text":"layouts and mapping policy. One shader semantic policy carries explicit core"}
+{"type":"text","text":"binding-number admission through every target and participates in artifact identity;"}
+{"type":"text","text":"numeric labels do not raise resource or traversal budgets. Native compute/render"}
+{"type":"text","text":"use one typed map and snapshot owner; `mixed-resources` checks the public sparse"}
+{"type":"text","text":"four-group path and lifetime on its selected backend. The"}
+{"type":"text","text":"[frozen mixed-resource receipt](../../runtime/c/native/DEVELOPER_RECEIPT_METAL_MIXED_COMPUTE.json)"}
+{"type":"text","text":"binds actual Apple compute, the offscreen regression, and Node's unchanged first"}
+{"type":"text","text":"kernel to the same C library; SDK compilation has separate scope."}
+{"type":"break"}
+{"type":"text","text":"The standalone compiler offers explicit standard uniform layout support while"}
+{"type":"text","text":"retaining conservative defaults. Natural layout and one physical uniform-load"}
+{"type":"text","text":"owner cover compact buffers without requiring a Vulkan optional layout feature;"}
+{"type":"text","text":"the [public compiler controls](../../runtime/c/compiler/tests/test_uniform_standard.c)"}
+{"type":"text","text":"and exact-range CPU consumer check small bindings, guarded dynamic access and"}
+{"type":"text","text":"layout identity. Native shader compilation now explicitly selects this policy,"}
+{"type":"text","text":"and WGSL language-feature discovery derives from that same function. The"}
+{"type":"text","text":"[public native consumer](../../runtime/c/native/tests/uniform_standard.c) exercises"}
+{"type":"text","text":"exact4/8/12/32/64-byte ranges, guarded dynamic access, aggregate/matrix layout,"}
+{"type":"text","text":"wrong-index and wrong-layout controls, and `requires` on the CPU Vulkan adapter."}
+{"type":"text","text":"Standalone defaults remain conservative. The separate"}
+{"type":"text","text":"[Apple uniform/alias receipt](../../runtime/c/native/DEVELOPER_RECEIPT_METAL_UNIFORM_ALIASES.json)"}
+{"type":"text","text":"binds these uniform controls and shared-buffer alias execution to one Metal device,"}
+{"type":"text","text":"retaining the first guardian failure and corrected guarded results. Windows"}
+{"type":"text","text":"execution and broader physical qualification retain their own gates."}
+{"type":"break"}
+{"type":"text","text":"Private D3D12 now has [actual CPU WARP execution evidence](../../runtime/c/backends/d3d12/DEVELOPER_RECEIPT_WARP.json)"}
+{"type":"field","key":"in addition to SDK compilation","space":" ","value":"explicit software selection, native compute,"}
+{"type":"text","text":"readback, early release and terminal cleanup. The public consumer receipt above"}
+{"type":"text","text":"is separate; broader public APIs, physical coverage and performance remain gates."}
+{"type":"text","text":"[Windows AMD developer controls](../../runtime/c/backends/d3d12/DEVELOPER_RECEIPT_WINDOWS_AMD_D3D12.json)"}
+{"type":"text","text":"now bind the SDK-built artifacts to physical AMD compute, indirect dispatch,"}
+{"type":"text","text":"uniforms, textures, sampled graphics/timestamps and indexed geometry/depth."}
+{"type":"text","text":"The isolated installation and exact driver evidence do not qualify the unfinished"}
+{"type":"text","text":"public frontend, presentation or performance. Additional physical campaigns retain"}
+{"type":"text","text":"their own authorization and qualification gates."}
+{"type":"break"}
+{"type":"field","key":"Guides","space":" ","value":"the common C style retains one parser/semantic/layout owner with multiple"}
+{"type":"text","text":"explicit target adapters. Vulkan's owner guide now states serialized operations"}
+{"type":"text","text":"and callback/lease boundaries; its recursive mutex is retained because finalizers"}
+{"type":"text","text":"reenter. No arbitrary mutex removal or claimed system-level security change."}
+{"type":"text","text":"Native graphics evidence at `11937bf9` binds181 exact dependency inputs,"}
+{"type":"text","text":"157/202 real exports, eleven normal clients and full compiler/native ASan/UBSan"}
+{"type":"text","text":"composition. Actual software rendering covers sparse layouts, bundles, occlusion,"}
+{"type":"text","text":"viewport/blend/scissor, typed errors and early release.45 pinned exports remain"}
+{"type":"text","text":"absent; this is not157/202 of the whole migration or physical qualification."}
+{"type":"text","text":"Matrix ABI8 has separate exact24-byte-uniform software Vulkan execution and"}
+{"type":"text","text":"31 source/validator controls, not blanket qualification of all later composition."}
+{"type":"text","text":"Metal graphics ownership at `74a329c5` has seven host/typed-call/sanitizer"}
+{"type":"text","text":"controls through the existing completion owner; Apple SDK/device execution"}
+{"type":"text","text":"remains pending. `d7455c73` adds actual software fragment demotion pixel checks"}
+{"type":"text","text":"with explicit enabled Vulkan capability, not derivative/helper parity. All"}
+{"type":"text","text":"physical hardware qualification remains pending."}
+{"type":"break"}
+{"type":"text","text":"The subsequent source checkpoint adds161/202 native exports (`a5528296`),"}
+{"type":"text","text":"including real enabled/disabled fragment-demotion consumers;41 remain absent."}
+{"type":"text","text":"Scalar atomic ABI9 (`342fcf1b`) shares typed address paths and robust access;"}
+{"type":"text","text":"`a82b3edd` executes all11 operations, signed/unsigned storage and workgroup"}
+{"type":"text","text":"cases, plus the unchanged256-lane workgroup-atomic fixture through software"}
+{"type":"text","text":"Vulkan. The initial composed semantic-frame failure was repaired by consolidating"}
+{"type":"text","text":"call handling and deleting two superseded units, not raising the ceiling."}
+{"type":"text","text":"Metal matrix text lowering (`e0b9e9b9`) has exact finite emitted-operation host"}
+{"type":"text","text":"controls and rejects unsupported atomic instructions explicitly; Apple compilation"}
+{"type":"text","text":"and device execution remain unrun. Metal MSAA/aspect ownership (`db455842`) has"}
+{"type":"text","text":"typed native-call controls only. Vulkan depth/stencil initialization and discarded"}
+{"type":"text","text":"attachment zeroing have actual software readback (`a61d944a`); culled-face stencil"}
+{"type":"text","text":"admission is corrected separately (`7a7206af`). Shared debug recording stacks"}
+{"type":"text","text":"(`be355fdb`) reuse existing encoder/pass/bundle state and pass72 host suites with"}
+{"type":"text","text":"sanitizers, without a duplicate command queue. These receipts bind their exact"}
+{"type":"text","text":"inputs; no single receipt qualifies every subsequently composed revision."}
+{"type":"break"}
+{"type":"text","text":"The next coherent source increment includes173/202 actual native exports"}
+{"type":"text","text":"(`cab70b9a`), with29 still absent. Its recorded ABI9 composition passes16 normal"}
+{"type":"text","text":"clients and seven fully instrumented clients for real software4x resolve/masks/"}
+{"type":"text","text":"coverage, vertex-only depth, robust storage/workgroup atomics and canonical debug"}
+{"type":"text","text":"recording. Shared resource attachment signatures and full-pass retirement are"}
+{"type":"text","text":"owned once (`259b0e4f`, `e8bfd7f8`); Vulkan depth-only drawing (`46075ee6`) uses no"}
+{"type":"text","text":"fabricated fragment/color stage. Metal timestamps (`492968b3`) have typed-call/"}
+{"type":"text","text":"lifetime controls, not Apple SDK/device execution. HLSL matrix lowering"}
+{"type":"text","text":"(`74d79300`) represents WGSL columns as native HLSL rows and reverses linear"}
+{"type":"text","text":"product operands, with a same-shaped wrong-order negative control."}
+{"type":"break"}
+{"type":"text","text":"Function-pointer lowering (`ded1d273`) has60 focused source/API checks,34 sanitizer"}
+{"type":"text","text":"cases and55 exact actual software output words, preserving stack ceilings and"}
+{"type":"text","text":"existing public layouts. Text targets explicitly reject unsupported pointers"}
+{"type":"text","text":"(`4507da09`); pointer-plus-collective closures remain unsupported until sound"}
+{"type":"text","text":"write-through uniformity summaries exist. The new [C build front door](../../runtime/c/README.md)"}
+{"type":"text","text":"creates a source-bound relocatable Linux developer package and runs a no-device"}
+{"type":"text","text":"C++ consumer, with no Zig or system installation. That package's host check binds"}
+{"type":"text","text":"`cab70b9a`; it does not expand earlier GPU receipt identities. Windows/macOS"}
+{"type":"text","text":"packaging, complete backend selection, presentation, remaining language/resource"}
+{"type":"text","text":"families and physical qualification are still open. D3D12 and Metal integration"}
+{"type":"text","text":"are active implementation lanes, not implicitly qualified by Linux checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Accepted experimental coverage"}
+{"type":"break"}
+{"type":"text","text":"The increments below describe their recorded revisions. For current default"}
+{"type":"text","text":"selection and remaining obligations, see the [open completion checklist](#open-completion-checklist)"}
+{"type":"text","text":"and [scope and present state](#scope-and-present-state)."}
+{"type":"break"}
+{"type":"text","text":"The [first compiler increment](../../runtime/c/compiler/MILESTONE_1_RESULTS.md)"}
+{"type":"text","text":"is locally accepted at implementation commit `25c41ee`, with the independent"}
+{"type":"text","text":"test hash-path repair at `37d98fe`. It admits the unchanged residual-add source"}
+{"type":"text","text":"and the retained u32 seed through a source-built C API and CLI. Its independent"}
+{"type":"text","text":"suite checks emitted instruction behavior, target validation, native C/C++"}
+{"type":"text","text":"consumption and failure boundaries. This is not adoption by the existing MSL"}
+{"type":"text","text":"benchmark or a source-to-GPU application, and does not change the zero accepted"}
+{"type":"text","text":"production-owner count."}
+{"type":"break"}
+{"type":"text","text":"The [second frozen increment](../../runtime/c/compiler/MILESTONE_2.md) adds"}
+{"type":"text","text":"structured control flow and checked per-resource index behavior for the real"}
+{"type":"text","text":"neighbor-sum fixture. Its [accepted results](../../runtime/c/compiler/MILESTONE_2_RESULTS.md) record"}
+{"type":"text","text":"independent instruction/native checks and the increased static stack footprint. These declared coverage increments do not replace the complete"}
+{"type":"text","text":"compiler and consumer requirements below."}
+{"type":"break"}
+{"type":"text","text":"The [third increment](../../runtime/c/compiler/MILESTONE_3_RESULTS.md) admits"}
+{"type":"text","text":"the unchanged existing SPIR-V emitter-consumer protocol. Its actual corpus"}
+{"type":"field","key":"coverage remains narrow","space":" ","value":"two paths containing one unique source, with 96 paths"}
+{"type":"text","text":"explicitly rejected. The [source-bound corpus ledger](corpus-coverage-m3.json)"}
+{"type":"text","text":"separates every reached stage and unrun backend qualification. This is component"}
+{"type":"text","text":"consumption, not runtime adoption."}
+{"type":"break"}
+{"type":"text","text":"The [fourth increment](../../runtime/c/compiler/MILESTONE_4_RESULTS.md) adds"}
+{"type":"text","text":"typed scalar expressions and immutable locals, with exact bounded decimal"}
+{"type":"text","text":"materialization. The [updated ledger](corpus-coverage-m4.json) records four"}
+{"type":"text","text":"admitted paths /three unique sources; it does not replace the prior ledger or"}
+{"type":"text","text":"qualify the remaining 94 paths. Workspace growth is measured and bounded, not a"}
+{"type":"text","text":"permanent allocation policy for the complete compiler."}
+{"type":"break"}
+{"type":"text","text":"The [fifth increment](../../runtime/c/compiler/MILESTONE_5_RESULTS.md) adds generic"}
+{"type":"text","text":"flat uniform layout/member access and a separately versioned caller-workspace API"}
+{"type":"text","text":"through the same compiler pipeline. ABI1 and legacy reflection remain compatible."}
+{"type":"text","text":"Its independent native/semantic/fault tests pass; corpus coverage is five paths /"}
+{"type":"text","text":"four unique sources, with 93 explicit rejections. The old API frame decreases to"}
+{"type":"text","text":"96,272 bytes; v2 caller workspace is 96,208 bytes, not eliminated memory. This"}
+{"type":"text","text":"remains standalone compiler coverage, not runtime adoption or production replacement."}
+{"type":"break"}
+{"type":"text","text":"The [sixth increment](../../runtime/c/compiler/MILESTONE_6_RESULTS.md) unifies"}
+{"type":"text","text":"scalar expression parsing/lowering across indices and comparisons and admits the"}
+{"type":"text","text":"five compute input builtins, three-dimensional local sizes and no-op entries."}
+{"type":"text","text":"Its [ledger](corpus-coverage-m6.json) records 11 paths / nine unique sources"}
+{"type":"text","text":"through the unchanged consumer, target validation and instruction execution;"}
+{"type":"text","text":"87 paths still reject. Workspace decreases to 77,760 bytes and ABI1 frame to"}
+{"type":"text","text":"77,824, without changing public headers. The"}
+{"type":"text","text":"[remaining-owner roadmap](COMPILER_ROADMAP.md) prioritizes scalable job storage,"}
+{"type":"text","text":"function state/control flow and the complete compiler dependency chain. It does"}
+{"type":"text","text":"not declare an accepted production replacement."}
+{"type":"break"}
+{"type":"text","text":"The [seventh increment](../../runtime/c/compiler/MILESTONE_7_RESULTS.md) adds"}
+{"type":"text","text":"configurable caller-owned job storage, mutable scalar state, lexical scopes,"}
+{"type":"text","text":"structured loops and short circuit through the same compiler. All five real"}
+{"type":"text","text":"loop witnesses pass independent emitted-instruction execution. The unchanged"}
+{"type":"text","text":"consumer now admits 17 paths / 15 unique sources, with 81 explicit rejections in"}
+{"type":"text","text":"the [new ledger](corpus-coverage-m7.json). Fixed workspace/frame decrease to"}
+{"type":"text","text":"73,400/73,488 bytes, while the broader CLI job explicitly owns 1,995,208 bytes."}
+{"type":"text","text":"Neither storage relocation nor expanded corpus coverage qualifies complete"}
+{"type":"text","text":"WGSL, other targets, production callers or hardware. Generic module-semicolon"}
+{"type":"text","text":"admission applies across APIs; experimental old exclusions are not permanent"}
+{"type":"text","text":"language-dialect requirements."}
+{"type":"break"}
+{"type":"text","text":"The [eighth increment](../../runtime/c/compiler/MILESTONE_8_RESULTS.md) adds"}
+{"type":"text","text":"stage-aware abstract/concrete scalar numerics, module/local constants and their"}
+{"type":"text","text":"dependencies, constant attributes, conversions and guarded target operations."}
+{"type":"text","text":"All APIs use the same grammar, retaining actual storage/reflection limits rather"}
+{"type":"text","text":"than old experimental rejection dialects. Independent acceptance covers 997"}
+{"type":"text","text":"semantic cases and 839 historical cases, including 67 named new admissions."}
+{"type":"text","text":"The [updated ledger](corpus-coverage-m8.json) admits 23 paths / 21 unique sources"}
+{"type":"text","text":"through the unchanged consumer, Vulkan 1.1 validation and CPU instruction"}
+{"type":"text","text":"execution; 75 still reject. Fixed workspace/frame are 76,512/76,592 bytes."}
+{"type":"text","text":"Host floating-environment preservation is qualified on the tested Linux x86-64"}
+{"type":"text","text":"GCC envelope, not universal GPU numerical behavior or production adoption."}
+{"type":"break"}
+{"type":"text","text":"The [ninth increment](../../runtime/c/compiler/MILESTONE_9_RESULTS.md) adds"}
+{"type":"text","text":"module-scope scalar functions, real target calls/returns and selected typed math"}
+{"type":"text","text":"builtins through that same pipeline. Independent semantic/native/format gates"}
+{"type":"text","text":"pass. The [new ledger](corpus-coverage-m9.json) admits 33 paths / 31 unique sources;"}
+{"type":"text","text":"65 still reject explicitly. Fixed workspace/frame are 119,408/119,520 bytes under"}
+{"type":"text","text":"reviewed ceilings, with separate conservative combined-stack accounting. No"}
+{"type":"text","text":"production owner or physical backend becomes qualified from these results."}
+{"type":"break"}
+{"type":"text","text":"The [tenth increment](../../runtime/c/compiler/MILESTONE_10_RESULTS.md) adds typed"}
+{"type":"text","text":"aggregates, nested checked layouts/access paths, compact constants and additive"}
+{"type":"text","text":"caller-owned reflection through the same compiler. The unchanged binary-only"}
+{"type":"text","text":"consumer admits 37 of 98 paths, each independently validated/executed; 61 remain"}
+{"type":"text","text":"explicit rejections in the [ledger](corpus-coverage-m10.json). Fixed workspace/frame"}
+{"type":"text","text":"are 140,056/140,208 bytes within reviewed ceilings. Exact historical adapters,"}
+{"type":"text","text":"three corrected candidate defects and first failures remain source-bound."}
+{"type":"text","text":"This does not qualify workgroup synchronization, physical execution, production"}
+{"type":"text","text":"TranslationInfo/adoption or a production-default replacement."}
+{"type":"break"}
+{"type":"text","text":"The [eleventh increment](../../runtime/c/compiler/MILESTONE_11_RESULTS.md) adds"}
+{"type":"text","text":"typed workgroup storage, zero initialization, workgroup barriers and transitive"}
+{"type":"text","text":"source uniformity. Independent multi-invocation execution passes the full unchanged"}
+{"type":"text","text":"100-iteration shared-memory witness and its frozen schedules. The"}
+{"type":"text","text":"[new ledger](corpus-coverage-m11.json) distinguishes 52 freshly emitted/validated"}
+{"type":"text","text":"paths from 43 independently executed paths, nine validation-only emissions and"}
+{"type":"text","text":"46 explicit rejections. All 37 M10 target streams are unchanged. Native storage,"}
+{"type":"text","text":"host-environment, atomicity and sanitizer gates pass within the recorded host"}
+{"type":"text","text":"envelope. Workgroup runtime metadata/adoption, physical execution, broader"}
+{"type":"text","text":"collectives and complete compiler ownership remain unqualified."}
+{"type":"break"}
+{"type":"text","text":"The [twelfth increment](../../runtime/c/compiler/MILESTONE_12_RESULTS.md) adds"}
+{"type":"text","text":"complete admitted-type overloads for eleven scalar/vector numeric builtin families."}
+{"type":"text","text":"Independent semantic, native, sanitizer and full composed-stack gates pass after"}
+{"type":"text","text":"correcting a real candidate-1 stack-budget failure without changing ceilings."}
+{"type":"text","text":"The [new ledger](corpus-coverage-m12.json) distinguishes 67 emitted/validated paths,"}
+{"type":"text","text":"48 execution-qualified paths, 19 validation-only emissions and 31 rejections."}
+{"type":"text","text":"Target-byte identity carries forward 43 accepted M11 and five fully executed"}
+{"type":"text","text":"new-source proofs. The AbstractInt dot interpretation and upstream disagreement"}
+{"type":"text","text":"remain explicit. No production-default owner or physical backend is promoted."}
+{"type":"break"}
+{"type":"text","text":"The first [CPU runtime owner](../../runtime/c/futures/RESULTS.md) is independently"}
+{"type":"text","text":"accepted as an isolated C library for future IDs and completion queues. It retains"}
+{"type":"text","text":"issuance-boundary selection, callback reentry, actual condition waits and explicit"}
+{"type":"text","text":"retirement, with tested cleanup failures and native C/C++ consumption. Payload"}
+{"type":"text","text":"allocation, instance/device ownership and GPU completion remain separate owners."}
+{"type":"text","text":"This does not change the zero production-default replacement count."}
+{"type":"break"}
+{"type":"text","text":"The [default-off native integration](../../runtime/c/futures/integration/RESULTS.md)"}
+{"type":"text","text":"now exercises this C queue through actual retained instance/callback consumers,"}
+{"type":"text","text":"including independently source-built shared-library consumption, last-caller"}
+{"type":"text","text":"release, reentry, worker publication and fault cleanup. It is a mixed-language"}
+{"type":"text","text":"CPU owner adoption, not a production switch or backend qualification. C-only"}
+{"type":"text","text":"sanitizer coverage does not cover retained Zig reference counts or allocators."}
+{"type":"break"}
+{"type":"text","text":"New Zig source is explicitly transitional, not omitted from the migration goal:"}
+{"type":"text","text":"`runtime/zig/src/native/support/doe_future_owner.zig` selects the retained/C owner,"}
+{"type":"text","text":"and `doe_future_c_adapter.zig` adapts real typed storage, leases and wait records."}
+{"type":"text","text":"Both production-use additions must eventually have an exercised C-caller route"}
+{"type":"text","text":"or approved removal before the full Zig-free gate closes. The new"}
+{"type":"text","text":"`test_suite_c_futures.zig` and `tests/c_futures_integration_test.zig` are test"}
+{"type":"text","text":"infrastructure additions. None alters the immutable 809-file baseline inventory."}
+{"type":"break"}
+{"type":"text","text":"The [callback payload owner](../../runtime/c/callbacks/RESULTS.md) and its"}
+{"type":"text","text":"[retained-consumer seam](../../runtime/c/callbacks/integration/CONTRACT.md) now pass"}
+{"type":"text","text":"independent CPU/headless acceptance. C owns generic payload allocation,"}
+{"type":"text","text":"publication and retirement; typed API deliverers and the accepted queue retain"}
+{"type":"text","text":"their separate responsibilities. Actual owned RequestAdapter failure callbacks"}
+{"type":"text","text":"exercise the existing Metal-unavailable path, not device creation or GPU completion."}
+{"type":"text","text":"Default selection remains Zig. The new `doe_callback_owner.zig` facade and"}
+{"type":"text","text":"`doe_callback_c_adapter.zig` typed bridge remain production-use migration"}
+{"type":"text","text":"obligations; `test_suite_c_callbacks.zig` and `tests/c_callbacks_integration_test.zig`"}
+{"type":"text","text":"are transitional test infrastructure. No baseline inventory entry is erased."}
+{"type":"break"}
+{"type":"text","text":"The [native-instance owner](../../runtime/c/instance/RESULTS.md) now passes"}
+{"type":"text","text":"independent Linux x86-64 ReleaseFast CPU/host acceptance. One C allocation owns"}
+{"type":"text","text":"the sole atomic count and accepted queue; copied queue/lease views remain"}
+{"type":"text","text":"non-owning. Actual retained consumers exercise last-reference callbacks,"}
+{"type":"text","text":"reentry, failure cleanup and unconfigured surface retention through reversible"}
+{"type":"text","text":"four-provider builds. Debug, GPU/device success, imported textures, configured"}
+{"type":"text","text":"presentation, package/browser adoption and LeakSanitizer remain unqualified."}
+{"type":"text","text":"Native sanitizers cover seven C units, not retained Zig/system code. Default"}
+{"type":"text","text":"selection remains Zig; `doe_instance_c_adapter.zig` and the selected test root"}
+{"type":"text","text":"remain explicit transitional migration obligations, not erased baseline paths."}
+{"type":"text","text":"See the [build and reproduction instructions](../../runtime/c/instance/README.md)"}
+{"type":"text","text":"and [independent evidence](../../runtime/c/instance/independent_tests/FINAL_REPORT.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Existing authority, not a parallel policy"}
+{"type":"break"}
+{"type":"text","text":"Owner paths and layer labels come from"}
+{"type":"text","text":"the nearest component charters. The manifest"}
+{"type":"text","text":"contains references and observations, not copied dependency rules. Consult the"}
+{"type":"text","text":"[compiler architecture](../shader-compiler-architecture.md),"}
+{"type":"text","text":"[runtime architecture](../architecture.md),"}
+{"type":"text","text":"[style and native boundary rules](../../runtime/c/STYLE.md), and"}
+{"type":"text","text":"[charter protocol](../component-charters.md) when an implementation changes."}
+{"type":"text","text":"A changed boundary must update its actual owner and checks together; this plan"}
+{"type":"text","text":"cannot silently authorize a different architecture or excuse a failure."}
+{"type":"break"}
+{"type":"field","key":"The existing separation remains decisive","space":" ","value":"compiler semantics and target"}
+{"type":"text","text":"emission; native WebGPU API validation, references and object lifetimes;"}
+{"type":"text","text":"backend-private physical execution and completion; host adapters and public"}
+{"type":"text","text":"consumers. Shared mechanics may be redesigned in C, but policy must stay with"}
+{"type":"text","text":"its owner. Migrate a coherent responsibility and its consumers, not each Zig"}
+{"type":"text","text":"file one-for-one. Do not create a second source of truth, source-pattern shader"}
+{"type":"text","text":"emulation, hidden fallback, or generic framework merely to reduce line counts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Staged acceptance gates"}
+{"type":"break"}
+{"type":"text","text":"Each stage admits an independently useful increment before expanding coverage."}
+{"type":"text","text":"Passing a bounded increment is not completion of that stage. Record the exact"}
+{"type":"text","text":"source revisions, build inputs, tested surface, independent oracle, rejected"}
+{"type":"text","text":"inputs, failure cases, and remaining exclusions with each candidate."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Inventory and characterize.** Require an exact one-to-one listing of all"}
+{"type":"text","text":"   tracked baseline Zig blobs, matching hashes/size/line counts, explicit roles,"}
+{"type":"text","text":"   owner references, generated provenance and test catalog routes. Freeze"}
+{"type":"text","text":"   representative positive and negative cases before moving behavior. Preserve"}
+{"type":"text","text":"   baseline outputs and first failure boundaries. This inventory is the starting"}
+{"type":"text","text":"   point, not the behavioral characterization of 809 files."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Independently usable compiler first.** Expose a narrow documented C API and"}
+{"type":"text","text":"   executable with explicit inputs, owned outputs, source-linked diagnostics and"}
+{"type":"text","text":"   rejection. Exercise source through lexer/parser, semantic validation, typed"}
+{"type":"text","text":"   IR, transformations and target emission without runtime adoption. Start with"}
+{"type":"text","text":"   a declared useful subset, including array load/compute/store, and reject"}
+{"type":"text","text":"   unsupported syntax/types/targets rather than silently accepting or dropping"}
+{"type":"text","text":"   them. Compiler completion requires disposition of all existing WGSL and TSIR"}
+{"type":"text","text":"   owners, declared targets and production callers; equivalent valid/invalid"}
+{"type":"text","text":"   corpus behavior; differential retained-Zig checks plus independent semantic"}
+{"type":"text","text":"   oracles; target validation; robustness, entrypoint selection, overrides,"}
+{"type":"text","text":"   control flow, source location and allocation-failure regressions. Explicitly"}
+{"type":"text","text":"   account for MSL, SPIR-V, HLSL, native/toolchain DXIL, WGSL rewrite, browser"}
+{"type":"text","text":"   WASM, TSIR and CSL paths under their existing declared support boundaries."}
+{"type":"text","text":"   Preserve `TranslationInfo` workgroup sizes, size-buffer requirement,"}
+{"type":"text","text":"   buffer/texture dispatch preconditions and entrypoint binding metadata,"}
+{"type":"text","text":"   including clone/free and partial-failure behavior. Preserve compiler/config"}
+{"type":"text","text":"   identity, reflection publication, diagnostic lifetime and cache-key semantics;"}
+{"type":"text","text":"   stale or differently configured artifacts must not be silently reused."}
+{"type":"text","text":"   Enumerate public `@import(\"doe\")` compiler exports and actual consumers;"}
+{"type":"text","text":"   retain an exercised compatibility binding or explicitly migrate each caller"}
+{"type":"text","text":"   before removing that surface. Counts alone cannot close this gate."}
+{"type":"text","text":"   Byte-identical artifacts are required only where the existing identity/format"}
+{"type":"text","text":"   contract requires them. A bounded no-heap seed is not a global constraint:"}
+{"type":"text","text":"   full compiler/runtime jobs use explicit allocator/storage owners and tested"}
+{"type":"text","text":"   cleanup, including allocation-failure injection where allocation is needed."}
+{"type":"text","text":"   There is no universal zero-allocation promise or mandatory arena framework."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Contracts and runtime integration.** Preserve public C ABI symbols, layouts,"}
+{"type":"text","text":"   calling conventions, lengths, nullability, error delivery, generated header"}
+{"type":"text","text":"   provenance and versioned schemas. Introduce checked size arithmetic, explicit"}
+{"type":"text","text":"   allocator/ownership contracts, exhaustive status/command dispositions and"}
+{"type":"text","text":"   failure cleanup before wiring C owners into real command paths. Prove the"}
+{"type":"text","text":"   actual consumer route without silently falling through to retained Zig."}
+{"type":"text","text":"   Generated definitions must be regenerated from the pinned authoritative inputs,"}
+{"type":"text","text":"   not manually translated tables. Existing runtime, command and prepared-operation"}
+{"type":"text","text":"   semantics must remain independently testable."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Objects, lifetimes and backends.** Migrate native objects and each backend"}
+{"type":"text","text":"   as bounded ownership units. Cover allocation failure at every acquisition,"}
+{"type":"text","text":"   immediate caller release, retained command/resource identity, repeated and"}
+{"type":"text","text":"   concurrent work, callbacks/futures, cancellation, timeout, device loss,"}
+{"type":"text","text":"   rejected submissions, rollback and terminal cleanup. Unknown completion must"}
+{"type":"text","text":"   retain obligations and prohibit unsafe reuse/destruction. Preserve first"}
+{"type":"text","text":"   errors and failed replacement behavior. Qualify Vulkan, Metal and D3D12"}
+{"type":"text","text":"   separately on the required physical host/adapter/driver with unchanged"}
+{"type":"text","text":"   workloads and independent readback oracles. Missing platform access leaves"}
+{"type":"text","text":"   that backend blocked, not migrated or qualified. Keep backend siblings"}
+{"type":"text","text":"   separate; sharing does not transfer qualification."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Consumers and standalone adoption.** Exercise unchanged native C consumers,"}
+{"type":"text","text":"   the proc-table bridge, JavaScript/package paths, browser/compiler paths and"}
+{"type":"text","text":"   other declared runtime/tool callers against the intended C artifacts. Check"}
+{"type":"text","text":"   ABI, install/load, entry selection, error/callback delivery, early releases,"}
+{"type":"text","text":"   shutdown and rollback. Preserve provider attribution; a browser's own WebGPU"}
+{"type":"text","text":"   execution is not Doe runtime evidence. Required package/application and"}
+{"type":"text","text":"   physical tests remain distinct from compiler/unit tests."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**Complete active migration and assess benefit.** Account for every baseline"}
+{"type":"text","text":"   active owner and every subsequently added Zig source. Each has a source-bound"}
+{"type":"text","text":"   accepted C replacement, a regenerated equivalent, or an explicitly approved"}
+{"type":"text","text":"   removal with traced consumers and preserved tests. All declared production"}
+{"type":"text","text":"   builds and consumers must work without a Zig implementation dependency."}
+{"type":"text","text":"   Migrate build/tool/test infrastructure necessary to keep that path reproducible."}
+{"type":"text","text":"   Preserve historical receipts. Update the owning consumer and release contracts"}
+{"type":"text","text":"   when a path qualifies, with a reversible rollout and its relevant gates."}
+{"type":"break"}
+{"type":"text","text":"For every accepted increment, apply"}
+{"type":"text","text":"[refactor and language-evaluation law](../process.md#language-and-cleanup-evaluation):"}
+{"type":"text","text":"report preserved outputs/first errors, defects caught, ownership changes, actual"}
+{"type":"text","text":"consumers, clean/incremental/focused-check cost, artifact size, and measured"}
+{"type":"text","text":"friction. Compiler, host preparation and completed physical execution costs stay"}
+{"type":"text","text":"separate. Unmeasured debugging, performance, maintenance and regression-escape"}
+{"type":"text","text":"benefits remain unclaimed; a lower line count or preferred language proves none."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Verification routes and representative source"}
+{"type":"break"}
+{"type":"text","text":"The manifest references each cataloged suite membership, including platform"}
+{"type":"text","text":"restrictions and test support entries in"}
+{"type":"text","text":"`config/zig-test-inventory.json` (now only in Git history). Its lexical inline"}
+{"type":"text","text":"`test` counts and literal imports are inspection aids, not AST coverage, executed"}
+{"type":"text","text":"counts, a complete consumer graph or permission to delete code. Generated suite"}
+{"type":"text","text":"membership does not override platform conditions or nested suite includes."}
+{"type":"text","text":"Use `make -C runtime/c/compiler test`, `make -C runtime/c/native check` and the"}
+{"type":"text","text":"affected backend target. Focused filters must execute matching tests. Native lifecycle/callback/readback fixtures,"}
+{"type":"text","text":"[device lifecycle](../native-device-lifecycle-contract.md),"}
+{"type":"text","text":"[callback](../native-callback-contract.md), and"}
+{"type":"text","text":"[reusable-program](../reusable-compute-programs.md) contracts remain necessary."}
+{"type":"text","text":"A host-only pass cannot satisfy the physical acceptance of a backend."}
+{"type":"break"}
+{"type":"text","text":"Three baseline source-bound fixtures extend the initial scalar increment:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Residual add](../../bench/inference-pipeline/kernels/residual.wgsl): three"}
+{"type":"text","text":"  storage `array<f32>` bindings, `@workgroup_size(256)`, and"}
+{"type":"text","text":"  `out[idx] = a[idx] + b[idx];`. This is a compact array load/compute/store case."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Neighbor sum](../../bench/fixtures/wgsl-corpus/webgpu/sample-prefix-sum.wgsl):"}
+{"type":"text","text":"  `array<u32>` input/output, an index-zero branch with early return, otherwise"}
+{"type":"text","text":"  `input_values[index - 1u] + input_values[index]`. Despite its filename this"}
+{"type":"text","text":"  fixture computes adjacent sums, not a complete prefix scan."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Particle integration](../../bench/fixtures/wgsl-corpus/game/particle-integrate.wgsl):"}
+{"type":"text","text":"  load a `Particle` struct, update vector position using velocity and override"}
+{"type":"text","text":"  `dt`, then store the struct. This adds aggregate layout, vectors and overrides."}
+{"type":"break"}
+{"type":"text","text":"These fixtures have no complete dispatch/buffer admission envelope by themselves;"}
+{"type":"text","text":"freeze safe bindings, dispatch bounds and independent expected outputs in their"}
+{"type":"text","text":"harness. Do not infer full application or robustness coverage from one fixture."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction and provenance"}
+{"type":"break"}
+{"type":"text","text":"From the repository root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"python3 docs/c-migration/inventory.py --check"}
+{"type":"code","text":"python3 docs/c-migration/inventory.py --source-revision 665475907494d2095a760596218b4c2d363cb436"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The second command regenerates only `zig-inventory.json`. It reads exact Git"}
+{"type":"text","text":"blobs, not potentially modified working-tree bytes. The committed-source"}
+{"type":"text","text":"inventory intentionally does not absorb concurrently developed experimental C"}
+{"type":"text","text":"code or uncommitted canonical-document edits. Refreshing the source revision"}
+{"type":"text","text":"requires consciously reviewing the resulting scope change."}
+{"type":"break"}
+{"type":"text","text":"The baseline [top-level LICENSE](../../LICENSE) is present and explicitly MIT,"}
+{"type":"text","text":"Copyright (c) 2026 Doe contributors. It is not absent or inferred from prose."}
+{"type":"text","text":"Retain notices and source identities during migration and distribution; do not"}
+{"type":"text","text":"relicense generated or borrowed interfaces by changing their implementation"}
+{"type":"text","text":"language. [Licensing](../licensing.md) owns the separate WebGPU header,"}
+{"type":"text","text":"Khronos SPIR-V definitions, Dawn benchmark/bridge, ONNX and other third-party"}
+{"type":"text","text":"boundaries. Preserve upstream notices and generator input identities; do not"}
+{"type":"text","text":"copy oracle implementation code into runtime owners or treat an ABI header as"}
+{"type":"text","text":"permission to reuse unrelated implementation source. Any unclear new source's"}
+{"type":"text","text":"license remains unresolved until verified, not presumed MIT."}

@@ -1,0 +1,72 @@
+{"type":"document","version":1,"sha256":"c9e0f20fc4158ad6b7a12f7e0ee5f6f853889f9671850dff6e6cc8ffea67ee98","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"ONNX Vulkan campaign contract"}
+{"type":"break"}
+{"type":"text","text":"This repository-only campaign qualifies the pinned procedure-table integration"}
+{"type":"text","text":"before measuring the unchanged upstream SqueezeNet application. Its frozen policy"}
+{"type":"text","text":"is [onnx-vulkan-campaign.json](../config/onnx-vulkan-campaign.json); evidence fields"}
+{"type":"text","text":"are versioned separately from policy. [The harness](../bench/external-projects/onnx-vulkan-campaign/README.md)"}
+{"type":"text","text":"owns preparation, qualification, independent-process controls and replay."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bridge migration"}
+{"type":"break"}
+{"type":"text","text":"The existing initializer remains explicit and process-owned. Initialization"}
+{"type":"text","text":"failure closes the partial library, clears unpublished state, and allows retry;"}
+{"type":"text","text":"a live table still rejects rebinding. `doeDawnBridgeTakeError` consumes a nullable"}
+{"type":"text","text":"thread-local diagnostic string with static lifetime. Initialization must be"}
+{"type":"text","text":"serialized before consumer use. It does not transfer existing GPU objects."}
+{"type":"break"}
+{"type":"text","text":"Unsupported descriptor chains return null for nullable object-returning calls,"}
+{"type":"text","text":"`WGPUStatus_Error` for status calls, and `WaitAny_Error` for wait calls. Void,"}
+{"type":"text","text":"boolean and future-returning calls still fail explicitly when rejection has no"}
+{"type":"text","text":"qualified recoverable contract. No future is fabricated, submission silently"}
+{"type":"text","text":"dropped, or callback conformance implied. The consumer must handle rejected"}
+{"type":"text","text":"handles/statuses before using dependent objects."}
+{"type":"break"}
+{"type":"text","text":"`doeDawnBridgeInitializeControl` explicitly selects the pinned source-built Dawn"}
+{"type":"text","text":"table behind the same bridge guards and counters. It is a benchmark control,"}
+{"type":"text","text":"not fallback selection. Both libraries retain process lifetime."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence migration"}
+{"type":"break"}
+{"type":"text","text":"Measurement evidence version 2 adds scoped cache homes and before/after persistent"}
+{"type":"text","text":"cache inventories. Version 1 is retained as diagnostic after the cache-path audit;"}
+{"type":"text","text":"its raw observations are not rewritten. The compact summary binds the compressed"}
+{"type":"text","text":"version 2 cohort, whose complete schema is also enforced by the semantic verifier."}
+{"type":"text","text":"The additive campaign evidence schema admits named safety, application,"}
+{"type":"text","text":"preparation, oracle, measurement, deployment, profile and custody records."}
+{"type":"text","text":"Historical proc-adapter records retain their original schemas, source hashes and"}
+{"type":"text","text":"verdicts; replay them against their retained source snapshot. Current-source drift"}
+{"type":"text","text":"must not be hidden by rewriting the historical manifest."}
+{"type":"break"}
+{"type":"text","text":"The semantic verifier checks raw observations against hashes, complete WebGPU"}
+{"type":"text","text":"operator placement, native disabling controls, recovery/reuse, release ownership,"}
+{"type":"text","text":"frozen-policy statistics and deployment controls. A completed negative performance"}
+{"type":"text","text":"decision passes evidence verification without becoming a speed claim. Compiler"}
+{"type":"text","text":"compatibility corrections precede measurement and do not consume the allowance"}
+{"type":"text","text":"for a measured-owner performance correction."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Matched conditions"}
+{"type":"break"}
+{"type":"text","text":"Both arms share the application bytes, core/header ABI, source-built ONNX provider,"}
+{"type":"text","text":"context selection, bridge, model, inputs, full validation request, CPU fallback"}
+{"type":"text","text":"prohibition and numerical oracle. Source pins and retained build flags bind the"}
+{"type":"text","text":"control. The common core is the pinned published binary; it is not described as a"}
+{"type":"text","text":"source-built core. Device feature and callback conformance remain bounded by the"}
+{"type":"text","text":"actual workload; the matching validation request does not establish universal"}
+{"type":"text","text":"resource-safety equivalence."}
+{"type":"break"}
+{"type":"text","text":"Each backend performs its own preparation and synchronization. Complete"}
+{"type":"text","text":"`Session.Run` timing includes the work required to return the mapped result;"}
+{"type":"text","text":"output checking is outside that interval and runs after every invocation."}
+{"type":"text","text":"The CPU regression uses process-clock consumption during the same inference"}
+{"type":"text","text":"interval, and RSS is the process high-water observation after inference; neither"}
+{"type":"text","text":"is described as a complete initialization/teardown CPU profile."}
+{"type":"text","text":"Cold processes use independent fresh disk caches, including a scoped HOME for"}
+{"type":"text","text":"Doe’s translation cache as well as the XDG and Mesa cache roots. Warm processes use separately"}
+{"type":"text","text":"preconditioned backend caches and untimed session warmup. Neither discards legitimate"}
+{"type":"text","text":"implementation differences nor substitutes native-only timing for application work."}
+{"type":"break"}
+{"type":"text","text":"Standalone replay exposes declared host libraries, drivers and device nodes,"}
+{"type":"text","text":"but no checkouts or external networking. Native custody remains local. The"}
+{"type":"text","text":"report does not establish registry release, another host's reproduction, adoption,"}
+{"type":"text","text":"submitted-work interruption, browser backend replacement, Metal or D3D12."}

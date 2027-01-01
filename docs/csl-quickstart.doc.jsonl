@@ -1,0 +1,66 @@
+{"type":"document","version":1,"sha256":"5a34b5c0b862944b7d71183c870c6ffee2f4694931d3b38fd8a357c6a4d9ff9b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe CSL-plan quickstart"}
+{"type":"break"}
+{"type":"text","text":"**Quarantined optional component:** see [scope and explicit opt-in](csl-quarantine.md)."}
+{"type":"text","text":"Not part of default builds or installation."}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"text","text":"To regenerate the optional cross-backend matrix, pass `--include-csl` to"}
+{"type":"text","text":"`bench/tools/build_wgsl_backend_matrix.py`; existing sealed reports are not rewritten."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run the evidence sweep"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"python3 bench/tools/run_csl_plan_sweep.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Exit 0 iff every gate passes. Structured summary at"}
+{"type":"text","text":"`bench/out/csl-plan-sweep.json` with `{total, passed, failed, allPassed}`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Read next"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`docs/cerebras-model-ledgers.md` — current evidence ledger and active"}
+{"type":"text","text":"  blocker order."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`docs/csl-architecture.md` — the abstraction stack Doe uses to"}
+{"type":"text","text":"  retarget Cerebras CSL."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What the sweep verifies (top-to-bottom)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Cross-backend kernel matrix** at `bench/out/cross-backend-matrix/`."}
+{"type":"text","text":"   Every tracked WGSL kernel has Vulkan SPIR-V, Metal MSL, D3D12"}
+{"type":"text","text":"   HLSL+DXIL, and — when the Cerebras SDK is available — CSL runtime"}
+{"type":"text","text":"   artifacts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Per-kernel CSL runtime parity**. Each runtime-ready fixture in"}
+{"type":"text","text":"   `config/csl-runtime-fixtures.json` has a governed-lane simulator"}
+{"type":"text","text":"   receipt under `bench/out/dual-compile-evidence/governed-lane-sdk-handoff/`."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Full-grid cslc compile** proven for E2B (149×117 = 17,433 PEs) and"}
+{"type":"text","text":"   31B (246×236 = 58,056 PEs) via 2D layouts —"}
+{"type":"text","text":"   `bench/out/cslc-grid-probe/grid-probe-aggregate.json`."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Model-level runtime receipts** for E2B and 31B in"}
+{"type":"text","text":"   `bench/out/{e2b,31b}-full-graph/`, binding manifest + host-plan +"}
+{"type":"text","text":"   memory-plan + runtime-config + simulator-plan + chain-parity"}
+{"type":"text","text":"   evidence into one artifact per model."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Stream-graph + execution plan + dry-run trace** per model, plus"}
+{"type":"text","text":"   predicted-trace diff and lookahead-sensitivity sweep tools for"}
+{"type":"text","text":"   A/B comparison before the SdkLayout streaming runtime lands."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**ELF fingerprints** at `bench/out/csl-kernel-fingerprints.json`"}
+{"type":"text","text":"   catch silent emitter drift — any change to the WGSL→CSL path that"}
+{"type":"text","text":"   still passes schemas shows up as a hash delta in review."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"**Kernel-chain parity** — every Gemma host-plan kernel pattern"}
+{"type":"text","text":"   appears in at least one 2-, 3-, or 4-step chain with bit-exact or"}
+{"type":"text","text":"   bit-close numerical parity against a numpy reference."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"**Hardware-endpoint propagation** — driver's `--cmaddr` wiring"}
+{"type":"text","text":"   verified without needing real hardware."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What the sweep does NOT prove"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual model execution on hardware (gated on SdkLayout streaming"}
+{"type":"text","text":"  executor + CS system endpoint access)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Logit-checkpoint parity through a full Gemma forward pass."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Per-kernel full-grid compile sweep at E2B/31B scale (probe covers"}
+{"type":"text","text":"  grid size; each kernel's per-PE body at real shape params is a"}
+{"type":"text","text":"  separate multi-hour sweep)."}
+{"type":"break"}
+{"type":"text","text":"Every outstanding blocker is named explicitly in the E2B / 31B"}
+{"type":"text","text":"runtime receipts under `executionBlocker`."}

@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C resources and recorded commands",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own canonical resource admission, retained object identities and immutable command\nrecords consumed by the native frontend and backend lifetime clients."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own logical formats, ranges, bindings, usage scopes, map generations, recording\nand submission references. Exclude shader meaning, native execution, callback\nscheduling and physical completion decisions."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Buffers, textures/views/samplers, layouts/groups, shader and pipeline identities,\nquery/external-texture admission, compute/render passes, bundles and replay."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "[Typed API](include/doe_resources.h), [extended API](include/doe_resources_extended.h)\nand [owner map](README.md) define caller allocators, native finalizers, device\nleases, borrows, sticky errors and reversible submission admission."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Validate same-device identity and checked ranges before mutation. Adopt native\nstorage only on success; failures preserve caller ownership and outputs.\nKeep one reference authority and canonical named format/usage rules. Immutable\nrecords retain complete binding and pass history. Borrowing adds no lease.\nMapping preserves access mode and generation. Unknown submission retains every\nin-flight obligation until its existing completion owner proves termination."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "`make -C runtime/c/resources check` exercises logical admission and lifetimes.\n`make -C runtime/c check-vulkan` exercises real software-backend consumers;\nphysical execution and qualification remain separate.\n- Evidence: [owner tests and lifetime clients](Makefile)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Another renderer, parser, native resource engine or completion queue."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Storage and algorithms vary while preserving these boundaries."
+    }
+  ]
+}

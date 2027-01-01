@@ -1,6 +1,6 @@
 # Metal C owner
 
-Follow the common C guide and this owner's [style](STYLE.md). Keep ordinary
+Follow the common C guide and this owner's [style](STYLE.doc.jsonl). Keep ordinary
 WebGPU validation/reference ownership in the shared resource/native owners.
 Never call a borrowed native handle outside the command lifetime protocol.
 The actual Metal command buffers have unretained references: recording leases

@@ -1,6 +1,6 @@
 # Benchmark work
 
-[The charter](CATSCAN.md) and [Python style](STYLE.md) are references. Use
+[The charter](catscan.json) and [Python style](STYLE.doc.jsonl) are references. Use
 [the existing CLI](cli.py); preserve command names and frozen measurement rules.
 The sections below collect owner guidance; they are a lookup, not a reading list.
 The [inventory guide](inventory/AGENTS.md) retains its distinct storage/view map.
@@ -78,7 +78,7 @@ Use `python3 -m pytest bench/tests/test_<module>.py` for affected modules.
 Preserve negative controls for wrong units, missing evidence, stale artifacts,
 unknown machines, callback failures and accidental qualification. Test public
 consumer behavior, not source spelling or copied policy literals; see
-[test-value guidance](STYLE.md#test-value). Hardware acceptance remains separate.
+[test-value guidance](STYLE.doc.jsonl#test-value). Hardware acceptance remains separate.
 
 ## Shared helpers and inventory
 

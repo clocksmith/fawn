@@ -1,0 +1,83 @@
+{"type":"document","version":1,"sha256":"663f05e4c253523d3db535248540c9201e90a214a9101affbf6045ab573914e0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser media path probe contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define browser-lane probes for `GPUExternalTexture`,"}
+{"type":"text","text":"`copyExternalImageToTexture`, and shared texture/import behavior. Probe"}
+{"type":"text","text":"artifacts must use media digests instead of raw media payloads and must reject"}
+{"type":"text","text":"hidden fallback."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The probe schema is"}
+{"type":"text","text":"[`config/browser-media-path-probe.schema.json`](../../../config/browser-media-path-probe.schema.json)."}
+{"type":"text","text":"Each artifact declares runtime identity, media sources, media-path probes,"}
+{"type":"text","text":"capture-policy binding, fallback policy, and origin-scoped privacy policy."}
+{"type":"text","text":"When `--runtime-identity-root` is supplied, the checker resolves"}
+{"type":"text","text":"`runtimeIdentity.runtimeIdentityPath` and requires its selected runtime and"}
+{"type":"text","text":"fallback state to match either a `browser_runtime_identity` artifact or the"}
+{"type":"text","text":"referenced browser smoke report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_media_path_probe`. Probe artifacts are diagnostic"}
+{"type":"text","text":"until Chromium-generated runs provide output digests and runtime identity under"}
+{"type":"text","text":"the forced-Doe browser lane. The smoke report builder extracts"}
+{"type":"text","text":"`copyExternalImageToTexture` and `importExternalTexture` evidence from"}
+{"type":"text","text":"Playwright smoke output and marks shared texture import unsupported when the"}
+{"type":"text","text":"smoke report does not exercise that path."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_probe_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unknown_media_source`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_artifact_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_capture_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`wrong_capture_surface`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_capture_policy_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_capture_policy_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_capture_policy_file`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_capture_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_capture_policy_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_capture_surface`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_capture_surface`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_capture_surface_reason`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_fallback_reason`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_privacy_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime identity reference failures from the shared browser runtime-identity"}
+{"type":"text","text":"  reference checker"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. Unsupported or fallback-applied media probes"}
+{"type":"text","text":"must carry a reason code."}
+{"type":"text","text":"Media source paths and probe evidence paths must be repo-relative references;"}
+{"type":"text","text":"absolute paths and parent traversal are rejected before promotion checks."}
+{"type":"text","text":"Artifacts must reference the `media_path_probe` row in the browser capture"}
+{"type":"text","text":"policy. That row must be origin scoped, developer visible, gated by secure"}
+{"type":"text","text":"context plus DevTools opt-in, hash raw page data, emit only hashes/redacted"}
+{"type":"text","text":"metadata, and disallow replay."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-media-path-probe.py --report <browser-smoke.json> --mode doe --out <media-path-probe.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke runner hook:"}
+{"type":"text","text":"  `./browser/chromium/scripts/run-smoke.sh --mode doe --media-path-probe-out <media-path-probe.json> --media-path-probe-mode doe`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-media-path-probe.py --probe examples/browser-media-path-probe.sample.json --capture-policy-root . --runtime-identity-root .`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires browser-generated evidence for external texture, external"}
+{"type":"text","text":"image copy, and shared texture/import probes under forced Doe, with output"}
+{"type":"text","text":"digests and typed unsupported/fallback reasons."}

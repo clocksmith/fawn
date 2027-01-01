@@ -1,0 +1,442 @@
+{"type":"document","version":1,"sha256":"cf5b94137532e5b24b4e7f02ec2f9d4b10cf45293f9c3f0e0a0f43629534d46d","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe strategy contract"}
+{"type":"break"}
+{"type":"text","text":"`config/doe-product-strategy.json` is the schema-validated technical strategy"}
+{"type":"text","text":"contract beneath the durable goals in [`GOALS.md`](../GOALS.md) and the rationale"}
+{"type":"text","text":"in [`thesis.md`](thesis.md). It is the machine-readable source for the surfaces'"}
+{"type":"text","text":"jobs and promotion gates, the comparison law, the evidence spine, the backend"}
+{"type":"text","text":"lanes and initial qualification target, the three proofs, the claim boundary,"}
+{"type":"text","text":"the reusable-program contract, development-effectiveness recording and the Fawn"}
+{"type":"text","text":"workspace evidence bindings. Status routes evidence; it does not maintain a"}
+{"type":"text","text":"roadmap. The commercial plan and the ordered roadmap are maintained in the"}
+{"type":"text","text":"owner's private strategy repository."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Chromium foundation and maintainability"}
+{"type":"break"}
+{"type":"text","text":"Schema version 16 and strategy version 8.0.0 add required `gpuFoundation`:"}
+{"type":"text","text":"the objective, workload role, acceptance authority, admission rule and ordered"}
+{"type":"text","text":"hierarchy. Its stages are unchanged WebGPU application wins, Chromium page"}
+{"type":"text","text":"WebGPU ownership, wider Chromium GPU paths, and maintainability. The schema"}
+{"type":"text","text":"rejects missing/reordered stages and established assessments without a new"}
+{"type":"text","text":"evidence-bearing contract. Existing strategy readers continue using their named"}
+{"type":"text","text":"sections; version-15 documents must add this hierarchy before validation."}
+{"type":"break"}
+{"type":"text","text":"The [goals](../GOALS.md#acceptance-hierarchy) define intent; the"}
+{"type":"text","text":"[Chromium acceptance contract](../browser/chromium/acceptance.md#maintainability-acceptance)"}
+{"type":"text","text":"defines concrete patch, build, rebase, duplication, cost and ownership evidence."}
+{"type":"text","text":"Maintainability is required throughout integration. Numeric bounds and version"}
+{"type":"text","text":"sequences must be frozen before qualification; no defaults or existing milestone"}
+{"type":"text","text":"labels supply a pass. The strategy schema is policy validation, not an executable"}
+{"type":"text","text":"maintainability assessment. Campaign validators and bound receipts remain needed."}
+{"type":"break"}
+{"type":"text","text":"The runtime's job now centers Chromium GPU execution. Node, Bun, Doppler and ONNX"}
+{"type":"text","text":"remain useful workload and regression surfaces; compiler/native adoption and"}
+{"type":"text","text":"Fawn workspace qualification remain independent. The three existing proof"}
+{"type":"text","text":"campaigns, their order, assessments, frozen thresholds, build gate and budget"}
+{"type":"text","text":"are unchanged. They cannot alone discharge the broader hierarchy. Browser"}
+{"type":"text","text":"charters now route selected wider GPU integration and mandatory maintainability"}
+{"type":"text","text":"acceptance without transferring authority over unrelated Chromium policy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"WebGPU graphics and later Chromium rendering"}
+{"type":"break"}
+{"type":"text","text":"Strategy version 7.1.0 adds WebGPU application graphics to proof 1's required"}
+{"type":"text","text":"evidence and records the later Chromium rendering family in its selection rule."}
+{"type":"text","text":"[Graphics proof families](thesis.md#graphics-proof-families) owns the workload"}
+{"type":"text","text":"scope and execution-path distinction. Schema version 15 is unchanged because"}
+{"type":"text","text":"this changes policy content within existing fields, not the object shape."}
+{"type":"break"}
+{"type":"text","text":"The proof count, ordering and assessments remain unchanged. Existing frozen"}
+{"type":"text","text":"generation and proof-3 contracts, thresholds, budget and build gate retain their"}
+{"type":"text","text":"meaning. New graphics contracts and executable admission checks are still"}
+{"type":"text","text":"required; this strategy update is not campaign qualification or a runtime change."}
+{"type":"text","text":"The closed compiler screens remain rejected. Wider rendering requires its own"}
+{"type":"text","text":"selected integration and component authority before implementation, including"}
+{"type":"text","text":"where Skia Graphite already uses Dawn."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Integrated comparison version 2"}
+{"type":"break"}
+{"type":"text","text":"Contract `fawn-doe-integrated-comparison-v2` (schema version 2) supersedes"}
+{"type":"text","text":"version 1 (commit `258dc2551`) before any implementation and records the user's"}
+{"type":"text","text":"approvals:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"fresh browser processes per label per arm rise, because the earlier count was"}
+{"type":"text","text":"  too weak for a p95 decision and the A/A gate"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Three.js correctness captures pin frame number, animation clock, viewport,"}
+{"type":"text","text":"  color space and warmup, and mask no pixels; the frame tolerance is approved"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the Three.js margin is approved as the first rendering threshold, at p50 and p95"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the hardware-Vulkan launch arguments are approved with the sandbox enabled"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the agent suite has an approved hard ceiling, and no billed request may run"}
+{"type":"text","text":"  before the forced-Doe build passes its complete build gate"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Commercial strategy and roadmap moved out"}
+{"type":"break"}
+{"type":"text","text":"Schema version 15 and strategy version 7.0.0 remove the commercial and roadmap"}
+{"type":"text","text":"sections at the owner's direction:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`positioning`, and each surface's `portfolioRole` and `marketRole`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`commercialOffer`, `externalProductComparison` and `customerEvidencePolicy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`milestones`, `provingSet` and `executionOwnership`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the K0 and commercial entries of `claimBoundary.forbiddenInferences`; the"}
+{"type":"text","text":"  K0 rules stay enforced by the browser comparison policy and its connector"}
+{"type":"break"}
+{"type":"text","text":"These sections are kept, with unchanged meaning:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the surfaces' ids, jobs, promotion gates and authority paths"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`independenceBoundary`, `comparisonLaw`, `evidenceSpine`, `reusableProgram`"}
+{"type":"text","text":"  and `developmentEffectiveness`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`platformSequence`: the frozen comparison policy points at its initial"}
+{"type":"text","text":"  qualification target"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`roadmapProofs`: the integrated comparison contract binds proof 3"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fawnWorkspace`: the qualification validator reads its required evidence"}
+{"type":"break"}
+{"type":"text","text":"Three texts change. The `apple-metal` lane's purpose now states proof 2's"}
+{"type":"text","text":"confirmation instead of a later handoff, matching the selected work."}
+{"type":"text","text":"`roadmapProofs.selectionRule` drops the milestone ordering, and"}
+{"type":"text","text":"`developmentEffectiveness.engineeringRule` serves the selected work rather than"}
+{"type":"text","text":"milestones. No assessment, evidence binding or verdict changes, and nothing is"}
+{"type":"text","text":"promoted."}
+{"type":"break"}
+{"type":"field","key":"The browser comparison policy is unchanged byte for byte","space":" ","value":"proof 3's frozen"}
+{"type":"text","text":"contract pins its hash, so its K0, fork-authority and stop-condition sections"}
+{"type":"text","text":"stay. The policy tests no longer check portfolio roles, work-selection constants,"}
+{"type":"text","text":"milestone order or the commercial promotion gate. The three proofs, the"}
+{"type":"text","text":"comparison law and the workspace bindings keep their schema checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Integrated comparison frozen before implementation"}
+{"type":"break"}
+{"type":"text","text":"`config/fawn-doe-integrated-comparison.json` (schema version 1) freezes proof 3"}
+{"type":"text","text":"before any Chromium checkout or build, and `roadmapProofs` names it as proof 3's"}
+{"type":"text","text":"contract. It fixes:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the three arms, with stock and forced-Doe builds from one Chromium revision"}
+{"type":"text","text":"  and configuration that differ only by the Doe provider patch set"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a build gate: page WebGPU work owned by Doe, a disabled-Doe negative control,"}
+{"type":"text","text":"  fail-closed forced Doe and an enabled sandbox"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workloads: the frozen model-driven agent suite, unchanged browser Doppler"}
+{"type":"text","text":"  generation with its independent CPU reference, the UMAP SGD workload and the"}
+{"type":"text","text":"  pinned upstream Three.js fog-scattering application, each pinned by hash"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"identical-byte A/A labels per arm and margins reused from existing frozen"}
+{"type":"text","text":"  contracts where one exists"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"decision rules: B over A for workspace outcomes, C over B for p50 and p95 GPU"}
+{"type":"text","text":"  performance within memory bounds, C preserving B's correctness, recovery and"}
+{"type":"text","text":"  task success, and the complete C arm beating A without fallback or application"}
+{"type":"text","text":"  changes"}
+{"type":"break"}
+{"type":"text","text":"The agent suite's spend has no approved ceiling yet. The model-driven campaign"}
+{"type":"text","text":"and its comparison policy are unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Three proofs select current work"}
+{"type":"break"}
+{"type":"text","text":"Schema version 14 and strategy version 6.7.0 add the required `roadmapProofs`"}
+{"type":"text","text":"block. It records the final objective (removing Doe or Fawn and returning to"}
+{"type":"text","text":"Dawn or stock Chromium makes the product measurably worse) and the three proofs:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"current Doe against Dawn on the initial qualification target"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a current Metal confirmation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"integrated Fawn and Doe against stock Chromium and Dawn, across three fixed arms"}
+{"type":"break"}
+{"type":"text","text":"Each proof is `unestablished`; the schema accepts nothing else, so establishing"}
+{"type":"text","text":"one needs bound evidence and a schema change. Proof 3 builds the forced-Doe"}
+{"type":"text","text":"Chromium path for comparison only. No assessment changes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Qualification rebound to current service source"}
+{"type":"break"}
+{"type":"text","text":"Strategy version 6.6.2 binds `fawnWorkspace.qualificationEvidence` to the full"}
+{"type":"text","text":"admitted qualification of commit `a1f8e4573`, which follows the service change"}
+{"type":"text","text":"for the model-driven runner. Its scripted comparison keeps its own commit in"}
+{"type":"text","text":"`comparisonSourceCommit`, the commit of step 5's evidence. No step label or"}
+{"type":"text","text":"claim changes."}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 11"}
+{"type":"text","text":"(`fawn-external-product-comparison-v11`). The model-driven suite binds every"}
+{"type":"text","text":"application fixture by hash in `fixtureSites`, including each held-out portal"}
+{"type":"text","text":"root, and records the select-control naming difference in"}
+{"type":"text","text":"`knownRepresentationDifferences`. Prompts, tasks, acceptance rules, model,"}
+{"type":"text","text":"budgets and the spend ceiling are unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Model-driven contract corrected before implementation"}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 10"}
+{"type":"text","text":"(`fawn-external-product-comparison-v10`). The model-driven suite becomes"}
+{"type":"text","text":"`2026-10-15-model-driven-v2`. Current models reject non-default `temperature`,"}
+{"type":"text","text":"`top_p` and `top_k`, so no sampling parameter is sent; `thinking` is requested"}
+{"type":"text","text":"as `disabled`, and one compatibility request must succeed before any measured"}
+{"type":"text","text":"run. The suite also records:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the approved spend ceiling and per-token prices, and a guard that stops"}
+{"type":"text","text":"  before any request that could cross the ceiling"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a wiring smoke limited to the procurement and helpdesk clean scenarios, never"}
+{"type":"text","text":"  the held-out ones"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a single full run"}
+{"type":"break"}
+{"type":"text","text":"The prompts, tool descriptions, held-out specifications, model, budgets and"}
+{"type":"text","text":"acceptance rules are unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Model-driven comparison frozen"}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 9"}
+{"type":"text","text":"(`fawn-external-product-comparison-v9`) and adds"}
+{"type":"text","text":"`workspaceComparison.modelDrivenDifferentiation`, frozen before implementation."}
+{"type":"text","text":"It pins:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"one model, sampling, token budget and turn limit for both sides"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the system prompt, task prompts, agent-facing tool descriptions and held-out"}
+{"type":"text","text":"  workflow specifications, by hash"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the browser binary"}
+{"type":"break"}
+{"type":"text","text":"Interruption recovery and scoped observation are advantage requirements;"}
+{"type":"text","text":"held-out workflows and the stale-decision and handoff scenarios are"}
+{"type":"text","text":"non-inferiority checks. Running it needs model API credentials and approval of"}
+{"type":"text","text":"the spend. No strategy state changes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Stronger-control and compatibility evidence"}
+{"type":"break"}
+{"type":"text","text":"Schema version 13 and strategy version 6.6.0 add two required blocks:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fawnWorkspace.strongerControlEvidence` binds the full second-suite result:"}
+{"type":"text","text":"  the helpdesk against revalidating Playwright agent tooling. Its frozen rule"}
+{"type":"text","text":"  passed with two areas, and the first suite was a clean prior."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fawnWorkspace.compatibilityEvidence` binds admitted runs of the frozen case"}
+{"type":"text","text":"  set on further browser builds, currently installed Google Chrome stable."}
+{"type":"break"}
+{"type":"text","text":"All evidence blocks now name commit `9f522f7d9`. Step 5's label is unchanged and"}
+{"type":"field","key":"the second suite only narrows it","space":" ","value":"the remaining advantages are durable outcomes"}
+{"type":"text","text":"across interruption and region-scoped observation. The second suite's status"}
+{"type":"text","text":"becomes `run`. Release admission stays blocked."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Second comparison frozen against a stronger control"}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 8"}
+{"type":"text","text":"(`fawn-external-product-comparison-v8`) and adds"}
+{"type":"text","text":"`workspaceComparison.revalidatedDifferentiation`, frozen before implementation."}
+{"type":"text","text":"It runs on a different application, a helpdesk. Its control is Playwright agent"}
+{"type":"text","text":"tooling that revalidates every decision's inputs with a fresh snapshot before"}
+{"type":"text","text":"mutating, and cancels a pending call and observes again after human control. It"}
+{"type":"text","text":"keeps the four target areas with their own requirements. Its product-advantage"}
+{"type":"text","text":"rule also requires no regression in the first suite. A model-driven stage is"}
+{"type":"text","text":"recorded as planned and needs its own freeze. No strategy state changes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Product advantage bound to the frozen differentiation result"}
+{"type":"break"}
+{"type":"text","text":"Schema version 12 and strategy version 6.5.0 add the required"}
+{"type":"text","text":"`fawnWorkspace.differentiationEvidence`. It names:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the frozen suite and the full differentiation result"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the scripted comparison rerun on the same commit"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the source commit"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the scope: the frozen differentiation suite against Playwright agent tooling"}
+{"type":"break"}
+{"type":"text","text":"Step 5's assessment becomes `advantaged-on-frozen-differentiation-suite`. The"}
+{"type":"text","text":"policy tests require that result to be full, for the named committed source,"}
+{"type":"text","text":"with the frozen product-advantage rule passed. They also require its"}
+{"type":"text","text":"requirements to match the frozen ones, no material regression in the suite or"}
+{"type":"text","text":"the scripted comparison, and one browser binary with no debugging endpoint."}
+{"type":"text","text":"`qualificationEvidence` now binds the behavioral verdict for the same commit."}
+{"type":"text","text":"The suite's status becomes `run`. Release admission stays blocked, and broad"}
+{"type":"text","text":"superiority, compatibility beyond the fixture and release qualification remain"}
+{"type":"text","text":"unestablished."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Frozen differentiation requirements"}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 7"}
+{"type":"text","text":"(`fawn-external-product-comparison-v7`) and adds"}
+{"type":"text","text":"`workspaceComparison.differentiation`, frozen before implementation. It names:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the agent-workflow scenarios"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the control: Playwright agent tooling with page-wide incremental snapshots,"}
+{"type":"text","text":"  aria-ref actions, a browser host that outlives the agent, checkpoints,"}
+{"type":"text","text":"  idempotency and application-state checks, and pause-then-resume human control"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the shared conditions and think time"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"one improvement requirement per target area"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the product-advantage rule"}
+{"type":"break"}
+{"type":"text","text":"No strategy state changes; step 5 stays unestablished until that rule passes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Behavioral qualification bound to admitted evidence"}
+{"type":"break"}
+{"type":"text","text":"Schema version 11 and strategy version 6.4.0 bind workspace assessments to"}
+{"type":"text","text":"evidence. `fawnWorkspace.qualificationEvidence` names:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the frozen [case set](../config/fawn-workspace-qualification.json) and the"}
+{"type":"text","text":"  [validator](https://github.com/clocksmith/gamma/blob/main/projects/workspace/qualification/validate.js)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the admitted verdict and comparison under `reports/fawn-workspace/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the source commit they ran"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the scope: the frozen case set on the recorded browser and host, which is not"}
+{"type":"text","text":"  release qualification"}
+{"type":"break"}
+{"type":"text","text":"Steps 1–4 become `implemented-behavior-qualified` with assessment"}
+{"type":"text","text":"`established-on-frozen-case-set`; the policy tests require each of their"}
+{"type":"text","text":"requirements to be established in that verdict. Step 5 becomes"}
+{"type":"text","text":"`implemented-compared`, and its assessment stays `unestablished`. The overall"}
+{"type":"text","text":"status becomes `partially-implemented-behavior-qualified`. Release admission stays"}
+{"type":"text","text":"blocked, and claimable or release-qualified states remain rejected."}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 6"}
+{"type":"text","text":"(`fawn-external-product-comparison-v6`). `workspaceComparison` freezes:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the runner and the competent control implementation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the shared browser runtime, the control's state-handling capabilities and the"}
+{"type":"text","text":"  equal opportunities"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the scenarios with their oracles and repetitions, and the excluded handoff"}
+{"type":"text","text":"  scenario with its reason"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the measures and the material criteria"}
+{"type":"break"}
+{"type":"text","text":"The workspace service config moves to schema version 2 and protocol 2: observation"}
+{"type":"text","text":"regions, regions-scoped actions, link-destination authorization, full-text"}
+{"type":"text","text":"element fingerprints and `element-text-excludes`. Protocol 1 journals replay"}
+{"type":"text","text":"unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Hardware-first initial target and complete-system comparison"}
+{"type":"break"}
+{"type":"text","text":"Schema version 10 and strategy version 6.3.0 adopt a hardware-first entry point"}
+{"type":"text","text":"without changing Fawn's goal. `positioning.initialDeploymentStrategy` records"}
+{"type":"text","text":"hardware-first local execution as the initial deployment strategy, not a mandatory"}
+{"type":"text","text":"dependency or universal performance claim. Doe enters only through explicit"}
+{"type":"text","text":"integration with independent qualification. The `amd-vulkan` platform lane gains"}
+{"type":"text","text":"`initialQualificationTarget`, which binds host profile `linux_strix_halo_radv` and"}
+{"type":"text","text":"the [frozen host record](../reports/benchmarks/amd-vulkan/20261014-initial-qualification-target/README.md)."}
+{"type":"text","text":"The schema fixes its label, keeps it `unqualified-until-applicable-acceptance-passes`,"}
+{"type":"text","text":"limits existing evidence to recorded coverage, and keeps system RAM, GPU"}
+{"type":"text","text":"allocation limits and measured residency separate. `comparisonLaw.categories`"}
+{"type":"text","text":"separates provider attribution (Doppler+Doe versus Doppler+Dawn, which isolates"}
+{"type":"text","text":"the provider) from the complete-system alternative (which does not)."}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 5"}
+{"type":"text","text":"(`fawn-external-product-comparison-v5`) and adds `alternativeCompleteSystem`."}
+{"type":"text","text":"This is ordinary Chromium plus a native inference engine, separate from the"}
+{"type":"text","text":"A/B/C/D lanes, K0 and provider attribution. It requires matched task quality,"}
+{"type":"text","text":"context, output requirements, concurrency and resource budgets, and records"}
+{"type":"text","text":"differing quantization, model format, backend and engine build. N0 pins one"}
+{"type":"text","text":"llama.cpp build (commit, build options, Vulkan backend) and one hash-pinned GGUF"}
+{"type":"text","text":"model, and has not run. Ollama (N1) and LM Studio (N2) remain unassessed"}
+{"type":"text","text":"candidates until their execution paths and workload eligibility are established."}
+{"type":"text","text":"No lane, comparator, milestone or assessment changes meaning."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implemented, unqualified workspace machinery"}
+{"type":"break"}
+{"type":"text","text":"Schema version 9 and strategy version 6.2.0 record that the shared workspace"}
+{"type":"text","text":"service exists in [Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace)."}
+{"type":"text","text":"`fawnWorkspace` adds the required `implementationPath` and"}
+{"type":"text","text":"`developmentTestsPath` fields. Its `implementationStatus` becomes"}
+{"type":"text","text":"`partially-implemented-unqualified`, and steps 1–4 (service, observation/action"}
+{"type":"text","text":"binding, durable ownership, uncertainty recovery) become"}
+{"type":"text","text":"`implemented-unqualified`. Steps 5–6 stay `not-implemented`. Every"}
+{"type":"text","text":"`currentAssessment` remains `unestablished`, release admission remains blocked,"}
+{"type":"text","text":"and the schema still rejects implemented-as-qualified, claimable or qualified"}
+{"type":"text","text":"states. Development tests do not admit evidence; that still requires the frozen"}
+{"type":"text","text":"behavioral gates, the competent-baseline comparison and a semantic validator."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Alignment to the agent-environment goal"}
+{"type":"break"}
+{"type":"text","text":"Schema version 8 and strategy version 6.1.0 projected the current goal: Doe builds"}
+{"type":"text","text":"the environment where agents work; Fawn provides durable browser workspaces;"}
+{"type":"text","text":"DoeRuntime supplies independently useful GPU execution; DoeLab tests"}
+{"type":"text","text":"improvements; DoeProof records evidence. `positioning` and the surface jobs carry"}
+{"type":"text","text":"that wording. Surface ids, roles and the independent compiler surface are"}
+{"type":"text","text":"unchanged."}
+{"type":"break"}
+{"type":"text","text":"The final `fawnWorkspace` step replaces"}
+{"type":"text","text":"`chromium-hooks-require-unavailable-authority-visibility-or-efficiency` with"}
+{"type":"text","text":"`chromium-hooks-and-runtime-integration-require-measured-benefits-justifying-compatibility-and-maintenance-costs`."}
+{"type":"text","text":"Chromium hooks and browser-runtime integration are added only when measured"}
+{"type":"text","text":"benefits justify their compatibility and maintenance costs; a capability already"}
+{"type":"text","text":"available through existing interfaces is not such a benefit. This schema change"}
+{"type":"text","text":"renames one required-evidence id; no field is added or removed."}
+{"type":"text","text":"`independenceBoundary.rule` and `externalProductComparison.decisionRules` carry"}
+{"type":"text","text":"the same rule in prose, and one decision rule is added."}
+{"type":"break"}
+{"type":"text","text":"The browser comparison policy moves to schema version 4"}
+{"type":"text","text":"(`fawn-external-product-comparison-v4`). Its shape is unchanged, but its meaning"}
+{"type":"field","key":"is not","space":" ","value":"two fork conditions and one added stop condition carry the"}
+{"type":"text","text":"measured-benefit requirement, the DoeProof interpretation says it records"}
+{"type":"text","text":"evidence, and prose that meant the modified Chromium binary now says legacy Fawn"}
+{"type":"text","text":"shell build. Lane ids, lane order and the pinned lane labels are unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Migration to the integrated Fawn workspace"}
+{"type":"break"}
+{"type":"text","text":"Schema version 7 and strategy version 6.0.0 select Fawn as the integrated"}
+{"type":"text","text":"human/agent durable browser-work product, beginning above stock Chromium with"}
+{"type":"text","text":"narrow CDP/Playwright adapters. Its admission no longer depends on native runtime"}
+{"type":"text","text":"wins. `fawnWorkspace` adds the canonical ordered service, observation/action,"}
+{"type":"text","text":"ownership, recovery, reusable-workflow and selective-capability steps. The"}
+{"type":"text","text":"[workspace contract](fawn-workspace-contract.md) owns their behavioral requirements."}
+{"type":"text","text":"`surfaces.fawn` becomes `primary-product` / `durable-browser-work`."}
+{"type":"break"}
+{"type":"text","text":"This is a prospective contract migration, not service implementation. Every"}
+{"type":"text","text":"workspace step remains not implemented and unestablished; the schema rejects"}
+{"type":"text","text":"completed or qualified assessments until an implemented evidence contract and"}
+{"type":"text","text":"semantic validator are deliberately admitted. Workspace release claims remain"}
+{"type":"text","text":"blocked. [Workspace status](status/fawn-workspace.md) records missing boundaries;"}
+{"type":"text","text":"schema tests cannot prove dispatcher behavior or durable recovery."}
+{"type":"break"}
+{"type":"text","text":"Native milestone IDs/order, backend focus, numerical requirements, existing"}
+{"type":"text","text":"ONNX evidence, and historical browser M0–M6 receipts retain their meaning."}
+{"type":"text","text":"The `executionOwnership` browser-selection field still governs optional runtime"}
+{"type":"text","text":"replacement, not the workspace above Chromium. Independent compiler/runtime"}
+{"type":"text","text":"adoption remains independent of Fawn and Doppler."}
+{"type":"break"}
+{"type":"text","text":"Browser comparison policy version 3 selects workspace implementation rather than"}
+{"type":"text","text":"runtime-first adoption as its work trunk and adds a prospective competent-stock-"}
+{"type":"text","text":"Chromium/Playwright workflow comparison. Historical A/B/C/D substitution lanes"}
+{"type":"text","text":"and K0 eligibility remain unchanged. Existing fixture, shell, GPU-recovery and"}
+{"type":"text","text":"artwork results cannot qualify workspace ownership or external-action safety."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Prior migration to independent compiler and runtime adoption"}
+{"type":"break"}
+{"type":"text","text":"Schema version 6 and strategy version 5.0.0 explicitly distinguish independently"}
+{"type":"text","text":"adoptable WGSL compilation and native WebGPU execution. Either may earn adoption"}
+{"type":"text","text":"without the other; each requires separate evidence. `surfaces` adds `doecompiler`"}
+{"type":"text","text":"as a primary surface with compiler-specific acceptance. This is an intended"}
+{"type":"text","text":"adoption boundary, not a claim of a released standalone compiler package."}
+{"type":"break"}
+{"type":"field","key":"The existing ordered milestone IDs remain stable","space":" ","value":"ordinary application advantage,"}
+{"type":"text","text":"independent framework integration, binding transfer, and optionally selected"}
+{"type":"text","text":"Chromium integration. These are acceptance dependencies, not a requirement to"}
+{"type":"text","text":"postpone correctness, packaging, or consumer discovery until a performance win."}
+{"type":"text","text":"The ONNX milestone now builds on established pinned execution, lifecycle checks,"}
+{"type":"text","text":"and local isolated package acceptance. Broader compatibility, external deployment"}
+{"type":"text","text":"reproduction, material replacement value, and retained use remain unestablished."}
+{"type":"text","text":"Start at the [installation guide](onnx-vulkan-installation.md) and"}
+{"type":"text","text":"[delivery report](../reports/releases/20261009-onnx-vulkan-evaluation/README.md)."}
+{"type":"break"}
+{"type":"text","text":"`comparisonLaw` now names the comparison classes and their measurement authority."}
+{"type":"text","text":"This is a prospective policy clarification, not a benchmark harness migration."}
+{"type":"text","text":"Existing workload schemas, checks, thresholds, and rejected results are unchanged."}
+{"type":"text","text":"A new campaign must implement any required contract/check extensions before"}
+{"type":"text","text":"claiming application-level elimination. No runtime API or numerical behavior"}
+{"type":"text","text":"changes. The prior schema migration and removed milestone IDs remain historical;"}
+{"type":"text","text":"old receipts never acquire new meanings or promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Canonical policy references"}
+{"type":"break"}
+{"type":"text","text":"The strategy's `surfaces` projection retains the independently adoptable compiler"}
+{"type":"text","text":"and runtime, integrated Fawn, supporting DoeProof, and the DoeLab operating"}
+{"type":"text","text":"model. Product goals and constraints live in [GOALS.md](../GOALS.md), rationale"}
+{"type":"text","text":"and sequencing in [the thesis](thesis.md), and enforceable system invariants in"}
+{"type":"text","text":"[INTENT.md](../INTENT.md). This migration guide does not redefine them."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [runtime ownership decision](runtime-ownership-decision.md) owns I0, I1,"}
+{"type":"text","text":"  W0, D0, and credible eligible P0 controls, application/runtime attribution, and"}
+{"type":"text","text":"  adoption admission. W0 qualification is not runtime adoption, and D0 testing"}
+{"type":"text","text":"  does not require a preceding DoeProof engagement."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [performance contract](performance-strategy.md#comparison-classes) owns"}
+{"type":"text","text":"  unchanged-application replacement versus fixed-operation/shader experiments,"}
+{"type":"text","text":"  work equivalence, complete boundaries, and comparison audits. The schema"}
+{"type":"text","text":"  projects these rules; unchanged historical gates and verdicts retain meaning."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Backend work follows [GOALS.md](../GOALS.md#strategic-constraints); support and"}
+{"type":"text","text":"  adoption evidence remain separately admitted for each host and backend."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The browser comparison policy preserves A/B/C/D causal meanings and separate"}
+{"type":"text","text":"  K0 eligibility. Version 3 adds workspace admission without changing those comparisons:"}
+{"type":"text","text":"  B-over-A grants no C-over-B credit; D-over-C isolates Direct Protocol;"}
+{"type":"text","text":"  ineligible K0 work never becomes a win for Fawn or the legacy Fawn shell build. `doe-gpu/browser` remains an"}
+{"type":"text","text":"  incumbent wrapper until Doe occupies the Chromium seam."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current state"}
+{"type":"break"}
+{"type":"text","text":"The strategy records intended admission rules, not achieved support or adoption."}
+{"type":"text","text":"[`doe-support-matrix.md`](doe-support-matrix.md), `reports/claim-index.json`, and"}
+{"type":"text","text":"existing Chromium milestone artifacts remain their evidence authorities. Workspace"}
+{"type":"text","text":"requirements and missing acceptance have their separate status owner. Reordered milestones"}
+{"type":"text","text":"retain their unestablished or diagnostic assessments. No result is promoted by"}
+{"type":"text","text":"this intent change."}
+{"type":"break"}
+{"type":"text","text":"Validate with:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/gates/schema_gate.py"}
+{"type":"code","text":"python3 bench/gates/catscan_gate.py"}
+{"type":"code","text":"python3 -m unittest bench.tests.test_config_schemas bench.tests.test_browser_product_comparison_policy bench.tests.test_fawn_workspace_strategy bench.tests.test_doc_link_coverage"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The policy tests reject loss of the independent compiler surface, missing"}
+{"type":"text","text":"comparison classes, an established or reordered proof, and a missing proof-3 arm."}
+{"type":"text","text":"Historical evidence and numerical thresholds remain untouched. Schema and"}
+{"type":"text","text":"component checks validate this strategy migration; GPU qualification is separate."}

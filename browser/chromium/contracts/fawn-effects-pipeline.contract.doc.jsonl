@@ -1,0 +1,90 @@
+{"type":"document","version":1,"sha256":"a4c5ec71599edff54e87440c3ef66c0ea9c5d2107e4d2394bef0ce9a40b8524b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"fawn_effects_pipeline Contract (Draft)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Provide deterministic execution of selected effect graphs (blur, color transforms, masks, compositing operations) via WebGPU render/compute passes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership Boundary"}
+{"type":"break"}
+{"type":"text","text":"Owns:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Effect graph execution order for contract-defined operations."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Intermediate resource allocation policy."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Output artifact and diagnostics."}
+{"type":"break"}
+{"type":"text","text":"Does not own:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Effect authoring UI/semantics outside contract."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Browser-level scene graph policy."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"OS compositor responsibility."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`effectGraph`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"DAG of effect nodes with explicit op types"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`inputs`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"source textures and metadata"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`executionPolicy`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"pass ordering constraints"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"precision class"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`target`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"output render target and format info"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`outputArtifact`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"final texture/surface identity"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`executionStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"node count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"pass count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"temporary allocation stats"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`timingStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"setup/encode/submit-wait totals"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`fallbackStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fallback counts and reason codes"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`traceLink`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"module identity and hash chain anchors"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback Taxonomy (Draft)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`effect_op_unsupported`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`color_space_mode_unsupported`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`intermediate_budget_exceeded`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`precision_policy_violation`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`required_capability_missing`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Determinism Rules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Graph execution order is explicit and stable."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Intermediate allocation strategy is deterministic for fixed input."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Unsupported nodes produce explicit taxonomy and fallback behavior."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gates"}
+{"type":"break"}
+{"type":"text","text":"Blocking:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Schema gate."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Correctness gate using effect golden corpus."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace gate for pass ordering and hash continuity."}
+{"type":"break"}
+{"type":"text","text":"Advisory:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Performance gate on representative effect chains."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"KPI Candidates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Golden-corpus correctness pass rate."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Intermediate allocation churn trend."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"p50/p95 latency per effect class."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Fallback frequency by node type."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Effect op registry is explicit and versioned."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Fallback reasons are schema-backed."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Canonical effect corpus and expected outputs are versioned."}

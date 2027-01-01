@@ -1,0 +1,127 @@
+{"type":"document","version":1,"sha256":"04bcaa9535b780800d40e9c64fc25cb507ea4827795c5e36c2f49a53581369ae","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Preliminary real-kernel attention_head256_f16kv fixture (Gemma 3 1B Q4K)"}
+{"type":"break"}
+{"type":"text","text":"**Status: PRELIMINARY (D2 sketch, held pre-B merge).**"}
+{"type":"break"}
+{"type":"text","text":"Per the workstream plan, workstream D runs in parallel with workstream B"}
+{"type":"text","text":"(WGSL→SPIR-V emitter fixes: B1 `.if_` termination propagation, B2"}
+{"type":"text","text":"scalar/vector coercion in `coerce_binary_operand`). Final attention TSIR"}
+{"type":"text","text":"digests cannot be computed until B merges — otherwise the emitter/coercion"}
+{"type":"text","text":"fixes would silently invalidate any digests computed against the pre-B"}
+{"type":"text","text":"emitter. This fixture lands the pre-B structural shape (pinned WGSL"}
+{"type":"text","text":"snapshot, schema-valid placeholder JSON, explicit schema gaps in"}
+{"type":"text","text":"`rejections[]`) so the planner and emitter work under D3 has a concrete"}
+{"type":"text","text":"regeneration target post-B."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Target kernel"}
+{"type":"break"}
+{"type":"text","text":"Doppler's `src/gpu/kernels/attention_head256_f16kv.wgsl`, entry `main`,"}
+{"type":"text","text":"workgroup size 32, `HEAD_DIM=256`, `HEAD_DIM_VECS=64`, `BLOCK_SIZE=32`,"}
+{"type":"text","text":"`enable f16`. Bound in Gemma 3 1B Q4K as kernel-path key `attn_head256`"}
+{"type":"text","text":"with digest"}
+{"type":"text","text":"`sha256:4ecdc079e322a770350414244cb383d72ae7ffa47ed620c64ff425c93413e97a`"}
+{"type":"text","text":"and `precision.kvDtype=\"f16\"`"}
+{"type":"text","text":"(`doppler/src/inference/config/conversion/gemma3/gemma-3-1b-it-q4k-ehf16-af32.json`)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Schema gaps captured here"}
+{"type":"break"}
+{"type":"text","text":"The preliminary semantic and realization JSONs are schema-valid (they"}
+{"type":"text","text":"validate against `doe/config/doe-tsir-semantic.schema.json` and"}
+{"type":"text","text":"`doe/config/doe-tsir-realization.schema.json`) but deliberately hold"}
+{"type":"text","text":"placeholder values where the schema cannot yet express the real shape."}
+{"type":"text","text":"The gaps are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**No attention body op.** The `bodyOp` enum in"}
+{"type":"text","text":"   `doe-tsir-semantic.schema.json` today is `[\"unknown\", \"fused_gemv\","}
+{"type":"text","text":"   \"rms_norm\", \"gather\"]`. The preliminary fixture pins `body.op=\"unknown\"`."}
+{"type":"text","text":"   D3 must add `attention_scores` (or a finer-grained variant set) plus"}
+{"type":"text","text":"   the corresponding `bindingRole` entries for Q/K/V/output and the axis"}
+{"type":"text","text":"   roles for query-position, key-position, head-index, and head-dim."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**No softmax reduction representation.** The `reductions[]` array today"}
+{"type":"text","text":"   supports single-axis `sum`/`max`/`min`/etc. Attention softmax is"}
+{"type":"text","text":"   two-pass (max for stabilization, then exp/sum), with the exp and sum"}
+{"type":"text","text":"   happening on the same sequence axis after a running max. D3 must"}
+{"type":"text","text":"   extend the reduction contract to cover this compound reduction or"}
+{"type":"text","text":"   decompose it into two sequential reduction entries in the schema."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**No sequence-axis collective for softmax.** The `collectiveKind`"}
+{"type":"text","text":"   enum covers workgroup/fabric broadcasts and all-reduces but does not"}
+{"type":"text","text":"   express the attention-specific pattern of \"compute max over BLOCK_SIZE"}
+{"type":"text","text":"   keys, broadcast, compute exp/sum over BLOCK_SIZE keys, broadcast\"."}
+{"type":"text","text":"   D3 must either add an attention-specific collective or decompose"}
+{"type":"text","text":"   this into existing primitives."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Binding roles for kv_len_buffer and page_table.** Bindings 5 and 6"}
+{"type":"text","text":"   (dynamic KV length plus paged KV lookup table) are control-plane"}
+{"type":"text","text":"   inputs, not tensor participants. The `bindingRole` enum today is"}
+{"type":"text","text":"   `[\"matrix\", \"vector\", \"input\", \"scale\", \"indices\", \"table\","}
+{"type":"text","text":"   \"output\"]`. D3 must either reuse `indices`/`table` for these (with a"}
+{"type":"text","text":"   documented semantic) or add a control-plane role."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**kv_layout polymorphism.** The same kernel serves three KV layouts"}
+{"type":"text","text":"   (dense, sliding-window, paged) selected by `u.kv_layout`. The"}
+{"type":"text","text":"   realization residency for K and V differs by layout (chunk sizing,"}
+{"type":"text","text":"   fabric-color scheduling). D3 must decide whether this is one semantic"}
+{"type":"text","text":"   with three realizations, or a semantic-level specialization."}
+{"type":"break"}
+{"type":"text","text":"The `rejections[]` entries in the semantic and realization JSONs record"}
+{"type":"text","text":"these gaps using the existing rejection taxonomy so the"}
+{"type":"text","text":"`doe_tsir_convert_lowering.py` orchestrator can report them without"}
+{"type":"text","text":"inventing a new vocabulary."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this fixture does NOT land"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Frontend recovery.** Even when the semantic schema is extended, the"}
+{"type":"text","text":"  frontend code that lifts this WGSL into TSIR semantic IR is"}
+{"type":"text","text":"  `frontend.zig` extension work outside the fixture."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Planner realization.** The wse3 realization is placeholder-shaped"}
+{"type":"text","text":"  (`peGrid width=1`, `shards=1`). The real realization will plan Q"}
+{"type":"text","text":"  pe_replicated per head, K and V fabric_streamed on separate colors"}
+{"type":"text","text":"  with kv_layout-aware chunk sizing, output pe_sliced on the query"}
+{"type":"text","text":"  axis, and workgroup-scoped softmax reductions mapped to fabric"}
+{"type":"text","text":"  collectives."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**CSL emitter body.** Attention body emission is a new body family"}
+{"type":"text","text":"  for `emit_kernel_body.zig`; the bootstrap path (gather, fused_gemv,"}
+{"type":"text","text":"  rms_norm) does not cover it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Parity receipt.** Scheduled for D3 post-B merge plus simfabric"}
+{"type":"text","text":"  execution plus Doppler-side per-kernel probe capture."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Registration in `REAL_KERNEL_FIXTURES`.** Per the baseline pin,"}
+{"type":"text","text":"  this fixture is not registered in"}
+{"type":"text","text":"  `bench/tools/doe_tsir_convert_lowering.py REAL_KERNEL_FIXTURES` until"}
+{"type":"text","text":"  the schema extensions land and digests are regenerated."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this fixture DOES land"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A pinned WGSL snapshot of the production source, with a fixture"}
+{"type":"text","text":"  header that calls out the preliminary status."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema-valid preliminary semantic and realization JSONs so the D2"}
+{"type":"text","text":"  output is not a directory of stubs that breaks schema-aware tooling."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Explicit rejection-taxonomy entries in `rejections[]` that make the"}
+{"type":"text","text":"  schema gaps machine-readable."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"This notes file, documenting exactly what D3 must change post-B."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Regeneration checklist (D3 post-B)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Extend `doe-tsir-semantic.schema.json` with the attention body op,"}
+{"type":"text","text":"   the missing binding/axis roles, and the softmax reduction/collective"}
+{"type":"text","text":"   extensions. Bump `contractVersion` if the change is breaking."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Fill `body.op`, `bindingRoles[]`, `axisRoles[]`, and `reductions[]`"}
+{"type":"text","text":"   in `attention_head256_f16kv.tsir-semantic.json` with the real"}
+{"type":"text","text":"   mapping. Clear the corresponding `rejections[]` entries."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Fill real `tiles.perAxis`, `peGrid`, `residency[]`, `collectives[]`,"}
+{"type":"text","text":"   and `reductions[]` in the wse3 realization. Clear the `rejections[]`"}
+{"type":"text","text":"   entry."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Run the `doe-tsir-bootstrap-oracle` (or the attention equivalent"}
+{"type":"text","text":"   added in D3) to compute `sourceDigest`, `targetDescriptorHash`, and"}
+{"type":"text","text":"   `emitterDigest` against the post-B emitter. Replace all"}
+{"type":"text","text":"   placeholder zero/one digests."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Register `attention_head256_f16kv` in `REAL_KERNEL_FIXTURES` in"}
+{"type":"text","text":"   `bench/tools/doe_tsir_convert_lowering.py`."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Generate the parity receipt under"}
+{"type":"text","text":"   `doe_parity.py --kernel attention_head256_f16kv --doppler-transcript <t> --doppler-kernel-probe-hash <h>`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pair with attention_head512_f16kv"}
+{"type":"break"}
+{"type":"text","text":"This fixture's companion, `attention_head512_f16kv`, is authored with"}
+{"type":"text","text":"the same preliminary shape and the same schema gaps. Gemma 3 1B uses"}
+{"type":"text","text":"`head256` only; `head512` exists in the Doppler kernel registry for"}
+{"type":"text","text":"larger-head variants and is covered here for completeness so workstream"}
+{"type":"text","text":"B's emitter fixes can be exercised against both fixed-shape prefill"}
+{"type":"text","text":"geometries."}

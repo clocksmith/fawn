@@ -14,9 +14,9 @@ Layout:
   prefill/decode shapes, attention-slice probes, etc.).
 
 Selection rules and the canonical compare taxonomy are in
-[`docs/benchmark-taxonomy.md`](../../docs/benchmark-taxonomy.md) and
+[`docs/benchmark-taxonomy.doc.jsonl`](../../docs/benchmark-taxonomy.doc.jsonl) and
 [`config/compare-taxonomy.json`](../../config/compare-taxonomy.json).
 
 Manifest fields are schema-checked. Adding a new field requires a
 schema update and a `schemaVersion` bump in the same change
-([config style](../../config/STYLE.md#migration)).
+([config style](../../config/STYLE.doc.jsonl#migration)).

@@ -1,0 +1,105 @@
+{"type":"document","version":1,"sha256":"ba721914c9c4330c686f91c56b3a1a30549a0c7b6629cc06e6791712fd09991e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted M12: typed scalar and vector numeric builtins"}
+{"type":"break"}
+{"type":"text","text":"The [frozen contract](MILESTONE_12.md) passes independent acceptance on candidate 2."}
+{"type":"text","text":"One shared typed pipeline owns the admitted overloads of min, max, clamp, exp,"}
+{"type":"text","text":"tanh, sqrt, dot, length, distance, normalize and cross: 123 creation-time and"}
+{"type":"text","text":"69 concrete runtime signatures. Four public headers, seven exports, caller-owned"}
+{"type":"text","text":"storage and output-publication rules remain unchanged. This is not complete WGSL,"}
+{"type":"text","text":"native runtime adoption, physical GPU qualification or a production-default switch."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decisive evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The unchanged CLI consumer freshly **emits and validates 67 of 98 paths;"}
+{"type":"text","text":"  48 paths have independent execution evidence and 19 are validation-only**."}
+{"type":"text","text":"  Another 31 paths reject explicitly. The [source ledger](../../../docs/c-migration/corpus-coverage-m12.json)"}
+{"type":"text","text":"  records every result; prebuilt artifacts are not new source admissions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Five unchanged full sources execute 40 complete dispatches under four schedules"}
+{"type":"text","text":"  and two poison states, totaling 22,247,472 target instructions. They cover fluids"}
+{"type":"text","text":"  seed, naive/shared matrix-vector, GEMV with its scalar tail, and attention decode."}
+{"type":"text","text":"  Candidate 2 preserves all those candidate-1 target bytes exactly. Its other"}
+{"type":"text","text":"  43 execution-qualified corpus targets match accepted M11. These are explicitly"}
+{"type":"text","text":"  carried-forward target proofs, not 48 newly executed candidate-2 sources."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The effective independent semantic set contains 966 distinct sources:"}
+{"type":"text","text":"  591 successful compilations, 375 rejections, 577 fresh instruction executions"}
+{"type":"text","text":"  and 14 validation-only successes. This combines 931 primary cases, 31 numeric"}
+{"type":"text","text":"  supplements and four separately sealed post-observation controls; repeated"}
+{"type":"text","text":"  ABI/environment calls and historical cases are not added to that source count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 576 retained M10 and 120 M11 source controls pass fresh compile/validation."}
+{"type":"text","text":"  Only the exact former vector_math/vector_dot rejections are intentional M10"}
+{"type":"text","text":"  admissions. The 24 retained M11 execution targets are byte-identical; their"}
+{"type":"text","text":"  expensive execution evidence is carried forward, not rerun or shortened."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fresh native source/archive/shared C11/C++17 consumption, 74 retained commands,"}
+{"type":"text","text":"  200 numeric commands, 32 host-environment profiles, eight concurrent workspaces,"}
+{"type":"text","text":"  capacity/publication checks and 128 ASan/UBSan commands pass. All 448 normal"}
+{"type":"text","text":"  native and 224 sanitizer-emitted targets independently validate and execute."}
+{"type":"text","text":"  The qualified host is Linux x86-64, GCC/G++ 14.2. No Zig builds or runs this C path."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"One owner, real correction, unchanged limits"}
+{"type":"break"}
+{"type":"text","text":"An eleven-entry typed registry owns arity, shape and target identity. Arguments"}
+{"type":"text","text":"are evaluated once in source order. Constant and runtime stages retain distinct"}
+{"type":"text","text":"rules; skipped source still receives required clamp-bound and uniformity checks."}
+{"type":"text","text":"Typed scalar primitives and aggregate constants remain their existing owners."}
+{"type":"text","text":"Vector width queries now share one type-owner operation; no macro framework,"}
+{"type":"text","text":"private heap, second environment or scratch pool was introduced."}
+{"type":"break"}
+{"type":"field","key":"Candidate 1 genuinely failed the complete stack gate","space":" ","value":"its six-function semantic"}
+{"type":"text","text":"recursive group was 1,616 > 1,536 bytes, and the sum of other frames was"}
+{"type":"text","text":"16,424 > 16,384. The author's earlier four-function subtotal omitted two members."}
+{"type":"text","text":"The preserved failure is not waived. Candidate 2 borrows existing source spans"}
+{"type":"text","text":"and immutable argument values and follows existing syntax links instead of"}
+{"type":"text","text":"copying records/retaining duplicate state. No ceiling, ABI, pool, flag or target"}
+{"type":"text","text":"lowering changed. Fresh complete call-graph audits and all affected independent"}
+{"type":"text","text":"semantic/native/sanitizer gates qualify the changed bytes."}
+{"type":"break"}
+{"type":"text","text":"Normal Makefile flags now measure semantic group 1,520, other-frame sum 16,368,"}
+{"type":"text","text":"and conservative combined fixed/job bounds 205,776/194,544 bytes. The strict PIC"}
+{"type":"text","text":"profile measures 1,488, 16,264 and 205,672/194,440. Frozen ceilings remain"}
+{"type":"text","text":"1,536, 16,384 and 212,992/196,608 respectively. The normal profile has only"}
+{"type":"field","key":"16 bytes of margin in both first bounds","space":" ","value":"future edits require complete accounting."}
+{"type":"text","text":"Fixed workspace remains 146,256 and ABI1 frame is 146,400. These are derived"}
+{"type":"text","text":"library bounds, not observed stack peaks; external libc/libm, OS, caller and"}
+{"type":"text","text":"sanitizer frames are excluded."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Numerical interpretation and preserved evaluator failures"}
+{"type":"break"}
+{"type":"text","text":"The [numeric interpretation](contracts/m12_numeric_interpretation.md) explicitly"}
+{"type":"text","text":"selects exact-final AbstractInt dot accumulation, with a five-limb positive/negative"}
+{"type":"text","text":"sum that includes magnitude 2^128. Current Tint checks intermediate products and"}
+{"type":"text","text":"can reject a cancellation case this owner accepts; official CTS does not settle"}
+{"type":"text","text":"that counterexample. This is a disclosed interpretation, not a claim of settled"}
+{"type":"text","text":"upstream conformance. Runtime accuracy intervals, finite domains and raw artifact"}
+{"type":"text","text":"behavior remain separate from universal physical floating-point guarantees."}
+{"type":"break"}
+{"type":"text","text":"Two exact evaluator expectations were corrected with dated specification and"}
+{"type":"field","key":"accepted-M11 controls","space":" ","value":"a concrete-only f32 constructor must reject the oversized"}
+{"type":"text","text":"abstract integer input, and a purported runtime nonfinite test actually const-"}
+{"type":"text","text":"evaluated a nonfinite bitcast. Original cases/seals/failures remain unchanged;"}
+{"type":"text","text":"separate valid controls are labeled post-observation. Supplemental lowering and"}
+{"type":"text","text":"capacity probes also retain their comparison-polarity/status-label harness"}
+{"type":"text","text":"corrections. No broad malformed/type-invalid family was relaxed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction, source and remaining gates"}
+{"type":"break"}
+{"type":"text","text":"The [portable source-only gate](independent_tests_m12/PORTABLE_USAGE.md) records"}
+{"type":"text","text":"fresh build, semantic, numeric, corpus, native and sanitizer commands. Its exact"}
+{"type":"text","text":"[acceptance receipt](independent_tests_m12/receipts/ACCEPTANCE.json) has SHA-256"}
+{"type":"text","text":"`51ef417b1e339c1077a08336ed78514ad6ae5965c99fdf4d26cd5a9833a1749e`."}
+{"type":"text","text":"Candidate source-manifest SHA-256 is"}
+{"type":"text","text":"`73b51c7355912608f71f3f19c44b7f57f17ef3f8b05be9fbf05bccd5331aaaf4`;"}
+{"type":"text","text":"contract-seal SHA-256 is"}
+{"type":"text","text":"`f3fef320194d5a81fa67d1cd394bd675c287e25b5ea492260758929bd1f274a4`."}
+{"type":"text","text":"The [author handoff](MILESTONE_12_IMPLEMENTATION.md) remains a historical author"}
+{"type":"text","text":"receipt, including its then-pending independent gates, not the acceptance verdict."}
+{"type":"break"}
+{"type":"text","text":"The bounded compiler implementation/header/build/export closure grows from"}
+{"type":"text","text":"7,167 to 7,564 physical lines (+397); new developer tests add 682 separate lines."}
+{"type":"text","text":"This is a partial closure measurement, not the full-Doe fair 50% comparison."}
+{"type":"text","text":"No speed, productivity, readability superiority or universal C advantage follows."}
+{"type":"break"}
+{"type":"text","text":"Multiple entries and runtime resource/workgroup metadata, matrices, pointers,"}
+{"type":"text","text":"aliases, overrides, remaining builtins/collectives, textures/graphics, other"}
+{"type":"text","text":"backends and actual runtime adoption remain open. Nineteen corpus emissions lack"}
+{"type":"text","text":"execution qualification. No physical GPU, TSan, complete compiler or whole-Doe"}
+{"type":"text","text":"migration claim follows from this acceptance."}

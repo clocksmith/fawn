@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C error scopes",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Provide independently usable C error-scope capture and synchronous diagnostic delivery."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns per-stack filtering, first-error storage, synchronized handler replacement and synchronous dispatch.\n- Does not own Zig error classification, public future delivery or device/GPU lifetimes."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes the declared C owner and explicit default-off retained-device seam in the contract.\n\nPrivate [host primitives](../platform/catscan.json) supply OS operations only.\nSemantic and lifetime authority remains here; Win32 source portability does not\nextend historical acceptance."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [contract](CONTRACT.doc.jsonl), [source identities](SOURCE_INPUTS.json) and [header](include/doe_error_scopes.h).\n- Outputs: bounded scope results and original diagnostics with explicit storage and failure ownership."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- C is the only implementation; no hidden allocation, fallback, duplicate classifier or queue.\n- Callbacks run outside the mutex with no subsequent stack access.\n- Caller lifetime exclusion, final-address initialization and checked cleanup remain explicit.\n- Unknown completion and physical backend obligations stay with existing owners."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Independently sealed semantic, ABI, fault, concurrency and actual native-consumer checks precede acceptance.\n- Evidence: [evaluation obligations](EVALUATION.doc.jsonl); current state: [README](README.md)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Whole-file/full-C completion, package/browser or physical backend qualification, and production promotion."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any implementation is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

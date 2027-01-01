@@ -20,7 +20,7 @@ parallel handwritten workload list.
 - Promotion approvals: `workflows/browser-promotion-approvals.json`
 - Milestones: `workflows/browser-milestones.json`
 - Browser methodology:
-  [`../contracts/browser-claim-methodology.contract.md`](../contracts/browser-claim-methodology.contract.md)
+  [`../contracts/browser-claim-methodology.contract.doc.jsonl`](../contracts/browser-claim-methodology.contract.doc.jsonl)
 
 Schemas adjacent to those files own their shapes.
 

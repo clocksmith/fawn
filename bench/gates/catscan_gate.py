@@ -14,7 +14,7 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_INDEX = Path("docs/component-index.md")
+DEFAULT_INDEX = Path("docs/component-index.json")
 MAX_WORDS = 250
 REQUIRED_SECTIONS = (
     "Target",
@@ -36,7 +36,7 @@ EXCLUDED_PARTS = {
 EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "ftp://")
 TITLE_RE = re.compile(r"^# CATSCAN: (.+)$", re.MULTILINE)
 PARENT_LINE_RE = re.compile(r"^Parent: (.+)$", re.MULTILINE)
-PARENT_LINK_RE = re.compile(r"^\[[^\]]+\]\(([^)]+CATSCAN\.md)\)$")
+PARENT_LINK_RE = re.compile(r"^\[[^\]]+\]\(([^)]+catscan\.json)\)$")
 SECTION_RE = re.compile(r"^## (.+)$", re.MULTILINE)
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 WORD_RE = re.compile(r"\b[\w'-]+\b")
@@ -59,6 +59,12 @@ def failure(code: str, path: str, message: str) -> dict[str, str]:
 
 def _is_excluded(path: Path, root: Path) -> bool:
     relative = path.relative_to(root)
+    # These two frozen gate outputs predate the JSON charter format.
+    if relative.as_posix() in {
+        "reports/browser-compiler/20261004/catscan.json",
+        "runtime/c/instance/independent_tests/receipts/native-structural/catscan.json",
+    }:
+        return True
     if any(part in EXCLUDED_PARTS for part in relative.parts):
         return True
     if relative.parts and relative.parts[0] == "bench" and "out" in relative.parts[1:2]:
@@ -71,7 +77,7 @@ def discover_charter_paths(root: Path) -> list[Path]:
     # Never walk benchmark output or external source/symlink trees to discover it.
     if (root / ".git").exists():
         result = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", "--", "CATSCAN.md", "*/CATSCAN.md"],
+            ["git", "-C", str(root), "ls-files", "-z", "--", "catscan.json", "*/catscan.json"],
             capture_output=True, check=True, timeout=20,
         )
         return sorted(root / os.fsdecode(name) for name in result.stdout.split(b"\0")
@@ -84,8 +90,8 @@ def discover_charter_paths(root: Path) -> list[Path]:
         children[:] = [name for name in children
                        if not (parent / name).is_symlink()
                        and not _is_excluded(parent / name, root)]
-        if "CATSCAN.md" in files and not (parent / "CATSCAN.md").is_symlink():
-            paths.append(parent / "CATSCAN.md")
+        if "catscan.json" in files and not (parent / "catscan.json").is_symlink():
+            paths.append(parent / "catscan.json")
     return sorted(paths)
 
 
@@ -104,12 +110,32 @@ def _section_bodies(text: str) -> tuple[dict[str, str], list[str]]:
     return bodies, duplicates
 
 
+def charter_text(path: Path) -> str:
+    source = path.read_text(encoding="utf-8")
+    if not source.lstrip().startswith("{") and not (REPO_ROOT in path.parents):
+        return source  # Standalone fixtures supply the logical text.
+    record = json.loads(source)
+    if not isinstance(record, dict) or record.get("schema") != "deco.catscan/v1":
+        raise ValueError("expected deco.catscan/v1")
+    title = record.get("title")
+    if not isinstance(title, str) or not isinstance(record.get("sections"), list):
+        raise ValueError("expected a title and sections")
+    parts = ["# CATSCAN: " + title]
+    for item in record["sections"]:
+        if (not isinstance(item, dict) or item.get("level") != 2 or
+                not isinstance(item.get("heading"), str) or not isinstance(item.get("body"), str)):
+            raise ValueError("invalid charter section")
+        heading = item["heading"]
+        parts.append(("Parent: " if heading == "Parent" else "## " + heading + "\n") + item["body"])
+    return "\n\n".join(parts)
+
+
 def parse_charter(path: Path, root: Path) -> tuple[Charter | None, list[dict[str, str]]]:
     relative_path = path.relative_to(root).as_posix()
     failures: list[dict[str, str]] = []
     try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as exc:
+        text = charter_text(path)
+    except (OSError, ValueError) as exc:
         return None, [failure("unreadable_charter", relative_path, str(exc))]
 
     title_matches = TITLE_RE.findall(text)
@@ -138,7 +164,7 @@ def parse_charter(path: Path, root: Path) -> tuple[Charter | None, list[dict[str
             failure(
                 "invalid_parent_field",
                 relative_path,
-                "expected exactly one Parent field with 'none' or a CATSCAN.md link",
+                "expected exactly one Parent field with 'none' or a catscan.json link",
             )
         )
 
@@ -157,7 +183,8 @@ def parse_charter(path: Path, root: Path) -> tuple[Charter | None, list[dict[str
                 )
             )
 
-    word_count = len(WORD_RE.findall(text))
+    # Count the compound document extension as one token, like other extensions.
+    word_count = len(WORD_RE.findall(text.replace(".doc.jsonl", ".jsonl")))
     if word_count > MAX_WORDS:
         failures.append(
             failure(
@@ -213,59 +240,29 @@ def _resolve_local_link(charter: Charter, raw_target: str, root: Path) -> Path |
 
 
 def _expected_parent(path: Path, root: Path, charter_paths: set[Path]) -> Path | None:
-    if path == root / "CATSCAN.md":
+    if path == root / "catscan.json":
         return None
     cursor = path.parent.parent
     while cursor == root or root in cursor.parents:
-        candidate = cursor / "CATSCAN.md"
+        candidate = cursor / "catscan.json"
         if candidate in charter_paths:
             return candidate
         if cursor == root:
             break
         cursor = cursor.parent
-    return root / "CATSCAN.md"
-
-
-def _escape_table(value: str) -> str:
-    return value.replace("|", "\\|").replace("\n", " ")
+    return root / "catscan.json"
 
 
 def render_component_index(charters: list[Charter], root: Path) -> str:
-    by_path = {charter.path.resolve(): charter for charter in charters}
-    lines = [
-        "# Doe component index",
-        "",
-        "Generated by `python3 bench/gates/catscan_gate.py --write-index`.",
-        "Do not edit this file by hand.",
-        "",
-        "| Component | Directory | Parent | Target |",
-        "| --- | --- | --- | --- |",
-    ]
+    components = []
     for charter in sorted(charters, key=lambda item: item.relative_path):
-        directory = charter.path.parent.relative_to(root).as_posix()
-        directory = "." if directory == "." else directory
-        charter_link = Path("..").joinpath(charter.relative_path).as_posix()
-        component = f"[{charter.component}]({charter_link})"
-        if charter.parent_target is None:
-            parent = "None"
-        else:
-            parent_path = (charter.path.parent / charter.parent_target).resolve()
-            parent_charter = by_path.get(parent_path)
-            parent = parent_charter.component if parent_charter else "INVALID"
-        lines.append(
-            "| "
-            + " | ".join(
-                (
-                    _escape_table(component),
-                    f"`{directory}`",
-                    _escape_table(parent),
-                    _escape_table(charter.target),
-                )
-            )
-            + " |"
-        )
-    lines.append("")
-    return "\n".join(lines)
+        parent = None
+        if charter.parent_target:
+            parent = os.path.relpath(charter.path.parent / charter.parent_target, root)
+        components.append({"component": charter.component, "path": charter.relative_path,
+                           "parent": parent, "target": charter.target})
+    return json.dumps({"schema": "fawn.component-index/v1", "components": components},
+                      ensure_ascii=False, indent=2) + "\n"
 
 
 def evaluate_repository(root: Path, index_path: Path) -> dict[str, Any]:
@@ -275,9 +272,9 @@ def evaluate_repository(root: Path, index_path: Path) -> dict[str, Any]:
     failures: list[dict[str, str]] = []
     charters: list[Charter] = []
 
-    if root / "CATSCAN.md" not in charter_paths:
+    if root / "catscan.json" not in charter_paths:
         failures.append(
-            failure("missing_root_charter", "CATSCAN.md", "root CATSCAN.md is required")
+            failure("missing_root_charter", "catscan.json", "root catscan.json is required")
         )
 
     for path in charter_paths:
@@ -327,7 +324,7 @@ def evaluate_repository(root: Path, index_path: Path) -> dict[str, Any]:
                 )
             )
 
-        text = charter.path.read_text(encoding="utf-8")
+        text = charter_text(charter.path)
         for raw_target in LINK_RE.findall(text):
             try:
                 resolved = _resolve_local_link(charter, raw_target, root)

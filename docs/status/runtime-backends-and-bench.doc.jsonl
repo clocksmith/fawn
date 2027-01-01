@@ -1,0 +1,207 @@
+{"type":"document","version":1,"sha256":"4d2537d6d2e9e8e0497da01211f5c096a7158a9174e1ea126a1e5a735d253ec9","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe status: runtime backends and benchmarks"}
+{"type":"break"}
+{"type":"text","text":"Benchmark discovery and current coverage route to the generated"}
+{"type":"text","text":"[family overview](../../reports/benchmarks/CURRENT.md). The"}
+{"type":"text","text":"[inventory owner](../../bench/inventory/README.md#storage-migration) defines compact"}
+{"type":"text","text":"storage, expanded-reader compatibility and receipt provenance; historical evidence"}
+{"type":"text","text":"keeps its original scope."}
+{"type":"break"}
+{"type":"break"}
+{"type":"text","text":"Use measured execution durations to compare operations. Process wall time has its own"}
+{"type":"text","text":"label and needs the same scope on both sides; trace row indices give order, not time."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Windows native correctness boundary"}
+{"type":"break"}
+{"type":"text","text":"The [C D3D12 backend](../../runtime/c/backends/d3d12/README.md) owns the list of what the"}
+{"type":"text","text":"Windows runtime implements. Its public C fixtures, workgroup atomics included,"}
+{"type":"text","text":"[passed on Microsoft's software adapter](https://github.com/clocksmith/fawn/actions/runs/51855709280)"}
+{"type":"text","text":"at the revision that run names. The workflow is started by hand, so later changes to the"}
+{"type":"text","text":"D3D12 code need a new run."}
+{"type":"text","text":"[Seven unchanged applications](../../reports/benchmarks/windows-d3d12/20261225-applications/README.md)"}
+{"type":"text","text":"give the same output as Dawn's Node package on one Windows computer with an AMD GPU."}
+{"type":"text","text":"Release qualification on physical hardware, the full package suite on D3D12 and"}
+{"type":"text","text":"[browser acceptance](../../browser/chromium/acceptance.md) remain open."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Windows benchmark parity boundary"}
+{"type":"break"}
+{"type":"text","text":"The [backend catalog](../../bench/workloads/metadata/backend-workload-catalog.json) owns the"}
+{"type":"text","text":"generated Windows, Vulkan and Metal workload views; a row in it is neither an accepted"}
+{"type":"text","text":"feature nor a measurement. The application runs above are the matched comparison with"}
+{"type":"text","text":"Dawn on Windows, with their own rule and limits, and the"}
+{"type":"text","text":"[phase diagnostic](../../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md)"}
+{"type":"text","text":"is a narrower one with an older build, in which Doe was slower in all three workloads."}
+{"type":"text","text":"Neither changes a verdict in the"}
+{"type":"text","text":"[claim index](../../reports/claim-index.json), and timings from different machines cannot"}
+{"type":"text","text":"establish parity between platforms."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Qwen Metal correctness"}
+{"type":"break"}
+{"type":"text","text":"Regressions live in"}
+{"type":"text","text":"[buffer limits](../../packages/doe-gpu/test/integration/test-integration-metal-buffer-limits.js)"}
+{"type":"text","text":"and [shader semantics](../../packages/doe-gpu/test/integration/test-integration-nested-blocks.js)."}
+{"type":"text","text":"[Doppler's retained investigation](https://github.com/clocksmith/doppler/tree/main/artifacts/qwen08-perf-20261015)"}
+{"type":"text","text":"establishes native correctness for that case only, not a performance win, Chromium"}
+{"type":"text","text":"acceptance or another platform's qualification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Chromium foundation acceptance"}
+{"type":"break"}
+{"type":"text","text":"The [hierarchy](../../GOALS.md#acceptance-hierarchy) and `gpuFoundation` in the"}
+{"type":"text","text":"[strategy contract](../../config/doe-product-strategy.json) define the objective;"}
+{"type":"text","text":"its assessments remain unestablished. The"}
+{"type":"text","text":"[maintainability contract](../../browser/chromium/acceptance.md#maintainability-acceptance)"}
+{"type":"text","text":"requires explicit patch, build, rebase, backend duplication, build/test cost"}
+{"type":"text","text":"and ownership/diagnostic evidence. A frozen qualification contract with numeric"}
+{"type":"text","text":"bounds and a version sequence, executable admission and candidate-bound receipts"}
+{"type":"text","text":"are still required. Strategy/schema checks provide no physical qualification."}
+{"type":"break"}
+{"type":"text","text":"The bridge keeps Dawn's outer wire and validation wrappers, so direct ownership of the wire"}
+{"type":"text","text":"by Doe and a complete application win in the browser remain open. Current evidence: the"}
+{"type":"text","text":"[Fawn comparison](../../reports/benchmarks/fawn-vs-chromium/20261102/README.md) with stock"}
+{"type":"text","text":"Chromium, a diagnostic that does not meet the all-tests win target and predates the [zero-size buffer](../../browser/chromium/tests/zero-size-buffer.mjs)"}
+{"type":"text","text":"fix; the [bridge](../../browser/chromium/patches/README.md); and the"}
+{"type":"text","text":"[shared-weight comparison](../../artifacts/metal-shared-weights/README.md#both-sites-generating-at-once)"}
+{"type":"text","text":"on one Mac, with its limits."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Roadmap proofs"}
+{"type":"break"}
+{"type":"text","text":"[Three proofs](../thesis.md#three-proofs) select current work; none is established."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Proof 1, current Doe against Dawn on the initial qualification target:** the native and"}
+{"type":"text","text":"  package rows in the claim index predate current code and need re-running and auditing."}
+{"type":"text","text":"  The [drop-in phase attribution](../../reports/benchmarks/amd-vulkan/20261029-dropin-phase/README.md)"}
+{"type":"text","text":"  is diagnostic. The [rerun runbook](../amd-vulkan-rerun-runbook.md) is prepared and needs"}
+{"type":"text","text":"  a quiet, reserved GPU."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Proof 2, current Metal confirmation:** the"}
+{"type":"text","text":"  [application runs on Metal](../../reports/benchmarks/apple-metal/20261224-applications-2/README.md)"}
+{"type":"text","text":"  are the newest matched comparison. Older upload rows still need a fairness audit, and"}
+{"type":"text","text":"  the Node ONNX Runtime tail loss is unresolved."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Proof 3, integrated comparison:** see [the Fawn status](fawn-workspace.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Graphics proof readiness"}
+{"type":"break"}
+{"type":"text","text":"No graphics comparison between Doe and Dawn is qualified. The"}
+{"type":"text","text":"[selected family](../thesis.md#graphics-proof-families) still needs frozen cases and"}
+{"type":"text","text":"oracles, real Doe and Dawn providers with fallback excluded, measurement from texture"}
+{"type":"text","text":"upload through presentation, and frame tails, preparation, CPU and GPU memory under"}
+{"type":"text","text":"matched controls. Wider Chromium rendering is later work."}
+{"type":"break"}
+{"type":"text","text":"These inputs can be reused, but none is a qualified comparison:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the [D4DA world](../../bench/external-projects/d4da-world/README.md), which needs a"}
+{"type":"text","text":"  graphical display because headless captures omitted the terrain;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the [Three.js screen](../../bench/external-projects/three-webgpu-screen/README.md), whose"}
+{"type":"text","text":"  failed attribution stays closed;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the [image lab](../../bench/browser/fixtures/fawn/fawn-image-lab.html),"}
+{"type":"text","text":"  [particles](../../bench/browser/fixtures/fawn/fawn-heavy-particles.html) and"}
+{"type":"text","text":"  [fluids](../../bench/browser/fixtures/fawn/fawn-prismatic-fluids.html)."}
+{"type":"break"}
+{"type":"text","text":"The [render oracle runner](../../bench/tools/run_browser_render_oracle.py) checks correctness"}
+{"type":"text","text":"separately. Proof 3 freezes its own Three.js workload in the"}
+{"type":"text","text":"[integrated contract](../../config/fawn-doe-integrated-comparison.json)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"ONNX Vulkan evaluation delivery"}
+{"type":"break"}
+{"type":"text","text":"The [evaluation release](../../reports/releases/20261009-onnx-vulkan-evaluation/README.md) is"}
+{"type":"text","text":"public, and its [download was verified](../../reports/releases/20261009-onnx-vulkan-evaluation/publication-download-verification.txt)."}
+{"type":"text","text":"The [installation contract](../onnx-vulkan-installation.md) owns the evaluation boundary."}
+{"type":"text","text":"Reproduction by someone else, more hosts and voluntary retention remain open, and no"}
+{"type":"text","text":"application advantage is claimed. The [callback](../native-callback-contract.md) and"}
+{"type":"text","text":"[device lifecycle](../native-device-lifecycle-contract.md) contracts say what the tested"}
+{"type":"text","text":"paths leave open."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current boundary"}
+{"type":"break"}
+{"type":"text","text":"The [initial qualification target](../../reports/benchmarks/amd-vulkan/20261014-initial-qualification-target/README.md)"}
+{"type":"text","text":"is an engineering target, not a qualified one. Its Node baseline, Doppler with the pinned"}
+{"type":"text","text":"Dawn control, is the next DoeRuntime step and waits for a reserved GPU window:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"owners finish their tests"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the Reploid participant drains its admitted work before contribution stops"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser and desktop GPU activity is closed only with explicit approval"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a console session alone does not establish exclusivity"}
+{"type":"break"}
+{"type":"text","text":"Within the window, in order:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Qualify exact Doe and Dawn outputs, cancellation, reuse and cleanup."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Establish identical-build stability."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Run the balanced, uninstrumented generation comparison with its predeclared"}
+{"type":"text","text":"   cases."}
+{"type":"break"}
+{"type":"text","text":"The [complete-generation campaign](../../bench/external-projects/doppler-generation/README.md#complete-generation-campaign)"}
+{"type":"text","text":"is ready for steps 2 and 3 and has not run. It refuses to start while other programs use the"}
+{"type":"text","text":"GPU, and it withholds every Doe-versus-Dawn figure if identical builds differ too much. One"}
+{"type":"text","text":"quiet run is not a reproducible baseline."}
+{"type":"break"}
+{"type":"text","text":"The [strategy contract](../../config/doe-product-strategy.json) separates compiler and"}
+{"type":"text","text":"runtime adoption. Reproduction by someone else, a material application advantage, retained"}
+{"type":"text","text":"adoption and complete transfer are unestablished."}
+{"type":"break"}
+{"type":"field","key":"Keep these Vulkan decisions unless new evidence reopens them","space":" ","value":"the combined memory policy,"}
+{"type":"text","text":"bounded reuse of completed allocations, the writable-mapping repair and the failed-flush"}
+{"type":"text","text":"shutdown correction stay; the larger compute-pool allowance and the synchronization"}
+{"type":"text","text":"candidate stay rejected. The [memory-policy](../../reports/benchmarks/amd-vulkan/20260926-memory-policy/README.md)"}
+{"type":"text","text":"and [shutdown and reuse](../../reports/benchmarks/amd-vulkan/20260926-shutdown-reuse/README.md)"}
+{"type":"text","text":"reports own the evidence. A driver that never reports completion or device loss can still"}
+{"type":"text","text":"block destruction."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence boundaries"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Program qualification](reusable-compute-programs.md) separates ordinary WebGPU,"}
+{"type":"text","text":"  declared programs, installed packages, and browser integration. Electron main"}
+{"type":"text","text":"  execution grants no renderer or browser credit. Node reranker qualification"}
+{"type":"text","text":"  does not qualify the browser-only embedding Capsule or complete document search."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native coverage requires retained executable hashes, successful physical work,"}
+{"type":"text","text":"  backend/driver identity, and replay. Sample-based rows remain diagnostic until"}
+{"type":"text","text":"  they satisfy [coverage policy](../../config/native-backend-coverage-matrix.json)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native/package candidates require retained archives and source-bound hashes."}
+{"type":"text","text":"  Historical reports lacking that custody cannot qualify a new candidate."}
+{"type":"text","text":"  Physical Windows execution and the Apple runner's candidate artifact remain"}
+{"type":"text","text":"  separate dependencies. Deno/wgpu driver identity remains an admission gap for"}
+{"type":"text","text":"  strict AMD package comparison."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[External-project evidence](../../reports/ecosystem/) retains terminal ownership"}
+{"type":"text","text":"  decisions and negative controls. Compatibility does not reopen adoption claims."}
+{"type":"text","text":"  DoeProof permission and workspace-sealing diagnostics do not establish complete"}
+{"type":"text","text":"  operating-system isolation. Doppler's retired performance family and unresolved"}
+{"type":"text","text":"  diagnostic transcript localization remain separate from non-Doppler evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Admission blockers"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No external application has completed material-outcome, accepted execution"}
+{"type":"text","text":"  ownership, independent repeat use, and release admission together. The"}
+{"type":"text","text":"  declared program matrix does not inherit credit from compatibility receipts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Application latency, peak GPU memory, concurrency, crash/hang behavior,"}
+{"type":"text","text":"  physical device loss, and leak evidence must satisfy the promoted workload's"}
+{"type":"text","text":"  release requirements. Explicit device destruction is a bounded lifecycle test."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Clean installation must be qualified on each supported host/backend tuple."}
+{"type":"text","text":"  Local tarball qualification does not establish registry publication, npm"}
+{"type":"text","text":"  authentication, or independent customer reproduction."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The production signer registry remains a separate admission requirement."}
+{"type":"text","text":"  Self-consistent unsigned or untrusted signed receipts cannot establish trust."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CTS coverage must complete the policy-defined required query scope before"}
+{"type":"text","text":"  supporting conformance language. Subset runs remain diagnostic."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Chromium runtime integration remains experimental distribution work. Browser"}
+{"type":"text","text":"  smoke and local builds"}
+{"type":"text","text":"  do not establish a release-class archive or replace native/package evidence."}
+{"type":"text","text":"  Current browser obligations are routed through [`../browser-lane.md`](../browser-lane.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Recomposition evidence must bind the frozen candidate, matching native ABI,"}
+{"type":"text","text":"  backend-local physical host, and approved source digest. The current owner is"}
+{"type":"text","text":"  [`runtime-architecture-audit.md`](runtime-architecture-audit.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Performance remains advisory under `config/gates.json`; claim-bearing rows"}
+{"type":"text","text":"  still require same-work, timing-scope, reliability, and suspicious-win checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ground truth"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Claim index](../../reports/claim-index.json) and its referenced sidecars own"}
+{"type":"text","text":"  public verdicts; narrow backend results do not establish broad superiority."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Replacement frontier](../../config/dawn-replacement-frontier.json) routes native,"}
+{"type":"text","text":"  package, CTS, browser, and drop-in evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Support matrix](../doe-support-matrix.md), [workload admission](../workload-system.md),"}
+{"type":"text","text":"  and [performance strategy](../performance-strategy.md) own qualification rules."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Implementation peers](../implementation-peers.md) is generated from the peer"}
+{"type":"text","text":"  registry; inventory does not imply runnable or qualified coverage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"History"}
+{"type":"break"}
+{"type":"text","text":"[This page before its last cleanup](https://github.com/clocksmith/fawn/blob/cff0b68e77/docs/status/runtime-backends-and-bench.md)"}
+{"type":"text","text":"and the [snapshot before that](https://github.com/doerun/doe/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive/2026-09-27-runtime-backends-and-bench.md)"}
+{"type":"text","text":"hold closed campaigns, package checkpoints and branch dispositions."}

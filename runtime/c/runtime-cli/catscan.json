@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C runtime CLI",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C migration](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Replay traces/commands through C in doe-zig-runtime's artifact format."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own parsing, arguments, quirk matching, embedded samples, traces/digests;\nexclude GPU semantics, backend execution, quirk data and comparability policy."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Streams/plans through `libwebgpu_doe_c`/`dawn-c-runtime`: buffers, textures,\ncompute, graphics, asynchronous diagnostics, real windows and timestamp queries.\nNumeric annotations, matmul/RMSNorm/attention capture/evaluation/routing/rewrites;\nmatching Dawn lanes retain textured triangles and bundle/binding modes.\nNative proxy defaults; [coverage](README.md) defines admission."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "`pipeline/trace/replay.py` shapes, trace-v1 chains and stream examples apply.\nOracle schemas: 1 isolated buffers; 2 exact graph replay; 3 float32 reference-file\ntolerance/classification."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Unknown inputs exit 2; replay mismatches fail before device work.\nHost-only traces create no device/claim execution. Dry-run rows say `dry_run`:\nzero device times/submits, no adapter/selection results, nominal row/dispatch counts.\nNo silent ignoring, emulation or false success. Preserve first device error;\ndrain deferred work before success. Oracles run outside measurement with declared\ninitialization/scope. Reference size/digest and exact/finite-float32 comparisons\nmust match. Validation graph adapter/compiled source match measurement.\nUnknown readback retains callback storage. Final metadata names actual adapter\nand unconfirmed close; that close cannot authorize subsequent GPU work."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "[Checks](Makefile): parsing, rejection, hash-chain/SHA-256 vectors; `make check`\nexecutes examples, replays artifacts and compares recorded Zig reference chains.\n- Evidence: [Receipts](README.md) identify adapter/source; CPU runs prove no GPU/performance/comparability."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Unappliable quirks, custom render pipelines, multisampling."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Parsing/caching/encoding may vary."
+    }
+  ]
+}

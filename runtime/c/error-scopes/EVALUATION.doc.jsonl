@@ -1,0 +1,157 @@
+{"type":"document","version":1,"sha256":"4b1c139f3674d1a94fd6bc36c8750d14e2e112b6a139cf419e54d98e2788fa12","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Proposed acceptance obligations (author-written, not independent results)"}
+{"type":"break"}
+{"type":"text","text":"The reviewed contract/header are installed; freeze a separately authored evaluator"}
+{"type":"text","text":"case set against CONTRACT.sha256 before implementation. These obligations are not an independent oracle."}
+{"type":"text","text":"Retain baseline first failures, repaired results, source/build hashes, exact flags,"}
+{"type":"text","text":"compiler/libc versions and named executable case counts separately. No build,"}
+{"type":"text","text":"test, installation or hardware action has been run for this design."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent semantic cases"}
+{"type":"break"}
+{"type":"text","text":"Use hand-written expected tuples/counts/byte arrays, not a second stack algorithm."}
+{"type":"text","text":"Run the same event script against retained Zig and candidate C; equality is"}
+{"type":"text","text":"necessary but independent expectations remain decisive. Tests must prove that"}
+{"type":"text","text":"C symbols were entered, not merely that selected flags compiled."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Empty init, each of three filters, clean pop, null-callback pop and empty pop."}
+{"type":"text","text":"   Assert callback count, exact type, null-vs-nonnull message data and length."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"All 3x5 filter/type pairs plus 0/UINT32_MAX filters, error types 0 and"}
+{"type":"text","text":"   UINT32_MAX. Include NoError with a catch-all: it remains uncaptured."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Different/same-filter nesting. First matching already-full inner scope absorbs"}
+{"type":"text","text":"   later errors without replacement, outer capture or uncaptured dispatch."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Depths 0,1,63,64,65, repeated cycles. Overflow emits nothing and does not"}
+{"type":"text","text":"   overwrite slot63; exactly 64 successful pops follow 65 pushes."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Lengths 0,1,511,512,513 and a much larger borrowed extent; exact first512 bytes,"}
+{"type":"text","text":"   embedded NUL, 0xff and a multibyte boundary at511. Both captured and uncaptured"}
+{"type":"text","text":"   copies survive immediate source mutation after deliver returns. Zeroed tail"}
+{"type":"text","text":"   can be checked only through admitted testing inspection, never out-of-bounds"}
+{"type":"text","text":"   callback reads. No test assumes a terminator beyond length."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Distinct callback and userdata1/userdata2 sentinels, including either null,"}
+{"type":"text","text":"   replacement and clearing. A selected old tuple remains coherent after another"}
+{"type":"text","text":"   thread replaces it; no callback/native function is cast to another signature."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Pop callback reenters push/deliver/pop on the same stack. Uncaptured handler"}
+{"type":"text","text":"   replaces itself, pushes a scope, performs nested delivery/pop and returns."}
+{"type":"text","text":"   Both demonstrate no mutex held across callback. Verify enclosing result is"}
+{"type":"text","text":"   a snapshot, not a view of a newly reused slot."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Callback can deinit/free its standalone stack and return. Under ASan no"}
+{"type":"text","text":"   enclosing pop/deliver/native adapter read is allowed after foreign dispatch."}
+{"type":"text","text":"   No active-count guard or observer reference may mask the last-owner case."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"Six classifier call sites retain their exact one-owner path. Independently"}
+{"type":"text","text":"   enumerate all 24 validation errors, OutOfMemory, at least two unrelated errors,"}
+{"type":"text","text":"   and the four surface/compute overrides. This is retained classifier coverage,"}
+{"type":"text","text":"   not evidence that classification migrated into C."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Real boundary fault and threading cases"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No-heap: link wrappers for malloc/calloc/realloc/free and assert zero stack-owner"}
+{"type":"text","text":"  calls during requirements/init/push/pop/deliver/set/deinit. Caller allocation"}
+{"type":"text","text":"  remains explicit and charged. Never wrap in a way that implements the owner."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Ordinary validation: NULL stack precedes deliver NULL/nonzero message, which"}
+{"type":"text","text":"  precedes known DEAD/cleanup-only rejection. Assert INVALID_ARGUMENT versus"}
+{"type":"text","text":"  INVALID_STATE, system_error0, unchanged errno and zero mutex/message/callback"}
+{"type":"text","text":"  access. Only exclusive deinit retry recovers cleanup-only storage. Native"}
+{"type":"text","text":"  wrappers accept only push OK/LIMIT, pop OK/EMPTY and deliver/set OK; inject every"}
+{"type":"text","text":"  other status and require diagnostic termination rather than fabricated success."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Requirements/init: null output, bad version, null storage, one byte short,"}
+{"type":"text","text":"  misalignment, exact requirements and larger storage. Assert precedence,"}
+{"type":"text","text":"  untouched storage on preflight rejection, out=NULL on admitted init failure,"}
+{"type":"text","text":"  canaries and no mutex-init call before preflight completes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Interpose the actual pthread_mutex_init boundary to return a specific error;"}
+{"type":"text","text":"  assert original numeric result, no returned live pointer, no destroy on failed"}
+{"type":"text","text":"  initialization, and later successful initialization of the same storage."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Interpose actual lock failure: no pop/push/capture/handler change or callback;"}
+{"type":"text","text":"  native wrapper fails closed instead of mapping unexpected status to success."}
+{"type":"text","text":"  Interpose unlock failure AFTER mutation in subprocesses: fatal operation/code"}
+{"type":"text","text":"  diagnostic, never retry or claim rollback. Preserve these first failure records."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Interpose destroy failure: CLEANUP_REQUIRED, same storage retained, normal"}
+{"type":"text","text":"  operations INVALID_STATE, no free/reinit, successful exclusive deinit retry."}
+{"type":"text","text":"  Production final release must terminate before freeing a live mutex; process"}
+{"type":"text","text":"  termination is not a leak-free cleanup claim."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"errno sentinels on success and returned failure; callback deliberately changes"}
+{"type":"text","text":"  errno and its value survives. Capture stdout/stderr only in dedicated tests,"}
+{"type":"text","text":"  with no secrets/protected traces."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use barriers/latches, not sleep timing, for tuple replacement versus selected"}
+{"type":"text","text":"  callback, concurrent first-error competition, and pop versus deliver ordering."}
+{"type":"text","text":"  Assert only source-admitted outcomes; no invented global callback order."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Four workers use the SAME stack, then explicit join/quiescence before deinit."}
+{"type":"text","text":"  Separately exercise multiple stacks to prove isolation. ThreadSanitizer is its"}
+{"type":"text","text":"  own gate if already installed/usable; never report ASan as race proof. Callbacks"}
+{"type":"text","text":"  and userdata must themselves obey the stated concurrency lifetime contract."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do NOT create an intentionally concurrent free/use race as an API promise;"}
+{"type":"text","text":"  external lifetime is a precondition. Test the admissible callback self-free"}
+{"type":"text","text":"  case separately and state concurrent destruction is unsupported."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual consumer and ABI cases"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public-header-only C11 and C++17 translation units link the same GCC archive."}
+{"type":"text","text":"  Check C ABI symbols, archive members, no Zig dependency and no copied future"}
+{"type":"text","text":"  queue/payload scheduler. Public C++ excludes exceptions/RTTI in fixture build."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compile authoritative header/legacy native callback type checks. Probe all"}
+{"type":"text","text":"  fields/alignments described in CONTRACT.md. Execute C->Zig->C callbacks with"}
+{"type":"text","text":"  both userdata, type UINT32_MAX, zero/full messages and null callbacks."}
+{"type":"text","text":"  Negative controls alter StringView/result/stack offset expectation and callback"}
+{"type":"text","text":"  argument ordering; each must fail before use. A pointer reinterpretation is"}
+{"type":"text","text":"  not a repair. Private C type imported by Zig must be real typed storage."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Build retained default and C-error-scopes-only artifacts from frozen inputs;"}
+{"type":"text","text":"  exercise real native Push/Pop/Flat/Set/Inject and public wgpuDevicePopErrorScope."}
+{"type":"text","text":"  Repeat with the admitted C futures+callbacks+instance selection, retaining all"}
+{"type":"text","text":"  their original ownership gates. Check no flag/default drift and rollback."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CPU fixture uses the actual DoeDevice layout and native final-release path,"}
+{"type":"text","text":"  explicit scope init, no successful GPU creation claim. Exercise requireAlive's"}
+{"type":"text","text":"  exact destroyed diagnostic; actual command-recording OOM/validation and"}
+{"type":"text","text":"  immediate-layout rejection. Compare bytes, first errors and resource counts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Test standard mode0/3 immediate, mode1 matching wait and mode2 pump through the"}
+{"type":"text","text":"  existing owner, including callback final caller release and reentry. Scope"}
+{"type":"text","text":"  capture happened synchronously; it must not be duplicated when delivered later."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native invalid handle uses a readable wrong-kind object or NULL, not arbitrary"}
+{"type":"text","text":"  addresses. Assert legacy future5/INTERNAL versus live empty no-callback."}
+{"type":"text","text":"  Standard empty status3/NoError1/\"no error scope to pop\" remains distinct."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Test init failure on the shared production post-create seam with each real"}
+{"type":"text","text":"  acquired cleanup obligation represented, without fabricating backend success."}
+{"type":"text","text":"  CPU can exercise actual object/cache-free/no-backend cases; physical successful"}
+{"type":"text","text":"  constructors and their cleanup remain unqualified until host access is admitted."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 22 current source paths with DoeDevice construction are audited before a"}
+{"type":"text","text":"  selected suite claims coverage. Retained generic suites stay default-only;"}
+{"type":"text","text":"  selected fixtures explicitly init/deinit rather than silently auto-initialize."}
+{"type":"text","text":"  Importing an existing inline test does not prove its selected execution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Node/Bun, standard proc-table clients and hardware receive separate admission."}
+{"type":"text","text":"  The inherited Node preferred-standard-route callback-shape mismatch is NOT fixed by"}
+{"type":"text","text":"  passing this native ABI fixture. Record it as downstream debt, not parity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Wrong-but-well-typed negative controls"}
+{"type":"break"}
+{"type":"text","text":"Use disposable source copies, never mutate the frozen candidate or oracle:"}
+{"type":"text","text":"FIFO search; last-error overwrite; skip an already-full matching scope; unknown"}
+{"type":"text","text":"filter captures NoError; truncate at511; byte strlen; null-callback pop incorrectly skips scope consumption; overflowing push overwrites slot63; swap"}
+{"type":"text","text":"userdata; read handler tuple after unlock; callback under lock; read stack after"}
+{"type":"text","text":"callback; deinit at logical Destroy; forget final deinit; initialize before final"}
+{"type":"text","text":"whole-device assignment; return success after mutex failure; route selected"}
+{"type":"text","text":"field back to retained stack. Each control must be killed by a named independent"}
+{"type":"text","text":"case. A build rejection only counts for a structural control, not semantic ones."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Capacity, cost and honest claims"}
+{"type":"break"}
+{"type":"text","text":"Mandatory capacity is exactly 64 scopes and 512 bytes per message. Proposed"}
+{"type":"text","text":"private representation may use NoError as the no-capture sentinel because no"}
+{"type":"text","text":"filter captures it; prove that invariant with unknown-type/NoError tests rather"}
+{"type":"text","text":"than adding a redundant policy table. A simple entry is filter:u32, type:u32,"}
+{"type":"text","text":"length:size_t, bytes[512]; actual layout must be measured, not inferred here."}
+{"type":"break"}
+{"type":"text","text":"Before acceptance record GCC sizeof/alignof every private record, total device"}
+{"type":"text","text":"extent in both providers, padding, allocation count, per-operation .su stack"}
+{"type":"text","text":"usage and the composed consumer/callback frame chain. Provisional host ceilings"}
+{"type":"text","text":"for REVIEW are owner storage <=36 KiB and self-owned frame <=2 KiB per operation;"}
+{"type":"text","text":"these are budgets, not measurements or permission to drop supported capacity."}
+{"type":"text","text":"At 64 entries the message payload alone is 32768 bytes. Callback recursion remains"}
+{"type":"field","key":"caller-controlled and unbounded as before","space":" ","value":"report frame per level and the tested"}
+{"type":"text","text":"reentry depths, never call 64 scopes a total recursion/stack bound. No hidden"}
+{"type":"text","text":"allocation, 64-entry whole-stack local copy, VLA or enlarged message limit."}
+{"type":"break"}
+{"type":"text","text":"Measure focused baseline/candidate build and test time, clean/incremental cost,"}
+{"type":"text","text":"source/headers/private bridge/build closure LOC+bytes, required transitional Zig,"}
+{"type":"text","text":"object/archive/DSO/installed bytes and exact dependency provenance. Count the"}
+{"type":"text","text":"retained classifier and all active compatibility glue. No final50% or readability"}
+{"type":"text","text":"win can be asserted from owner LOC. Report inspected/edited files and debugging"}
+{"type":"text","text":"friction only from actual records. C-only sanitizers do not instrument retained"}
+{"type":"text","text":"Zig ownership, and no CPU number qualifies physical GPU behavior."}

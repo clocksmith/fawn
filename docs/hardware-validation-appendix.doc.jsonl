@@ -1,0 +1,80 @@
+{"type":"document","version":1,"sha256":"97730f712033a1e6a5825c10646250405833745c32c3f6d389e65441f288d850","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Gemma 4 + Doe + Cerebras hardware validation appendix"}
+{"type":"break"}
+{"type":"text","text":"Compatibility governance document for the evidence bundle and claim gate."}
+{"type":"text","text":"Operational commands, setup, receipt fields, publication boundaries, and the"}
+{"type":"text","text":"operator email live in [`cerebras-hardware-runbook.md`](cerebras-hardware-runbook.md)."}
+{"type":"break"}
+{"type":"text","text":"This file intentionally remains at this path because the evidence-bundle"}
+{"type":"text","text":"packer, verifier, prepack fingerprint guard, and claim-discipline gate depend"}
+{"type":"text","text":"on it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Attached bundle"}
+{"type":"break"}
+{"type":"text","text":"Current archive filename, sha256s, size, git commit, and verification commands"}
+{"type":"text","text":"are auto-refreshed into"}
+{"type":"text","text":"[`cerebras-evidence-bundle-pointer.md`](cerebras-evidence-bundle-pointer.md)"}
+{"type":"text","text":"by `bench/tools/prepare_cerebras_validation_bundle.sh`."}
+{"type":"break"}
+{"type":"text","text":"The archive's own `BUNDLE_META.json` is always the authoritative source of"}
+{"type":"text","text":"truth for any bundle in hand."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Target order"}
+{"type":"break"}
+{"type":"text","text":"The first hardware validation target is Gemma 4 31B dense through the af16"}
+{"type":"text","text":"full-prompt HostPlan runner. Qwen 3.6 27B is the companion hybrid architecture"}
+{"type":"text","text":"lane. Gemma 4 E2B remains a smaller control fixture and regression lane."}
+{"type":"text","text":"Gemma 4 26B/A4B MoE remains a later efficiency lane with separate MoE-specific"}
+{"type":"text","text":"receipts."}
+{"type":"break"}
+{"type":"text","text":"Do not claim full 31B parity from smoke-shape, selected-logit, or synthetic"}
+{"type":"text","text":"receipts. Full 31B hardware parity requires a returned hardware transcript"}
+{"type":"text","text":"plus a Doppler reference export bound to the same manifest, execution graph,"}
+{"type":"text","text":"weights, and input set."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Hardware validation paths"}
+{"type":"break"}
+{"type":"text","text":"The runbook gives the exact commands. The two allowed execution paths are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Path A — endpoint access.** Cerebras provides a reachable CS/WSC endpoint;"}
+{"type":"text","text":"  the Doe operator runs the wrapper with `--cmaddr <endpoint>`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Path B — Cerebras-assisted bundle run.** A Cerebras engineer checks out the"}
+{"type":"text","text":"  bundle commit, verifies the archive, runs the same commands internally, and"}
+{"type":"text","text":"  returns the receipt artifacts. Nothing from the Doe side has to execute on"}
+{"type":"text","text":"  Cerebras infrastructure."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Receipt scope"}
+{"type":"break"}
+{"type":"text","text":"A useful returned receipt records:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"redacted endpoint or appliance identity"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SDK version and device architecture"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"compile/run status"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"generated-token IDs when token output is reached"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"logits or output digests when returned"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"blocker taxonomy and last phase reached when the run fails closed"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"manifest, source graph, HostPlan, compile target inventory, weight identity,"}
+{"type":"text","text":"  and tokenized prompt identity"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"explicit claim scope for what the receipt does and does not prove"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Publication boundary"}
+{"type":"break"}
+{"type":"text","text":"Per [`claim-discipline.md`](claim-discipline.md), without the endpoint"}
+{"type":"text","text":"provider's explicit approval we will not publish:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hardware timing beyond what the endpoint operator authorizes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"endpoint identity, IP, physical location, rack, or appliance IDs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"queue-depth, fabric-level, or operator-internal telemetry surfaced in SDK logs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"performance claims beyond the returned parity receipt's own scope"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparisons against other hardware unless the methodology is jointly signed"}
+{"type":"text","text":"  off"}
+{"type":"break"}
+{"type":"text","text":"The public claim scope remains portability and parity, not speed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Where to look first"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Lane front door: [`cerebras.md`](cerebras.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hardware runbook: [`cerebras-hardware-runbook.md`](cerebras-hardware-runbook.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Model ledgers: [`cerebras-model-ledgers.md`](cerebras-model-ledgers.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claim discipline: [`claim-discipline.md`](claim-discipline.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Status shard: [`status/cerebras-csl.md`](status/cerebras-csl.md)"}

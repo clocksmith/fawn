@@ -1,0 +1,1125 @@
+{"type":"document","version":1,"sha256":"eb7ce64d5f0b0a30abde543bc9eabc0cbd27b031fa8d4550279df1dbe6ecdc1e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Cerebras evidence bundle"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"text","text":"Cerebras evidence-bundle governance source. The packer extracts the marked"}
+{"type":"text","text":"sections below into the archive-root files reviewers expect:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`README.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`CLAIM_SCOPE.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`MODEL_ACCESS.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`CEREBRAS_ASK.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`LOCAL_INSPECTION.md`"}
+{"type":"break"}
+{"type":"text","text":"`docs/cerebras-evidence-bundle-pointer.md` stays separate because it"}
+{"type":"text","text":"is auto-generated after pack + verify and would be stale if it were"}
+{"type":"text","text":"bundled."}
+{"type":"break"}
+{"type":"text","text":"<!-- archive:README.md:start -->"}
+{"type":"heading","level":1,"space":" ","title":"Cerebras evidence bundle: README"}
+{"type":"break"}
+{"type":"text","text":"Packed software-only evidence bundle for Doe's Cerebras lane. Use the run"}
+{"type":"text","text":"order below. The current external ask leads with the Gemma 4 31B af16"}
+{"type":"text","text":"full-prompt HostPlan hardware transcript. Qwen 3.6 27B has the matching"}
+{"type":"text","text":"companion HostPlan wrapper. The E2B artifacts remain control evidence and"}
+{"type":"text","text":"smaller repro fixtures."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What's at the archive root"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`README.md`: this file."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`BUNDLE_META.json`: build stamp: UTC timestamp, git commit,"}
+{"type":"text","text":"  dirty-tree flag, host OS, cs_python availability on the bundler."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`MANIFEST.txt`: sha256 + claim-role + path for every file inside."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`CLAIM_SCOPE.md`: backed claims, excluded claims, and receipt paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`MODEL_ACCESS.md`: cache roots, canonical Gemma 4 31B, Qwen 3.6 27B, and E2B"}
+{"type":"text","text":"  artifact identities, download/materialization commands, validation"}
+{"type":"text","text":"  commands, and demo scope."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`CEREBRAS_ASK.md`: operator-facing distillation: exact endpoint"}
+{"type":"text","text":"  access needed, exact command to run, exact receipt fields to"}
+{"type":"text","text":"  return, publication boundaries."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`LOCAL_INSPECTION.md`: commands for reviewers who want to browse"}
+{"type":"text","text":"  the evidence in a browser (status dashboard, E2B side-by-side,"}
+{"type":"text","text":"  SDK-GUI-style viewer) with the same tools the bundler uses."}
+{"type":"break"}
+{"type":"text","text":"Every other file lives under its repo path (`docs/`, `bench/out/`,"}
+{"type":"text","text":"`config/`) inside the tar; the packager preserves layout so"}
+{"type":"text","text":"cross-references inside the receipts resolve as written."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run order"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Verify the archive itself** before trusting any of its contents:"}
+{"type":"break"}
+{"type":"startCode","indent":"   ","marker":"```","language":""}
+{"type":"code","text":"   python3 bench/tools/verify_cerebras_validation_archive.py \\"}
+{"type":"code","text":"     --archive <this tarball>"}
+{"type":"endCode","marker":"   ```"}
+{"type":"break"}
+{"type":"text","text":"   This extracts to a temp dir, re-hashes every file against"}
+{"type":"text","text":"   `MANIFEST.txt`, checks `BUNDLE_META.json` required fields, and"}
+{"type":"text","text":"   confirms the archive filename matches `BUNDLE_META.archiveFilename`."}
+{"type":"text","text":"   Any integrity failure is a reason to request a rebuild before"}
+{"type":"text","text":"   acting on the contents."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Read `BUNDLE_META.json`.** If `gitDirtyTree: true`, the bundle"}
+{"type":"text","text":"   was built from an uncommitted working tree. Prefer a clean"}
+{"type":"text","text":"   rebuild before external circulation."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Read `CLAIM_SCOPE.md`.** It enumerates the claims this bundle"}
+{"type":"text","text":"   backs with evidence, the claims it explicitly does not back,"}
+{"type":"text","text":"   and the external dependencies that unlock further claims. Every"}
+{"type":"text","text":"   backed claim points at a `claim-role` listed in `MANIFEST.txt`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Read `MODEL_ACCESS.md`.** It pins the Gemma and Qwen Doppler"}
+{"type":"text","text":"   Q4K/af16 artifacts, the raw 31B Hugging Face snapshot used by the"}
+{"type":"text","text":"   bounded fallback, the E2B control artifacts, the writable Hugging Face"}
+{"type":"text","text":"   cache env vars, and the first-demo scope."}
+{"type":"text","text":"   The E2B helper"}
+{"type":"text","text":"   `python3 bench/tools/prepare_gemma4_e2b_access.py --print-shell`"}
+{"type":"text","text":"   remains available for the smaller control lane."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Read `CEREBRAS_ASK.md`.** The operator-facing distillation of"}
+{"type":"text","text":"   the external ask. The first requested run is the Gemma 4 31B af16"}
+{"type":"text","text":"   full-prompt HostPlan runner; Qwen 3.6 27B is available through the"}
+{"type":"text","text":"   matching wrapper. It also enumerates endpoint access and"}
+{"type":"text","text":"   Cerebras-assisted source checkout paths, plus the exact command,"}
+{"type":"text","text":"   receipt fields, and publication boundaries for either lane."}
+{"type":"text","text":"   `docs/cerebras-hardware-runbook.md` is its parent document with"}
+{"type":"text","text":"   the fuller operator context."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**Read `LOCAL_INSPECTION.md`** if you want to browse the"}
+{"type":"text","text":"   evidence in a browser. Lists local-server commands for the"}
+{"type":"text","text":"   status dashboard, E2B side-by-side demo, and SDK-GUI-style"}
+{"type":"text","text":"   spatial compute viewer, all consuming the same bundle files without"}
+{"type":"text","text":"   unpacking SDK binaries."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"**Spot-check the receipts.** `MANIFEST.txt` gives a claim-role"}
+{"type":"text","text":"   per file. Open any `model-runtime-receipt` or"}
+{"type":"text","text":"   `cross-runtime-parity-verdict` and confirm the assertions match"}
+{"type":"text","text":"   the appendix's summary. For the paranoid: re-compute sha256 of"}
+{"type":"text","text":"   any `.json` and compare against the manifest row."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"**Re-run local gates (optional).** If the unpacked archive lives"}
+{"type":"text","text":"   on a host with `git` + Python available:"}
+{"type":"break"}
+{"type":"startCode","indent":"   ","marker":"```","language":""}
+{"type":"code","text":"   python3 bench/tools/run_cerebras_evidence_bundle.py"}
+{"type":"endCode","marker":"   ```"}
+{"type":"break"}
+{"type":"text","text":"   Runs the same local gates captured in the bundle's"}
+{"type":"text","text":"   `rollup/cerebras-evidence-bundle/summary.json`. Re-running should"}
+{"type":"text","text":"   yield the same `verdict: passed` unless the repo has drifted."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim taxonomy at a glance"}
+{"type":"break"}
+{"type":"columns","cells":[" claim-role "," What it is "," Who it's for "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" `governance` "," Policy + external ask + this README's source "," Anyone "]}
+{"type":"row","cells":[" `real-weight-fixture` "," Pinned bundle contract for E2B / 31B "," Reviewers of the real-weight promotion path "]}
+{"type":"row","cells":[" `doppler-rdrr-fixture` "," Pinned Doppler RDRR/int4ple artifact-readability contract "," Reviewers of the Doppler production-artifact path "]}
+{"type":"row","cells":[" `model-runtime-receipt` "," Per-model runtime evidence (E2B, 31B) "," Primary reviewers "]}
+{"type":"row","cells":[" `cross-runtime-parity-verdict` "," Layer-block diagnostic parity artifacts "," Numerical reviewers "]}
+{"type":"row","cells":[" `emulator-accuracy-verdict` "," CSL simfabric vs WebGPU emulator where claimable "," Correctness reviewers "]}
+{"type":"row","cells":[" `emulator-speed-verdict` "," Local-debug-only speedup (not hardware) "," Ergonomics reviewers "]}
+{"type":"row","cells":[" `manifest-shape-probe` "," Upstream E2B tensor-shape contract probe "," Reviewers of the manifest-shape rewrite "]}
+{"type":"row","cells":[" `manifest-shape-execution-oracle` "," CPU/Numpy raw-BF16 E2B text-forward oracle at upstream tensor dimensions "," Reviewers of the manifest-shape rewrite; not Doe/CSL runtime evidence "]}
+{"type":"row","cells":[" `manifest-shape-attention-core` "," SdkLayout diagnostic for E2B local/global headDim 256/512 plus grouped-KV stream reuse "," Reviewers of the attention rewrite; not full attention/logits/model evidence "]}
+{"type":"row","cells":[" `doppler-webgpu-capture-graph` "," Doppler Node WebGPU bootstrap plus Gemma-4 E2B WGSL/command capture through `doe-gpu/capture` "," Reviewers of the shared JS/WGSL input surface; not HostPlan/SdkLayout/CSL execution "]}
+{"type":"row","cells":[" `real-weight-parity-verdict` "," Real-weight smoke-contract parity, including bundled diagnostic smoke depths "," Reviewers of the checkpoint-derived layer-block path "]}
+{"type":"row","cells":[" `doppler-rdrr-probe` "," Manifest/shard/tensor-span probe for the Doppler int4ple artifact "," Reviewers of structural RDRR ingestion "]}
+{"type":"row","cells":[" `doppler-rdrr-q4k-extraction` "," Q4_K_M RDRR-to-smoke-slice materialization verdict "," Reviewers of the RDRR dequant path "]}
+{"type":"row","cells":[" `doppler-rdrr-q4k-audit` "," Shape/hash audit for RDRR-derived smoke-contract slices "," Reviewers of the RDRR dequant path "]}
+{"type":"row","cells":[" `doppler-rdrr-q4k-parity` "," RDRR-derived smoke-contract WebGPU-vs-CSL parity verdicts, including bundled diagnostic smoke depths "," Numerical reviewers; not Doppler production inference parity "]}
+{"type":"row","cells":[" `doppler-int4ple-reference-export` "," Production Doppler INT4 PLE reference export; final logits plus bounded decode transcript when present "," Reviewers of the source reference lane; not Doe CSL parity by itself "]}
+{"type":"row","cells":[" `doppler-int4ple-execution-graph` "," Hash-linked execution graph used by the production Doppler INT4 PLE reference "," Reviewers checking source identity "]}
+{"type":"row","cells":[" `doppler-int4ple-reference-input` "," Prompt and tokenized prompt bound into the reference input-set hash "," Reviewers checking deterministic input identity "]}
+{"type":"row","cells":[" `doppler-int4ple-reference-output-tokens` "," Generated token IDs from the bounded greedy transcript "," Reviewers checking transcript token parity "]}
+{"type":"row","cells":[" `doppler-int4ple-reference-transcript` "," Per-step logits and token IDs for the bounded Doppler reference transcript, without raw logits tensors "," Numerical reviewers checking the transcript contract "]}
+{"type":"row","cells":[" `doe-csl-int4ple-blocked-transcript` "," Doe CSL transcript receipt shape, graph-derived lowering plan, and normalized HostPlan bundle for the production INT4 PLE lane, currently blocked before simfabric output "," Reviewers checking the missing proof producer and blocker taxonomy "]}
+{"type":"row","cells":[" `doppler-int4ple-pending-parity` "," Doe parity receipt binding the production Doppler INT4 PLE reference and documenting the missing CSL transcript "," Numerical reviewers; blocked until CSL emits the matching transcript "]}
+{"type":"row","cells":[" `manifest-compile-attempt` "," 31B manifest-shape compile attempt receipt with typed compiler blocker taxonomy "," Reviewers checking what fails before hardware "]}
+{"type":"row","cells":[" `manifest-compile-sweep` "," 31B layer-block compile-threshold sweep summary "," Reviewers checking per-PE residency headroom "]}
+{"type":"row","cells":[" `deployment-width-derivation` "," Width recommendation derived from the compile-threshold sweep "," Reviewers checking deployable smoke-width choices "]}
+{"type":"row","cells":[" `full-graph-compile-attempt` "," 31B steps-mode full-graph compile-attempt receipt "," Reviewers checking manifest-shaped compile target coverage "]}
+{"type":"row","cells":[" `full-graph-compile-driver-result` "," Driver result backing the full-graph compile attempt "," Reviewers checking measured per-target compiler verdicts "]}
+{"type":"row","cells":[" `simfabric-cell-source` "," Production-named CSL cell source and driver files "," Reviewers checking local cell reproducibility "]}
+{"type":"row","cells":[" `simfabric-cell-receipt` "," Per-cell simfabric receipt "," Numerical reviewers checking bounded CSL parity "]}
+{"type":"row","cells":[" `simfabric-cells-summary` "," Rollup for the authored simfabric cells and their pending families "," Reviewers checking cell coverage "]}
+{"type":"row","cells":[" `tsir-cross-backend-canary` "," Real-kernel TSIR canary summary across MSL, SPIR-V, WebGPU, and WSE3 descriptors "," Reviewers checking independent semantic-oracle coverage "]}
+{"type":"row","cells":[" `tsir-real-canary-parity-receipt` "," Per-kernel parity receipts from the real-kernel TSIR canary "," Numerical reviewers; CSL lane may remain typed-deferred "]}
+{"type":"row","cells":[" `bounded-decode-receipt` "," Bounded simfabric `kv_write -> attention_decode -> sample` receipt "," Reviewers checking KV/decode mechanics at bounded shape "]}
+{"type":"row","cells":[" `bounded-decode-stage-trace` "," Per-stage trace files bound by the bounded decode receipt "," Reviewers checking stage-level hashes and max error "]}
+{"type":"row","cells":[" `multi-token-decode-typed-blocker` "," Typed blocker for local multi-token decode orchestration "," Reviewers checking the remaining decode execution blocker "]}
+{"type":"row","cells":[" `real-weight-pin` "," 31B real-weight source identity pin "," Reviewers checking source identity; not Cerebras execution "]}
+{"type":"row","cells":[" `real-weight-hash-manifest` "," Hash manifest for the pinned 31B real-weight files "," Reviewers checking weight-file identity "]}
+{"type":"row","cells":[" `real-weight-smoke-extraction` "," 31B real-weight smoke-contract extraction and audit "," Reviewers checking smoke-slice materialization "]}
+{"type":"row","cells":[" `promoted-artifact-provenance` "," Sidecar provenance for promoted stable bundle paths "," Reviewers checking source-to-bundle identity "]}
+{"type":"row","cells":[" `target-run-receipt` "," Per-target L1 receipt for WebGPU WGSL, CSL WebGPU emulator, or CSL simfabric "," Reviewers of the side-by-side layer-block demo "]}
+{"type":"row","cells":[" `moe-lane-scope` "," 26B/A4B MoE blocked-lane + 6 TODO receipts "," Anyone asking about MoE "]}
+{"type":"row","cells":[" `rollup` "," Summary artifacts (lanes, gate bundle) "," Triage "]}
+{"type":"row","cells":[" `depth-coverage-rollup` "," Which declared depths have raw files vs evidence-eligible receipts; today only L1 synthetic is claimable "," Anyone asking \"is this the full model?\" "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Contact and next steps"}
+{"type":"break"}
+{"type":"text","text":"The external ask lives in `docs/cerebras-hardware-runbook.md`."}
+{"type":"text","text":"Nothing in this bundle should be circulated externally until its"}
+{"type":"text","text":"verifier passes and `CLAIM_SCOPE.md` has been reviewed against what"}
+{"type":"text","text":"you plan to claim."}
+{"type":"break"}
+{"type":"text","text":"If any required artifact is missing from `MANIFEST.txt` (e.g. you"}
+{"type":"text","text":"see `missing:` lines in the manifest footer), rebuild the bundle"}
+{"type":"text","text":"from a clean tree before external use."}
+{"type":"text","text":"<!-- archive:README.md:end -->"}
+{"type":"break"}
+{"type":"text","text":"<!-- archive:CLAIM_SCOPE.md:start -->"}
+{"type":"heading","level":1,"space":" ","title":"Cerebras evidence bundle: claim scope"}
+{"type":"break"}
+{"type":"text","text":"This document is the **terms-of-bundle** for"}
+{"type":"text","text":"`doe-cerebras-evidence-<YYYYMMDD-HHMM>-<shortSha>[-dirty].tar.gz`. It"}
+{"type":"text","text":"is included in every such archive as `CLAIM_SCOPE.md` and states what"}
+{"type":"text","text":"the bundle **does** and **does not** back with evidence."}
+{"type":"break"}
+{"type":"text","text":"It is distinct from `docs/cerebras-hardware-runbook.md`, which is the"}
+{"type":"text","text":"operator-facing document describing what Cerebras would need to run."}
+{"type":"field","key":"This document is for the bundle itself","space":" ","value":"what it is honest to say once a"}
+{"type":"text","text":"reviewer holds a copy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this bundle claims"}
+{"type":"break"}
+{"type":"text","text":"Each claim below is backed by an artifact inside the bundle,"}
+{"type":"text","text":"enumerated in `MANIFEST.txt` with its `claim-role` tag."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Gemma-4 E2B-shaped L1 synthetic layer-block parity is evidenced.**"}
+{"type":"text","text":"   Backed by `rollup/all-lanes-summary-L1.json`, whose"}
+{"type":"text","text":"   `evidenceEligibility.claimable=true`,"}
+{"type":"text","text":"   `evidenceTier=synthetic_l1_layer_block`, and"}
+{"type":"text","text":"   `runtimeParityTolerance.rollupVerdict=all_within_tolerance`."}
+{"type":"text","text":"   This is one layer-block with seeded tensors, not real weights and"}
+{"type":"text","text":"   not full E2B."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Gemma-4 E2B L1 real-weight smoke-contract parity is evidenced.**"}
+{"type":"text","text":"   Backed by the E2B real-weight parity verdict and model-runtime"}
+{"type":"text","text":"   receipt. The weights are BF16-derived smoke-contract slices"}
+{"type":"text","text":"   materialized from the raw SafeTensors source discoverable through"}
+{"type":"text","text":"   Doppler's local int4ple origin metadata. This is still one L1 smoke"}
+{"type":"text","text":"   layer-block contract, not manifest-shape execution and not full E2B."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Doe can structurally read the local Doppler Gemma-4 E2B int4ple"}
+{"type":"text","text":"   RDRR artifact.** Backed by the Doppler RDRR fixture and probe"}
+{"type":"text","text":"   verdict. This validates manifest/origin hashes, declared shard"}
+{"type":"text","text":"   sizes, selected shard hash, target tensor spans, Q4_K_M packed-size"}
+{"type":"text","text":"   formulas, and int4 PLE metadata. The structural probe itself is not"}
+{"type":"text","text":"   the Q4_K_M parity verdict and not Doppler production inference"}
+{"type":"text","text":"   output parity."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Doppler RDRR Q4_K_M L1 smoke-contract parity is evidenced.**"}
+{"type":"text","text":"   Backed by the RDRR Q4_K_M extraction artifact, RDRR weights audit,"}
+{"type":"text","text":"   wrapper parity verdict, and inner WebGPU-vs-CSL simfabric parity"}
+{"type":"text","text":"   verdict. This dequantizes the local RDRR Q4_K_M spans into Doe's"}
+{"type":"text","text":"   existing E2B L1 smoke-contract slice format. It is not Doppler"}
+{"type":"text","text":"   production inference output parity, not manifest-shape execution,"}
+{"type":"text","text":"   and not full E2B."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**The production Doppler INT4 PLE lane has an output-ready"}
+{"type":"text","text":"   reference export when the `doppler-int4ple-reference-export`"}
+{"type":"text","text":"   artifact is present.** This is source-reference evidence only. The"}
+{"type":"text","text":"   final-logits tensor is an intermediate checkpoint; the promotion"}
+{"type":"text","text":"   target is a bounded deterministic prefill+decode transcript with"}
+{"type":"text","text":"   per-step logits and token IDs. The"}
+{"type":"text","text":"   `doe-csl-int4ple-blocked-transcript` artifact records the Doe CSL"}
+{"type":"text","text":"   transcript receipt shape, graph-derived lowering blockers, a"}
+{"type":"text","text":"   normalized HostPlan bundle, and the current missing simfabric"}
+{"type":"text","text":"   producer. It is not Doe CSL parity, not hardware evidence, and not"}
+{"type":"text","text":"   a performance claim."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**E2B declared-depth smoke-chain diagnostics are bundled.** Backed"}
+{"type":"text","text":"   by the BF16-derived and RDRR Q4_K_M diagnostic parity verdicts for"}
+{"type":"text","text":"   the declared smoke depths beyond L1. These artifacts show depth"}
+{"type":"text","text":"   progress for the same smoke contract; they are not promoted release"}
+{"type":"text","text":"   evidence, manifest-shape execution, full E2B, or hardware evidence."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"**The raw BF16 Gemma-4 E2B text checkpoint executes at manifest"}
+{"type":"text","text":"   shape in a CPU/Numpy oracle.** Backed by the"}
+{"type":"text","text":"   `manifest-shape-execution-oracle` artifact. This covers one"}
+{"type":"text","text":"   text-only token through embed, PLE, all E2B decoder layers, final"}
+{"type":"text","text":"   norm, and tied lm-head top-k at upstream local/global head"}
+{"type":"text","text":"   dimensions. It is not Doe/CSL runtime evidence, not hardware"}
+{"type":"text","text":"   evidence, and not a performance claim."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"**Doe/CSL executes the E2B manifest-shape attention-core diagnostic"}
+{"type":"text","text":"   for local/global head dimensions.** Backed by the"}
+{"type":"text","text":"   `manifest-shape-attention-core` artifact. This covers SdkLayout"}
+{"type":"text","text":"   simfabric execution for `headDim=256`, `globalHeadDim=512`, and"}
+{"type":"text","text":"   grouped-KV stream reuse across eight query heads. It is not full"}
+{"type":"text","text":"   attention, not decoder-stack execution, not logits parity, not"}
+{"type":"text","text":"   hardware, and not a performance claim."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"**Doe carries E2B and 31B through governed compiler/runtime"}
+{"type":"text","text":"   artifacts.** Backed by the model-runtime receipts and fixture"}
+{"type":"text","text":"   contracts. This is a lowering/artifact-chain claim, not a Doe/CSL"}
+{"type":"text","text":"   full-model execution claim."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"**31B no-hardware evidence has moved beyond L1-only smoke.**"}
+{"type":"text","text":"    Backed by manifest compile-attempt receipts, the compile-threshold"}
+{"type":"text","text":"    sweep, the steps-mode full-graph compile attempt, bounded"}
+{"type":"text","text":"    single-step decode, real-weight source pin and smoke extraction,"}
+{"type":"text","text":"    and the real-kernel TSIR canary. These artifacts reduce local"}
+{"type":"text","text":"    unknowns but do not replace a WSE hardware receipt."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"**Gemma 4 31B AF16 has production-named simfabric cell evidence"}
+{"type":"text","text":"    for the lm-head path.** Backed by `simfabric-cell-source`,"}
+{"type":"text","text":"    `simfabric-cell-receipt`, and `simfabric-cells-summary` artifacts."}
+{"type":"text","text":"    The current cell is `lm_head_prefill`; it uses the production"}
+{"type":"text","text":"    kernel stem, compiles at bounded shape, runs on local simfabric,"}
+{"type":"text","text":"    stages f16 activation and weights, reduces f32 partials, and compares"}
+{"type":"text","text":"    against a host f32 oracle. This is not hardware, not manifest-shape"}
+{"type":"text","text":"    execution, not full-vocabulary output, and not coverage for every"}
+{"type":"text","text":"    Gemma kernel family."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"12.","space":" ","text":"**The TSIR real-kernel reference and Doe-WebGPU lanes agree for"}
+{"type":"text","text":"    the bundled canary set.** Backed by the `tsir-cross-backend-canary`"}
+{"type":"text","text":"    summary and per-kernel parity receipts. The CSL simfabric lane is"}
+{"type":"text","text":"    intentionally typed-deferred when the channel or per-kernel compile"}
+{"type":"text","text":"    dirs are not ready."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"13.","space":" ","text":"**Doppler-equivalent WebGPU and Doe-emitted CSL agree on the L1"}
+{"type":"text","text":"   synthetic layer-block contract within `atol=1e-3`.** Explicitly"}
+{"type":"text","text":"   labeled *Doppler-equivalent*: a separate WGSL harness matching the"}
+{"type":"text","text":"   semantic contract, not Doppler's production inference path."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"14.","space":" ","text":"**CSL WebGPU emulator is faster than local CSL simfabric on the"}
+{"type":"text","text":"   same host for local debug.** Backed by the L1 emulator speed"}
+{"type":"text","text":"   verdict. Scoped explicitly to \"local debug ergonomics\" per"}
+{"type":"text","text":"   `compare_csl_emulator_vs_simfabric_speed.py`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"15.","space":" ","text":"**Unified Doe entrypoint routes to five backend targets, with"}
+{"type":"text","text":"   runtime-output receipts for three L1 side-by-side lanes.** Backed"}
+{"type":"text","text":"   by `rollup/all-lanes-summary-L1.json` plus `target-run-receipt`"}
+{"type":"text","text":"   artifacts for `webgpu-wgsl`, `csl-sdklayout`, and"}
+{"type":"text","text":"   `csl-webgpu-emulator`. `doe-metal` and `doe-vulkan` are"}
+{"type":"text","text":"   backend-identity probes, not Gemma-4 output parity on Doe's native"}
+{"type":"text","text":"   backend."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this bundle does NOT claim"}
+{"type":"break"}
+{"type":"text","text":"Each non-claim here is actively gated in repo by"}
+{"type":"text","text":"`bench/gates/claim_discipline_gate.py` and/or"}
+{"type":"text","text":"`docs/claim-discipline.md`. Any archive prose that asserts these is a"}
+{"type":"text","text":"bundle integrity failure."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Gemma-4 runs on Cerebras hardware.** No `hardware_success`"}
+{"type":"text","text":"  receipt exists in this bundle. Simfabric is not hardware."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Any Gemma-4 / Cerebras / CSL / WSE / WSC performance claim"}
+{"type":"text","text":"  outside the emulator-vs-local-simfabric debug-path exception.**"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Gemma-4 31B runs at manifest shape.** The manifest is"}
+{"type":"text","text":"  `numHeads=32, headDim=160`; the bundle evidences smoke shape only."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Gemma-4 26B/A4B MoE works on Cerebras, CSL, or any lane.** The"}
+{"type":"text","text":"  bundle explicitly includes six `moe-lane-scope` TODO files plus a"}
+{"type":"text","text":"  `lane-status.json` with `laneStatus=blocked`. Claim-discipline's MoE"}
+{"type":"text","text":"  gate rejects \"26B/A4B is running/working/operational\" language."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Doe executes the full Gemma-4 model end-to-end.** The bundle's"}
+{"type":"text","text":"  manifest-shape full text-forward artifact is a CPU/Numpy oracle."}
+{"type":"text","text":"  Doe/CSL runtime evidence remains scoped to the layer-block smoke"}
+{"type":"text","text":"  contract and does not yet cover a manifest-shape end-to-end runtime"}
+{"type":"text","text":"  receipt."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**L2/L4/L8/L35 are claimable E2B parity depths.** The depth matrix"}
+{"type":"text","text":"  distinguishes raw diagnostic files from evidence-eligible receipts."}
+{"type":"text","text":"  Bundled BF16/RDRR smoke diagnostics beyond L1 are not promoted"}
+{"type":"text","text":"  receipts. Today only L1 synthetic and E2B L1 real-weight"}
+{"type":"text","text":"  smoke-contract evidence are claimable."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**31B real Gemma-4 weights have executed on Cerebras or produced a"}
+{"type":"text","text":"  parity verdict.** The bundle includes a source identity pin and"}
+{"type":"text","text":"  smoke-contract extraction/audit. It does not include a Cerebras"}
+{"type":"text","text":"  execution receipt or Doppler-vs-Doe parity verdict for those weights."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Full E2B real-weight execution has been proven on Doe/CSL.** The"}
+{"type":"text","text":"  E2B real-weight Doe/CSL evidence is L1 smoke-contract only. The"}
+{"type":"text","text":"  manifest-shape full text-forward oracle is CPU/Numpy and does not"}
+{"type":"text","text":"  promote the Doe runtime receipt."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Doppler production INT4 PLE parity against Doe CSL has been"}
+{"type":"text","text":"  proven.** The production Doppler reference export is only the source"}
+{"type":"text","text":"  side. The parity receipt remains blocked until Doe CSL simfabric"}
+{"type":"text","text":"  emits the same bounded prefill+decode transcript with matching"}
+{"type":"text","text":"  manifest, graph, weights, input set, real KV/cache behavior,"}
+{"type":"text","text":"  per-step logits, token IDs, no stubs, and no synthetic inputs or"}
+{"type":"text","text":"  weights."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What must land externally to unlock additional claims"}
+{"type":"break"}
+{"type":"columns","cells":[" Unlock "," External dependency "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Doppler production INT4 PLE transcript parity "," Doppler-owned production prefill+decode transcript export plus Doe CSL simfabric transcript for the same prompt/input contract, manifest, graph, weights, real KV/cache behavior, per-step logits, and token IDs "]}
+{"type":"row","cells":[" 31B real-weight layer-block parity "," Runner consumes the pinned 31B smoke slices and returns a comparable Doe receipt "]}
+{"type":"row","cells":[" Manifest-shape execution "," Embed/unembed, decoder-stack stream binding, full attention semantics, and logits parity for E2B local `headDim=256`, `globalHeadDim=512`, `numKeyValueHeads=1`, or 31B `headDim=160`; in-repo structural work "]}
+{"type":"row","cells":[" Full E2B end-to-end "," Embed + 35 transformer + unembed + sample wired through the streaming runtime; in-repo structural work "]}
+{"type":"row","cells":[" Gemma-4 runs on Cerebras hardware "," Hardware receipt via either (a) endpoint access for us to run the runner with `--cmaddr` / `csl_appliance_driver.py`, or (b) Cerebras-assisted bundle run that returns the receipt "]}
+{"type":"row","cells":[" Any MoE claim "," Six MoE component receipts (router, top-k, dispatch, shared-expert, combine, per-expert-batching) replacing the current TODO files "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bundle expiration signals"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`BUNDLE_META.gitDirtyTree=true`: the bundler's working tree had"}
+{"type":"text","text":"  uncommitted changes. The receipts may or may not correspond to a"}
+{"type":"text","text":"  reproducible commit. Prefer a dirty=false rebuild before external"}
+{"type":"text","text":"  circulation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Any file referenced by `MANIFEST.txt` that is missing at unpack"}
+{"type":"text","text":"  time: bundle-integrity failure."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A `hardware_success` receipt landing in-repo that postdates the"}
+{"type":"text","text":"  bundle's git commit: the claim surface has expanded and the bundle"}
+{"type":"text","text":"  understates current state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reviewer workflow"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Read `BUNDLE_META.json`; confirm `gitDirtyTree=false` and the"}
+{"type":"text","text":"   short SHA matches what you expected."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Read `CLAIM_SCOPE.md`; know what the bundle backs."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Read `CEREBRAS_ASK.md`; it is the operator-facing command,"}
+{"type":"text","text":"   endpoint-access ask, and receipt-field list."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Read `LOCAL_INSPECTION.md` if you want to browse the evidence in a"}
+{"type":"text","text":"   browser."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Read `MANIFEST.txt`; see each file's `claim-role`."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Re-compute any `.json` sha256 you want to spot-check against the"}
+{"type":"text","text":"   manifest entry."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Read `bench/out/cerebras-evidence-bundle/summary.json`; local gates"}
+{"type":"text","text":"   should report `status=passed`, except documented skipped optional"}
+{"type":"text","text":"   gates."}
+{"type":"break"}
+{"type":"text","text":"If any of 1-7 fails, reject the bundle and request a rebuild."}
+{"type":"text","text":"<!-- archive:CLAIM_SCOPE.md:end -->"}
+{"type":"break"}
+{"type":"text","text":"<!-- archive:MODEL_ACCESS.md:start -->"}
+{"type":"heading","level":1,"space":" ","title":"Gemma 4 and Qwen model access handoff"}
+{"type":"break"}
+{"type":"text","text":"Model/cache metadata for the Cerebras evidence handoff. It pins"}
+{"type":"text","text":"the local artifact identities and the environment variables that make"}
+{"type":"text","text":"the raw SafeTensors, Doppler RDRR, and hardware-run commands resolve"}
+{"type":"text","text":"consistently."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cache roots"}
+{"type":"break"}
+{"type":"text","text":"The current Linux host should not use `/media/x/models` for Hugging"}
+{"type":"text","text":"Face auth or cache state unless its permissions are fixed. A failed"}
+{"type":"text","text":"`hf auth login` that tries to create"}
+{"type":"text","text":"`/media/x/models/huggingface_cache` is an environment problem, not a"}
+{"type":"text","text":"model problem."}
+{"type":"break"}
+{"type":"text","text":"Use the home-backed cache and explicit model roots:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export HF_HOME=/home/x/.cache/huggingface"}
+{"type":"code","text":"export HUGGINGFACE_HUB_CACHE=/home/x/.cache/huggingface/hub"}
+{"type":"code","text":"export HF_HUB_CACHE=/home/x/.cache/huggingface/hub"}
+{"type":"code","text":"export DOE_MODELS_ROOT=/home/x/model-downloads"}
+{"type":"code","text":"export DOE_GEMMA4_31B_SAFETENSORS_DIR=/home/x/model-downloads/gemma-4-31B-it"}
+{"type":"code","text":"export DOE_RDRR_ROOT=/home/x/model-downloads/Clocksmith-rdrr"}
+{"type":"code","text":"export DOE_GEMMA4_31B_AF16_MANIFEST=/home/x/model-downloads/Clocksmith-rdrr/models/gemma-4-31b-it-text-q4k-ehf16-af16/manifest.json"}
+{"type":"code","text":"export DOE_QWEN3_6_27B_AF16_MANIFEST=/home/x/model-downloads/Clocksmith-rdrr/models/qwen-3-6-27b-q4k-eaf16/manifest.json"}
+{"type":"code","text":"export DOE_GEMMA4_E2B_SAFETENSORS_DIR=/home/x/model-downloads/gemma4-e2b-it"}
+{"type":"code","text":"export DOE_GEMMA4_E2B_RDRR_ROOT=/home/x/deco/doppler/models/local/gemma-4-e2b-it-q4k-ehf16-af32-int4ple"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Run the preflight after changing any of those paths:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/prepare_gemma4_e2b_access.py --print-shell"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Add `--create` to create the selected cache directories. Add"}
+{"type":"text","text":"`--require-assets` when a CI/operator step must fail if the raw"}
+{"type":"text","text":"SafeTensors or Doppler RDRR artifact is missing."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Canonical artifacts"}
+{"type":"break"}
+{"type":"text","text":"The primary 31B hardware lane starts from the Doppler af16 manifest and"}
+{"type":"text","text":"its shared Q4K weight pack:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream model id: `google/gemma-4-31B-it`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream page: <https://huggingface.co/google/gemma-4-31B-it>"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pinned upstream revision:"}
+{"type":"text","text":"  `439edf5652646a0d1bd8b46bfdc1d3645761a445`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted RDRR repo: `clocksmith/rdrr`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted af16 revision:"}
+{"type":"text","text":"  `e6f36589da5f860d9da9b10efdc945434f1f1be2`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted af16 path:"}
+{"type":"text","text":"  `models/gemma-4-31b-it-text-q4k-ehf16-af16`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted af32 Q4K primary path:"}
+{"type":"text","text":"  `models/gemma-4-31b-it-text-q4k-ehf16-af32`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doppler af16 manifest:"}
+{"type":"text","text":"  `$DOE_GEMMA4_31B_AF16_MANIFEST`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doppler primary Q4K weight pack:"}
+{"type":"text","text":"  `models/local/gemma-4-31b-it-text-q4k-ehf16-af32`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected manifest id:"}
+{"type":"text","text":"  `gemma-4-31b-it-text-q4k-ehf16-af16`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected shard-set hash:"}
+{"type":"text","text":"  `sha256:54933058e14fa0be4480912e641b897730db3e8ee7e871bdb2a92fd404ade146`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"active Doe use: Gemma 4 31B af16 HostPlan runner, final-norm plus"}
+{"type":"text","text":"  selected-logit splice receipt, and hardware transcript path"}
+{"type":"break"}
+{"type":"text","text":"The Qwen companion hardware lane starts from the Doppler af16 manifest and"}
+{"type":"text","text":"its shared Q4K weight pack:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream model id: `Qwen/Qwen3.6-27B`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted RDRR repo: `clocksmith/rdrr`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted af16 revision:"}
+{"type":"text","text":"  `3dee21b3b12d65ac7fef9b24cbf759cacc953a67`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted af16 path:"}
+{"type":"text","text":"  `models/qwen-3-6-27b-q4k-eaf16`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted shared Q4K primary path:"}
+{"type":"text","text":"  `models/qwen-3-6-27b-q4k-ehaf16`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doppler af16 manifest:"}
+{"type":"text","text":"  `$DOE_QWEN3_6_27B_AF16_MANIFEST`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected manifest id:"}
+{"type":"text","text":"  `qwen-3-6-27b-q4k-eaf16`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected shard-set hash:"}
+{"type":"text","text":"  `sha256:f355a595b115d4a40041bcb2fbe4d131316e422e65df28e5ed4573d2c9051108`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"active Doe use: Qwen 3.6 27B af16 HostPlan runner, final-norm plus"}
+{"type":"text","text":"  selected-logit splice receipt, and hardware transcript path"}
+{"type":"break"}
+{"type":"text","text":"The canonical raw checkpoint source for the BF16/text oracle lane is"}
+{"type":"text","text":"`google/gemma-4-E2B-it` from Hugging Face:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream model id: `google/gemma-4-E2B-it`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream page: <https://huggingface.co/google/gemma-4-E2B-it>"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"local raw snapshot: `$DOE_GEMMA4_E2B_SAFETENSORS_DIR`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected local files: `config.json`, one or more `.safetensors`"}
+{"type":"text","text":"  files, `tokenizer.json`, and `tokenizer_config.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"active Doe use: manifest-shape CPU oracle and BF16-derived"}
+{"type":"text","text":"  smoke-contract layer-block slices"}
+{"type":"break"}
+{"type":"text","text":"The canonical Doppler production-artifact lane is the local RDRR/Q4_K_M"}
+{"type":"text","text":"fixture:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"fixture: `config/gemma-4-e2b-doppler-rdrr-int4ple-fixture.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"local root: `$DOE_GEMMA4_E2B_RDRR_ROOT`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected local files: `manifest.json`, `origin.json`,"}
+{"type":"text","text":"  `tokenizer.json`, and shard files"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"quantization: `Q4_K_M`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"active Doe use: RDRR structural probe, Q4_K_M smoke-slice"}
+{"type":"text","text":"  extraction, and smoke-contract parity"}
+{"type":"break"}
+{"type":"text","text":"Raw BF16 and RDRR/Q4_K_M are both active lanes. They prove different"}
+{"type":"field","key":"things","space":" ","value":"the BF16 lane verifies the upstream text checkpoint and"}
+{"type":"text","text":"smoke-contract slice extraction; the RDRR lane verifies that Doe can"}
+{"type":"text","text":"consume Doppler's converted artifact shape and dequantized smoke"}
+{"type":"text","text":"slices. Neither lane is full Doppler production inference parity yet."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Download and validation commands"}
+{"type":"break"}
+{"type":"text","text":"Authenticate without writing credentials into the model root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"hf auth login --token <token> --add-to-git-credential false"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Download the hosted 31B RDRR pair used by the af16 hardware lane. The"}
+{"type":"text","text":"af16 manifest references the af32 primary weight pack through"}
+{"type":"text","text":"`weightsRef`, so both paths must be present under the same local root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"hf download clocksmith/rdrr \\"}
+{"type":"code","text":"  --repo-type model \\"}
+{"type":"code","text":"  --revision e6f36589da5f860d9da9b10efdc945434f1f1be2 \\"}
+{"type":"code","text":"  --include \"models/gemma-4-31b-it-text-q4k-ehf16-af16/*\" \\"}
+{"type":"code","text":"  --include \"models/gemma-4-31b-it-text-q4k-ehf16-af32/*\" \\"}
+{"type":"code","text":"  --local-dir \"$DOE_RDRR_ROOT\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Download the hosted Qwen RDRR pair used by the af16 hardware lane. The af16"}
+{"type":"text","text":"manifest references the ehaf16 shared Q4K primary weight pack through"}
+{"type":"text","text":"`weightsRef`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"hf download clocksmith/rdrr \\"}
+{"type":"code","text":"  --repo-type model \\"}
+{"type":"code","text":"  --revision 3dee21b3b12d65ac7fef9b24cbf759cacc953a67 \\"}
+{"type":"code","text":"  --include \"models/qwen-3-6-27b-q4k-eaf16/*\" \\"}
+{"type":"code","text":"  --include \"models/qwen-3-6-27b-q4k-ehaf16/*\" \\"}
+{"type":"code","text":"  --local-dir \"$DOE_RDRR_ROOT\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Validate the 31B Doppler artifact before running Doe:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"cd /home/x/deco/fawn"}
+{"type":"code","text":"python3 - <<'PY'"}
+{"type":"code","text":"import json"}
+{"type":"code","text":"import os"}
+{"type":"code","text":"import hashlib"}
+{"type":"code","text":"from pathlib import Path"}
+{"type":"code","text":""}
+{"type":"code","text":"def sha256_file(path):"}
+{"type":"code","text":"    h = hashlib.sha256()"}
+{"type":"code","text":"    with path.open(\"rb\") as f:"}
+{"type":"code","text":"        for chunk in iter(lambda: f.read(1024 * 1024), b\"\"):"}
+{"type":"code","text":"            h.update(chunk)"}
+{"type":"code","text":"    return \"sha256:\" + h.hexdigest()"}
+{"type":"code","text":""}
+{"type":"code","text":"manifest_path = Path(os.environ[\"DOE_GEMMA4_31B_AF16_MANIFEST\"]).resolve()"}
+{"type":"code","text":"manifest = json.loads(manifest_path.read_text())"}
+{"type":"code","text":"assert manifest[\"modelId\"] == \"gemma-4-31b-it-text-q4k-ehf16-af16\""}
+{"type":"code","text":"weights_ref = manifest[\"weightsRef\"]"}
+{"type":"code","text":"weights_root = (manifest_path.parent / weights_ref[\"artifactRoot\"]).resolve()"}
+{"type":"code","text":"weights_manifest = json.loads((weights_root / \"manifest.json\").read_text())"}
+{"type":"code","text":"assert sha256_file(weights_root / \"manifest.json\") == weights_ref[\"manifestDigest\"]"}
+{"type":"code","text":"assert weights_manifest[\"artifactIdentity\"][\"shardSetHash\"] == weights_ref[\"shardSetHash\"]"}
+{"type":"code","text":"missing = ["}
+{"type":"code","text":"    shard[\"filename\"]"}
+{"type":"code","text":"    for shard in weights_manifest[\"shards\"]"}
+{"type":"code","text":"    if not (weights_root / shard[\"filename\"]).is_file()"}
+{"type":"code","text":"]"}
+{"type":"code","text":"if missing:"}
+{"type":"code","text":"    raise SystemExit(f\"missing Doppler weight shards: {missing[:5]}\")"}
+{"type":"code","text":"print(f\"validated {manifest_path}\")"}
+{"type":"code","text":"PY"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Download the raw E2B BF16 snapshot:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"hf download google/gemma-4-E2B-it \\"}
+{"type":"code","text":"  --local-dir \"$DOE_GEMMA4_E2B_SAFETENSORS_DIR\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Validate the raw BF16 lane:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/probe_gemma4_e2b_manifest_shape.py \\"}
+{"type":"code","text":"  --source-dir \"$DOE_GEMMA4_E2B_SAFETENSORS_DIR\""}
+{"type":"code","text":""}
+{"type":"code","text":"python3 bench/tools/run_gemma4_e2b_manifest_shape_execution.py \\"}
+{"type":"code","text":"  --source-dir \"$DOE_GEMMA4_E2B_SAFETENSORS_DIR\""}
+{"type":"code","text":""}
+{"type":"code","text":"python3 bench/tools/extract_gemma4_e2b_weight_slices.py \\"}
+{"type":"code","text":"  --source-dir \"$DOE_GEMMA4_E2B_SAFETENSORS_DIR\" \\"}
+{"type":"code","text":"  --out-json bench/out/gemma-4-e2b-real-weight-extraction.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Validate the Doppler RDRR/Q4_K_M lane:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/probe_doppler_rdrr_artifact.py \\"}
+{"type":"code","text":"  --artifact-root \"$DOE_GEMMA4_E2B_RDRR_ROOT\""}
+{"type":"code","text":""}
+{"type":"code","text":"python3 bench/tools/run_doppler_rdrr_q4k_parity.py \\"}
+{"type":"code","text":"  --artifact-root \"$DOE_GEMMA4_E2B_RDRR_ROOT\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"field","key":"Those commands are path-resilient","space":" ","value":"if the environment variables above"}
+{"type":"text","text":"are set, the tools use them as defaults. Explicit flags still win for"}
+{"type":"text","text":"one-off runs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cerebras access commands"}
+{"type":"break"}
+{"type":"text","text":"Direct endpoint:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"cs_python bench/runners/csl-runners/e2b_layer_block_smoke.py \\"}
+{"type":"code","text":"  --num-layers 35 \\"}
+{"type":"code","text":"  --compile-out bench/out/hardware-run/compile \\"}
+{"type":"code","text":"  --trace-out bench/out/hardware-run/trace.json \\"}
+{"type":"code","text":"  --weights-dir bench/out/gemma-4-e2b-real-weights \\"}
+{"type":"code","text":"  --cmaddr \"$DOE_CSL_CMADDR\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"WSC appliance:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/csl/tools/csl_appliance_driver.py \\"}
+{"type":"code","text":"  --code-dir bench/out/streaming-executor/e2b-layer-block-source \\"}
+{"type":"code","text":"  --layout layout.csl \\"}
+{"type":"code","text":"  --compiler-args \"<operator-supplied cslc args>\" \\"}
+{"type":"code","text":"  --compile-output bench/out/hardware-run/compile \\"}
+{"type":"code","text":"  --runner-command \"cs_python bench/runners/csl-runners/e2b_layer_block_smoke.py --num-layers 35 --compile-out bench/out/hardware-run/compile --trace-out bench/out/hardware-run/trace.json --weights-dir bench/out/gemma-4-e2b-real-weights --cmaddr %CMADDR%\" \\"}
+{"type":"code","text":"  --download \"bench/out/hardware-run/trace.json:bench/out/hardware-run/trace.json\" \\"}
+{"type":"code","text":"  --receipt-out bench/out/hardware-run/appliance-receipt.json \\"}
+{"type":"code","text":"  --system"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The WSC command uses `%CMADDR%` so `SdkLauncher` resolves the endpoint"}
+{"type":"text","text":"at run time. Receipts redact that to `$DOE_CSL_CMADDR`; raw endpoints"}
+{"type":"text","text":"and credentials must not be checked into repo artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"First demo scope"}
+{"type":"break"}
+{"type":"text","text":"The first demo should show:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"E2B slice proof as the primary live row: Doppler/RDRR identity,"}
+{"type":"text","text":"  BF16/RDRR slice provenance, SdkLayout smoke status, parity, and"}
+{"type":"text","text":"  blockers"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"31B dense as a structural/blocked row: stream graph and model receipt"}
+{"type":"text","text":"  present, execution/hardware absent"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cerebras hardware as absent until a `hardware_success` receipt exists"}
+{"type":"break"}
+{"type":"text","text":"Do not show full E2B, 31B execution, MoE, or performance claims as"}
+{"type":"text","text":"green until the corresponding model-level and hardware receipts exist."}
+{"type":"text","text":"<!-- archive:MODEL_ACCESS.md:end -->"}
+{"type":"break"}
+{"type":"text","text":"<!-- archive:CEREBRAS_ASK.md:start -->"}
+{"type":"heading","level":1,"space":" ","title":"Cerebras operator: ask"}
+{"type":"break"}
+{"type":"text","text":"Operator-facing page for whoever at Cerebras is running the validation"}
+{"type":"text","text":"on the endpoint. Tight and single-purpose. The rest of the bundle's"}
+{"type":"text","text":"documents are reviewer-facing; this one is for the person pressing"}
+{"type":"text","text":"Enter on the hardware."}
+{"type":"break"}
+{"type":"text","text":"Before running, read `MODEL_ACCESS.md` in the bundle. It pins model-access"}
+{"type":"text","text":"policy, writable Hugging Face cache env vars, and the claim boundary. The"}
+{"type":"text","text":"primary hardware ask is the Gemma 4 31B af16 full-prompt HostPlan run. Qwen"}
+{"type":"text","text":"3.6 27B now has a matching af16 full-prompt HostPlan wrapper for the companion"}
+{"type":"text","text":"hybrid-architecture lane. The layer-block runner is a bounded fallback, not"}
+{"type":"text","text":"the main claim."}
+{"type":"break"}
+{"type":"field","key":"Current local bridge evidence","space":" ","value":"the final-norm plus selected-logit splice at"}
+{"type":"text","text":"`bench/out/r3-1-31b-af16-doppler-csl-splice/selected-logit-splice/selected-logit-splice.json`"}
+{"type":"text","text":"uses the real Gemma 4 31B af16 hidden state for"}
+{"type":"text","text":"`<bos>The color of the sky is`, real tied lm-head weights, and generated CSL."}
+{"type":"text","text":"It computes final RMSNorm and Doppler's selected lm-head candidate logits,"}
+{"type":"text","text":"keeps token `3730` (` blue`) as the winner, and records the candidate-count,"}
+{"type":"text","text":"max selected-logit diff, final-norm diff, and decision margin bound in the"}
+{"type":"text","text":"receipt."}
+{"type":"text","text":"This is not full hardware parity; it is the local bridge proof the hardware"}
+{"type":"text","text":"path is meant to extend."}
+{"type":"break"}
+{"type":"text","text":"The Qwen companion receipt is"}
+{"type":"text","text":"`bench/out/r3-2-27b-af16-doppler-csl-splice/selected-logit-splice/selected-logit-splice.json`."}
+{"type":"text","text":"It binds the real Qwen 3.6 27B final-prompt state, CSL-owned final RMSNorm,"}
+{"type":"text","text":"selected Q4_K_M lm-head rows, generated CSL, and the same top-token decision"}
+{"type":"field","key":"check. It has the same boundary","space":" ","value":"selected-logit local proof, not a hardware"}
+{"type":"text","text":"receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Two paths"}
+{"type":"break"}
+{"type":"text","text":"**Path A: endpoint access.** We run the runner from our side against a"}
+{"type":"text","text":"Cerebras-provided endpoint:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Reachable CS/WSC endpoint.** Either a direct `--cmaddr <ip:port>`"}
+{"type":"text","text":"   target or an appliance SdkLauncher endpoint."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**SDK Python environment** matching the `csPython` on the bundler's"}
+{"type":"text","text":"   host. SDK 2.10 is the active Doe CSL floor; older receipts are"}
+{"type":"text","text":"   historical and should not be used for new hardware claims."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Authorization to run the runner** in `bench/runners/csl-runners/`"}
+{"type":"text","text":"   against the endpoint with the pinned manifest, HostPlan, CSL, and"}
+{"type":"text","text":"   Doppler weight artifact."}
+{"type":"break"}
+{"type":"text","text":"**Path B: Cerebras-assisted source checkout run.** A Cerebras engineer"}
+{"type":"text","text":"runs the same commands internally and returns the receipt artifacts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Clone Doe at the archive commit** and verify the archive."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Fetch the Doppler RDRR artifact** from `clocksmith/rdrr`, or mount an"}
+{"type":"text","text":"   already-validated copy."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Build generated CSL, compile it with cslc, run the full-prompt"}
+{"type":"text","text":"   HostPlan runner, and return the trace artifacts.**"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Redact what your policy requires.** Every `hardware.*` field has"}
+{"type":"text","text":"   an explicit `\"redacted\"` convention so we can compare receipts"}
+{"type":"text","text":"   without leaking endpoint identity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What to run"}
+{"type":"break"}
+{"type":"text","text":"Clone the source checkout. For a repo-published bundle, the archive is already"}
+{"type":"text","text":"in the checkout and the wrapper verifies it before running:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"git clone https://github.com/clocksmith/fawn.git doe"}
+{"type":"code","text":"cd doe"}
+{"type":"code","text":"git checkout <bundle-commit>"}
+{"type":"code","text":""}
+{"type":"code","text":"python3 -m venv .venv"}
+{"type":"code","text":". .venv/bin/activate"}
+{"type":"code","text":"python3 -m pip install numpy jsonschema huggingface_hub"}
+{"type":"code","text":""}
+{"type":"code","text":"mkdir -p bench/out/hardware-run"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Then run the Gemma wrapper. It performs the hosted RDRR fetch and validation,"}
+{"type":"text","text":"bundled archive verification, SDK compile from the bundled HostPlan source,"}
+{"type":"text","text":"and full-prompt hardware execution. The endpoint is the required run"}
+{"type":"text","text":"parameter."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export CMADDR=<operator-supplied>"}
+{"type":"code","text":""}
+{"type":"code","text":"bench/tools/run_gemma4_31b_af16_hardware_path.sh \\"}
+{"type":"code","text":"  --cmaddr \"$CMADDR\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`clocksmith/rdrr` is publicly fetchable. Pass `--hf-token <token>` only if the"}
+{"type":"text","text":"host wants authenticated Hugging Face access. Use"}
+{"type":"text","text":"`--rebuild-hostplan` only when regenerating HostPlan/CSL from the execution-v1"}
+{"type":"text","text":"input; it needs `DOE_CSL_TOOLS_DIR` ([how](csl-quarantine.md)):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"bench/tools/run_gemma4_31b_af16_hardware_path.sh \\"}
+{"type":"code","text":"  --cmaddr \"$CMADDR\" \\"}
+{"type":"code","text":"  --rebuild-hostplan"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"If the evidence archive is supplied separately instead of through the repo,"}
+{"type":"text","text":"pass `--archive <path>`."}
+{"type":"break"}
+{"type":"text","text":"For the Qwen companion lane, use the matching wrapper:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"bench/tools/run_qwen3_6_27b_af16_hardware_path.sh \\"}
+{"type":"code","text":"  --cmaddr \"$CMADDR\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"That wrapper fetches `clocksmith/rdrr` revision"}
+{"type":"text","text":"`3dee21b3b12d65ac7fef9b24cbf759cacc953a67`, model path"}
+{"type":"text","text":"`models/qwen-3-6-27b-q4k-eaf16`, and the shared weight pack"}
+{"type":"text","text":"`models/qwen-3-6-27b-q4k-ehaf16`. It uses the bundled HostPlan source under"}
+{"type":"text","text":"`bench/fixtures/cerebras-hostplans/qwen3-6-27b-af16/`."}
+{"type":"break"}
+{"type":"text","text":"Before running on hardware, confirm the Cerebras SDK is available: expose"}
+{"type":"text","text":"`cslc` through `PATH` or `--cslc-executable`, and use a Python environment that"}
+{"type":"text","text":"can import `cerebras.sdk.runtime.sdkruntimepybind`."}
+{"type":"break"}
+{"type":"text","text":"The wrapper expands to the commands below. Keep them here for audit and for"}
+{"type":"text","text":"operators who prefer each step separated."}
+{"type":"break"}
+{"type":"text","text":"Fetch the hosted model artifact if a validated RDRR copy is not already"}
+{"type":"text","text":"mounted. The af16 manifest references the af32 primary weight pack through"}
+{"type":"text","text":"`weightsRef`, so both paths must be present under the same local root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export HF_HOME=\"${HF_HOME:-$HOME/.cache/huggingface}\""}
+{"type":"code","text":"export HUGGINGFACE_HUB_CACHE=\"${HUGGINGFACE_HUB_CACHE:-$HF_HOME/hub}\""}
+{"type":"code","text":"export HF_HUB_CACHE=\"${HF_HUB_CACHE:-$HF_HOME/hub}\""}
+{"type":"code","text":"export DOE_RDRR_ROOT=\"${DOE_RDRR_ROOT:-$PWD/../rdrr-cache/Clocksmith-rdrr}\""}
+{"type":"code","text":""}
+{"type":"code","text":"hf auth login --token <token> --add-to-git-credential false"}
+{"type":"code","text":""}
+{"type":"code","text":"hf download clocksmith/rdrr \\"}
+{"type":"code","text":"  --repo-type model \\"}
+{"type":"code","text":"  --revision e6f36589da5f860d9da9b10efdc945434f1f1be2 \\"}
+{"type":"code","text":"  --include \"models/gemma-4-31b-it-text-q4k-ehf16-af16/*\" \\"}
+{"type":"code","text":"  --include \"models/gemma-4-31b-it-text-q4k-ehf16-af32/*\" \\"}
+{"type":"code","text":"  --local-dir \"$DOE_RDRR_ROOT\""}
+{"type":"code","text":""}
+{"type":"code","text":"export DOE_GEMMA4_31B_AF16_MANIFEST=\"$DOE_RDRR_ROOT/models/gemma-4-31b-it-text-q4k-ehf16-af16/manifest.json\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Validate the manifest and shared Q4K shards:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 - <<'PY'"}
+{"type":"code","text":"import json"}
+{"type":"code","text":"import os"}
+{"type":"code","text":"import hashlib"}
+{"type":"code","text":"from pathlib import Path"}
+{"type":"code","text":""}
+{"type":"code","text":"def sha256_file(path):"}
+{"type":"code","text":"    h = hashlib.sha256()"}
+{"type":"code","text":"    with path.open(\"rb\") as f:"}
+{"type":"code","text":"        for chunk in iter(lambda: f.read(1024 * 1024), b\"\"):"}
+{"type":"code","text":"            h.update(chunk)"}
+{"type":"code","text":"    return \"sha256:\" + h.hexdigest()"}
+{"type":"code","text":""}
+{"type":"code","text":"manifest_path = Path(os.environ[\"DOE_GEMMA4_31B_AF16_MANIFEST\"]).resolve()"}
+{"type":"code","text":"manifest = json.loads(manifest_path.read_text())"}
+{"type":"code","text":"assert manifest[\"modelId\"] == \"gemma-4-31b-it-text-q4k-ehf16-af16\""}
+{"type":"code","text":"weights_ref = manifest[\"weightsRef\"]"}
+{"type":"code","text":"weights_root = (manifest_path.parent / weights_ref[\"artifactRoot\"]).resolve()"}
+{"type":"code","text":"weights_manifest = json.loads((weights_root / \"manifest.json\").read_text())"}
+{"type":"code","text":"assert sha256_file(weights_root / \"manifest.json\") == weights_ref[\"manifestDigest\"]"}
+{"type":"code","text":"assert weights_manifest[\"artifactIdentity\"][\"shardSetHash\"] == weights_ref[\"shardSetHash\"]"}
+{"type":"code","text":"missing = ["}
+{"type":"code","text":"    shard[\"filename\"]"}
+{"type":"code","text":"    for shard in weights_manifest[\"shards\"]"}
+{"type":"code","text":"    if not (weights_root / shard[\"filename\"]).is_file()"}
+{"type":"code","text":"]"}
+{"type":"code","text":"if missing:"}
+{"type":"code","text":"    raise SystemExit(f\"missing Doppler weight shards: {missing[:5]}\")"}
+{"type":"code","text":"print(f\"validated {manifest_path}\")"}
+{"type":"code","text":"PY"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Build the generated HostPlan/CSL bundle and compile the targets:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# DOE_CSL_TOOLS_DIR: see docs/csl-quarantine.md"}
+{"type":"code","text":"\"$DOE_CSL_TOOLS_DIR/doe-csl-host-plan-tool\" \\"}
+{"type":"code","text":"  --input bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \\"}
+{"type":"code","text":"  --bundle-root bench/out/hardware-run/gemma4-31b-af16-hostplan \\"}
+{"type":"code","text":"  --mode steps \\"}
+{"type":"code","text":"  --cslc-executable cslc"}
+{"type":"code","text":""}
+{"type":"code","text":"python3 bench/csl/tools/csl_sdk_driver.py \\"}
+{"type":"code","text":"  bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \\"}
+{"type":"code","text":"  --cslc-executable cslc"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Replace `cslc` with the SDK-local executable path if it is not on `PATH`."}
+{"type":"break"}
+{"type":"text","text":"Run the full-prompt hardware path. The prompt token IDs are"}
+{"type":"text","text":"`<bos>The color of the sky is`; the Doppler reference continuation is"}
+{"type":"text","text":"token `3730` (` blue`)."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/csl-runners/gemma4_31b_af16_hostplan_streaming_runner.py \\"}
+{"type":"code","text":"  --source-doppler-manifest \"$DOE_GEMMA4_31B_AF16_MANIFEST\" \\"}
+{"type":"code","text":"  --smoke-config bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \\"}
+{"type":"code","text":"  --host-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/host-plan.json \\"}
+{"type":"code","text":"  --simulator-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \\"}
+{"type":"code","text":"  --runtime-config bench/out/hardware-run/gemma4-31b-af16-hostplan/runtime-config.json \\"}
+{"type":"code","text":"  --compile-root bench/out/hardware-run/gemma4-31b-af16-hostplan/compile \\"}
+{"type":"code","text":"  --prefill-token-count 7 \\"}
+{"type":"code","text":"  --decode-token-count 2 \\"}
+{"type":"code","text":"  --prompt-token-id 2 \\"}
+{"type":"code","text":"  --prompt-token-id 818 \\"}
+{"type":"code","text":"  --prompt-token-id 2258 \\"}
+{"type":"code","text":"  --prompt-token-id 529 \\"}
+{"type":"code","text":"  --prompt-token-id 506 \\"}
+{"type":"code","text":"  --prompt-token-id 7217 \\"}
+{"type":"code","text":"  --prompt-token-id 563 \\"}
+{"type":"code","text":"  --execute \\"}
+{"type":"code","text":"  --cmaddr <operator-supplied> \\"}
+{"type":"code","text":"  --session-lm-head-dispatch-mode dense_gemv_width_tiled_session \\"}
+{"type":"code","text":"  --session-lm-head-tile-width 32 \\"}
+{"type":"code","text":"  --session-lm-head-tile-dispatch-budget 0 \\"}
+{"type":"code","text":"  --session-prefill-q4k-gemv-output-pe-rows 4 \\"}
+{"type":"code","text":"  --session-out-dir bench/out/hardware-run/gemma4-31b-af16-session \\"}
+{"type":"code","text":"  --out bench/out/hardware-run/gemma4-31b-af16-trace.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Return the top-level trace, the session trace, the progress log, and"}
+{"type":"text","text":"the driver result files under `bench/out/hardware-run/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bounded fallback runs"}
+{"type":"break"}
+{"type":"text","text":"These are useful if the endpoint owner wants a smaller preflight first."}
+{"type":"text","text":"They are not full-prompt Gemma 4 31B evidence."}
+{"type":"break"}
+{"type":"text","text":"Layer-block smoke on real-weight smoke slices:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export DOE_GEMMA4_31B_SAFETENSORS_DIR=\"${DOE_GEMMA4_31B_SAFETENSORS_DIR:-$PWD/../model-downloads/gemma-4-31B-it}\""}
+{"type":"code","text":""}
+{"type":"code","text":"hf download google/gemma-4-31B-it \\"}
+{"type":"code","text":"  --revision 439edf5652646a0d1bd8b46bfdc1d3645761a445 \\"}
+{"type":"code","text":"  --local-dir \"$DOE_GEMMA4_31B_SAFETENSORS_DIR\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/extract_gemma4_31b_weight_slices.py \\"}
+{"type":"code","text":"  --source-dir \"$DOE_GEMMA4_31B_SAFETENSORS_DIR\" \\"}
+{"type":"code","text":"  --projection-substitute-tensor pre_feedforward_layernorm.weight \\"}
+{"type":"code","text":"  --linear-attention-policy skip-with-layout-metadata \\"}
+{"type":"code","text":"  --out-dir bench/out/gemma-4-31b-real-weights \\"}
+{"type":"code","text":"  --out-json bench/out/gemma-4-31b-real-weights/verdict.json"}
+{"type":"code","text":""}
+{"type":"code","text":"cs_python bench/runners/csl-runners/gemma_4_31b_layer_block_smoke.py \\"}
+{"type":"code","text":"  --num-layers 61 \\"}
+{"type":"code","text":"  --size 1024 \\"}
+{"type":"code","text":"  --weights-dir bench/out/gemma-4-31b-real-weights \\"}
+{"type":"code","text":"  --compile-out bench/out/hardware-run/layer-block-smoke-compile \\"}
+{"type":"code","text":"  --trace-out bench/out/hardware-run/layer-block-smoke-trace.json \\"}
+{"type":"code","text":"  --cmaddr <operator-supplied>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Gemma af16 lm-head cell:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/run_gemma4_31b_af16_simfabric_cells.py \\"}
+{"type":"code","text":"  --cmaddr <operator-supplied>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What to return"}
+{"type":"break"}
+{"type":"text","text":"For the full-prompt run, return these files when present:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/hardware-run/gemma4-31b-af16-trace.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/hardware-run/gemma4-31b-af16-session/trace.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/hardware-run/gemma4-31b-af16-session/progress.jsonl`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/hardware-run/gemma4-31b-af16-hostplan/trace.json.driver-result.json`"}
+{"type":"break"}
+{"type":"text","text":"For any returned receipt, fill explicit fields with `\"redacted\"` rather"}
+{"type":"text","text":"than omitting them when operator policy does not allow disclosure."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hardware.endpoint`: operator-scoped tag, not raw IP, or `\"redacted\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hardware.jobId`: provider-assigned job identifier, or `\"redacted\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hardware.sdkVersion`: Cerebras SDK release string"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hardware.fabricId`: fabric identity for trace pinning"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hardware.deviceArch`: e.g. `\"wse3\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedCompile.elapsedMs`: only if operator authorizes disclosure;"}
+{"type":"text","text":"  otherwise `\"redacted\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedRun.elapsedMs`: same disclosure policy"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedRun.status`: `\"succeeded\"` or `\"failed:<taxonomy>\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedRun.generatedTokenIds`: if the full-prompt run reaches token"}
+{"type":"text","text":"  output"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedRun.logitsDigest` or `executedRun.output.sha256`: if logits"}
+{"type":"text","text":"  or output tensors are returned"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedRun.blocker`: typed blocker if the run stops before token"}
+{"type":"text","text":"  output"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executedRun.lastPhaseReached`: final phase marker when available"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`claimScope`: explicit `{claimable: [...], notClaimable: [...]}`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What we will NOT publish without written approval"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Any hardware timing beyond what the operator authorizes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Endpoint identity (IP, physical location, rack/appliance IDs)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Queue-depth, fabric-level, or operator-internal telemetry in SDK logs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Any performance claim beyond the receipt's own local numerical"}
+{"type":"text","text":"  comparison fields"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comparisons against other hardware unless the methodology is jointly"}
+{"type":"text","text":"  signed off"}
+{"type":"break"}
+{"type":"text","text":"See `docs/claim-discipline.md` for the full enforcement policy. The"}
+{"type":"text","text":"claim-discipline gate in this repo rejects any performance prose that"}
+{"type":"text","text":"does not cite a `hardware_success` receipt; the gate only goes INACTIVE"}
+{"type":"text","text":"when such a receipt exists in `bench/out/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Point of contact"}
+{"type":"break"}
+{"type":"text","text":"Questions, clarifications, or receipt-field negotiation: reply to the"}
+{"type":"text","text":"email thread this archive came from, or the sender address on the"}
+{"type":"text","text":"outreach message. The Doe team is the point of contact; we handle the"}
+{"type":"text","text":"interpretation side of anything that comes back."}
+{"type":"break"}
+{"type":"text","text":"`docs/cerebras-hardware-runbook.md` is the parent runbook;"}
+{"type":"text","text":"`CEREBRAS_ASK.md` is its operational distillation. If the two ever"}
+{"type":"text","text":"disagree, the runbook wins."}
+{"type":"text","text":"<!-- archive:CEREBRAS_ASK.md:end -->"}
+{"type":"break"}
+{"type":"text","text":"<!-- archive:LOCAL_INSPECTION.md:start -->"}
+{"type":"heading","level":1,"space":" ","title":"Bundle: local inspection"}
+{"type":"break"}
+{"type":"text","text":"Commands for a reviewer who has unpacked the bundle into a repo"}
+{"type":"text","text":"checkout and wants to browse the evidence with the same browser tools"}
+{"type":"text","text":"the bundler uses. All commands assume the repo root is the current"}
+{"type":"text","text":"directory."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pre-flight"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/verify_cerebras_validation_archive.py \\"}
+{"type":"code","text":"  --archive <the tarball you received>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Must PASS before acting on anything inside. The verifier re-checks"}
+{"type":"text","text":"every manifest sha, BUNDLE_META shape, claim-role taxonomy, and runs"}
+{"type":"text","text":"the claim-discipline regex scan against every doc in the archive."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status dashboard (static)"}
+{"type":"break"}
+{"type":"text","text":"Shows the rollup of target matrix + claim badges in one view."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# No server needed; static HTML"}
+{"type":"code","text":"open demos/doe-status-dashboard/index.html"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Or behind any static HTTP server if the browser refuses `file://`"}
+{"type":"text","text":"relative fetches."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"E2B side-by-side demo (static OR with local CSL)"}
+{"type":"break"}
+{"type":"text","text":"Shows WebGPU + CSL simfabric + CSL-WebGPU-emulator output comparisons"}
+{"type":"text","text":"with the evidence cockpit strip."}
+{"type":"break"}
+{"type":"text","text":"Static-only mode:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 -m http.server 8020"}
+{"type":"code","text":"# then open http://localhost:8020/demos/gemma4-e2b-csl-sim/"}
+{"type":"code","text":"# click \"Load Stored CSL\" to fetch the pinned L=1 reference trace"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Live mode, requiring `cs_python` on PATH:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 demos/gemma4-e2b-csl-sim/server.py --port 8020"}
+{"type":"code","text":"# then open http://localhost:8020/demos/gemma4-e2b-csl-sim/"}
+{"type":"code","text":"# \"Run CSL Simulator\" now dispatches a live cs_python invocation"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"SDK-GUI-style spatial compute viewer"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 demos/gemma4-e2b-csl-sim/server.py --port 8030"}
+{"type":"code","text":"# then open http://localhost:8030/demos/doe-sdk-gui-viewer/"}
+{"type":"code","text":"# default path auto-loads compile-L1; paste another compile workdir"}
+{"type":"code","text":"# into the work-directory input to inspect that spatial compute state"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The viewer is shaped after the Cerebras SDK GUI reference screenshots:"}
+{"type":"text","text":"work-directory bar, route/color selector, scalable fabric viewport, PE"}
+{"type":"text","text":"coordinate selector and drilldown, instruction/source/wavelet timeline"}
+{"type":"text","text":"panes, debug pane, timeline navigation controls, and a terminal drawer"}
+{"type":"text","text":"for exported commands."}
+{"type":"break"}
+{"type":"text","text":"It inspects repo-relative compile workdirs through the same"}
+{"type":"text","text":"metadata-only server routes used by the E2B side-by-side demo. It maps"}
+{"type":"text","text":"colors.json, host-I/O streams, stream telemetry, trace status, and Doe"}
+{"type":"text","text":"evidence-bundle verdicts into the GUI without returning `.elf`, `.map`,"}
+{"type":"text","text":"`.symbols`, `.viz`, or other SDK-owned file bytes."}
+{"type":"break"}
+{"type":"text","text":"The command strip also exposes copyable local commands for:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sdk_debug_shell visualize --artifact_dir ...` once the compile"}
+{"type":"text","text":"  workdir is validated"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/tools/run_cerebras_evidence_bundle.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/tools/pack_cerebras_validation_archive.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/tools/verify_cerebras_validation_archive.py --archive ...`"}
+{"type":"break"}
+{"type":"text","text":"On LAN HTTP origins where `navigator.clipboard` is blocked, the viewer"}
+{"type":"text","text":"falls back to the browser's user-gesture copy path. When path redaction"}
+{"type":"text","text":"is enabled, local-path commands are shown but not copyable."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"`sdk_debug_shell visualize` command"}
+{"type":"break"}
+{"type":"text","text":"If the bundler's `BUNDLE_META.csPython.csPythonAvailableOnBundler` is"}
+{"type":"text","text":"`true`, Cerebras SDK was reachable at pack time. The matching native"}
+{"type":"text","text":"visualize command on a Cerebras-SDK-equipped host:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"sdk_debug_shell visualize --artifact_dir <compile-workdir>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The `<compile-workdir>` is the compile workdir the runner wrote `.elf`,"}
+{"type":"text","text":"`.lst`, `.map`, `.symbols`, and `.viz` files into during compilation."}
+{"type":"text","text":"These files are explicitly excluded from this bundle; they contain"}
+{"type":"text","text":"SDK-internal binary artifacts that a reviewer should not receive"}
+{"type":"text","text":"through a shared archive."}
+{"type":"break"}
+{"type":"text","text":"If `BUNDLE_META.csPython.csPythonAvailableOnBundler` is `false`, the"}
+{"type":"text","text":"bundler had no Cerebras SDK installed; the visualize command is not"}
+{"type":"text","text":"available via this bundle. Reviewers with their own SDK installation"}
+{"type":"text","text":"can re-run the runner (see `CEREBRAS_ASK.md`) against the pinned"}
+{"type":"text","text":"manifest/graph/kernel hashes in this bundle to produce their own"}
+{"type":"text","text":"compile workdir, then visualize it locally."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Archive summary"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"bench/tools/summarize_cerebras_evidence_archive.sh <archive>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Prints E2B/31B/MoE status, bundle gate verdict, manifest-shape"}
+{"type":"text","text":"contract, RDRR Q4_K_M parity, declared-depth diagnostics, and emulator"}
+{"type":"text","text":"verdicts entirely from inside the tarball via `tar -xzO | jq`, no"}
+{"type":"text","text":"unpack needed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence-bundle regen (on the bundler's tree)"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/run_cerebras_evidence_bundle.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Runs the local gates the bundle's"}
+{"type":"text","text":"`rollup/cerebras-evidence-bundle/summary.json` captures. Useful if a"}
+{"type":"text","text":"reviewer wants to confirm the same `verdict=passed` the archive records"}
+{"type":"text","text":"still holds on the current repo state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Closing the loop"}
+{"type":"break"}
+{"type":"text","text":"After a `hardware_success` receipt lands, re-run"}
+{"type":"text","text":"`pack_cerebras_validation_archive.py` to produce a new archive whose"}
+{"type":"text","text":"`BUNDLE_META.gitCommit` postdates the receipt and whose"}
+{"type":"text","text":"claim-discipline gate state flips to INACTIVE for hardware-gated rules."}
+{"type":"text","text":"<!-- archive:LOCAL_INSPECTION.md:end -->"}

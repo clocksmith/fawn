@@ -1,0 +1,76 @@
+{"type":"document","version":1,"sha256":"ae5766ed05e965a3497ce0a6a344e8e299c0a7fc1b8f94470ef1a1e3de5ccaad","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser fallback explanations contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define developer-visible unsupported-capability and fallback explanations for"}
+{"type":"text","text":"browser-lane artifacts. Explanations must name the capability, surface, status,"}
+{"type":"text","text":"browser reason code, shared Doe evidence blocker code, developer action,"}
+{"type":"text","text":"evidence path, and fallback visibility policy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The explanation schema is"}
+{"type":"text","text":"[`config/browser-fallback-explanations.schema.json`](../../../config/browser-fallback-explanations.schema.json)."}
+{"type":"text","text":"Each artifact declares runtime identity, explanation rows, and origin-scoped"}
+{"type":"text","text":"privacy policy. It also declares the shared evidence blocker taxonomy used by"}
+{"type":"text","text":"each row's `evidenceBlockerCode`."}
+{"type":"text","text":"When `--runtime-identity-root` is supplied, the checker resolves"}
+{"type":"text","text":"`runtimeIdentity.runtimeIdentityPath` and requires its selected runtime and"}
+{"type":"text","text":"fallback state to match either a `browser_runtime_identity` artifact or the"}
+{"type":"text","text":"referenced browser smoke report."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_fallback_explanations`. Artifacts are diagnostic"}
+{"type":"text","text":"until generated from Chromium browser runs."}
+{"type":"break"}
+{"type":"text","text":"`browser/chromium/scripts/build-browser-fallback-explanations.py` converts a"}
+{"type":"text","text":"Playwright smoke report plus optional companion artifacts into developer-facing"}
+{"type":"text","text":"fallback and unsupported-capability rows. Missing companion artifacts are"}
+{"type":"text","text":"reported as unsupported rows with the exact smoke flag needed to generate the"}
+{"type":"text","text":"evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_artifact_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_reason_code`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_evidence_blocker_code`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unknown_evidence_blocker_code`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`evidence_blocker_code_mismatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_developer_action`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`fallback_status_mismatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_privacy_policy`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime identity reference failures from the shared browser runtime-identity"}
+{"type":"text","text":"  reference checker"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. If a fallback is applied, the row status must"}
+{"type":"text","text":"be `fallback` and the row must carry a reason code."}
+{"type":"text","text":"Every row must also carry an `evidenceBlockerCode` from"}
+{"type":"text","text":"[`config/evidence-blocker-taxonomy.json`](../../../config/evidence-blocker-taxonomy.json)"}
+{"type":"text","text":"that matches the browser reason taxonomy crosswalk."}
+{"type":"text","text":"Explanation evidence paths must be repo-relative references; absolute paths and"}
+{"type":"text","text":"parent traversal are rejected before promotion checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-fallback-explanations.py --report <browser-smoke.json> --mode doe --out <browser-fallback-explanations.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-fallback-explanations.py --explanations examples/browser-fallback-explanations.sample.json --taxonomy-root . --runtime-identity-root .`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires browser-generated explanations attached to runtime-selection,"}
+{"type":"text","text":"capability, workload, and replay artifacts wherever a capability is unsupported"}
+{"type":"text","text":"or a fallback path is taken."}

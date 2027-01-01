@@ -1,0 +1,23 @@
+{"type":"document","version":1,"sha256":"82c06daa22c43dc311dbb6279eda1ce507de16c3b669d4d8da91fe6f80116ff5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C label-owner style"}
+{"type":"break"}
+{"type":"text","text":"Follow [common C style](../STYLE.md), the [frozen contract](CONTRACT.md) and"}
+{"type":"text","text":"[native adapter subset](../STYLE.md#native-adapter-subset)."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep one typed entry/map owner; share native/static and standalone storage"}
+{"type":"text","text":"  mechanics without a registry, macro framework, second map or object refcount."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Copy arbitrary bytes exactly. Make key/length/allocation ownership explicit;"}
+{"type":"text","text":"  preserve old bytes and pointer until a successful replacement can publish."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Check ordinary arguments before closing-state rejection; reject closing-state"}
+{"type":"text","text":"  no-ops without locks/hooks. Only exclusive destroy retry recovers cleanup state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Label allocator hooks under the mutation lock are an explicit source-bound"}
+{"type":"text","text":"  exception. No callback reentry, loader work or new foreign callbacks under it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A returned view borrows after unlocking. Do not imply mutex protection of later"}
+{"type":"text","text":"  dereference or conflate object lifetime with exclusion of label replacement."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep private singleton bindings hidden and artifact-local; expose no test"}
+{"type":"text","text":"  mutation API. Default builds must not import/link the selected C label owner."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve status handling, diagnostics and the original lifecycle order. Record"}
+{"type":"text","text":"  inherited defects separately and keep independently sealed wrong-but-typed,"}
+{"type":"text","text":"  allocation, cleanup, concurrency and actual native consumer evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Charge headers, build verification and transitional adapters; readable ownership"}
+{"type":"text","text":"  and complete failure behavior take precedence over the size target."}

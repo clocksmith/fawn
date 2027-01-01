@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "doe-gpu",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Packages](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Let applications use ordinary WebGPU and optionally adopt fixed-shape reusable\ncompute through the same runtime, with attributable results."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns package exports, providers, governed execution, global restoration,\n  diagnostics, bundle validation, and fixed-shape compute-program lifetime.\n- Does not own browser `navigator.gpu`, native backend implementation, or undeclared fallback."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Child charters define local scope."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Public API contract: [`README.md`](README.md).\n- Runtime scope: [`../../docs/doe-gpu-node-runtime-scope.doc.jsonl`](../../docs/doe-gpu-node-runtime-scope.doc.jsonl).\n\nOutputs:\n- Host-aware package APIs and receipts backed by an explicitly selected provider."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Provider attempts, effective identity, and failure causes remain visible.\n- The last session restores the original global descriptor.\n- Unsupported tuples fail explicitly and never select an undeclared provider.\n- DoeProof receipts never assign DoeRuntime ownership credit.\n- Programs own immutable declarations and private device resources, separating invocations.\n  Updates prepare before activation, preserve state on failure, and\n  invalidate affected recordings. Incompatible resident-state changes require approval.\n- Host adapters convert values, callbacks, and errors; they never reinterpret WGSL.\n- Bounded or cancelled processes terminate at the declared platform scope;\n  receipts never overstate descendant cleanup.\n- Declared runtime files are hash-bound without being mislabeled as a complete\n  or isolated dependency closure.\n- Node permission receipts expose the effective read allowlist and required\n  loader-worker exception without claiming an operating-system sandbox."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Package contract, smoke, CLI, and integration suites exercise the shipped surface.\n- Evidence: [`test/run-contracts.js`](test/run-contracts.js)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Arbitrary npm WebGPU compatibility or evidence of Chromium runtime replacement."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Implementation freedom requires these boundaries and acceptance evidence."
+    }
+  ]
+}

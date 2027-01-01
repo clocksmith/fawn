@@ -1,0 +1,50 @@
+{"type":"document","version":1,"sha256":"f5b459e9dcbb5e042f2843e172ee17f447847c3a46cba0bbfaa206cb255b4b57","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Bounded physical Metal validation"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Executable target"}
+{"type":"break"}
+{"type":"text","text":"On an Apple host with the pinned Zig toolchain, Apple SDK and an available Metal"}
+{"type":"text","text":"device, run from `runtime/zig` and retain stdout, stderr and exit status:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"zig build test -Dtest-filter='Metal repair proof' --summary all"}
+{"type":"code","text":"zig build test-core -Doptimize=ReleaseFast -Dtest-filter='Metal repair proof' --summary all"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The executable sequence lives in"}
+{"type":"text","text":"[`metal_repair_proof_test.zig`](../../../../runtime/zig/tests/metal/metal_repair_proof_test.zig)."}
+{"type":"text","text":"The source and inventory are hash-bound inputs of this checkpoint. Preserve the"}
+{"type":"text","text":"checkout commit/diff, OS and SDK versions, device name/registry identity and test"}
+{"type":"text","text":"logs alongside any future result. A missing drawable or native acquisition on an"}
+{"type":"text","text":"Apple host fails the test rather than becoming a success. A non-Apple host reports"}
+{"type":"text","text":"`SkipZigTest`; see [physical-availability.log](physical-availability.log)."}
+{"type":"break"}
+{"type":"columns","cells":[" Case "," Sequence and independent expectation "," Current evidence "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Interleaved staged writes "," Write byte 17 to source, queue copy to another buffer, write byte 83 over source, poison caller bytes before flush; expect destination 17 and source 83 throughout. Repeat across increasing boundary sizes and reuse. "," Test compiled on Linux; native execution skipped. "]}
+{"type":"row","cells":[" Boundary-sized transfers "," Sizes straddle a row-alignment boundary and the runtime's small-upload capacity. Distinct handles prevent accidental reliance on automatic buffer growth. Repeat each size to exercise reusable storage. "," Test compiled on Linux; native execution skipped. "]}
+{"type":"row","cells":[" Caller input lifetime and dispatch order "," Free allocated source after queuing u32 42; compile explicit single-thread raw MSL increment; dispatch, flush and expect exactly 43. "," Test compiled on Linux; native execution skipped. This does not qualify WGSL translation or GPU-object early release. "]}
+{"type":"row","cells":[" Surface retirement "," Acquire separate offscreen surfaces, explicitly release one, destroy runtime with the other acquired. Run with native API validation and leak diagnostics. "," Test compiled on Linux; native execution skipped. Host recording teardown sequence remains in predecessor evidence. "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Additional checks still required"}
+{"type":"break"}
+{"type":"text","text":"The committed fixtures do not yet exercise caller release of a GPU buffer,"}
+{"type":"text","text":"sampler or bind group while its submitted command remains in flight. The physical"}
+{"type":"text","text":"campaign must record the native-object creation, retained command reference,"}
+{"type":"text","text":"caller release, submission, completion and final release. Verify independently"}
+{"type":"text","text":"known output and absence of validation errors or leaked references. Freeing a"}
+{"type":"text","text":"host byte slice is not evidence of this GPU-object lifetime."}
+{"type":"break"}
+{"type":"text","text":"Sampler checks must use the ordinary WebGPU native path with known texture"}
+{"type":"field","key":"values","space":" ","value":"nearest versus linear sampling, clamp versus repeat/mirror at out-of-range"}
+{"type":"text","text":"coordinates, and depth comparisons that give opposite results for Less and Greater."}
+{"type":"text","text":"Repeat construction with different descriptors concurrently on distinct device"}
+{"type":"text","text":"owners. Compare independent expected pixel/scalar values, not provider agreement."}
+{"type":"text","text":"The source translation probe and cache recording tests do not execute these cases."}
+{"type":"break"}
+{"type":"text","text":"Keep allocation-failure injection in a separate run and receipt. Native failed"}
+{"type":"text","text":"encoding, failed completion/device loss and unavailable timestamp sampling need"}
+{"type":"text","text":"fault-injection checks through their real status bridge once implemented. Do not"}
+{"type":"text","text":"label these unimplemented cases as passed, and do not require a speed gain to"}
+{"type":"text","text":"accept a correctness repair. Existing performance packages and thresholds stay"}
+{"type":"text","text":"outside this checkpoint."}

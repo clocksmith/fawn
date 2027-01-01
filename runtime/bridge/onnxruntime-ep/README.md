@@ -14,7 +14,7 @@ The pinned integration already runs ONNX Runtime's existing WebGPU operators
 through Doe's explicit proc-table bridge. It preserves the model and operator
 stack and requires the source-built provider/context adaptation; arbitrary stock
 wheels are not interchangeable. Start with the
-[ONNX Vulkan installation guide](../../../docs/onnx-vulkan-installation.md),
+[ONNX Vulkan installation guide](../../../docs/onnx-vulkan-installation.doc.jsonl),
 [producer runbook](../../../bench/external-projects/onnx-vulkan-release/README.md),
 and [campaign runbook](../../../bench/external-projects/onnx-vulkan-campaign/README.md).
 

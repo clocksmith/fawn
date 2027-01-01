@@ -10,7 +10,7 @@ still compile there without creating an Apple device.
 
 ## Owner and check map
 
-Read [AGENTS.md](AGENTS.md), [CATSCAN.md](CATSCAN.md) and [STYLE.md](STYLE.md)
+Read [AGENTS.md](AGENTS.md), [catscan.json](catscan.json) and [STYLE.doc.jsonl](STYLE.doc.jsonl)
 for this boundary's contracts. The [native frontend](../../native/README.md)
 owns WebGPU admission and composition; the
 [resource owner](../../resources/README.md) owns recorded public commands.
@@ -22,7 +22,7 @@ owns WebGPU admission and composition; the
 | Compute and indirect guards | [compute_commands.c](src/compute_commands.c), [indirect_commands.c](src/indirect_commands.c) | `test_indirect`, `test_draw_guard` |
 | Complete render passes and draw state | [render_commands.c](src/render_commands.c), [render_draws.c](src/render_draws.c), [objc_render_draws.c](src/objc_render_draws.c) | `test_render`, `test_objc_render_commands` |
 | Query availability and native samples | [timestamps.c](src/timestamps.c), [objc_queries.c](src/objc_queries.c) | `test_timestamps`, `test_objc_queries`, `check-pass-timestamps` |
-| IOSurface/events, external planes and presentation | [shared_memory.c](src/shared_memory.c), [external_textures.c](src/external_textures.c), [surfaces.c](src/surfaces.c) | `check-external`, `test_surface`, native [shared-memory controls](../../native/SHARED_MEMORY.md) |
+| IOSurface/events, external planes and presentation | [shared_memory.c](src/shared_memory.c), [external_textures.c](src/external_textures.c), [surfaces.c](src/surfaces.c) | `check-external`, `test_surface`, native [shared-memory controls](../../native/SHARED_MEMORY.doc.jsonl) |
 | Completion observation and wakeup | [progress.c](src/progress.c), [timeline.c](src/timeline.c) | `check-progress`, `check-timeline` |
 | Typed Objective-C ABI and caches | [objc_abi.h](src/objc_abi.h), [objc_library_cache.c](src/objc_library_cache.c), [pipeline_cache.c](src/pipeline_cache.c) | `sdk-abi`, `check-library-cache`, `test_objc_archive` |
 

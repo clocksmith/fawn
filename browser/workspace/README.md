@@ -18,8 +18,8 @@ Fawn keeps the browser integration:
   [`bench/external-projects/webgpu-graphics-campaigns/`](../../bench/external-projects/webgpu-graphics-campaigns/README.md);
 - the workspace contract, status and frozen qualification case set that bind
   the retained evidence under `reports/fawn-workspace/`
-  ([contract](../../docs/fawn-workspace-contract.md),
-  [status](../../docs/status/fawn-workspace.md)).
+  ([contract](../../docs/fawn-workspace-contract.doc.jsonl),
+  [status](../../docs/status/fawn-workspace.doc.jsonl)).
 
 ## History
 

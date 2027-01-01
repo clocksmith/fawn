@@ -1,0 +1,22 @@
+{"type":"document","version":1,"sha256":"58e0c1f37fd0df16d3de0d34d244118bbc12a4978815be22729364725c15fc39","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn browser resource style"}
+{"type":"break"}
+{"type":"text","text":"Authored browser C and C++ bridges and controls follow the [native adapter rules](../../../runtime/c/STYLE.md#native-adapter-subset)."}
+{"type":"text","text":"Run `make -C runtime/c check-style` from the repository root after changes."}
+{"type":"break"}
+{"type":"text","text":"Follow the [Doe JavaScript style guide](../../../packages/doe-gpu/STYLE.md) for"}
+{"type":"text","text":"authored JavaScript. Use local ES modules for the Cycle, which the native"}
+{"type":"text","text":"packager links for offline launch. Dreamvision's classic-script entry loads the"}
+{"type":"text","text":"vendored renderer first. Keep its authored scripts dependency-ordered and give"}
+{"type":"text","text":"each one a single named interface until the offline entry supports ES modules."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The UI owns input, focus, status, and presentation. The trial runner owns the"}
+{"type":"text","text":"  review lifecycle and the point where a validated candidate becomes original."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GPU state adapters own resource copies and release. Keep simulation rules,"}
+{"type":"text","text":"  frame sampling, and scoring in the application. Preserve the original on"}
+{"type":"text","text":"  unsuccessful or cancelled Apply."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use the shared Fawn control styles. Keep the hosted and offline control flows"}
+{"type":"text","text":"  aligned. List Dreamvision assets in `dreamvision/package-assets.json` for"}
+{"type":"text","text":"  both packaging paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat the vendored renderer as an upstream input. Keep its license and pin."}
+{"type":"text","text":"  Exercise the native and hosted entries before claiming parity."}

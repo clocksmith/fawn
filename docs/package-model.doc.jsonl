@@ -1,0 +1,17 @@
+{"type":"document","version":1,"sha256":"7ce603c383ba8637307f5c1a7e00dd42e70bd019fd9f1e5bcf1add97ce2a6b04","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe package model"}
+{"type":"break"}
+{"type":"field","key":"Doe has one public npm package","space":" ","value":"`doe-gpu`."}
+{"type":"break"}
+{"type":"text","text":"The authoritative package contract is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`../packages/doe-gpu/package.json`](../packages/doe-gpu/package.json) for"}
+{"type":"text","text":"  exports, executable bins, engines, files, scripts, and optional dependencies;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`../packages/doe-gpu/README.md`](../packages/doe-gpu/README.md) for user"}
+{"type":"text","text":"  installation and usage;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`internal-tooling.md`](internal-tooling.md) for the public versus repo-only"}
+{"type":"text","text":"  boundary."}
+{"type":"break"}
+{"type":"text","text":"Do not copy the export list into this document. Platform packages must publish"}
+{"type":"text","text":"before the wrapper version that references them. Legacy `@simulatte/*` names"}
+{"type":"text","text":"are migration history, not separate product families."}

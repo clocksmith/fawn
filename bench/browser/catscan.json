@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Browser benchmark execution",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Benchmark and evidence system](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Measure browser application work with observable provider identity and completed output."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own page/launch orchestration, browser measurement and per-launch receipts.\nExclude runtime semantics, inventory selection and publication authority."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Maintained browser harnesses and fixtures beneath this directory."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Input: [fresh-launch contract](fresh_launch/README.md) and explicit browser/library paths.\nOutput: individual launch receipts consumed by the existing analyzer and inventory."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Retain failures and exact measured artifacts; requested selection is not loaded identity.\nCounterbalanced order, completion and output controls preserve comparison scope.\nReceipt metadata runs outside measurement; unknown provenance stays explicit.\nPartial local runs remain diagnostic and cannot qualify other platforms."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "Schedule, failure propagation and receipt controls pass without requiring GPUs.\n- Evidence: [browser harness tests](../tests/test_browser_fresh_launch.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "A second workload registry or native-runtime qualification."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Implementation varies while preserving measurement contracts."
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{"type":"document","version":1,"sha256":"0f7096703a761251e905761c45e12cdfdd06a57ebf201b7fa89bad09209ba182","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent M7 acceptance"}
+{"type":"break"}
+{"type":"text","text":"Source-only suite for the isolated C compiler milestone. It needs Python3,"}
+{"type":"text","text":"installed GCC/G++, installed Khronos spirv-val, candidate compiler source, and"}
+{"type":"text","text":"unchanged repository witnesses/consumer. It does not need historical binaries,"}
+{"type":"text","text":"archived receipts, network, Zig, a GPU, or sys.path manipulation."}
+{"type":"break"}
+{"type":"text","text":"Run from any directory:"}
+{"type":"break"}
+{"type":"text","text":"    python3 /path/to/suite/run_acceptance_m7.py \\"}
+{"type":"text","text":"      --repo /path/to/doe --source-root /path/to/frozen/compiler \\"}
+{"type":"text","text":"      --validator /path/to/spirv-val --evidence /fresh/evidence/directory"}
+{"type":"break"}
+{"type":"text","text":"Use --plan to inspect exact commands; --import-check imports source modules"}
+{"type":"text","text":"without reading/executing the candidate. --existing-build accepts an explicitly"}
+{"type":"text","text":"identified library and CLI; --stages selects focused stages and does not claim"}
+{"type":"text","text":"full acceptance. Output directories must be fresh to preserve first failures."}
+{"type":"text","text":"The public native job consumes capacities/workspace owned by the caller; it does"}
+{"type":"text","text":"not invoke or link Zig. The compiler source snapshot must remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"M7 additions are fixtures_m7/semantic_m7/compute_oracle_m7, api_job_m7/native_job_m7/"}
+{"type":"text","text":"cli_job_m7 and witnesses_m7/corpus_m7. Earlier selected M1-M6 modules are retained"}
+{"type":"text","text":"verbatim from the previous independent source bundle, except their own imported"}
+{"type":"text","text":"paths already recorded in the M6 provenance. The old README is preserved verbatim as README_M6.md; old SOURCE manifests are"}
+{"type":"text","text":"historical M6 identities, not this bundle's M7 manifest. Ordinary Python imports"}
+{"type":"text","text":"resolve the flat source bundle; no archived directory is consulted."}
+{"type":"break"}
+{"type":"text","text":"The interpreter reads actual emitted SPIR-V IDs, instructions, binding/member"}
+{"type":"text","text":"and builtin decorations. Expected outcomes derive from frozen source contracts"}
+{"type":"text","text":"and raw separately packed resource data. It has no WGSL source recognizer."}
+{"type":"text","text":"Function memory, branches, loops, robust load/store guards and Phi predecessors"}
+{"type":"text","text":"execute dynamically. A step bound reports unfinished and is not shader"}
+{"type":"text","text":"termination or a correctness pass. Unknown instructions are oracle limitations,"}
+{"type":"text","text":"not defect detection. Mutation controls distinguish validator and instruction"}
+{"type":"text","text":"execution detection. CPU interpretation is not physical GPU execution, runtime"}
+{"type":"text","text":"adoption, performance qualification or completion of the full migration."}
+{"type":"break"}
+{"type":"text","text":"The same98-source consumer ledger separates skipped, newly emitted and prebuilt"}
+{"type":"text","text":"observations. The five mandatory unchanged witnesses and one additional frozen"}
+{"type":"text","text":"source-admissible else-if/index lift are explicit. All target validation requests"}
+{"type":"text","text":"use --target-env vulkan1.1. Legacy API capacities and rejection categories remain"}
+{"type":"text","text":"separate from intentional job/binary/reflection-v2 CLI lifts."}
+{"type":"break"}
+{"type":"field","key":"Amendment provenance","space":" ","value":"M7 amendment1 initially scoped empty module declarations"}
+{"type":"text","text":"to job calls; amendment2 superseded that restriction with shared all-mode"}
+{"type":"text","text":"admission where the base source's capabilities are supported. Superseded tests"}
+{"type":"text","text":"and hashes remain as provenance, not active stages. The active front door uses"}
+{"type":"text","text":"job_empty_module_all_modes_m7.py and retained_m7.py. The latter imports unchanged"}
+{"type":"text","text":"historical fixture bytes and adds exactly struct_semicolon, trailing_statement"}
+{"type":"text","text":"and excess_tokens to named admission lifts. The misleading historical"}
+{"type":"text","text":"excess_tokens source has only576 tokens; separate2048/2049 fixed-API cases retain"}
+{"type":"text","text":"the actual token boundary. No interior malformed/type-invalid cases are relaxed."}
+{"type":"break"}
+{"type":"text","text":"First candidate receipts are preserved even when an evaluator expectation was"}
+{"type":"text","text":"narrowly corrected. The M7 final category changes concern only unrecognized"}
+{"type":"text","text":"switch/local-const/unary-minus syntax (PARSE_ERROR or UNSUPPORTED) and a checked"}
+{"type":"text","text":"out-of-range integer magnitude (SEMANTIC_ERROR). The public API correction stops"}
+{"type":"text","text":"requiring untouched valid workspace on an invalid source/output span, while"}
+{"type":"text","text":"retaining that requirement for ABI/size/invalid-capacities/workspace preflight."}
+{"type":"text","text":"These are evaluator corrections, not implementation fixes. Use the acceptance"}
+{"type":"text","text":"summary to reconcile original receipts and focused rechecks; do not treat every"}
+{"type":"text","text":"historical receipt as a standalone current verdict."}

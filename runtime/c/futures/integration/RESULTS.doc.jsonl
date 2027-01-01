@@ -1,0 +1,96 @@
+{"type":"document","version":1,"sha256":"1df3d2af80437e7cc8425c127aafff1928d0c632cb24355651e5aa5d801cd76f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted default-off native C futures integration"}
+{"type":"break"}
+{"type":"text","text":"The [frozen contract](CONTRACT.md) at `17a1fc3` passes independent CPU integration"}
+{"type":"text","text":"acceptance. The C queue now has real retained runtime consumers on the isolated"}
+{"type":"text","text":"experimental branch, not just standalone fixtures. Production default remains"}
+{"type":"text","text":"the original Zig owner. This is a mixed-language runtime, not a Zig-free product."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual ownership and build path"}
+{"type":"break"}
+{"type":"text","text":"Five producer/type imports select one identity domain. The real instance creation"}
+{"type":"text","text":"and final-release paths explicitly initialize/deinitialize the selected queue."}
+{"type":"text","text":"The private bridge uses actual C types with checked C/Zig sizes, alignment and"}
+{"type":"text","text":"every field offset; there is no guessed byte storage or mirror pending list."}
+{"type":"text","text":"Callbacks may retire and free their payload before returning. Saved full-call"}
+{"type":"text","text":"instance leases protect the queue through the C return, including worker"}
+{"type":"text","text":"publication. The trampoline preserves dispatch assignment after registration."}
+{"type":"text","text":"WaitAny owns a checked typed copy rather than aliasing unlike structs."}
+{"type":"break"}
+{"type":"text","text":"GCC alone builds the C owner/bridge archive. Approved Zig 0.15.2 compiles the"}
+{"type":"text","text":"retained consumers and existing backend stubs, not the C owner. Omitting the"}
+{"type":"text","text":"archive flag removes the C owner/header/archive dependency. Unsupported selected"}
+{"type":"text","text":"build combinations reject explicitly; they do not mix identity providers."}
+{"type":"text","text":"Per-API payload policy, device/backend objects and physical completion remain"}
+{"type":"text","text":"with their retained owners."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent evidence"}
+{"type":"break"}
+{"type":"text","text":"The evaluator froze E01–E16 before candidate inspection and independently authored"}
+{"type":"text","text":"actual native/callback tests. No candidate implementation defect was found."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fresh-source retained-consumer builds pass 12 active tests in normal, C-ASan/"}
+{"type":"text","text":"  UBSan and C-TSan variants. Each has one explicitly skipped fatal guard; a"}
+{"type":"text","text":"  separate subprocess exercises that guard and aborts with queue-deinit status 8."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tests execute actual heap instances, callback_delivery payloads, last-caller"}
+{"type":"text","text":"  release without observer leases, worker publication, reentry, simultaneous"}
+{"type":"text","text":"  waiter/producer, self versus other-thread waits, issuance-boundary ordering,"}
+{"type":"text","text":"  duplicate/foreign IDs, OOM, overflow and late dispatch/free."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"An independently source-built selected headless shared library passes separately"}
+{"type":"text","text":"  GCC/G++-built native consumers. Four setup failures return NULL with observed"}
+{"type":"text","text":"  rollback; four exceptional cleanup failures abort with status 13, including"}
+{"type":"text","text":"  failed acquisition followed by failed cleanup. No reserved storage is"}
+{"type":"text","text":"  misreported as successfully cleaned."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Strict independent C++ private-layout/cleanup consumption passes. Six unchanged"}
+{"type":"text","text":"  original-owner tests pass by independent execution of the author-built default"}
+{"type":"text","text":"  test binary. The default DSO has no C owner/bridge symbols. Default build and"}
+{"type":"text","text":"  negative-selection source receipts are reviewed developer evidence, not"}
+{"type":"text","text":"  relabelled independent rebuilds."}
+{"type":"break"}
+{"type":"text","text":"The first shared-library checks consumed the author's artifact. Final review"}
+{"type":"text","text":"caught that the evaluator's own E02 wording required an independent shared source"}
+{"type":"text","text":"build; it then performed that build and repeated native/fault checks against the"}
+{"type":"text","text":"fresh artifact before acceptance. Earlier prebuilt results remain separately"}
+{"type":"text","text":"labelled. Initial injector attempts also affected loader mutexes; those receipts"}
+{"type":"text","text":"remain, followed by correctly armed native-call-only injection. Neither event"}
+{"type":"text","text":"was a candidate defect."}
+{"type":"break"}
+{"type":"text","text":"Sanitizers instrument the C queue/private bridge, not retained Zig code,"}
+{"type":"text","text":"allocators or reference counts. LeakSanitizer is unavailable. Queue deinit is"}
+{"type":"text","text":"directly observed; native instance heap free is source-bound to the actual"}
+{"type":"text","text":"allocator-destroy path, not allocator-interposed leak proof. These limits forbid"}
+{"type":"text","text":"whole-runtime race/leak or physical GPU claims."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction, identity and measured cost"}
+{"type":"break"}
+{"type":"text","text":"The [compact independent suite](independent_tests/README.md) contains no copied"}
+{"type":"text","text":"production implementation or binaries. It takes an explicit hash-matching"}
+{"type":"text","text":"checkout, verifies the actual import closure, and copies sources only into fresh"}
+{"type":"text","text":"output to satisfy Zig module-root rules. Its frozen generated-options fixture is"}
+{"type":"text","text":"source-derived test input, not a second production policy owner. The optional"}
+{"type":"text","text":"`--build-shared` route rebuilds the actual headless artifact. All tools are caller"}
+{"type":"text","text":"supplied; nothing installs or downloads."}
+{"type":"break"}
+{"type":"text","text":"Implementation manifest SHA256:"}
+{"type":"text","text":"`44dd226c747587a8945463c25c0ee00884d113018563a9fede3bffe489d203d0`."}
+{"type":"text","text":"Independent shared artifact SHA256:"}
+{"type":"text","text":"`008de1a7e4c71cc45d67e5c31de9514e51ad8d15da8709a982c098f5bcada2a7`"}
+{"type":"text","text":"(12,912,952 bytes). Its source build took 60.889 seconds with peak child RSS"}
+{"type":"text","text":"817,556 KiB. Focused independent native build/run took 17.355 seconds and"}
+{"type":"text","text":"324,576 KiB. These are observations, not matched speed comparisons."}
+{"type":"break"}
+{"type":"text","text":"The independent report and exact commands/receipts are retained in isolated"}
+{"type":"text","text":"`futures2/evaluator`; [developer provenance](PROVENANCE.md) separately records"}
+{"type":"text","text":"original failures, build costs and unchanged-owner evidence. Final-location"}
+{"type":"text","text":"package/source checks, prepare-only command generation and a native prebuilt smoke"}
+{"type":"text","text":"pass without repeating the campaign. One initial lead smoke used an incorrect"}
+{"type":"text","text":"artifact filename and failed before loading any library; the failure and corrected"}
+{"type":"text","text":"exact-hash invocation are preserved. No implementation changed for packaging."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Remaining migration boundary"}
+{"type":"break"}
+{"type":"text","text":"One CPU queue owner is experimentally integrated, but zero production-default"}
+{"type":"text","text":"owners have switched. The adapter/facade add transitional Zig source, not a line-"}
+{"type":"text","text":"count reduction. Payload ownership migration, physical producer/device/backend"}
+{"type":"text","text":"execution, wider native APIs and consumers, performance and release gates remain"}
+{"type":"text","text":"open. The original Zig queue and accepted standalone C queue are byte-identical."}

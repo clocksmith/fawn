@@ -1,0 +1,84 @@
+{"type":"document","version":1,"sha256":"c131789f4871a7659236ba5f68423f4f225d8fc276377b5a78ee1f3527931501","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe performance tuning skill"}
+{"type":"break"}
+{"type":"text","text":"Use this file for Dawn-vs-Doe performance tuning and benchmark-guided runtime"}
+{"type":"text","text":"optimization."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Make Doe faster than Dawn without breaking apples-to-apples methodology."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Read this with"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`docs/performance-strategy.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/README.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/docs/benchmark-writing-guide.md`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Workflow"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Start from a strict comparable workload."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Prefer governed comparable rows or IR-backed rows."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Do not optimize against directional rows unless the output is explicitly"}
+{"type":"text","text":"     diagnostic."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Decide whether the target is:"}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"direct implementation (`doe-plan-executor` vs direct Dawn executor), or"}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"package surface (Doe-backed `doe-gpu` vs Dawn-backed WebGPU on the"}
+{"type":"text","text":"       same Node/Bun host lane)."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Do not mix those two when making a claim."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Build the real executors you are about to benchmark."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Doe direct backend path in optimized mode."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Dawn direct executor when the row uses the neutral IR path."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Run enough samples to trust the result."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Local tuning default: at least `16` iterations and `1` warmup."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Use more warmup on noisy Metal rows."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Check methodology before reading deltas."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`comparisonStatus` must be `comparable` for apples-to-apples work."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Verify execution-shape parity, timing-source parity, and phase symmetry."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Reject rows with structural work mismatch or timing-scope mismatch."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Convert percent deltas back to raw speed before making a claim."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Use `baselineStatsMs` and `comparisonStatsMs`; do not infer speed from"}
+{"type":"text","text":"     `deltaPercent` alone."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"For the current compare convention, speed ratio is"}
+{"type":"text","text":"     `comparisonStatsMs / baselineStatsMs`."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Treat any speedup at or above"}
+{"type":"text","text":"     `reliability.suspiciousSpeedupRatio` in"}
+{"type":"text","text":"     `config/benchmark-methodology-thresholds.json` as a fairness-audit"}
+{"type":"text","text":"     trigger until the artifact proves identical work, timing scope, cache"}
+{"type":"text","text":"     state, fallback state, dispatch work, and readback/output work."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Read the metrics in this order."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`selectedTiming`: core comparable operation scope."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`workloadUnitWall`: full timed workload-unit wall."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`hostOverheadBreakdown`: coarse explanation of wall minus selected timing."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Tune the bottleneck the artifact actually shows."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"If `selectedTiming` is bad, optimize shader compilation, command encode,"}
+{"type":"text","text":"     submit/wait, or GPU work."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"If `selectedTiming` wins but `workloadUnitWall` loses, target the"}
+{"type":"text","text":"     breakdown buckets: input read/parse, workload prepare, executor init,"}
+{"type":"text","text":"     prewarm, command orchestration, or artifact finalize."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Re-run the same workload after each meaningful change."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Keep the workload contract fixed while tuning."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Only change methodology deliberately and document it when you do."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Do not do these"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not turn a directional row into a claim."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not change workload semantics just to improve a number."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not trust a single rerun with contention or obvious outliers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not present a Doe win from mismatched work, mismatched timing scope, or"}
+{"type":"text","text":"  hardware-path asymmetry as a general speed claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Useful entrypoints"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/cli.py run-config --config <compare-config.json> --side baseline`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/cli.py run-config --config <compare-config.json> --side comparison`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/cli.py compare <baseline.run.json> <comparison.run.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/cli.py run --help`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`python3 bench/tools/stage_doe_c_package.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/runtime-cli bench-bin`"}

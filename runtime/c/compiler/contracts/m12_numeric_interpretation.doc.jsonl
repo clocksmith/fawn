@@ -1,0 +1,105 @@
+{"type":"document","version":1,"sha256":"c8bdee8d3bf6e24cf2f66d99ac572fd361e365bde7d63cdfead4dad679dac56a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"AbstractInt dot: explicit interpretation, unresolved upstream convergence"}
+{"type":"break"}
+{"type":"field","key":"Reviewed M12 owner interpretation","space":" ","value":"compute the exact mathematical dot"}
+{"type":"text","text":"and reject only if its final AbstractInt value is outside signed64. This is a"}
+{"type":"text","text":"deliberate, disclosed interpretation of dated WGSL text, NOT an upstream ruling"}
+{"type":"text","text":"or a claim that every current implementation agrees. Parent selected this route"}
+{"type":"text","text":"on2026-10-23 after the independent textual/CTS/Tint review. Design review confirms this disclosure, narrow cases and bounded accumulator"}
+{"type":"text","text":"are coherent. Independent executable case/oracle sealing remains required before"}
+{"type":"text","text":"implementation; this is not implementation acceptance."}
+{"type":"text","text":"No upstream contact, implementation edit, source build or execution occurred."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Normative reasoning and its limit"}
+{"type":"break"}
+{"type":"field","key":"Reference","space":" ","value":"[WGSL CRD21October2026](https://www.w3.org/TR/2026/CRD-WGSL-20261021/)."}
+{"type":"text","text":"Section17.5.20 defines the mathematical dot and returns its component type."}
+{"type":"text","text":"Section6.2.1 restricts AI to signed64 and disallows overflow of an evaluated"}
+{"type":"text","text":"abstract expression. Section15.7.7 explains the floating-point meaning of a"}
+{"type":"text","text":"domain inherited from linear terms; its substitution uses floating operations."}
+{"type":"text","text":"It does not explicitly introduce AI multiplication/addition expression nodes."}
+{"type":"break"}
+{"type":"text","text":"The standing reviewer's textual inference therefore favors testing the final"}
+{"type":"text","text":"mathematical result of the dot call rather than an implementation's invented"}
+{"type":"text","text":"i64 product/summation temporaries. This inference is not a found working-group"}
+{"type":"text","text":"decision. The spec does not separately spell out an AI dot reduction graph or"}
+{"type":"text","text":"exact cancellation rule, so the design must not describe a debated choice as"}
+{"type":"text","text":"universally settled WGSL conformance."}
+{"type":"break"}
+{"type":"field","key":"Concrete integer dot is separate and unambiguous here","space":" ","value":"§6.2.3 supplies modulo32"}
+{"type":"text","text":"for concrete integer results, including const expressions. This draft does not"}
+{"type":"text","text":"extend final-result-only handling to source `*`/`+` expressions, floating-point"}
+{"type":"text","text":"builtins, conversions or other abstract numeric operations. Argument expressions"}
+{"type":"text","text":"still have their ordinary individually checked type/range before dot is called."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Primary-source implementation evidence, not normative override"}
+{"type":"break"}
+{"type":"text","text":"The independent reviewer inspected these exact public upstream sources:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Tint pinned eval.cc](https://github.com/google/dawn/blob/e418298b91ae3fcb9dbb49a78a69a78df3d53904/src/tint/lang/core/constant/eval.cc#L717-L728)"}
+{"type":"text","text":"  and [dot reduction](https://github.com/google/dawn/blob/e418298b91ae3fcb9dbb49a78a69a78df3d53904/src/tint/lang/core/constant/eval.cc#L828-L835)"}
+{"type":"text","text":"  use checked products, so cancellation after an out-of-range product is"}
+{"type":"text","text":"  rejected by that implementation path. This is a contrary implementation"}
+{"type":"text","text":"  behavior, not proof that the spec requires those intermediates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[CTS pinned AI dot cache](https://github.com/gpuweb/cts/blob/6eb72d4a233f407d35836cefee17f6746f842752/src/webgpu/shader/execution/expression/call/builtin/dot.cache.ts#L23-L52)"}
+{"type":"text","text":"  excludes inputs with out-of-range products and partial sums in any tested"}
+{"type":"text","text":"  summation permutation. Undefined cache cases are omitted, not converted into"}
+{"type":"text","text":"  validation-error expectations. The independent review also checked the same revision's undefined-case filter;"}
+{"type":"text","text":"  the pinned dot-cache exclusions are the directly linked evidence here."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The CTS dot validation file uses splatted inputs for overflow cases. Those"}
+{"type":"text","text":"  cases cannot distinguish cancellation-to-range from final-result overflow."}
+{"type":"break"}
+{"type":"text","text":"Therefore neither the cache omission nor Tint behavior establishes a mandatory"}
+{"type":"text","text":"creation error for the disputed cancellation. Conversely, no upstream source"}
+{"type":"text","text":"located in this review proves an upstream-required exact zero. The acceptance"}
+{"type":"text","text":"receipt must label these narrow expectations as the selected compiler"}
+{"type":"text","text":"interpretation and record Tint disagreement separately from ordinary failures."}
+{"type":"text","text":"No wholesale CTS skip, weakening of other cases or universal parity claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Distinguishing acceptance cases to seal"}
+{"type":"break"}
+{"type":"text","text":"AI is not source-spellable; construct abstract vectors using unsuffixed values."}
+{"type":"text","text":"Use const declarations so default runtime materialization does not erase the"}
+{"type":"text","text":"question. Exact integer expectations come from an independent arbitrary-integer"}
+{"type":"text","text":"dot, not compiler scalar arithmetic or host signed overflow."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Out-of-range products, exact cancellation:"}
+{"type":"text","text":"   `const r = dot(vec2(4294967296, 4294967296), vec2(4294967296, -4294967296));`"}
+{"type":"text","text":"   Selected result0, not overflow. A diagnostic here is the disclosed Tint"}
+{"type":"text","text":"   divergence case, not accepted as an implementation fallback."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"In-range products, overflowing partial sum, final in range:"}
+{"type":"text","text":"   `const r = dot(vec3(9223372036854775807, 1, -1), vec3(1, 1, 1));`"}
+{"type":"text","text":"   Selected result9223372036854775807. Permute lanes; mathematical value remains."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Same products but final above range:"}
+{"type":"text","text":"   `const r = dot(vec2(9223372036854775807, 1), vec2(1, 1));`"}
+{"type":"text","text":"   Required creation error under selected interpretation and ordinary final"}
+{"type":"text","text":"   signed64 range. This guards against accidental modular AI arithmetic."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Below-range counterpart: dot((-9223372036854775807-1,-1),(1,1)) is an error;"}
+{"type":"text","text":"   dot((-9223372036854775807-1,0),(1,1)) is exactly INT64_MIN."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Exact cancellation with large signed products in four lanes:"}
+{"type":"text","text":"   a=(INT64_MIN,INT64_MIN,INT64_MAX,INT64_MAX),"}
+{"type":"text","text":"   b=(INT64_MAX,-INT64_MAX,INT64_MAX,-INT64_MAX) =>0."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"All four products INT64_MIN*INT64_MIN =>2^128, creation error. The exact"}
+{"type":"text","text":"   accumulator must represent that magnitude, not overflow at signed/unsigned128."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"An explicitly written overflowing argument subexpression, such as"}
+{"type":"text","text":"   `dot(vec2(4294967296 * 4294967296, 0), vec2(1, 1))`, remains a creation error."}
+{"type":"text","text":"   The rule does not bypass overflow in ordinary source expression nodes."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Concrete parallel control: dot(vec2<i32>(65536,65536),"}
+{"type":"text","text":"   vec2<i32>(65536,-65536)) =>0 modulo32 in both const and runtime contexts."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"A representable AI result outside i32 accepted as AI but rejected on inferred"}
+{"type":"text","text":"   i32 materialization; explicit permitted wider-to-f32 conversion is checked by"}
+{"type":"text","text":"   the existing conversion owner, not by changing the dot computation."}
+{"type":"break"}
+{"type":"text","text":"If review rejects this interpretation, revise this document and its independent"}
+{"type":"text","text":"cases before implementation. Do not ship an edge-only UNSUPPORTED path while"}
+{"type":"text","text":"claiming the full chosen overload family. Do not let older adapters use checked"}
+{"type":"text","text":"product rejection while ABI4 uses final-result range checking. The selected"}
+{"type":"text","text":"mechanism is the five-u32-limb accumulator in ../MILESTONE_12_LEDGER.md."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Review status"}
+{"type":"break"}
+{"type":"text","text":"Textual and upstream-source investigation complete; no decisive upstream"}
+{"type":"text","text":"adjudication found. Parent route selection received. Final design review of disclosure, five-limb bound and distinguishing-case"}
+{"type":"text","text":"sufficiency found no substantive blocker. Accepted M11 is bound by"}
+{"type":"text","text":"../contracts/m12_source_inputs.json. The independently owned executable case seal,"}
+{"type":"text","text":"implementation and numerical/backend qualification remain separate open gates."}

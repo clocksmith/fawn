@@ -1,0 +1,110 @@
+{"type":"document","version":1,"sha256":"690ee89d8be790b1a37c32372edd3b43bbef0ca18116ab708fb0eb2ef0e70c94","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Full-C quality and 50% target"}
+{"type":"break"}
+{"type":"text","text":"Prospective after M11 `f01effdf070edf2f25cf0f2016c995df1e4d3bab`, not an achieved result."}
+{"type":"text","text":"[MIGRATION.md](MIGRATION.md), owner contracts and frozen receipts remain authoritative"}
+{"type":"text","text":"and unchanged. Follow [common C style](../../runtime/c/STYLE.md); later refactors need"}
+{"type":"text","text":"new checks. The [counting contract](quality-counting-contract.json) is policy, not a gate implementation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fixed baseline and evidence for the size target"}
+{"type":"text","text":"The immutable [Zig inventory](zig-inventory.json), SHA-256"}
+{"type":"text","text":"`9bb2524f32d724a0d74b9a3a76c28c39719aef59bd5cb6b089fa6dc87bbd613d`, binds source"}
+{"type":"text","text":"`665475907494d2095a760596218b4c2d363cb436`, tree"}
+{"type":"text","text":"`ff1e239161451188a9670e54b0303fb91030d2b4`: 809 files / 222,409 physical lines."}
+{"type":"text","text":"Its 628 handwritten production-role files contain **155,898 physical lines,"}
+{"type":"text","text":"including 665 lexical inline-test declarations**. That is not a pure implementation"}
+{"type":"text","text":"denominator. Declaration counts are neither AST/executed-test counts nor test-line"}
+{"type":"text","text":"spans. Do not subtract 665 lines, infer lengths or regenerate this baseline to win."}
+{"type":"break"}
+{"type":"text","text":"An achieved-50% claim requires both:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Headline ceiling: final charged production-delivery source <= 77,949 physical"}
+{"type":"text","text":"   lines.** This deliberately stricter complete closure is compared with half the"}
+{"type":"text","text":"   frozen handwritten production-file total; it is not itself like-for-like."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Normalized implementation: twice final implementation-only lines <= baseline"}
+{"type":"text","text":"   implementation-only lines**, using audited full closures for the same declared"}
+{"type":"text","text":"   features/consumers and audited test-only spans on both sides. This supplemental"}
+{"type":"text","text":"   denominator never replaces the baseline or raises the headline ceiling."}
+{"type":"break"}
+{"type":"text","text":"Unknown spans, missing source/counts or incomplete consumer closure block the claim."}
+{"type":"text","text":"The 77,949-line ceiling is an engineering target for this claim. It was not a condition"}
+{"type":"text","text":"for [removing Zig](MIGRATION.md#what-was-compared-before-zig-was-removed)."}
+{"type":"text","text":"The reported 12% reduction came from a filename-filtered estimate. Measure the"}
+{"type":"text","text":"source, build dependencies and packed footprint required for the same supported"}
+{"type":"text","text":"features on both sides before claiming a reduction."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Count the required delivery, not just `.c` files"}
+{"type":"text","text":"Use `len(data.splitlines())` on exact Python `bytes`, without decoding, newline"}
+{"type":"text","text":"normalization or stripping. Blank/comment lines and a final unterminated line count;"}
+{"type":"text","text":"an empty file is zero and a final newline adds no phantom line. Hash exact bytes."}
+{"type":"break"}
+{"type":"text","text":"Charge the unique required source union across declared production builds and"}
+{"type":"field","key":"consumers","space":" ","value":"Doe-owned/maintained implementation, headers, ABI adapters/glue, build"}
+{"type":"text","text":"and packaging logic, production-generated source plus its generators/templates/"}
+{"type":"text","text":"inputs, and newly introduced or expanded dependency code required by migration,"}
+{"type":"text","text":"including required transitive source. Directory, language or shipment status is"}
+{"type":"text","text":"not an exemption. Count generated expansion and maintained generator/input code,"}
+{"type":"text","text":"with separate subtotals and pinned provenance; a compact recipe cannot hide work."}
+{"type":"text","text":"Shared target paths count once; distinct required duplicate paths count separately."}
+{"type":"break"}
+{"type":"text","text":"Pin unchanged platform/toolchain/third-party components in a separate dependency"}
+{"type":"text","text":"and installed-footprint ledger, not as an unreported zero or a newly charged entire"}
+{"type":"text","text":"libc/compiler. Audit exact required unchanged versus expanded dependency portions."}
+{"type":"text","text":"Report installed/package bytes, including duplicate copies. Non-source assets have"}
+{"type":"text","text":"byte totals; encoded behavior needs expanded source accounting, not an asset label."}
+{"type":"text","text":"Do not fetch protected evidence or install dependencies merely for this report."}
+{"type":"break"}
+{"type":"text","text":"Reports bind per-path hashes, bytes, lines, roles, production/transitional flags,"}
+{"type":"text","text":"owners, consumers and provenance, with distinct views and overlaps disclosed:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Final charged production delivery, including tests embedded in its source files."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Baseline/final implementation-only totals after symmetric test-span audit."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tests, fixtures/test generators and developer/verification tools separately;"}
+{"type":"text","text":"  production-required portions stay charged; do not sum overlapping views."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Generated inputs/code/expanded outputs and dependency/source/installed subtotals."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Current transitional active C + required Zig + adapters, with union/subtotals;"}
+{"type":"text","text":"  retained obsolete Zig/reference snapshots and historical evidence separately."}
+{"type":"break"}
+{"type":"text","text":"Retire adapters from final cost only with consumer/build evidence. Final C-only"}
+{"type":"text","text":"permits no Zig implementation/generation/link/runtime fallback. Retained obsolete"}
+{"type":"text","text":"reference source is not current production cost. All active owners and consumers"}
+{"type":"text","text":"need a source-bound preserved disposition. No externalization into another"}
+{"type":"text","text":"language, library, plugin, remote service or generated blob earns a size win."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Separate test spans fairly"}
+{"type":"text","text":"Leave the baseline inventory untouched. A separate artifact binds source hashes to"}
+{"type":"text","text":"reviewed half-open byte intervals, test-only purpose, suite and evidence on both"}
+{"type":"text","text":"sides, using a pinned structural/parser method plus review. Cover test-only support,"}
+{"type":"text","text":"conditional code and generated tests; lexical counts cannot establish spans."}
+{"type":"text","text":"Only lines wholly within audited exclusively test-only spans leave implementation."}
+{"type":"text","text":"Mixed/shared lines remain charged. Assign blank/comment/indentation/delimiter lines"}
+{"type":"text","text":"by the reviewed enclosing span, not cosmetic subtraction, and reconcile totals."}
+{"type":"field","key":"Moving inline tests cannot automatically win","space":" ","value":"exclude old and new test spans"}
+{"type":"text","text":"symmetrically and preserve defect detection. Unresolved classifications stay open."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Quality cannot be exchanged for LOC"}
+{"type":"text","text":"Full feature/consumer coverage, independent semantics, ABI/diagnostics, failures,"}
+{"type":"text","text":"callback/lifetime and physical-backend gates in MIGRATION remain mandatory."}
+{"type":"text","text":"Explicit rejection is honest partial coverage, not parity. No test deletion,"}
+{"type":"text","text":"minification, line packing, weakened limits/oracles or rewritten historical receipts."}
+{"type":"text","text":"CPU fixtures never qualify Vulkan/Metal/D3D12 hardware."}
+{"type":"break"}
+{"type":"text","text":"Supplement LOC with bytes/non-whitespace tokens, logical statements and module"}
+{"type":"text","text":"dependencies using pinned language-aware methods; report helper call sites,"}
+{"type":"text","text":"indirection and semantic ownership. Require concrete readability and failure-path"}
+{"type":"text","text":"review, not an aesthetic numeric proof. For matched representative agent-edit"}
+{"type":"text","text":"tasks, measure files/guidance inspected, files/owners edited, owner discovery,"}
+{"type":"text","text":"decisive-test/passing-patch times, build/check/debugging/blocked time and sample/"}
+{"type":"text","text":"accepted-change denominators. Follow [existing evaluation law](../process.md#language-and-cleanup-evaluation),"}
+{"type":"text","text":"including regression windows; unmeasured clarity/productivity stays unclaimed."}
+{"type":"text","text":"Use existing records, not a parallel score framework. No coverage,"}
+{"type":"text","text":"correctness, readability or qualified-performance regression is excused by size."}
+{"type":"break"}
+{"type":"text","text":"Bind candidate commit/tree, dirty-file hashes when relevant, closure, dependencies,"}
+{"type":"text","text":"toolchain/flags, this contract, classification artifact and evidence hashes. Refuse"}
+{"type":"text","text":"identity drift/missing inputs; distinguish failed, repaired, passed and unrun work."}
+{"type":"text","text":"A working-tree diagnostic is not committed acceptance."}
+{"type":"text","text":"The [pinned Gamma lessons](../../runtime/c/STYLE.md#pinned-gamma-lessons-not-a-new-engine-or-a-size-prediction)"}
+{"type":"text","text":"provide a method, not a forecast. The audit's negative"}
+{"type":"text","text":"[count-alignment result, lines 40–61](https://github.com/clocksmith/gamma/blob/fe381319fdc6917ccb8872d6bbfc174e2806e3a7/projects/algorithm_solver/literals/count-alignment-v1/README.md#L40-L61)"}
+{"type":"text","text":"reduced helper selections but **increased installed storage**; unchanged predecessors"}
+{"type":"text","text":"won when eligible, readability was not measured and that report's primitive runtime"}
+{"type":"text","text":"suite was unrun. It proves no Doe LOC reduction, quality or parity."}

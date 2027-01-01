@@ -163,9 +163,9 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "WebGPU is the promoted Doe browser seam when forced-runtime and hidden-fallback gates pass.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/runtime-selector-and-fallback.contract.md",
+        "contractPath": "browser/chromium/contracts/runtime-selector-and-fallback.contract.doc.jsonl",
         "schemaPath": "config/webgpu-integration-chromium.schema.json",
-        "workloadPath": "browser/chromium/contracts/browser-benchmark-superset.contract.md",
+        "workloadPath": "browser/chromium/contracts/browser-benchmark-superset.contract.doc.jsonl",
         "gatePath": "bench/browser/browser_gate.py",
         "artifactPath": "browser/chromium/artifacts/"
       }
@@ -198,7 +198,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Texture upload is a promoted comparison surface for native runtime and browser workloads when structural equivalence holds.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.md",
+        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.doc.jsonl",
         "schemaPath": "config/compare-report.schema.json",
         "workloadPath": "bench/workloads/metadata/backend-workload-catalog.json",
         "gatePath": "bench/gates/claim_gate.py",
@@ -212,7 +212,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Readback can support claims only with matched command graph receipts and timing scope symmetry.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.md",
+        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.doc.jsonl",
         "schemaPath": "config/compare-report.schema.json",
         "workloadPath": "bench/workloads/metadata/backend-workload-catalog.json",
         "gatePath": "bench/gates/claim_gate.py",
@@ -247,7 +247,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Command submission is a Doe runtime comparison surface when both sides measure the same submit/wait scope.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/browser-claim-methodology.contract.md",
+        "contractPath": "browser/chromium/contracts/browser-claim-methodology.contract.doc.jsonl",
         "schemaPath": "config/run-receipt.schema.json",
         "workloadPath": "bench/workloads/metadata/backend-workload-catalog.json",
         "gatePath": "bench/gates/claim_gate.py",
@@ -261,7 +261,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Pipeline cache behavior can be claimed only through explicit cold/warm contracts and disclosed cache state.",
       "claimBinding": {
-        "contractPath": "docs/performance-strategy.md",
+        "contractPath": "docs/performance-strategy.doc.jsonl",
         "schemaPath": "config/pipeline-warmup-policy.schema.json",
         "workloadPath": "config/pipeline-warmup-policy.json",
         "gatePath": "bench/gates/claim_gate.py",
@@ -275,7 +275,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Shader compilation is claimable only through Doe-vs-Tint evidence with source/output hashes and validation receipts.",
       "claimBinding": {
-        "contractPath": "browser/chromium/acceptance.md",
+        "contractPath": "browser/chromium/acceptance.doc.jsonl",
         "schemaPath": "config/tint-compiler-evidence.schema.json",
         "workloadPath": "bench/native-compare/compare_doe_vs_tint.config.json",
         "gatePath": "bench/gates/tint_compiler_evidence_gate.py",
@@ -315,7 +315,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Compiler evidence can link source to IR and backend output for browser shader rows.",
       "claimBinding": {
-        "contractPath": "browser/chromium/acceptance.md",
+        "contractPath": "browser/chromium/acceptance.doc.jsonl",
         "schemaPath": "config/tint-compiler-evidence.schema.json",
         "workloadPath": "bench/native-compare/compare_doe_vs_tint.config.json",
         "gatePath": "bench/gates/tint_compiler_evidence_gate.py",
@@ -330,7 +330,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Submit/wait claims require timing-phase symmetry and command graph receipts.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/browser-claim-methodology.contract.md",
+        "contractPath": "browser/chromium/contracts/browser-claim-methodology.contract.doc.jsonl",
         "schemaPath": "config/run-receipt.schema.json",
         "workloadPath": "bench/workloads/metadata/backend-workload-catalog.json",
         "gatePath": "bench/gates/claim_gate.py",
@@ -345,7 +345,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Upload claims require explicit path-asymmetry annotations and structural equivalence.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.md",
+        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.doc.jsonl",
         "schemaPath": "config/compare-report.schema.json",
         "workloadPath": "bench/workloads/metadata/backend-workload-catalog.json",
         "gatePath": "bench/gates/claim_gate.py",
@@ -360,7 +360,7 @@
       "scopeStatus": "doe_claim_candidate",
       "rationale": "Readback claims require matched GPU work and identical readback scope.",
       "claimBinding": {
-        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.md",
+        "contractPath": "browser/chromium/contracts/browser-benchmark-superset.contract.doc.jsonl",
         "schemaPath": "config/compare-report.schema.json",
         "workloadPath": "bench/workloads/metadata/backend-workload-catalog.json",
         "gatePath": "bench/gates/claim_gate.py",

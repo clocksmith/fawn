@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C host modules",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C migration](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Run retained module requests through independently compiled C and preserve their attributable result contracts."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns typed module input normalization, host model calculations and module artifact publication.\n- Does not own GPU execution, numeric routing policy or application rendering."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "The five retained policy models and the numeric stability matmul service, exposed through `doe-c-module-runner`."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: retained module runner request and policy types.\n- Outputs: result JSON, canonical request/policy/result hashes, numeric receipts and trace metadata consumed by the public package."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Policy models retain their deterministic cost predictions; they never become GPU timing or rendering evidence.\n- Numeric service values come from actual host calculations with retained rounding and ordering.\n- Missing, unknown, malformed and overflowing inputs fail visibly before publishing a result.\n- JSON, SHA-256 and numeric policy decisions reuse their existing C owners. No Zig build or delegation occurs in the C path."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- [Owner checks](Makefile) compare source-bound retained fixtures, reject invalid contracts and exercise real package consumers.\n- Evidence: [coverage](README.md) distinguishes model semantics, host execution and physical execution."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Native rendering or compute execution for the retained cost models, production provider selection and hardware qualification."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Internal representation may vary while preserving the contracts and acceptance evidence."
+    }
+  ]
+}

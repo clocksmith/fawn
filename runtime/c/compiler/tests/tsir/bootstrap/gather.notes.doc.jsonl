@@ -1,0 +1,116 @@
+{"type":"document","version":1,"sha256":"dcd635d0120c2bb8c0105d37d8c3c79821f97442aa85aef49db8229eb70ee730","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Gather — TSIR schema fit report"}
+{"type":"break"}
+{"type":"field","key":"Source","space":" ","value":"[`gather.wgsl`](gather.wgsl)."}
+{"type":"field","key":"Hand-sketched TSIR","space":" ","value":"[`gather.tsir-semantic.json`](gather.tsir-semantic.json)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What fits the current schema"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Two iteration axes (`t` for token position, `h` for hidden index)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Three buffer bindings: `indices` (u32 1-D), `table` (f32 2-D vocab×hidden),"}
+{"type":"text","text":"  `output` (f32 2-D num_tokens×hidden). All three use dtypes already"}
+{"type":"text","text":"  supported by `ScalarKind` (u32 for indices, f32 for table/output)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Empty `reductions` and `collectives` lists — gather has no arithmetic"}
+{"type":"text","text":"  reduction and no cross-thread collective."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What does NOT fit the current schema"}
+{"type":"break"}
+{"type":"text","text":"Gather exposes a schema gap orthogonal to GEMV and RMSNorm. Those"}
+{"type":"text","text":"kernels need elementwise / scalar / multi-stage op bodies. Gather needs:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Indirect indexed addressing.** The core of the kernel is"}
+{"type":"text","text":"   `output[t, h] = table[indices[t], h]` — one binding's value is used"}
+{"type":"text","text":"   as the row index into another binding. The current `BufferBinding`"}
+{"type":"text","text":"   describes a contiguous tensor with a logical shape; it has no way"}
+{"type":"text","text":"   to declare \"this binding's elements are indices into another"}
+{"type":"text","text":"   binding's axis.\""}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**No arithmetic op body.** Even with a hypothetical elementwise-op"}
+{"type":"text","text":"   AST (the extension RMSNorm/GEMV imply), a pure gather has no"}
+{"type":"text","text":"   reduction and no arithmetic op. The op AST would need a first-class"}
+{"type":"text","text":"   `gather(source_binding, index_binding, source_axis)` node, not just"}
+{"type":"text","text":"   arithmetic primitives."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Index bounds policy.** The kernel guards the lookup with"}
+{"type":"text","text":"   `if (row >= u.vocab) output = 0.0`. Real model code usually assumes"}
+{"type":"text","text":"   valid indices, but the oracle's numerical contract has to be"}
+{"type":"text","text":"   explicit about what happens on out-of-range indices (clamp, zero,"}
+{"type":"text","text":"   trap, undefined). A `BoundsPolicy` field on the gather node —"}
+{"type":"text","text":"   either on the source binding or the gather-op node itself."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Uniform-scalar reference for bounds check.** `u.vocab` is a"}
+{"type":"text","text":"   uniform scalar (same category as `eps` in RMSNorm) — used in a"}
+{"type":"text","text":"   branch rather than arithmetic but structurally identical: the schema"}
+{"type":"text","text":"   has no way to represent `Uniforms` struct access."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implied Step 3 schema extensions (specific to gather)"}
+{"type":"break"}
+{"type":"text","text":"Beyond the op-body extensions GEMV and RMSNorm imply:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**`GatherNode` as a first-class operation type.** Fields: source"}
+{"type":"text","text":"   binding index, axis being indexed, index binding index, optional"}
+{"type":"text","text":"   bounds policy. Consumed by the elementwise-op AST (the extension"}
+{"type":"text","text":"   the prior two kernels imply) as an input to later stages."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Index-binding attribute.** Either a flag on `BufferBinding` or a"}
+{"type":"text","text":"   convention that u32/i32 bindings can participate as index sources."}
+{"type":"text","text":"   A naming convention alone is not schema — it has to be machine-"}
+{"type":"text","text":"   checkable."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Bounds policy as an enum.** Options: `assume_valid`,"}
+{"type":"text","text":"   `clamp_to_zero`, `trap`. Default value is part of the parity"}
+{"type":"text","text":"   contract because different choices produce different output bytes"}
+{"type":"text","text":"   on rogue inputs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Realization sketches"}
+{"type":"break"}
+{"type":"text","text":"Sketches landed for both targets. Gather is the most consequential of"}
+{"type":"text","text":"the three bootstrap realizations because it exercises a residency"}
+{"type":"text","text":"class (`fabric_streamed`) that GEMV and RMSNorm do not. Schema-valid"}
+{"type":"text","text":"under `doe-tsir-realization.schema.json`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`gather.tsir-realization.wse3.json`: 8×1 PE grid. `indices` and"}
+{"type":"text","text":"  `output` row-sliced across PEs along the num-tokens axis. `table`"}
+{"type":"text","text":"  declared `fabric_streamed` on color 0 with a 64 KiB chunk. This is"}
+{"type":"text","text":"  the kernel that pins the Merkle-block-packaging dependency: without"}
+{"type":"text","text":"  per-chunk Merkle roots on the table tensor in RDRR, the residency"}
+{"type":"text","text":"  pass cannot realize `fabric_streamed` and must either reject with"}
+{"type":"text","text":"  `TSIR_PE_BUDGET_EXHAUSTED` (when the table does not fit per-PE) or"}
+{"type":"text","text":"  fall back to `pe_replicated` (when it does)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`gather.tsir-realization.webgpu-generic.json`: 1×1 PE grid, all"}
+{"type":"text","text":"  bindings `pe_replicated`. No fabric streaming on this target; the"}
+{"type":"text","text":"  table sits in adapter memory."}
+{"type":"break"}
+{"type":"text","text":"Caveats that flow from the semantic gap above:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Neither sketch represents the *indexed copy* operation itself,"}
+{"type":"text","text":"  because the semantic does not. The sketches cover placement and"}
+{"type":"text","text":"  residency only — what executes inside each tile remains"}
+{"type":"text","text":"  unrepresentable until `GatherNode` lands on the semantic side."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The `fabric_streamed` chunk size `65536` is a round placeholder."}
+{"type":"text","text":"  Real chunk sizing depends on the loader's range-fetch granularity"}
+{"type":"text","text":"  (bounded by RDRR Merkle block size) and the fabric color budget;"}
+{"type":"text","text":"  Step 5 residency planning will choose it, not the sketch."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cross-repo dependency"}
+{"type":"break"}
+{"type":"field","key":"Gather on WSE-3 is the kernel that forces a Doppler-side change","space":" ","value":"RDRR"}
+{"type":"text","text":"shard packaging must produce per-tensor Merkle blocks for the gathered"}
+{"type":"text","text":"table tensor at a chunk granularity compatible with fabric streaming."}
+{"type":"text","text":"Today `integrityExtensions.blockMerkle.roots` exists, but at the"}
+{"type":"text","text":"whole-tensor root level only. Fabric streaming wants per-chunk roots"}
+{"type":"text","text":"at the planner-chosen block size. Scoping that change is out of this"}
+{"type":"text","text":"iteration and belongs to the per-kernel-family parity step when the gather kernel reaches its"}
+{"type":"text","text":"turn in the GEMV → RMSNorm → gather sequence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`gather.wgsl`: pinned WGSL snapshot."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`gather.tsir-semantic.json`: hand-sketched TSIR, schema-valid. The"}
+{"type":"text","text":"  `SemanticBody` contract is declared (`op: gather`, binding roles for"}
+{"type":"text","text":"  indices/table/output, axis roles for token/hidden), and the"}
+{"type":"text","text":"  reference interpreter recognizes this shape end-to-end across"}
+{"type":"text","text":"  `{f32, f16, bf16}` with fail-closed out-of-range index validation."}
+{"type":"text","text":"  Original \"unrepresentable\" framing referred to the pre-`SemanticBody`"}
+{"type":"text","text":"  schema state — the indexed copy operation is now expressible via the"}
+{"type":"text","text":"  body-op contract, though the broader `GatherNode` extensions this"}
+{"type":"text","text":"  doc's earlier section describes (bounds policy, uniform-scalar refs)"}
+{"type":"text","text":"  remain Phase B / future work."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`gather.tsir-realization.wse3.json`: hand-sketched, schema-valid."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`gather.tsir-realization.webgpu-generic.json`: hand-sketched,"}
+{"type":"text","text":"  schema-valid."}

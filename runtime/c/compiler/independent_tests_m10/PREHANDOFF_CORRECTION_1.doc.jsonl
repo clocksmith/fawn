@@ -1,0 +1,24 @@
+{"type":"document","version":1,"sha256":"e80fd22d4778f9a28f111097c9e5a93b6bad7872c8d5a6cf48bf1e8b137cbdad","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Concrete-suite correction before any candidate knowledge or handoff"}
+{"type":"break"}
+{"type":"text","text":"The initial source manifest1d6d86fbb19624b2152521a58a1a444b8f678339baccfebd4abb2b25867bfd08"}
+{"type":"text","text":"and receipt82718c43720fbcd93fc330a94682b8c55d415c9f23f3538545548a06058d97b4"}
+{"type":"text","text":"are preserved byte-for-byte with their28 bound files under"}
+{"type":"text","text":"sealed-v1-before-witness-loop-fix/. Their actual inventory was563 fixtures,"}
+{"type":"text","text":"including only six1x1 witness scenarios, despite the README's intended18."}
+{"type":"break"}
+{"type":"text","text":"A final source-only inventory check immediately after that seal exposed a"}
+{"type":"text","text":"misindented return in the witness generator. It exited the outer grid loop after"}
+{"type":"text","text":"1x1. This was an evaluator preparation defect, not a compiler observation."}
+{"type":"text","text":"The parent was notified before any candidate handoff."}
+{"type":"break"}
+{"type":"text","text":"The return now occurs after all three grid shapes. The oracle self-control now"}
+{"type":"text","text":"asserts exactly18 scenarios, exactly three source texts and both range variants."}
+{"type":"text","text":"The twelve newly included scenarios have the same prewritten source-level"}
+{"type":"text","text":"stencil formulas and packing model; no expected value or admitted language rule"}
+{"type":"text","text":"was changed. The intended CLI witness name is now present as well."}
+{"type":"break"}
+{"type":"text","text":"The superseding inventory contains575 cases. Candidate implementation inspection,"}
+{"type":"text","text":"build/link/load/execution and author disclosure remain NONE. This correction"}
+{"type":"text","text":"retains pre-inspection independence but does not retroactively validate the"}
+{"type":"text","text":"first seal's missing scenarios. Preserve both records."}

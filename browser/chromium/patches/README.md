@@ -126,7 +126,7 @@ another backend.
 Dawn's wire and validation wrappers remain in this recovered integration. This
 is a buildable diagnostic route, not acceptance of the contract's direct Doe wire
 ownership or a browser performance claim. The current build and execution state
-belongs in [runtime status](../../../docs/status/runtime-backends-and-bench.md).
+belongs in [runtime status](../../../docs/status/runtime-backends-and-bench.doc.jsonl).
 
 Zero-size buffer mappings belong to Dawn's outer buffer. Dawn skips the backend
 unmap for these buffers, so the bridge creates their inner buffers unmapped;

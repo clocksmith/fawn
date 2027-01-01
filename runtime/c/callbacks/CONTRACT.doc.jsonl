@@ -1,0 +1,261 @@
+{"type":"document","version":1,"sha256":"c6a8e8ab04d9c0bab85f7749df2d9bf9e6c176c72e0714a681c3b816f82def7f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C callback payload ownership, ABI 1"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"frozen after independent contract review. No implementation or acceptance"}
+{"type":"text","text":"is claimed. The [seal](CONTRACT.sha256) binds this contract, the"}
+{"type":"text","text":"[public header](include/doe_callbacks.h), the [retained seam](integration/CONTRACT.md)"}
+{"type":"text","text":"and baseline manifests. Independent evaluator obligations must also freeze before"}
+{"type":"text","text":"implementation begins. The accepted futures contract and historical evidence are"}
+{"type":"text","text":"not amended by this owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Responsibility and retained policy"}
+{"type":"break"}
+{"type":"field","key":"Baseline","space":" ","value":"`6b9fea1d581f4d78a7a86a76beddd5a43ff1a965`."}
+{"type":"text","text":"[Provenance](PROVENANCE.md) binds the actual source owner and its consumers."}
+{"type":"text","text":"C owns callback payload allocation, typed context transfer into that allocation,"}
+{"type":"text","text":"event-held instance lease, registration/publication, callback extent, completion"}
+{"type":"text","text":"retirement, payload free and the independent readiness-call instance lease."}
+{"type":"text","text":"The existing [C futures owner](../futures/CONTRACT.md) alone owns identity,"}
+{"type":"text","text":"registration state, selection, waits and readiness synchronization. No second"}
+{"type":"text","text":"pending list, ID counter, scheduler, event framework or generic allocator is added."}
+{"type":"break"}
+{"type":"text","text":"Typed per-API Reply definitions/deliverers, their retained resources and ordinary"}
+{"type":"text","text":"native object/refcount policy stay in Zig. Device-loss Events, successful async"}
+{"type":"text","text":"pipeline requests, task pool, backend/device objects and GPU completion remain"}
+{"type":"text","text":"separate. This API does not add WebGPU exports or claim WGPU/C record aliasing."}
+{"type":"text","text":"C11/POSIX Linux x86-64 and C++17 header consumption are the initial host envelope."}
+{"type":"text","text":"Only installed GCC builds C; approved Zig builds the explicitly retained adapter."}
+{"type":"text","text":"The C archive has no Zig generation, build, link or runtime dependency."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Request and callback boundary"}
+{"type":"break"}
+{"type":"text","text":"The request, optional owner record, source context, publisher userdata and output"}
+{"type":"text","text":"are borrowed through the synchronous publish call. Their storage must remain"}
+{"type":"text","text":"valid through return, including reentrant callbacks. Request/owner bindings stay"}
+{"type":"text","text":"immutable; the source value is mutable only by its ownerless deliverer. Output"}
+{"type":"text","text":"may not overlap request/owner/context storage. None may overlap storage that a"}
+{"type":"text","text":"callback may destroy or be concurrently mutated by another thread. Invalid/freed pointers"}
+{"type":"text","text":"are precondition violations, not safely diagnosable inputs. Native calling"}
+{"type":"text","text":"convention applies to every hook; callbacks must return normally. No exceptions,"}
+{"type":"text","text":"longjmp, cancellation, signal-handler use or fork safety is admitted."}
+{"type":"break"}
+{"type":"text","text":"Allocator, lease and deliver hooks can execute on different producer, wait/pump"}
+{"type":"text","text":"or worker threads. Their shared state and userdata must support that admitted"}
+{"type":"text","text":"concurrency. C adds no serialization around those hooks and does not promise"}
+{"type":"text","text":"deallocation on the allocation thread. The accepted queue only synchronizes its"}
+{"type":"text","text":"own readiness and delivery state; it does not make external hook state safe."}
+{"type":"break"}
+{"type":"text","text":"The native generic adapter creates `var local = context` and passes that mutable"}
+{"type":"text","text":"local with `@sizeOf(Context)`, `@alignOf(Context)`, a typed assignment thunk and"}
+{"type":"text","text":"typed deliver thunk. It does not allocate another event or own admission policy."}
+{"type":"text","text":"Non-extern Zig structs never become C record definitions. C sees only declared"}
+{"type":"text","text":"callback userdata, its exact extent/alignment and typed hooks. The copy is an"}
+{"type":"text","text":"infallible value initialization at the final destination, not memcpy-based deep"}
+{"type":"text","text":"cloning. Inline arrays copy; pointers/slices retain their existing pointee owners."}
+{"type":"text","text":"No hook may retain the source pointer. Copy cannot allocate, fail, acquire leases,"}
+{"type":"text","text":"invoke foreign callbacks or reenter publication. Deliver may reenter, includes"}
+{"type":"text","text":"all foreign callback/resource cleanup, and must not retain the context address."}
+{"type":"break"}
+{"type":"text","text":"`owner == NULL` is the only ownerless form. An owned record requires a live"}
+{"type":"text","text":"initialized accepted-C queue, retain and release hooks, and userdata whose lease"}
+{"type":"text","text":"keeps that exact queue/owner alive. The record is copied by value, not retained by"}
+{"type":"text","text":"address. The final release may destroy the queue/owner. Hooks are infallible;"}
+{"type":"text","text":"the caller keeps the owner alive through admission/transfer. Every owned event"}
+{"type":"text","text":"requires a lease binding, including standalone C consumers; no implicit unleased"}
+{"type":"text","text":"fixture variant is added."}
+{"type":"break"}
+{"type":"text","text":"The allocator record stores copied callback userdata identities (`state` and"}
+{"type":"text","text":"`vtable`) plus allocate/free hooks. For Zig these are the actual"}
+{"type":"text","text":"`std.mem.Allocator.ptr` and `.vtable`, not a pointer to a stack Allocator value."}
+{"type":"text","text":"The thunk reconstructs the same allocator. Underlying state/vtable/hooks must"}
+{"type":"text","text":"outlive every outstanding payload, including deallocation. Allocation returns"}
+{"type":"text","text":"NULL on failure or an exclusive untyped block satisfying the requested extent"}
+{"type":"text","text":"and power-of-two alignment. No declared byte-array effective-type workaround."}
+{"type":"text","text":"Free receives the original pointer, exact requested extent and alignment."}
+{"type":"text","text":"Allocation/free hooks must not transfer the source context or enter queue policy."}
+{"type":"text","text":"An allocator returning an invalid/misaligned pointer violates its contract and"}
+{"type":"text","text":"terminates diagnostically; it never creates a recoverable transferred result."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Validation, layout and pre-transfer failure"}
+{"type":"break"}
+{"type":"text","text":"Validation order is fixed and directly testable:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"NULL request or output: INVALID_ARGUMENT, without dereferencing request."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Unsupported abi_version: UNSUPPORTED_VERSION."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Mode outside 0/1/2/3: UNSUPPORTED_MODE."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Absent owner with mode1/2: INSTANCE_UNAVAILABLE, even if context/hooks are bad."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Missing source/deliver or zero/non-power-of-two context alignment:"}
+{"type":"text","text":"   INVALID_ARGUMENT. A non-NULL source is required even for a zero-sized Context."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Ownerless0/3: take the immediate path below. Do not inspect allocator, copy,"}
+{"type":"text","text":"   publisher or context_size, or calculate an owned layout."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Owned: missing owner queue/retain/release, allocator allocate/deallocate, copy"}
+{"type":"text","text":"   or publisher: INVALID_ARGUMENT. Then query/check layout, returning"}
+{"type":"text","text":"   LAYOUT_OVERFLOW on arithmetic overflow; allocation NULL is OUT_OF_MEMORY."}
+{"type":"break"}
+{"type":"text","text":"No returned error invokes copy, retains a reference, issues an ID, calls deliver"}
+{"type":"text","text":"or publisher, or changes the output. No source bytes are read on rejected paths;"}
+{"type":"text","text":"source storage must satisfy the typed hook's requirements if that hook executes."}
+{"type":"text","text":"Non-NULL invalid request/owner/hook pointers remain caller precondition violations."}
+{"type":"text","text":"Bad mode and no-instance mapping preserve the retained source's"}
+{"type":"text","text":"UnsupportedCallbackMode and CallbackInstanceUnavailable errors."}
+{"type":"break"}
+{"type":"text","text":"One allocation contains a private typed C header, correctly aligned opaque"}
+{"type":"text","text":"accepted-C completion storage, and final context storage. Query the accepted"}
+{"type":"text","text":"completion requirements for this exact library build, not a guessed constant or"}
+{"type":"text","text":"private copied type. Compute each offset with checked alignment round-up/addition:"}
+{"type":"text","text":"header end -> completion alignment/extent -> context alignment/extent. Reserve"}
+{"type":"text","text":"at least one context storage byte for a zero-sized Context. Allocation alignment"}
+{"type":"text","text":"is the maximum header/completion/context alignment; do not assume max_align_t or"}
+{"type":"text","text":"malloc is enough. Allocation size need not be a multiple of that alignment, so"}
+{"type":"text","text":"an allocator using aligned_alloc must account for its own extra requirement."}
+{"type":"text","text":"The owner still frees using the exact original requested size/alignment."}
+{"type":"text","text":"No VLA, alloca, runtime-sized stack copy, separate payload allocation or hidden"}
+{"type":"text","text":"fallback allocator is permitted."}
+{"type":"break"}
+{"type":"text","text":"Overflow yields LAYOUT_OVERFLOW, allocation NULL yields OUT_OF_MEMORY. Both are"}
+{"type":"text","text":"before identity issuance, context copy, event reference, registration and"}
+{"type":"text","text":"publisher. The native adapter maps both to existing `error.OutOfMemory` and"}
+{"type":"text","text":"leaves the context/resources with its caller. INVALID_ARGUMENT and unexpected"}
+{"type":"text","text":"version failure from the typed native adapter indicate adapter invariants and"}
+{"type":"text","text":"terminate rather than invent a new recoverable native error. Unsupported mode"}
+{"type":"text","text":"and no-instance errors map exactly as above."}
+{"type":"break"}
+{"type":"text","text":"This is transfer rollback only. BufferMapAsync may already have changed mapping"}
+{"type":"text","text":"state, PopErrorScope already popped/captured a scope, and QueueWorkDone may have"}
+{"type":"text","text":"flushed the queue. C does not undo those effects. Caller catch blocks retain"}
+{"type":"text","text":"exact existing cleanup and fail-fast behavior; do not claim operation atomicity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownerless immediate path"}
+{"type":"break"}
+{"type":"text","text":"With owner absent and mode 0/3, invoke deliver on the adapter's already separate"}
+{"type":"text","text":"mutable local source value. Do not allocate, call copy, register, take a lease or"}
+{"type":"text","text":"invoke the supplied publisher. After deliver/resource cleanup returns, obtain"}
+{"type":"text","text":"one legacy ID from the SAME accepted futures library and return it. Reentrant"}
+{"type":"text","text":"ownerless callbacks therefore obtain their IDs before the enclosing request."}
+{"type":"text","text":"The source-local value remains valid through delivery; C performs no dynamic"}
+{"type":"text","text":"stack copy and retains no pointer. A null foreign API callback does not skip its"}
+{"type":"text","text":"typed deliverer/resource cleanup. Legacy exhaustion is terminal after delivery,"}
+{"type":"text","text":"never a returned error that authorizes the caller to clean resources again."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Owned admission and publication"}
+{"type":"break"}
+{"type":"text","text":"After validation/layout, allocate first. Only then issue an instance ID. Initialize"}
+{"type":"text","text":"the private header and completion, perform the typed value copy, acquire one"}
+{"type":"text","text":"event-held owner reference, register on that queue, then invoke publisher exactly"}
+{"type":"text","text":"once. Source resource obligations transfer with successful admission and are"}
+{"type":"text","text":"retired only by the typed deliverer. The ID is a local snapshot independent of"}
+{"type":"text","text":"event storage. Publisher can synchronously dispatch/free the event before it"}
+{"type":"text","text":"returns, or hand the token to one worker. After invoking publisher, publish writes"}
+{"type":"text","text":"only its saved ID to the still-valid output and returns OK; it must not read the"}
+{"type":"text","text":"event, context, owner or completion again. A worker may likewise finish before"}
+{"type":"text","text":"publish returns."}
+{"type":"break"}
+{"type":"text","text":"Publisher is a void hook because accepted transport guarantees eventual exactly"}
+{"type":"text","text":"one readiness publication. A failed task-pool submission is failure-before-job-"}
+{"type":"text","text":"transfer and must immediately mark ready on the publishing thread. It is not a"}
+{"type":"text","text":"returned publication failure, cancellation or abandoned event. Publisher userdata"}
+{"type":"text","text":"is borrowed only during its invocation, not stored in the event. A worker owns"}
+{"type":"text","text":"only the single live token and its transport obligations. Every user of the token"}
+{"type":"text","text":"must stop using it at mark-ready entry; even the return cannot prove it is live."}
+{"type":"text","text":"Repeated/stale publication is outside the contract."}
+{"type":"break"}
+{"type":"text","text":"`doe_callback_ready` supplies an immediate mark-ready publisher. It adds no alternate"}
+{"type":"field","key":"state machine. The completion mode remains accepted-C policy","space":" ","value":"owned 0/3 delivers"}
+{"type":"text","text":"inside readiness; mode 1 requires a matching WaitAny; mode 2 admits wait or pump."}
+{"type":"text","text":"Timeout never destroys or retires the event. Selection, issuance boundaries,"}
+{"type":"text","text":"reentry, duplicate waits and self-versus-other-thread semantics remain the exact"}
+{"type":"text","text":"accepted queue behavior."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dispatch, retirement and independent full-call lease"}
+{"type":"break"}
+{"type":"text","text":"C dispatch runs outside the accepted queue mutex. Snapshot the allocator binding,"}
+{"type":"text","text":"allocation pointer/extent/alignment, completion pointer, context/deliver pointer"}
+{"type":"text","text":"and owner lease before foreign code. Execute, in this order:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Typed deliverer, including foreign callback and per-API resource release."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Accepted-C finish. The obligation remains registered throughout step 1."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Accepted-C completion deinit."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Free the one C event allocation with the saved exact allocator binding."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Release the saved event-held owner reference."}
+{"type":"break"}
+{"type":"text","text":"No event memory is accessed after free. The accepted queue may still need its"}
+{"type":"text","text":"queue after dispatch returns. Therefore mark_ready snapshots the owner lease and"}
+{"type":"text","text":"completion pointer, takes a DISTINCT full-call reference, calls accepted-C"}
+{"type":"text","text":"mark_ready, and releases the full-call reference only after that call returns."}
+{"type":"text","text":"It never rereads event storage after entering dispatch. On normal return this"}
+{"type":"text","text":"can be the last reference, triggering real final instance destruction only after"}
+{"type":"text","text":"active C accounting finished. An observer reference must not hide this boundary"}
+{"type":"text","text":"in acceptance. The event reference alone is insufficient."}
+{"type":"break"}
+{"type":"text","text":"WaitAny/ProcessEvents remain in the already accepted native future adapter and"}
+{"type":"text","text":"public native entrypoints, retaining their existing full-call references. Those"}
+{"type":"text","text":"leases must not be weakened or removed for pipeline/device-loss/other consumers."}
+{"type":"text","text":"Standalone C callers using direct queue wait/pump similarly hold an independent"}
+{"type":"text","text":"owner reference through the complete call and obey accepted external quiescence."}
+{"type":"text","text":"This owner provides no new queue pump wrapper, abandonment, manual retirement,"}
+{"type":"text","text":"inspection, cancellation or destructor API."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Terminal failures and external exclusion"}
+{"type":"break"}
+{"type":"text","text":"After allocation, any unexpected completion-requirements/init/ID/register/"}
+{"type":"text","text":"readiness/finish/deinit status is terminal, with the operation and returned C"}
+{"type":"text","text":"status in an inspectable `C callbacks ... failed closed: status ...` diagnostic,"}
+{"type":"text","text":"followed by abort. Requirements failures can occur before allocation but are still"}
+{"type":"text","text":"build/library invariants, not transfer-recovery statuses. ID/legacy EXHAUSTED is"}
+{"type":"text","text":"terminal. There is no configurable fatal callback or ordinary SYSTEM_ERROR return."}
+{"type":"field","key":"A readiness/finish SYSTEM_ERROR may follow mutation","space":" ","value":"never return control to a"}
+{"type":"text","text":"caller catch block to release unknown ownership, republish or claim rollback."}
+{"type":"text","text":"No successful ID/status may be fabricated. Fatal paths make no cleanup-success"}
+{"type":"text","text":"promise because the process terminates; test them in isolated subprocesses."}
+{"type":"break"}
+{"type":"text","text":"All accepted queue preconditions still apply. Exactly-once publication and a live"}
+{"type":"text","text":"token are caller obligations; no mutex can validate stale/freed storage. Instance"}
+{"type":"text","text":"final destruction remains its native owner, including external-texture guards"}
+{"type":"text","text":"and existing fatal cleanup mapping. This layer does not create a new recovery"}
+{"type":"text","text":"protocol for platform synchronization failure."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance before implementation admission"}
+{"type":"break"}
+{"type":"text","text":"Independent review and lead freeze must agree the following inventory BEFORE"}
+{"type":"text","text":"implementation. Implementation acceptance requires separately authored evaluation;"}
+{"type":"text","text":"these planned cases are not results and cannot weaken accepted queue tests."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Plain C and restricted C++ consumers use only the public headers and the same"}
+{"type":"text","text":"   GCC-built callback archive plus one accepted futures archive. Audit symbols,"}
+{"type":"text","text":"   archive members, source identities and no hidden Zig/duplicate queue code."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"All returned validation/layout/OOM failures preserve output, ID stream,"}
+{"type":"text","text":"   context, references, copy/publisher/deliver counts and caller cleanup. Verify"}
+{"type":"text","text":"   exact allocation/free pairing, over-alignment, size overflow and zero context."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Ownerless mode0/3 is allocation/copy/publisher-free with mutable local delivery,"}
+{"type":"text","text":"   resource cleanup for null foreign callbacks, and reentrant callback-before-"}
+{"type":"text","text":"   legacy-ID ordering. Modes1/2 and unsupported modes preserve error precedence."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Typed context copy survives source-local overwrite, including inline diagnostic"}
+{"type":"text","text":"   arrays; slices retain their declared external owner rather than fake cloning."}
+{"type":"text","text":"   Preserve actual ScopeReply and CompilationReply behavior at retained consumers."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Owned immediate/deferred delivery checks exact cleanup order, callback-time"}
+{"type":"text","text":"   registered obligation, self/other-thread wait, issuance ordering, reentry,"}
+{"type":"text","text":"   last-caller release, payload free before readiness returns and actual final"}
+{"type":"text","text":"   owner destruction without observer leases. Retained accepted tests remain."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Existing task-pool transport exercises queued lifetime, submit failure before"}
+{"type":"text","text":"   transfer/fallback and draining shutdown; distinguish adapted CPU transport"}
+{"type":"text","text":"   from physical Metal QueueWorkDone. No new scheduler or device substitute."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Real exported headless RequestAdapter with a real native instance and fresh-"}
+{"type":"text","text":"   process DOE_BACKEND=metal exercises actual unavailable-path payload allocation:"}
+{"type":"text","text":"   status3, NULL adapter, `metal default device unavailable`. Modes0/3, modes1/2,"}
+{"type":"text","text":"   callback reentry and last-owner release are checked in default and selected"}
+{"type":"text","text":"   artifacts. No fake adapter/device or Vulkan probe substitutes for this path."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"Additional real null-handle APIs are explicitly ownerless status/cleanup"}
+{"type":"text","text":"   evidence, not owned-payload/backend success. Preserve selected/default test"}
+{"type":"text","text":"   distinctions and the source-bound API statuses listed in the seam contract."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"Fatal ID/init/register/readiness/retirement failures have exact diagnostics;"}
+{"type":"text","text":"   pre-mutation and uncertain post-mutation failures are not conflated. Applicable"}
+{"type":"text","text":"   C ASan/UBSan/TSan observations state which retained Zig code is not instrumented."}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"Default build has no callback/future C header/archive/symbol dependency;"}
+{"type":"text","text":"    futures-only selection remains supported; callback-only selection rejects;"}
+{"type":"text","text":"    selected headless consumer is reproducible using existing tools only."}
+{"type":"break"}
+{"type":"text","text":"Physical successful adapter/device/resource paths, Metal GPU worker completion,"}
+{"type":"text","text":"Vulkan/D3D12 submission/readback, physical map/unmap races, real loss, external"}
+{"type":"text","text":"textures, instance abandonment, package/browser adoption, release qualification,"}
+{"type":"text","text":"performance and complete runtime migration remain open. Production/default"}
+{"type":"text","text":"replacements remain zero. Transitional adapters are counted, not omitted."}

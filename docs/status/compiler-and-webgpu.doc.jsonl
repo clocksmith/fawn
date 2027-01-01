@@ -1,0 +1,365 @@
+{"type":"document","version":1,"sha256":"8745abb02a927c7c4b10d2c3cdea26a8b30d31c8696b65da81749ff354322c58","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe status: compiler and WebGPU"}
+{"type":"break"}
+{"type":"text","text":"The default [C WGSL compiler](../../runtime/c/compiler/README.md) validates and"}
+{"type":"text","text":"emits through its typed pipeline. The [compiler migration map](../c-migration/COMPILER_ROADMAP.md)"}
+{"type":"text","text":"distinguishes implemented features from remaining acceptance obligations."}
+{"type":"text","text":"The checkpoints below concern their recorded implementations, including the"}
+{"type":"text","text":"retained Zig compiler. Each compiler and backend needs its own evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source-emitter loop control"}
+{"type":"break"}
+{"type":"text","text":"The retained Zig MSL and HLSL emitters preserve nearest-loop continuing execution,"}
+{"type":"text","text":"including `continue` through switches, nested loops, `break if`, and shadowed"}
+{"type":"text","text":"local identity. The compiler regressions"}
+{"type":"text","text":"and scalar control-flow fixture"}
+{"type":"text","text":"check the declared cases against independent expected values. The latter executes"}
+{"type":"text","text":"unchanged emitted bodies through a CPU syntax adapter; it does not compile Metal"}
+{"type":"text","text":"shaders or exercise GPU behavior. The D3D12 fixture"}
+{"type":"text","text":"checks physical readback separately. Physical Metal acceptance requires a usable"}
+{"type":"text","text":"Metal Toolchain and source-matched shader/runtime execution; it remains unverified."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"D4DA graphics compatibility"}
+{"type":"break"}
+{"type":"text","text":"The [existing-world workload](../../bench/external-projects/d4da-world/README.md)"}
+{"type":"text","text":"captures unchanged Three.js WGSL from D4DA. Its fragment shaders exposed invalid"}
+{"type":"text","text":"SPIR-V `FMix` operands: WGSL permits a scalar blend factor for vector endpoints,"}
+{"type":"text","text":"while the emitted instruction requires matching vector types. The"}
+{"type":"text","text":"SPIR-V builtin emitter"}
+{"type":"text","text":"now broadcasts that factor after evaluating it once. Focused"}
+{"type":"text","text":"regressions"}
+{"type":"text","text":"cover floating widths, vector lengths, side effects and unchanged same-shape"}
+{"type":"text","text":"overloads. Original validation failures and corrected shader validation remain"}
+{"type":"text","text":"under `bench/out/graphics/`. The focused"}
+{"type":"text","text":"[native fragment check](../../bench/external-projects/d4da-world/check-mix-readback.mjs)"}
+{"type":"text","text":"also preserves CPU-expected pixels and single factor evaluation on AMD Vulkan;"}
+{"type":"text","text":"the preceding runtime already passed that numerical fixture despite the separate"}
+{"type":"text","text":"SPIR-V validation failure. Neither check qualifies the whole scene, native"}
+{"type":"text","text":"runtime performance or forced-Doe Chromium ownership."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"GLSL instruction mappings"}
+{"type":"break"}
+{"type":"text","text":"The [mapping repair](../../reports/maintenance/20261012-glsl-instruction-mappings/README.md)"}
+{"type":"text","text":"passes compiler/runtime suites and SPIR-V validation. It corrects `ldexp`, angular"}
+{"type":"text","text":"conversions and floating saturation using pinned Khronos definitions. Physical"}
+{"type":"text","text":"AMD readback remains blocked on a reserved GPU window; no performance advantage"}
+{"type":"text","text":"or broader WGSL conformance is established by these checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Intel projection interchange"}
+{"type":"break"}
+{"type":"text","text":"The [Intel projection checkpoint](../../reports/maintenance/20261011-intel-vulkan-projection/README.md)"}
+{"type":"text","text":"qualifies the frozen projection's exact outputs through ordinary native Node"}
+{"type":"text","text":"providers and direct compiler-product custody through Doe. Dawn recompiles imports"}
+{"type":"text","text":"through Tint; its integer-dot reader leaves one matrix sequence unsupported."}
+{"type":"text","text":"Portable lowering remains retained after the accelerated candidate failed its"}
+{"type":"text","text":"frozen complete-operation requirement. Arbitrary SPIR-V conformance, a qualified"}
+{"type":"text","text":"W8A8 model and a whole-application advantage remain open. Vulkan stays active."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Packed integer correctness"}
+{"type":"break"}
+{"type":"text","text":"The [packed-integer checkpoint](../../reports/maintenance/20261011-wgsl-packed-integers/README.md)"}
+{"type":"text","text":"implements the packed signed/unsigned byte family through shared typed lowering"}
+{"type":"text","text":"and constant evaluation, and exposes its native language feature. It repairs"}
+{"type":"text","text":"normalized packing instruction selection and floor-based rounding. Independent"}
+{"type":"text","text":"CPU references and ordinary AMD/Vulkan submission, completion, and mapped readback"}
+{"type":"text","text":"qualify the retained fixtures. MSL/HLSL translation is covered separately;"}
+{"type":"text","text":"physical Metal/D3D12, accelerated integer-dot lowering, and inference advantages"}
+{"type":"text","text":"remain unqualified. Retained Dawn normalized-packing failures are control outcomes,"}
+{"type":"text","text":"not a performance comparison or full-provider conformance verdict."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent graphics screen closed"}
+{"type":"break"}
+{"type":"text","text":"The [Three.js fog-scattering screen](../../reports/browser-compiler/20261004/three-screen/README.md)"}
+{"type":"text","text":"retains generated WGSL and matching Gaussian-family native captures. It identifies"}
+{"type":"text","text":"no worthwhile automatic transformation; Doe emits the blur fragments unchanged."}
+{"type":"text","text":"Cached/incomplete engine timestamps limit pass attribution, and independent A/A"}
+{"type":"text","text":"frame differences reverse. No image oracle or application advantage is qualified."}
+{"type":"text","text":"The browser delivery prototype is preserved. This compiler experiment stays"}
+{"type":"text","text":"closed. The separately selected"}
+{"type":"text","text":"[WebGPU application graphics proof](../thesis.md#graphics-proof-families) requires"}
+{"type":"text","text":"new campaign contracts and provider evidence; it inherits no qualification here."}
+{"type":"text","text":"The new screen plan and derived summary are schema-backed repo-only diagnostics."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser shader attribution"}
+{"type":"break"}
+{"type":"text","text":"The [paired direct-WGSL control](../../reports/browser-compiler/20261004/paired-output/README.md)"}
+{"type":"text","text":"uses independent browser processes, balanced label/phase order, declared warmup"}
+{"type":"text","text":"and process-clustered paired uncertainty. Numerical checks pass; A/A stability"}
+{"type":"text","text":"and shader acceleration remain unestablished. The unsigned strength-reduction"}
+{"type":"text","text":"candidate stays closed without promotion. Package delivery is unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser compiler prototype"}
+{"type":"break"}
+{"type":"text","text":"The [Doe-assisted WebGPU experiment](../../reports/browser-compiler/20261004/README.md)"}
+{"type":"text","text":"shares a compiler-owned WGSL rewrite between a native emitter and bounded Worker"}
+{"type":"text","text":"WASM. An explicitly injected package adapter prepares shaders; the browser owns"}
+{"type":"text","text":"execution. Numerical, cache, switching and failure evidence is retained alongside"}
+{"type":"text","text":"slower cohorts. A material application advantage remains unestablished. This"}
+{"type":"text","text":"prototype neither replaces `navigator.gpu` nor qualifies native Vulkan or Metal."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Identifier eligibility"}
+{"type":"break"}
+{"type":"text","text":"The [operation follow-up](../../reports/benchmarks/amd-vulkan/20261004-operation-timeline/README.md)"}
+{"type":"text","text":"preserves identifier admission while separately measuring compilation and"}
+{"type":"text","text":"execution. New alternating compiler samples do not consistently reproduce the"}
+{"type":"text","text":"earlier apply-forces slowdown; the earlier observations remain unresolved."}
+{"type":"text","text":"No compiler nonregression or generated-program improvement is established."}
+{"type":"break"}
+{"type":"text","text":"The [identifier and subgroup checkpoint](../../reports/benchmarks/amd-vulkan/20261004-identifiers-subgroups/README.md)"}
+{"type":"text","text":"repairs declaration and parameter admission, with exact parser spans and owned"}
+{"type":"text","text":"public diagnostics. Language keywords, reserved words and prohibited underscore"}
+{"type":"text","text":"spellings reject; contextual names and valid aliases remain admitted. Existing"}
+{"type":"text","text":"fixtures that incorrectly used `alias`, `shared` or `target` now use legal names"}
+{"type":"text","text":"while retaining their pointer, barrier and atomic checks. Physical computation"}
+{"type":"text","text":"and rendering pass on Doe and pinned Dawn. This does not qualify all identifiers,"}
+{"type":"text","text":"name resolution, directives, or WGSL conformance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Vulkan preparation"}
+{"type":"break"}
+{"type":"text","text":"The [entry-point reflection investigation](../../reports/benchmarks/amd-vulkan/20261002-preparation/README.md)"}
+{"type":"text","text":"retains compact binding metadata with owned translation results, and derives"}
+{"type":"text","text":"specialized bindings from specialized IR. The [adapter selection follow-up](../../reports/benchmarks/amd-vulkan/20261002-device-selection/README.md)"}
+{"type":"text","text":"removes duplicate Vulkan instance and physical-device selection from device"}
+{"type":"text","text":"request. The unchanged application comparison supports a local process-median"}
+{"type":"text","text":"preparation gain; complete WebGPU conformance, tail improvement, compiler"}
+{"type":"text","text":"allocation counts, and generated-SPIR-V execution improvement remain open."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Function emission and ordinary Vulkan queries"}
+{"type":"break"}
+{"type":"text","text":"[Typed render recording](../../reports/maintenance/20260928-render-recording/README.md)"}
+{"type":"text","text":"now consumes prepared index bindings through ordinary native submission, fixing"}
+{"type":"text","text":"direct indexed draws that ignored the adapter's buffer handle. The recorder"}
+{"type":"text","text":"borrows explicit inputs while the existing owner retains allocation and completion."}
+{"type":"break"}
+{"type":"text","text":"The [SPIR-V ownership checkpoint](../../reports/maintenance/20260928-spirv-ownership/README.md)"}
+{"type":"text","text":"places instruction storage and cleanup in a typed owner while preserving distinct"}
+{"type":"text","text":"invalidation rules and IR reference semantics. Selected artifacts retain byte"}
+{"type":"text","text":"parity; allocation failures and physical mutation/branch/loop output are checked."}
+{"type":"text","text":"The named pointer-alias failure in that checkpoint is corrected in the"}
+{"type":"text","text":"[pointer and public-path follow-up](../../reports/maintenance/20260928-pointer-public/README.md)."}
+{"type":"text","text":"WGSL address-of and dereference now retain distinct IR meaning through SPIR-V,"}
+{"type":"text","text":"HLSL and MSL emission. Direct and named pointer mutation, member/index access,"}
+{"type":"text","text":"branches and prohibited scalar arguments have focused checks; the ordinary"}
+{"type":"text","text":"package path also verifies physical output. This does not qualify every WGSL"}
+{"type":"text","text":"pointer program or target device."}
+{"type":"break"}
+{"type":"text","text":"The [public query checkpoint](../../reports/maintenance/20260928-production-query/README.md)"}
+{"type":"text","text":"exercises ordinary WebGPU recording, native submission, logical visibility across"}
+{"type":"text","text":"draws, resolve and pixel readback. These local checks do not qualify the full"}
+{"type":"text","text":"query validation surface or establish application performance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ordinary Node shader semantics"}
+{"type":"break"}
+{"type":"text","text":"The Node provider no longer substitutes host-generated clear, fill, or texture"}
+{"type":"text","text":"dimension results, and native bytes own buffer readback. Vulkan automatic-layout"}
+{"type":"text","text":"dispatch retains bind-group layout metadata; failed construction releases partial"}
+{"type":"text","text":"references. The public regression exercises adversarial sources, submission paths,"}
+{"type":"text","text":"mapped writes, rendering, and caller layout release. SPIR-V storage structs with"}
+{"type":"text","text":"runtime-sized arrays now form direct blocks; independent artifact validation"}
+{"type":"text","text":"caught the invalid nesting despite correct results on the observed driver."}
+{"type":"break"}
+{"type":"text","text":"Current diagnosis, acceptance commands, original failures, and native identities:"}
+{"type":"text","text":"[`shader semantics evidence`](../../bench/out/maintenance/20260919-shader-semantics/README.md)."}
+{"type":"text","text":"The current [follow-up](../../reports/maintenance/20260928-pointer-public/README.md)"}
+{"type":"text","text":"reran that public suite and resolved its render-output failure. The package"}
+{"type":"text","text":"adapter now normalizes sequence-form clear colors and applies the default color"}
+{"type":"text","text":"write mask; Vulkan records integer clear values with the target format's"}
+{"type":"text","text":"component kind. Clear-only and fragment output passed physical readback."}
+{"type":"text","text":"This repair does not replace accepted package binaries, establish performance,"}
+{"type":"text","text":"qualify non-Vulkan hardware, or complete the architecture review queue. Current"}
+{"type":"text","text":"batch selection belongs to the"}
+{"type":"text","text":"bounded Zig review plan, not this checkpoint."}
+{"type":"text","text":"Native object state separation, artifact output ownership, and strict installed"}
+{"type":"text","text":"resolution remain separate architecture obligations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Immediate-data admission"}
+{"type":"break"}
+{"type":"text","text":"Native immediate-data calls now reject unsupported shader-visible payloads"}
+{"type":"text","text":"through device validation scopes and invalidate their command or bundle"}
+{"type":"text","text":"recording. Non-zero immediate-data layouts fail before allocation or binding"}
+{"type":"text","text":"retention. Zero-byte calls at the empty layout's origin remain harmless."}
+{"type":"text","text":"Payload execution is unsupported; former proc-surface diagnostics did not"}
+{"type":"text","text":"establish shader-visible behavior. The capability inventory, spec index, and"}
+{"type":"text","text":"generated reports reflect that distinction."}
+{"type":"break"}
+{"type":"field","key":"Acceptance","space":" ","value":"`bench/out/compute-program/20260906-immediate-admission/README.md`."}
+{"type":"text","text":"No backend gains immediate-data execution through this correction."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Active pass ownership"}
+{"type":"break"}
+{"type":"text","text":"The encoder's recording state now identifies its active pass. End unlocks the"}
+{"type":"text","text":"encoder; nested passes, encoder copy/query commands inside a pass, finish with"}
+{"type":"text","text":"an open pass, repeated end, and calls through an earlier ended pass invalidate"}
+{"type":"text","text":"recording. Releasing the caller's pass reference does not imply end. Draw state,"}
+{"type":"text","text":"bundles, pass queries, immediate-data entrypoints, and debug-marker entrypoints"}
+{"type":"text","text":"check the same owner before accessing retained pass state."}
+{"type":"break"}
+{"type":"text","text":"Canonical regressions, the failing pre-fix C-boundary reproduction, corrected"}
+{"type":"text","text":"physical execution, and exact-package qualification are indexed at"}
+{"type":"text","text":"`bench/out/compute-program/20260906-pass-lifecycle/README.md`."}
+{"type":"text","text":"This is pass-lifecycle acceptance, not complete WebGPU validation: debug-group"}
+{"type":"text","text":"nesting, query semantics, descriptor validation, and capability coverage still"}
+{"type":"text","text":"need their respective tests and implementation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Recording failures and submission ordering"}
+{"type":"break"}
+{"type":"text","text":"Ordinary recording preserves allocation failures and owned dependencies. Buffer"}
+{"type":"text","text":"copies validate device, usage, aligned ranges and aliasing before allocation;"}
+{"type":"text","text":"empty and whole-size requests share that admission. Native fused constructors"}
+{"type":"text","text":"retain their disjoint-alias and omitted-copy contract. Queue submission checks"}
+{"type":"text","text":"all retained resources before executing any buffer in the batch, including bind"}
+{"type":"text","text":"groups and bundles. Query commands share the typed lease list. Texture destruction"}
+{"type":"text","text":"invalidates execution/writes while retained owners preserve backing allocation;"}
+{"type":"text","text":"caller release and unmapping before submission preserve valid work. Acceptance:"}
+{"type":"text","text":"`bench/out/compute-program/20260907-submit-availability/README.md`."}
+{"type":"field","key":"Earlier copy admission","space":" ","value":"`bench/out/compute-program/20260907-buffer-copy-admission/README.md`."}
+{"type":"break"}
+{"type":"text","text":"Vulkan buffer/image copies execute at their recorded queue position without CPU"}
+{"type":"text","text":"staging. Both directions share mip-relative extent, block, layer, stride, and"}
+{"type":"text","text":"last-accessed-byte validation. Texture copies can feed resident storage and a"}
+{"type":"text","text":"dependent dispatch; mapped readback receives explicit transfer visibility."}
+{"type":"text","text":"Abandoned recordings do not execute, and padding remains untouched. Copy-only"}
+{"type":"text","text":"textures and their WebGPU views allocate no Vulkan image views; the physical"}
+{"type":"text","text":"fixture also runs with synchronization validation enabled."}
+{"type":"text","text":"The WebGPU C bridge preserves origins and aspects; shared admission rejects"}
+{"type":"text","text":"invalid descriptors before retention. Array, volume, and depth/stencil evidence:"}
+{"type":"text","text":"`bench/out/compute-program/20260907-texture-copy-regions/README.md`."}
+{"type":"text","text":"This does not establish full conformance, concurrent queue safety, physical"}
+{"type":"text","text":"Metal/D3D12 behavior, or a performance advantage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Transactional fused command construction"}
+{"type":"break"}
+{"type":"text","text":"The native fused compute entrypoints now use a typed recording builder that"}
+{"type":"text","text":"reserves storage before taking resource references. Failed construction releases"}
+{"type":"text","text":"all earlier commands and dependencies; only a completed command buffer is"}
+{"type":"text","text":"published. Its allocator remains attached through final cleanup. The C boundary"}
+{"type":"text","text":"reports the original failure through the device's existing error scopes."}
+{"type":"break"}
+{"type":"text","text":"Allocation-fault tests exercise object allocation, command/reference list growth,"}
+{"type":"text","text":"aliased copy buffers, ownership transfer, and abandoned construction. Native"}
+{"type":"text","text":"scope tests check failed-copy diagnostics and cleanup. A direct C regression"}
+{"type":"text","text":"executes the single and batched native constructors after rejected construction,"}
+{"type":"text","text":"releases caller state before submission, and checks independent integer outputs."}
+{"type":"text","text":"It uses the same library bytes as retained-package qualification; the addon's"}
+{"type":"text","text":"similarly named helper uses ordinary encoding and is separate evidence."}
+{"type":"field","key":"Fused-constructor acceptance","space":" ","value":"`bench/out/compute-program/20260906-recorded-allocation/README.md`."}
+{"type":"text","text":"Ordinary recording is covered by the checkpoint above."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Depth attachment ownership"}
+{"type":"break"}
+{"type":"text","text":"Native Vulkan execution binds the application's retained depth texture and view"}
+{"type":"text","text":"instead of allocating an unrelated target for each draw. Internal commands"}
+{"type":"text","text":"carry attachment identity, load operations, and clear values. Draws, later"}
+{"type":"text","text":"passes, and read-only depth use preserve the existing state; an empty clear"}
+{"type":"text","text":"pass resets it explicitly. Borrowed attachments remain owned by the native"}
+{"type":"text","text":"command-buffer leases, and temporary backend targets retain separate cleanup."}
+{"type":"break"}
+{"type":"text","text":"Descriptor snapshots and render attachments use the same texture-parent"}
+{"type":"text","text":"allocation identity rule. Recycled generations, changed images, and another"}
+{"type":"text","text":"parent cannot satisfy a retained view's binding. The regression checks depth"}
+{"type":"text","text":"occlusion across draws/passes, read-only depth, empty clears, caller release,"}
+{"type":"text","text":"and readback from the application's depth texture."}
+{"type":"text","text":"Source, native traces, tests, and retained packages are indexed at"}
+{"type":"text","text":"`bench/out/compute-program/20260906-depth-ownership/README.md`."}
+{"type":"text","text":"The physical image regression covers depth; stencil operations, depth-only"}
+{"type":"text","text":"passes, store/discard initialization, multisampling/resolve, broad view-range"}
+{"type":"text","text":"validation, and other backends still require their own acceptance evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Color attachment preservation"}
+{"type":"break"}
+{"type":"text","text":"Native Vulkan recording now distinguishes the first recorded attachment use"}
+{"type":"text","text":"from API draw-count accounting. The initial draw honors the declared color load;"}
+{"type":"text","text":"later direct and bundled draws preserve previous color writes. Empty passes"}
+{"type":"text","text":"also preserve existing color when `load` is requested. Render-pass dependencies"}
+{"type":"text","text":"derive their source scope from the existing texture-layout owner."}
+{"type":"break"}
+{"type":"text","text":"The native-addon regression draws adjacent regions, loads them through an empty"}
+{"type":"text","text":"pass, releases caller references, and checks the submitted pixels. The failing"}
+{"type":"text","text":"reproduction, source correction, native checks, and exact-package qualification"}
+{"type":"text","text":"are indexed at `bench/out/compute-program/20260906-render-load/README.md`."}
+{"type":"text","text":"This checkpoint concerns existing color attachments. Broader depth/stencil"}
+{"type":"text","text":"behavior, store/discard initialization, resolve behavior, render queries, and"}
+{"type":"text","text":"broader render-pass conformance remain separate correctness work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Deferred rendering and native ownership"}
+{"type":"break"}
+{"type":"text","text":"Vulkan draws are recorded as owned command snapshots and executed during queue"}
+{"type":"text","text":"submission. Render passes and bundles retain pipelines, bindings, attachments,"}
+{"type":"text","text":"vertex/index/indirect buffers, and their encoder/device dependencies. Caller"}
+{"type":"text","text":"reference release is distinct from explicit destruction. The native-addon"}
+{"type":"text","text":"regression writes vertex data after recording, releases caller references, and"}
+{"type":"text","text":"checks the submitted image for direct and bundled draws."}
+{"type":"break"}
+{"type":"text","text":"Vertex-format ABI interpretation has one typed owner checked against the pinned"}
+{"type":"text","text":"header. Vulkan buffers include native vertex/index usage, and rendering receives"}
+{"type":"text","text":"physical synchronization validation. Qualification rejects native validation"}
+{"type":"text","text":"errors even on successful process exit. The failing and corrected runs are at"}
+{"type":"text","text":"`bench/out/compute-program/20260907-render-validation/README.md`."}
+{"type":"text","text":"Render shader copies publish transactionally. Metal preserves its retained layout"}
+{"type":"text","text":"and prepared vertex layouts. Atomic reference leases do not establish concurrent"}
+{"type":"text","text":"queue safety."}
+{"type":"break"}
+{"type":"field","key":"Earlier ownership evidence","space":" ","value":"`bench/out/shader-ownership/20260906-owned-diagnostics/README.md`"}
+{"type":"text","text":"and `bench/out/compute-program/20260906-render-ownership-qualified/summary.json`."}
+{"type":"text","text":"This targeted image test does not establish full render-pass conformance,"}
+{"type":"text","text":"attachment load/store and resolve behavior across multiple draws, render query"}
+{"type":"text","text":"coverage, or physical Metal/D3D12 execution."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit shader failures and owned diagnostics"}
+{"type":"break"}
+{"type":"text","text":"Reflection, required WGSL retention, and compiler diagnostics are repaired"}
+{"type":"text","text":"through their native and compiler owners. Focused regressions exercise valid"}
+{"type":"text","text":"empty interfaces, allocation failures, extraction capacity, source-context"}
+{"type":"text","text":"retention, and concurrent compiler requests. The migration contract lives in"}
+{"type":"text","text":"[shader compiler architecture](../shader-compiler-architecture.md)."}
+{"type":"break"}
+{"type":"text","text":"Declared module initializers now evaluate or report a typed failure; unsupported"}
+{"type":"text","text":"expressions cannot silently become zero. Scalar/vector constant bit counts and"}
+{"type":"text","text":"partial-fold cleanup are covered by"}
+{"type":"text","text":"`bench/out/compute-program/20260907-constant-initializers/README.md`."}
+{"type":"break"}
+{"type":"text","text":"Metal libraries have device owners and independent shader leases. CPU reference"}
+{"type":"text","text":"accounting and Vulkan qualification do not establish physical Metal behavior:"}
+{"type":"text","text":"`bench/out/shader-ownership/20260906-owned-diagnostics/README.md`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Compute arithmetic and model acceptance"}
+{"type":"break"}
+{"type":"text","text":"The versioned SPIR-V policy preserves operand order, scalar fusion, and"}
+{"type":"text","text":"innermost loops containing multiple dot products. Retained Doe packages pass"}
+{"type":"text","text":"the frozen model numerical checks against the source-built Electron Dawn"}
+{"type":"text","text":"control through canonical qualification and loaded-library checks. Its existing"}
+{"type":"text","text":"mapping correction transfers from HoloScript; the"}
+{"type":"text","text":"unmodified npm control still fails at Electron's external-buffer boundary."}
+{"type":"text","text":"Reproductions, independent kernel references, package checks, and control"}
+{"type":"field","key":"identities","space":" ","value":"`bench/out/external-projects/doppler/20260907-multi-dot-p0-qualified/README.md`."}
+{"type":"text","text":"This does not establish a model performance advantage or universal conformance."}
+{"type":"text","text":"Earlier allocation/fusion corrections and unchanged resident simulation oracles"}
+{"type":"text","text":"remain at `bench/out/compute-program/20260905-resident-fusion-correction/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current boundary"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe has source-preserving WGSL lowering and backend emit paths for Metal,"}
+{"type":"text","text":"  Vulkan, and D3D12/DXIL."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Browser-corpus and CTS-subset evidence exists, but it does not establish full"}
+{"type":"text","text":"  WebGPU conformance or a general Doe-over-Tint claim."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The retained model path passes its frozen oracle against explicitly selected"}
+{"type":"text","text":"  P0; this does not promote its shared-contract or performance release lanes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR status lives in [`tsir.md`](tsir.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Active blockers"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Extend accepted downstream shader coverage beyond the retained corpus;"}
+{"type":"text","text":"  universal shader support is not established by its passing result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Publish broader CTS evidence before using conformance or replacement"}
+{"type":"text","text":"  language."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Make compiler and runtime failure diagnostics preserve the original typed"}
+{"type":"text","text":"  cause throughout package and native boundaries."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ground truth"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C compiler checks: [owner-specific targets](../../runtime/c/compiler/README.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CTS ledger: `config/webgpu-cts-evidence.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compiler evidence: schema-registered artifacts under `examples/` and"}
+{"type":"text","text":"  `bench/out/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Historical entries:"}
+{"type":"text","text":"  [`archive/2026-04-to-2026-07-compiler-and-webgpu.md`](https://github.com/doerun/doe/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive/2026-04-to-2026-07-compiler-and-webgpu.md)"}

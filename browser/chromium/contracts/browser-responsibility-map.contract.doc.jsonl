@@ -1,0 +1,75 @@
+{"type":"document","version":1,"sha256":"b67176867270cc9639c922820256d08537cde353e4cd508d7314d0ac54042fe2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser responsibility map contract"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The browser responsibility map lives in"}
+{"type":"text","text":"[`config/browser-responsibility-map.json`](../../../config/browser-responsibility-map.json)"}
+{"type":"text","text":"and is validated by"}
+{"type":"text","text":"[`config/browser-responsibility-map.schema.json`](../../../config/browser-responsibility-map.schema.json)."}
+{"type":"break"}
+{"type":"text","text":"Each entry declares:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"stable `entryId`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CPU/GPU/boundary owner"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"scope status from the task-list taxonomy"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"rationale for the boundary decision"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"claim binding when `scopeStatus=doe_claim_candidate`"}
+{"type":"break"}
+{"type":"text","text":"Each boundary declares:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"stable `boundaryId`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"source and destination entry IDs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"crossing description"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"scope status"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"claim binding when the boundary is claimable"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The map is a contract artifact. It does not change browser behavior by itself."}
+{"type":"text","text":"Browser and runtime evidence may cite it when deciding whether a surface is"}
+{"type":"text","text":"Doe-owned, observable, schedulable, claimable, or blocked by browser policy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_entry`: required browser responsibility entry is absent."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_boundary`: required CPU/GPU crossing is absent."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unbound_claim_candidate`: a claim candidate lacks contract, schema,"}
+{"type":"text","text":"  workload, gate, or artifact paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_claim_binding_path`: a claim binding path is absolute or escapes"}
+{"type":"text","text":"  repo-relative resolution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_scope_status`: an entry uses a status outside the task-list taxonomy."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`stale_reference`: a claim binding points to an absent contract, schema, gate,"}
+{"type":"text","text":"  workload, or artifact root."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Missing or invalid map entries cannot promote claim language. Browser work may"}
+{"type":"text","text":"remain diagnostic, but no new browser responsibility surface may become"}
+{"type":"text","text":"claimable until the map validates and the candidate has a claim binding."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Contract presence: `config/schema-targets.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Responsibility-map check:"}
+{"type":"text","text":"  `python3 bench/tools/check_browser_responsibility_map.py --map config/browser-responsibility-map.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Claim enforcement: downstream browser and benchmark gates must reject"}
+{"type":"text","text":"  claimable surfaces whose responsibility map entry is absent or unbound."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"A browser surface can move from `doe_observable` to `doe_claim_candidate` only"}
+{"type":"text","text":"when the map entry names:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"owning contract"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"validating schema"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload source"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"gate entrypoint"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"artifact path"}
+{"type":"break"}
+{"type":"text","text":"Those paths must be repo-relative; absolute paths and parent traversal are not"}
+{"type":"text","text":"valid claim bindings."}
+{"type":"break"}
+{"type":"text","text":"Runtime-visible behavior still requires the normal Doe stage order and status"}
+{"type":"text","text":"update discipline."}

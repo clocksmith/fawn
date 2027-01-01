@@ -1,0 +1,175 @@
+{"type":"document","version":1,"sha256":"cfb791c348b5b4d298a8bcac9379f339f79528f1567de126cf28801c4b6bb9ed","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Common C style"}
+{"type":"break"}
+{"type":"text","text":"Prospective floor for new or deliberately changed C code. Follow the"}
+{"type":"text","text":"[C charter](CATSCAN.md), [system invariants](../../INTENT.md),"}
+{"type":"text","text":"[native adapter rules](#native-adapter-subset) and child STYLE/contracts."}
+{"type":"text","text":"Existing ABI, numerical, storage and lifetime obligations remain authoritative."}
+{"type":"text","text":"Do not reformat frozen milestones to meet a metric. See"}
+{"type":"text","text":"[quality acceptance](../../docs/c-migration/QUALITY_TARGET.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Small typed contracts, one semantic owner"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use C11, qualified build flags, descriptive domain names and ordinary typed"}
+{"type":"text","text":"  records, enums, spans, IDs and functions. Preserve existing public naming/ABI."}
+{"type":"text","text":"  Confine `void *` to declared opaque storage/handles and callback userdata."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"State boundary types, lengths, nullability, alignment, borrowing/retention/release,"}
+{"type":"text","text":"  mutation, failure publication and lock/callback effects. Link the owning contract;"}
+{"type":"text","text":"  do not create a second policy source, registry, queue or reference count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Share a helper only when meaning, ordering, aliasing, lifetime and failure agree."}
+{"type":"text","text":"  Make actual variation typed data/parameters. Compare complete helpers and call"}
+{"type":"text","text":"  sites with the direct form; matching spelling alone does not justify extraction."}
+{"type":"text","text":"  No generic graph, macro, allocator, container or callback framework is implied."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Preserve language-defined evaluation order with named temporaries: C argument"}
+{"type":"text","text":"  evaluation order is not a sequencing guarantee. Evaluate effects once, retain"}
+{"type":"text","text":"  short circuit and resolved semantic/resource identity, and never replay source."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit failure, ownership and budgets"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Handle every status, or write `(void)` where cleanup must not replace an earlier"}
+{"type":"text","text":"  one; preserve the first error and distinguish rejection, failure,"}
+{"type":"text","text":"  uncertainty and success. Unsupported behavior fails visibly, never silently."}
+{"type":"text","text":"  Check arithmetic, alignment, bounds and narrowing before mutation or pointer"}
+{"type":"text","text":"  formation. Do not rely on overflow, aliasing casts or invalid intermediate work."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prepare privately; publish or mutate failure-state outputs only as the owner"}
+{"type":"text","text":"  permits, preserving untouched-output preflight obligations (including wrong ABI/size)."}
+{"type":"text","text":"  Keep acquisition/cleanup explicit; never discard an owned obligation. Preserve"}
+{"type":"text","text":"  required diagnostics, errno and floating-point state on every exit."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep allocator/storage ownership explicit and honor each owner's no-heap rules;"}
+{"type":"text","text":"  do not invent a universal zero-allocation promise. Bound composed traversal,"}
+{"type":"text","text":"  recursion/stack, operands, target-format capacity and retained resources, not just"}
+{"type":"text","text":"  individual helpers. Spare storage does not raise frozen limits."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Follow explicit owner lock/callback protocols; default to no foreign callback,"}
+{"type":"text","text":"  loader or native procedure under locks. Review any source-bound exception rather"}
+{"type":"text","text":"  than silently changing it. Snapshot inputs, keep existing full-call leases,"}
+{"type":"text","text":"  and never read potentially freed state afterward. Preserve atomic/publication"}
+{"type":"text","text":"  rules; one owner finalizes. Timeout/cancellation is not completion, and uncertain"}
+{"type":"text","text":"  completion never authorizes resource reuse or destruction."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Drop a reference that may be the last one, or join/wait on another owner's"}
+{"type":"text","text":"  thread, only with no owner lock held. A finalizer that must release a lease"}
+{"type":"text","text":"  while its caller holds a (recursive) owner lock may do so only when that caller"}
+{"type":"text","text":"  still holds another lease on the same object, so the drop cannot finalize or join."}
+{"type":"text","text":"  State which lease guarantees this at the call site."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native adapter subset"}
+{"type":"break"}
+{"type":"text","text":"These rules also govern Doe-owned C and C++ adapters outside this directory."}
+{"type":"text","text":"Third-party code keeps its own rules."}
+{"type":"text","text":"[Architecture](../../docs/architecture.md#implementation-language-and-native-boundary)"}
+{"type":"text","text":"owns the language and compatibility boundary."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C++ adapters disable exceptions and RTTI in their owning build. Use plain"}
+{"type":"text","text":"  records, explicit result/status values, borrowed spans or views supported by"}
+{"type":"text","text":"  the pinned toolchain, and move-only resource owners. No implicit owning raw"}
+{"type":"text","text":"  pointers, hidden fallible constructor work, custom operator overloading,"}
+{"type":"text","text":"  or new inheritance frameworks. Overrides required by an upstream interface"}
+{"type":"text","text":"  stay confined to its adapter."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"RAII expresses an existing cleanup obligation; it never treats cancellation"}
+{"type":"text","text":"  as completion or destroys resources still owned by submitted GPU work."}
+{"type":"text","text":"  Acquisition that can fail uses an explicit fallible factory or initialization"}
+{"type":"text","text":"  operation, with partial acquisition cleanup."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep templates narrow and local. Public native headers expose C-compatible"}
+{"type":"text","text":"  records, opaque handles, status values, and function tables, not templates,"}
+{"type":"text","text":"  C++ containers, or implementation-specific ownership conventions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C shims use typed records/containers and one explicit cleanup path for partial"}
+{"type":"text","text":"  initialization. Confine `void *` to declared opaque-handle or callback userdata"}
+{"type":"text","text":"  contracts; do not use it to erase ordinary domain types. Generate exhaustive"}
+{"type":"text","text":"  dispatch from the owning registry when C cannot enforce completeness directly."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"At every native crossing specify layout, lengths, nullability, alignment,"}
+{"type":"text","text":"  calling convention, error delivery, and which side allocates, retains, and"}
+{"type":"text","text":"  releases each resource. Preserve existing symbol and callback contracts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Readability and decisive checks"}
+{"type":"break"}
+{"type":"text","text":"Use ordinary four-space indentation, owner brace/naming conventions and one"}
+{"type":"text","text":"nontrivial state change per line. Every C/C++/Objective-C source and header has"}
+{"type":"text","text":"at most **999 physical lines**. Split cohesive responsibilities,"}
+{"type":"text","text":"not arbitrary chunks; keep explanatory comments, diagnostics and provenance. No minification,"}
+{"type":"text","text":"line packing, hidden mutable globals, public test-mutation hooks or code-golf macros."}
+{"type":"text","text":"Existing bounded serialization macros do not justify a new framework."}
+{"type":"break"}
+{"type":"text","text":"Implement coherent subsystems in parallel; review and run focused checks as code"}
+{"type":"text","text":"changes. Exhaustive integrated qualification follows implementation, before any"}
+{"type":"text","text":"qualified cutover. Do not create a new planning/report cycle for each small port."}
+{"type":"text","text":"Remove superseded live helpers and guidance recoverably in Git, preserving tests"}
+{"type":"text","text":"and historical sealed evidence. Choose the real consumer and smallest decisive"}
+{"type":"text","text":"check before editing. Test meaningful"}
+{"type":"field","key":"wrong-but-well-typed cases","space":" ","value":"reversed conditions, wrong resource/field identity,"}
+{"type":"text","text":"reordered effects, early publication and premature cleanup. Inject failures at real"}
+{"type":"text","text":"boundaries, not a second implementation as oracle. Developer controls remain"}
+{"type":"text","text":"separate from frozen independent acceptance. Compilation, sanitizers, target"}
+{"type":"text","text":"validation, native consumption and physical execution prove different things."}
+{"type":"text","text":"Bind source/build/test identities, refuse drift and retain first failures."}
+{"type":"text","text":"Build and test drivers reject every nonzero child exit code. Windows CRT/NTSTATUS"}
+{"type":"field","key":"failures can be negative","space":" ","value":"a positive-only `if errorlevel 1` check misses them."}
+{"type":"text","text":"Compare a captured exit code with zero, accounting for batch-block expansion;"}
+{"type":"text","text":"later cleanup, logging or successful commands must not replace that status."}
+{"type":"field","key":"Every execution claim names where it ran","space":" ","value":"CPU fallback adapter, or the physical"}
+{"type":"text","text":"adapter, driver and host. Print that from the selected adapter at run time rather"}
+{"type":"text","text":"than a fixed label, and keep developer runs on one device distinct from"}
+{"type":"text","text":"qualification. Later"}
+{"type":"text","text":"refactors need separate checks; earlier receipts never qualify changed bytes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Conditional compilation"}
+{"type":"break"}
+{"type":"text","text":"Put distinct platform readers in separate translation units with a shared"}
+{"type":"text","text":"private contract. When one file needs a portable fallback, use a single"}
+{"type":"text","text":"platform boundary around the implementations. Group provider extensions at the"}
+{"type":"text","text":"CLI boundary so a Dawn build references only the standard ABI. Keep OS, ISA,"}
+{"type":"text","text":"compiler, ABI, instrumentation and build selection local to the owning adapter."}
+{"type":"text","text":"Shader algorithms belong in typed code."}
+{"type":"break"}
+{"type":"text","text":"The checker classifies every identifier in an opening or alternate conditional,"}
+{"type":"text","text":"including continued expressions. A matching header guard is structural. Each"}
+{"type":"text","text":"other symbol may occur in at most eight such directives per file, counting"}
+{"type":"text","text":"positive and negative forms together. Review still checks whether a branch"}
+{"type":"text","text":"belongs at that boundary. Introduce a new platform or build symbol with its"}
+{"type":"text","text":"classification and a focused test."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Mechanically enforced rules"}
+{"type":"break"}
+{"type":"text","text":"`python3 runtime/c/tools/check_style.py` (also run by `make -C runtime/c check`)"}
+{"type":"text","text":"checks tracked and new non-ignored C, C++, Objective-C and Objective-C++ files,"}
+{"type":"text","text":"headers and include fragments in `runtime/c`, `runtime/bridge`, `runtime/js` and"}
+{"type":"text","text":"`browser`. The ONNX Runtime SDK under `runtime/bridge/onnxruntime-ep/vendor/`"}
+{"type":"text","text":"belongs to upstream. All authored adapters, including the ONNX plugin and"}
+{"type":"text","text":"Chromium controls, follow the size, license, guard, pragma and condition rules."}
+{"type":"text","text":"The build, test registration and typed status rules below apply to `runtime/c`."}
+{"type":"text","text":"Run `make -C runtime/c check-tools` to test the checker itself."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**size**: at most 999 physical lines per C/C++/Objective-C source or header."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**license**: an `SPDX-License-Identifier` within the first three lines. Doe-authored"}
+{"type":"text","text":"  code is `MIT`; translated ABI declarations keep their provenance comment too."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**guard**: every header has an `#ifndef NAME` / `#define NAME` guard or `#pragma once`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**pragma**: no `#pragma GCC|clang diagnostic ignored|warning`; fix the warning."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**condition** follows the conditional compilation rules above."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**flags**: an owner Makefile that defines `CFLAGS` compiles with"}
+{"type":"text","text":"  `-std=c11 -Wall -Wextra -Wpedantic -Werror`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**test**: every test source (`tests/*.c`, `*.cpp`, `*.m`) is named by a Makefile,"}
+{"type":"text","text":"  `.mk`, `.py` or `.cmd` build script under `runtime/c`. A client that exists only as"}
+{"type":"text","text":"  README instructions stops compiling unnoticed; give it a target (and run"}
+{"type":"text","text":"  aggregate targets such as `check-vulkan` that owners' `check` does not)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**adapter**: native public consumers under `runtime/c/native/tests/` select"}
+{"type":"text","text":"  adapters only through `tests/adapter_class.h`; no direct `forceFallbackAdapter`"}
+{"type":"text","text":"  assignment or CPU adapter-type check (`backend_selection.c` tests fallback itself)."}
+{"type":"break"}
+{"type":"text","text":"`make -C runtime/c check` also runs `tools/check_globals.py` over every built owner:"}
+{"type":"text","text":"each writable process-global object (`.data`/`.bss`, not relocated constants) must be"}
+{"type":"text","text":"listed in `tools/mutable_globals.txt` with its owner source and why it is"}
+{"type":"text","text":"process-lifetime state, and every listed entry must still exist. Prefer state owned"}
+{"type":"text","text":"by an instance, device or caller-supplied storage; a new line there is reviewed like"}
+{"type":"text","text":"the state itself."}
+{"type":"break"}
+{"type":"text","text":"Within `runtime/c`, frozen evidence is exempt from license and guard only: `independent_tests*` trees and"}
+{"type":"text","text":"files whose bytes still match a committed `*.sha256` seal. Editing a sealed file makes"}
+{"type":"text","text":"it live source, subject to every rule. `make -C runtime/c check-build` builds every"}
+{"type":"text","text":"owner so a changed shared header, enum or status set cannot pass while breaking a"}
+{"type":"text","text":"consumer; owner `check` targets remain the behavioral gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Pinned Gamma lessons, not a new engine or a size prediction"}
+{"type":"break"}
+{"type":"text","text":"The supplied read-only audit supports these mechanisms, without executing Gamma:"}
+{"type":"text","text":"[typed effects](https://github.com/clocksmith/gamma/blob/fe381319fdc6917ccb8872d6bbfc174e2806e3a7/projects/algorithm_solver/algsolve/synth/typed_program.py#L84-L102),"}
+{"type":"text","text":"[ordered snapshots](https://github.com/clocksmith/gamma/blob/fe381319fdc6917ccb8872d6bbfc174e2806e3a7/projects/algorithm_solver/algsolve/synth/typed_program.py#L373-L428),"}
+{"type":"text","text":"[composed budgets](https://github.com/clocksmith/gamma/blob/fe381319fdc6917ccb8872d6bbfc174e2806e3a7/projects/algorithm_solver/algsolve/synth/typed_program.py#L147-L167),"}
+{"type":"text","text":"[independent wrong-but-typed controls](https://github.com/clocksmith/gamma/blob/fe381319fdc6917ccb8872d6bbfc174e2806e3a7/projects/algorithm_solver/algsolve/synth/typed_experiment.py#L120-L136),"}
+{"type":"text","text":"and [source-drift refusal](https://github.com/clocksmith/gamma/blob/fe381319fdc6917ccb8872d6bbfc174e2806e3a7/projects/algorithm_solver/algsolve/synth/typed_codec.py#L21-L65)."}
+{"type":"text","text":"Do not import Gamma's toy-language restrictions into WGSL or its interpreter into Doe."}

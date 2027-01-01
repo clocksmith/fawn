@@ -1,0 +1,69 @@
+{"type":"document","version":1,"sha256":"eda819d5fbb5b0f6861e29950966039e351bfc1f25ed1214d7b973bd98abac29","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Public claim boundary"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source of truth"}
+{"type":"break"}
+{"type":"text","text":"`reports/claim-index.json` owns public measured rows. A claim is no stronger"}
+{"type":"text","text":"than the exact report and claim sidecar referenced by its index entry."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required scope"}
+{"type":"break"}
+{"type":"text","text":"Every performance statement must name or make unambiguous:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"product surface and version;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime host;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"operating system and architecture;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"backend, adapter, and driver;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparator;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload and input contract;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"timing class and metric direction;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"claim state and evidence path."}
+{"type":"break"}
+{"type":"text","text":"Do not generalize across missing cells."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence states"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`claim-indexed`: eligible only for its declared row."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`diagnostic`: engineering evidence, not promoted wording."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`status-only`: capability or support statement without measured superiority."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`scaffolded`: implementation or configuration exists without sufficient"}
+{"type":"text","text":"  execution evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim rules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validate output before promoting timing."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Require structural work and timing-scope equivalence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep package, native, browser, and hardware lanes separate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep simulator and hardware execution separate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat suspiciously large wins as methodology audits."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Link the artifact instead of copying percentages into prose."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Never convert missing evidence into a broad qualitative claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser claims"}
+{"type":"break"}
+{"type":"text","text":"Browser replacement requires the published-browser contract and its checked"}
+{"type":"text","text":"artifacts under `browser/chromium/contracts/`. Package browser wrappers, native"}
+{"type":"text","text":"runtime rows, and local browser diagnostics do not satisfy that contract."}
+{"type":"break"}
+{"type":"text","text":"The [browser inspection and experiment boundary](research/browser-control-failures/claims-boundary.md)"}
+{"type":"text","text":"also governs GPU attribution, native replay, headless control, presentation,"}
+{"type":"text","text":"redaction and local-planner comparisons. Existing wrapper/native-replay tools"}
+{"type":"text","text":"preclude exclusivity claims without a narrower demonstrated distinction."}
+{"type":"text","text":"Queue completion does not prove presentation, operational identifiers do not"}
+{"type":"text","text":"prove application meaning, and a shared GPU does not establish cross-process"}
+{"type":"text","text":"scheduling or kernel preemption."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public documentation"}
+{"type":"break"}
+{"type":"text","text":"The public claim checker scans the root and package READMEs plus the compact"}
+{"type":"text","text":"public-boundary documents. It rejects stale chart references, malformed claim"}
+{"type":"text","text":"index entries, and unbound package percentages."}
+{"type":"break"}
+{"type":"text","text":"Run:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"node scripts/check-public-claim-surfaces.mjs"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The checker is a publication guard, not a substitute for correctness,"}
+{"type":"text","text":"comparability, reliability, or performance gates."}

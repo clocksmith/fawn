@@ -1,0 +1,101 @@
+{"type":"document","version":1,"sha256":"17328b33c1a6c30f7086128891723f01cfb326cd4d97ce0271e9be11f8734113","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native translation metadata"}
+{"type":"break"}
+{"type":"text","text":"ABI17 in `include/doe_compiler_translation.h` extends ABI16 specialization with"}
+{"type":"text","text":"failure-atomic, per-entry translation records. Capacity queries report the exact"}
+{"type":"text","text":"record count; an insufficient output publishes no records. Entry indices refer to"}
+{"type":"text","text":"the returned entry-point array. Existing ABI layouts remain unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Immediate address space"}
+{"type":"break"}
+{"type":"text","text":"`requires immediate_address_space` and read-only `var<immediate>` declarations"}
+{"type":"text","text":"use the shared type/layout and entry-reachability owners. Types must be fixed,"}
+{"type":"text","text":"host-shareable and constructible; arrays, atomic types and aggregates containing"}
+{"type":"text","text":"arrays are excluded. An entry may statically use at most one immediate variable."}
+{"type":"text","text":"Immediate bytes are not user bind-group resources or workgroup storage."}
+{"type":"break"}
+{"type":"text","text":"Each record reports the canonical byte extent and an accessible-byte mask for"}
+{"type":"text","text":"bytes 0 through 63. Padding bits are zero. A consumer with a 64-byte limit must"}
+{"type":"text","text":"reject larger extents before using that mask. Zero extent explicitly means no"}
+{"type":"field","key":"immediate data. Target bindings are reserved by the compiler","space":" ","value":"SPIR-V PushConstant,"}
+{"type":"text","text":"bytes from offset 128 of the Metal slot-30 size table (no buffer slot of its"}
+{"type":"text","text":"own), and HLSL constant register b1 in space7. Metal transfers and"}
+{"type":"text","text":"HLSL packed constant reads preserve canonical WGSL offsets rather than relying"}
+{"type":"text","text":"on native structure layout. Native pipeline layouts, initialized-byte validation"}
+{"type":"text","text":"and immutable command snapshots remain consumer responsibilities."}
+{"type":"break"}
+{"type":"text","text":"`make test-translation` checks all three target APIs, selected/absent entries,"}
+{"type":"text","text":"padded-layout masks, capacity failure and caller errno preservation. Compilation"}
+{"type":"text","text":"and SPIR-V validation are developer checks, not SDK or physical-device acceptance."}
+{"type":"text","text":"Pointer metadata and lowering use the shared semantics described below."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Other target requirements"}
+{"type":"break"}
+{"type":"text","text":"HLSL entry flags report waves, native 16-bit types, generated wave-counter shared"}
+{"type":"text","text":"memory, and native array texture representations. The wave-counter flag adds the"}
+{"type":"text","text":"publicly specified four-byte target overhead to semantic workgroup storage."}
+{"type":"text","text":"Native array-view representation permits a selected 2D layer or cube at a nonzero"}
+{"type":"text","text":"base array layer; the WGSL source type and coordinate arity do not change."}
+{"type":"text","text":"Raw-storage requirements are described below; native-device admission remains separate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native builtin developer surface"}
+{"type":"break"}
+{"type":"text","text":"`test-native-builtins` covers normalized/half float packing, quantization,"}
+{"type":"text","text":"derivative variants, subgroup vote/exchange/arithmetic and quad operations using"}
+{"type":"text","text":"fresh target outputs and independent constant expectations. Stage legality and"}
+{"type":"text","text":"uniformity use the shared semantic graph. Subgroups require the source extension"}
+{"type":"text","text":"and are rejected when `DOE_COMPILER_DISABLE_SUBGROUPS` is set. This test is a"}
+{"type":"text","text":"focused developer gate, not a hardware qualification claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Raw half storage"}
+{"type":"break"}
+{"type":"text","text":"HLSL half-containing storage bindings use ByteAddressBuffer/RWByteAddressBuffer"}
+{"type":"text","text":"and ABI11 stride zero. RAW_STORAGE entries require exact logical binding sizes"}
+{"type":"text","text":"at b2, space7, one uint per canonical reflected resource index, padded into uint4"}
+{"type":"text","text":"carriers. The table uses the actual selected module's resource count, not source"}
+{"type":"text","text":"binding numbers or a fixed native limit. Native raw descriptor padding must not"}
+{"type":"text","text":"increase these logical sizes. Tables larger than the 64 KiB CBV limit fail closed."}
+{"type":"text","text":"Half loads/stores use native float16_t operations with two-byte alignment; mixed"}
+{"type":"text","text":"32-bit leaves and atomic operations retain their original byte offsets. The"}
+{"type":"text","text":"producer must honor NATIVE16 and compile with the corresponding DXC requirements."}
+{"type":"text","text":"See Microsoft's [templated byte-buffer contract](https://github.com/microsoft/DirectXShaderCompiler/wiki/ByteAddressBuffer-Load-Store-Additions)."}
+{"type":"text","text":"`test-hlsl-raw` checks these source and metadata contracts, not Windows execution."}
+{"type":"break"}
+{"type":"text","text":"`test-language-aliases` checks immutable texture/sampler SSA aliases and implicit"}
+{"type":"text","text":"pointer-composite reference access across all three targets. These reuse existing"}
+{"type":"text","text":"resource identities, sampling-pair analysis, pointer effects and robust bounds;"}
+{"type":"text","text":"generalized pointer calls are handled by the shared specialization owner below."}
+{"type":"break"}
+{"type":"text","text":"The HLSL target's `check-current` derives its runner from the unchanged historical"}
+{"type":"text","text":"`test_hlsl.c`: two whole-root pointer negatives become positive inout/lvalue"}
+{"type":"text","text":"checks, and the obsolete synthetic subgroup-count/id rejection is replaced by a"}
+{"type":"text","text":"source-level generated wave-counter check. Every other historical assertion is"}
+{"type":"text","text":"retained. This adapter does not imply SDK or hardware acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shared pointer specialization and uniformity"}
+{"type":"break"}
+{"type":"text","text":"After shared alias and uniformity analysis, the bounded typed-IR specialization"}
+{"type":"text","text":"owner widens a subobject pointer formal to the complete function-local root and"}
+{"type":"text","text":"adds scalar formals for already-evaluated dynamic indices. Callee access paths"}
+{"type":"text","text":"retain the full prefix and all robustness checks. Forwarded pointers and repeated"}
+{"type":"text","text":"calls retain their identity. All targets consume this same IR; there is no source"}
+{"type":"text","text":"rewrite or target-specific interpretation of pointer aliases. Pool exhaustion"}
+{"type":"text","text":"fails before output publication. No SPIR-V VariablePointers capability is added"}
+{"type":"text","text":"for Function pointers. Non-function pointers retain their canonical global root:"}
+{"type":"text","text":"shared specialization removes their pointer formals rather than copying buffers"}
+{"type":"text","text":"or shared variables. Dynamic indices remain scalar arguments evaluated once."}
+{"type":"text","text":"Atomic, runtime-array length and uniform-load operations use this same owner."}
+{"type":"break"}
+{"type":"text","text":"The existing uniformity analyzer models address and pointee sensitivities"}
+{"type":"text","text":"separately. Per-output call summaries preserve constant whole-root overwrites,"}
+{"type":"text","text":"partial-write dependencies, aliasing, and control/return joins. Additional bounded"}
+{"type":"text","text":"scratch borrows the dead value-ID pool; insufficient capacity fails atomically"}
+{"type":"text","text":"with an exact minimum IR capacity rather than allocating hidden storage."}
+{"type":"text","text":"`test-global-pointers`, `test-pointer-uniformity` and"}
+{"type":"text","text":"`test-pointer-uniformity-capacity` cover the current positive/negative contracts."}
+{"type":"break"}
+{"type":"text","text":"Optional graphics enables are consumer-authorized via the additive typed flags"}
+{"type":"text","text":"DISABLE_CLIP_DISTANCES, DISABLE_PRIMITIVE_INDEX and DISABLE_DUAL_SOURCE_BLENDING."}
+{"type":"text","text":"Module validation and selected-entry compilation share this admission owner."}
+{"type":"text","text":"`test-feature-admission` checks each denied/allowed directive and caller state;"}
+{"type":"text","text":"feature advertising and actual backend support remain native responsibilities."}

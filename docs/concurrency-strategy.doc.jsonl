@@ -1,0 +1,89 @@
+{"type":"document","version":1,"sha256":"abafa3476872fdda4432843e648709b617e931628048e4732b9379a775aaa4a8","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe concurrency strategy"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Beat Dawn on concurrency where AI/browser workloads care:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"async pipeline creation"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"parallel model warmup"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"upload/compute overlap"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"predictable callback completion under load"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Non-goals"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"generic graphics-engine maximal threading"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"cross-thread encoder mutation"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"hidden backend fallback behavior"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Threading contract"}
+{"type":"break"}
+{"type":"text","text":"The runtime should converge on:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"thread-safe devices, queues, immutable resources, shader modules, and pipelines"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"thread-confined encoders and pass encoders"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"explicit callback-thread semantics"}
+{"type":"break"}
+{"type":"text","text":"This document owns the contract until the runtime exposes a replacement"}
+{"type":"text","text":"schema-backed object-thread classification surface."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native addon ownership and migration"}
+{"type":"break"}
+{"type":"text","text":"Each N-API environment owns its cached JavaScript methods, promises, timeout,"}
+{"type":"text","text":"and device-callback lists. Native callbacks enqueue notifications; they do not"}
+{"type":"text","text":"mutate another environment's list. Environment cleanup unregisters native"}
+{"type":"text","text":"callbacks before Node finalizes their bridges. Cleanup ordering follows the"}
+{"type":"text","text":"[Node-API lifecycle contract](https://nodejs.org/api/n-api.html#finalization-on-the-exit-of-the-nodejs-environment)."}
+{"type":"break"}
+{"type":"text","text":"The addon initializes native symbols under a loader lock and retains the loaded"}
+{"type":"text","text":"library for its process lifetime. Repeated selection of that library reuses it;"}
+{"type":"text","text":"selecting a different library in the same addon fails explicitly. Use a separate"}
+{"type":"text","text":"process to compare different native builds. This replaces unsafe library reload"}
+{"type":"text","text":"and process-global JavaScript caches without changing public fields or schemas."}
+{"type":"text","text":"Optional native symbols are resolved with the same initial symbol table."}
+{"type":"break"}
+{"type":"text","text":"Device-loss registration replaces or unregisters the device's previous callback."}
+{"type":"text","text":"Registry mutation is synchronized; notification detaches its entry before calling"}
+{"type":"text","text":"user code, allowing callback reentry. This does not make concurrent destruction"}
+{"type":"text","text":"of a device and application mutation of that same device a qualified operation."}
+{"type":"break"}
+{"type":"text","text":"Current physical concurrency acceptance covers independent devices in Node"}
+{"type":"text","text":"workers, recreated environments, and a surviving parent device. It does not"}
+{"type":"text","text":"qualify arbitrary shared-device mutation, physical driver loss, or other hosts'"}
+{"type":"text","text":"worker implementations. Retained execution and failure artifacts are indexed in"}
+{"type":"text","text":"`bench/out/compute-program/20260907-async-pipeline-ownership/README.md`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Phase 1 delivered here"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"bounded worker pool for CPU-side background jobs"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"real background compute-pipeline creation through async ABI entrypoints"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"real background render-pipeline creation through async ABI entrypoints"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"in-flight async request sharing after exact comparison of owned descriptions,"}
+{"type":"text","text":"   device and resource identities; hashes only select comparison candidates"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"worker-delivered callback dispatch for queue/timeline completion paths via a shared runtime dispatcher"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"queue-role policy surface for inference-oriented scheduling"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"benchmark harness skeleton for concurrency evidence"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Phase 2"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"make model warmup and upload preparation parallel by default"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"add cache-backed background pipeline warmup for known model graphs"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"measure actual backend pipeline reuse during background warmup"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"benchmark and tune worker-pool sizing per backend and workload class"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence"}
+{"type":"break"}
+{"type":"text","text":"Async requests retain descriptor strings, constants, blends and resource leases"}
+{"type":"text","text":"until completion. Callbacks receive independent pipeline references; releasing"}
+{"type":"text","text":"an earlier callback's result cannot invalidate a later callback. Descriptor"}
+{"type":"text","text":"copy failures roll back through the request's allocator and report an error."}
+{"type":"text","text":"Unsupported descriptor chains reject before scheduling. Creation markers are"}
+{"type":"text","text":"not compiled pipelines and no longer populate a separate process cache."}
+{"type":"break"}
+{"type":"text","text":"Concurrency claims should be made only from benchmark artifacts that show:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"cold-start latency"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"N-thread pipeline creation throughput"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"upload/compute overlap"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"callback delay under contention"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"apples-to-apples Dawn comparison on matched workloads"}

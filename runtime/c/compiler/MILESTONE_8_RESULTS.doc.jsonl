@@ -1,0 +1,103 @@
+{"type":"document","version":1,"sha256":"6d3e61b56ab802ddcde1887b41f8c79943be983721fcc61c31ec46337ef46352","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted M8: scalar numerics and constant ownership"}
+{"type":"break"}
+{"type":"text","text":"The [frozen contract](MILESTONE_8.md) at `0e1e201` passes independent acceptance"}
+{"type":"text","text":"without a candidate implementation repair during that campaign. Public ABI1,"}
+{"type":"text","text":"v2 and job headers, layouts, exported symbols and JSON schemas are unchanged."}
+{"type":"text","text":"Production compiler selection is unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Responsibility and real consumer"}
+{"type":"break"}
+{"type":"text","text":"One lexer/parser/type/IR/emitter pipeline now owns AbstractInt/AbstractFloat and"}
+{"type":"text","text":"concrete i32/u32/f32/bool stages, numeric literals/operators, conversions/bitcast,"}
+{"type":"text","text":"module/local constants, iterative dependency/cycle resolution and constant"}
+{"type":"text","text":"attributes. Let/var reads remain runtime values. Safe integer division/remainder,"}
+{"type":"text","text":"shift and float-to-integer operands are prepared before target instructions, not"}
+{"type":"text","text":"repaired by selecting away an already invalid result. Signed indices retain"}
+{"type":"text","text":"independent per-resource robustness. Fixed APIs retain actual memory/reflection"}
+{"type":"text","text":"limits, not permanent copies of experimental grammar exclusions."}
+{"type":"break"}
+{"type":"text","text":"The qualified Linux x86-64 host evaluator saves and restores caller floating"}
+{"type":"text","text":"rounding, flags, traps and subnormal modes before output publication, including"}
+{"type":"text","text":"failure paths. The library has no hidden allocation or retained caller pointer."}
+{"type":"text","text":"Its explicit libm/fenv dependency and strict FP build flags are not a universal"}
+{"type":"text","text":"host or physical-device numerical guarantee. The dated WGSL interpretation and"}
+{"type":"text","text":"hex-literal ambiguity remain explicit in the frozen contract."}
+{"type":"break"}
+{"type":"text","text":"All six unchanged numeric witnesses pass independent emitted-instruction"}
+{"type":"text","text":"execution. The actual unchanged emitter consumer now admits 23 of 98 paths,"}
+{"type":"text","text":"containing 21 unique sources, with 11,626 CPU instruction invocations. All 23"}
+{"type":"text","text":"validate explicitly for Vulkan 1.1. The [source-bound ledger](../../../docs/c-migration/corpus-coverage-m8.json)"}
+{"type":"field","key":"preserves 75 explicit rejections","space":" ","value":"73 parser and two semantic failures. First"}
+{"type":"text","text":"failures are not complete dependency analyses. The separate prebuilt audit has"}
+{"type":"text","text":"35 valid of 36 observed modules; the pre-existing invalid Fragment Position"}
+{"type":"text","text":"module is not candidate output. EMIT-SKIP never counts as acceptance."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent evidence and preserved failures"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"997 resolved semantic cases: 826 positive and 171 negative, with 2,999 CPU"}
+{"type":"text","text":"  invocations. Original preinspection cases and expected bytes are retained."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 839 historical cases pass, including 67 named newly valid admissions,"}
+{"type":"text","text":"  with 21,528 instruction invocations. Historical suites are byte unchanged."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Thirty-one capacity checks and eight separately labelled post-disclosure"}
+{"type":"text","text":"  overload regressions pass. Word exhaustion and actual fixed-IR exhaustion are"}
+{"type":"text","text":"  distinct atomic failures; source size never authorizes deeper C recursion."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Thirty-six handwritten numeric safety controls and 17 valid emitted-module"}
+{"type":"text","text":"  mutants are detected by actual instruction execution, not validator rejection."}
+{"type":"text","text":"  Controls include unsafe division/conversion before select, signedness, shifts,"}
+{"type":"text","text":"  bitcast, short circuit, predecessor values, robustness and contraction."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C/C++ source archive, source shared library, provided prebuilt and sanitized"}
+{"type":"text","text":"  native paths each exercise 2,368 caller-environment calls. Sixty injected host"}
+{"type":"text","text":"  failures and 174 CLI environment/acquisition/rollback checks pass. Headers,"}
+{"type":"text","text":"  exports, allocator exclusion and output publication ordering are checked."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ASan/UBSan and concurrent distinct-environment tests pass in their exercised"}
+{"type":"text","text":"  scope. LeakSanitizer is not qualified in this environment."}
+{"type":"break"}
+{"type":"field","key":"Before handoff the author found a real overload edge","space":" ","value":"an abstract integer shifted"}
+{"type":"text","text":"by a runtime count must concretize through the concrete i32 overload rather than"}
+{"type":"text","text":"remain abstract. The first INPUT_ERROR receipt and exact repair checks survive."}
+{"type":"text","text":"The independent evaluator found no candidate defect. Two supposedly positive"}
+{"type":"text","text":"float fixtures were outside the exact finite range and correctly rejected;"}
+{"type":"text","text":"seven rejection-status assumptions were too narrow. An initial IR-pressure"}
+{"type":"text","text":"fixture instead hit the separate word budget. Each original case/result and its"}
+{"type":"text","text":"precise correction is retained in [evaluator errata](independent_tests_m8/EVALUATOR_ERRATA_M8.md)."}
+{"type":"text","text":"The corrected true-IR stress and emitted mutations are labelled postinspection,"}
+{"type":"text","text":"not retroactively described as frozen tests."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Measured cost and reproducibility"}
+{"type":"break"}
+{"type":"text","text":"GCC/G++ 14.2, Linux x86-64, C11 `-O2 -fno-fast-math -ffp-contract=off"}
+{"type":"text","text":"-frounding-math`, linked with `-lm`; no Zig generation, compilation, linking or"}
+{"type":"text","text":"execution in this compiler path."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fixed workspace: 73,400 to 76,512 bytes; ABI1 frame: 73,488 to 76,592 bytes."}
+{"type":"text","text":"  Largest other library frame: 1,344 bytes. Frozen ceilings remain satisfied."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Conservative recursive-core sums are 35,488 / 88,960 / 22,224 bytes for"}
+{"type":"text","text":"  parsing / semantics / emission, excluding adapters/callers. These deliberately"}
+{"type":"text","text":"  broad derived estimates are not measured process high-water marks or a total"}
+{"type":"text","text":"  stack reduction. Job 64/32 and fixed 18/4 depth/count envelopes remain."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Independent CLI / shared library: 123,160 / 113,280 bytes. Private C/H source"}
+{"type":"text","text":"  is 4,092 lines versus M7's 2,967, reflecting more capability, not language gain."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One recorded retained-suite run took 3.595 seconds; the unchanged consumer"}
+{"type":"text","text":"  stage took 2.972 seconds. These are local check-cost observations, not matched"}
+{"type":"text","text":"  compilation or runtime performance comparisons."}
+{"type":"break"}
+{"type":"text","text":"Candidate manifest SHA256:"}
+{"type":"text","text":"`a877ba32e0328f0e98d9c6d62f982dc706b657d7a73c1280a5034b0b9961ebba`."}
+{"type":"text","text":"Independent verdict SHA256:"}
+{"type":"text","text":"`dc4ac6b68a291f36f6c064de5c353df446940361b53fc8d4abfdb9255dac7cc0`."}
+{"type":"text","text":"Independent CLI SHA256:"}
+{"type":"text","text":"`71168dcc97dbf8cc35941dc4ccc5760d654af8eb98350fc5ac79b6e12c54d1a0`."}
+{"type":"text","text":"Independent library SHA256:"}
+{"type":"text","text":"`86b45354823c13ea1831a40a06e7a3bd58745b6cf94ff2a76a37eabd7bccc151`."}
+{"type":"text","text":"The [portable source-only suite](independent_tests_m8/README.md) reproduces the"}
+{"type":"text","text":"checks from a checkout and explicitly supplied existing validator. Source,"}
+{"type":"text","text":"first-failure and command receipts remain in the isolated `milestone8` and"}
+{"type":"text","text":"`milestone8-implementation` evidence owners."}
+{"type":"text","text":"Final-location verification checks all 51 portable payload hashes and 33 candidate"}
+{"type":"text","text":"entries, ordinary imports/full command plan, eight focused overload cases and a"}
+{"type":"text","text":"public-header/prebuilt C++ job smoke without repeating the completed campaign."}
+{"type":"break"}
+{"type":"text","text":"Helpers, wider builtins, aggregates, workgroup/collective semantics, other targets,"}
+{"type":"text","text":"runtime/compiler adoption and physical backends remain open. This accepts a"}
+{"type":"text","text":"reusable scalar owner, not complete WGSL or whole-Doe migration."}

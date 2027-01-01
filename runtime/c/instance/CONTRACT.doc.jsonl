@@ -1,0 +1,352 @@
+{"type":"document","version":1,"sha256":"863968e863c130ea304590684a9fc1eea58bd3798ea3e5d8a449b02afd3f1f09","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C-owned native instance, ABI 1"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"frozen specification prepared for final exact-seal review and lead"}
+{"type":"text","text":"installation on 2026-10-23. Independent design review found no architectural"}
+{"type":"text","text":"blocker; its two precision fixes are incorporated. The callback prerequisite is"}
+{"type":"text","text":"closed at accepted commit `3582e86472db945cc441eedb3796ec7f1b13d179`."}
+{"type":"text","text":"No instance implementation or acceptance is claimed. Independent evaluator cases"}
+{"type":"text","text":"must be separately authored and sealed before candidate implementation. This"}
+{"type":"text","text":"package contains only contract/header/acceptance inputs, not runtime source edits."}
+{"type":"text","text":"Compiler work, including the active M10 files, is a separate owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decision"}
+{"type":"break"}
+{"type":"text","text":"Use one opaque C instance allocation containing one C atomic reference count and"}
+{"type":"text","text":"storage for the accepted C future queue. Native holders keep that pointer, not a"}
+{"type":"text","text":"Zig shell. Replace the selected future adapter's pointer-to-wrapper owner with a"}
+{"type":"text","text":"copied, non-owning queue-plus-lease value. Preserve the original Zig owners and"}
+{"type":"text","text":"all existing selections; this new instance selection requires both accepted C"}
+{"type":"text","text":"futures and admitted C callbacks. Qualify actual instance creation, unavailable"}
+{"type":"text","text":"adapter delivery and real unconfigured Linux surface retention, not GPU success."}
+{"type":"break"}
+{"type":"text","text":"This is the next bounded ownership move, not a five-wrapper port. It includes"}
+{"type":"text","text":"all accesses to the actual instance count, identity, queue, allocation and final"}
+{"type":"text","text":"cleanup. Device/backend selection, external-texture registry policy, typed"}
+{"type":"text","text":"callback resources and the legacy global work-done registry remain their owners."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bound source and accepted predecessor"}
+{"type":"break"}
+{"type":"field","key":"Accepted predecessor","space":" ","value":"`3582e86472db945cc441eedb3796ec7f1b13d179`."}
+{"type":"text","text":"The original campaign base remains `665475907494d2095a760596218b4c2d363cb436`."}
+{"type":"text","text":"[SOURCE_INPUTS.json](SOURCE_INPUTS.json) and [SOURCE_INPUTS.sha256](SOURCE_INPUTS.sha256)"}
+{"type":"text","text":"bind the reviewed 103-file trace, 14 additional dependencies and accepted callback"}
+{"type":"text","text":"receipts to that commit and current matching worktree bytes. All runtime/build/ABI"}
+{"type":"text","text":"inputs from the reviewed trace are unchanged; its three changes are acceptance"}
+{"type":"text","text":"prose in MIGRATION.md and callbacks/CATSCAN.md and README.md. Existing drafts,"}
+{"type":"text","text":"seals and source snapshots remain intact; no historical receipt is rewritten."}
+{"type":"break"}
+{"type":"text","text":"[Provenance](PROVENANCE.md) records derivation and history. The accepted callback"}
+{"type":"text","text":"[report](../callbacks/independent_tests/REPORT.md) closes its fresh canonical"}
+{"type":"text","text":"futures-only DSO/control gate. This source binding does not transfer those tests"}
+{"type":"text","text":"to the new instance owner. The [contract seal](CONTRACT.sha256) binds this exact"}
+{"type":"text","text":"specification, header, retained seam and author acceptance requirements."}
+{"type":"break"}
+{"type":"field","key":"Owner instructions read","space":" ","value":"AGENTS, GOALS, INTENT; root/runtime/C/ futures/callbacks/"}
+{"type":"text","text":"Zig charters; applicable Zig/native-adapter and futures style; runtime map/test"}
+{"type":"text","text":"instructions; architecture's native ownership boundary; callback and device"}
+{"type":"text","text":"lifecycle contracts; charter, verification, refactor and evidence-retention law."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exact C header surface"}
+{"type":"break"}
+{"type":"field","key":"Authoritative file","space":" ","value":"[include/doe_instance.h](include/doe_instance.h). C11 and C++17 compatible,"}
+{"type":"text","text":"using the existing pinned `webgpu.h` and accepted opaque `doe_futures.h`. No Zig"}
+{"type":"text","text":"headers, no handwritten replicas of WGPU records, no C dependency on callbacks."}
+{"type":"text","text":"The native build nevertheless requires C callbacks, to avoid making the retained"}
+{"type":"text","text":"payload implementation understand the new opaque native type."}
+{"type":"break"}
+{"type":"text","text":"The header contains the frozen declarations. It is the single declaration source;"}
+{"type":"text","text":"this contract owns their semantics. The header is not a runtime implementation."}
+{"type":"break"}
+{"type":"text","text":"These are private experimental-owner entrypoints in the selected native artifact,"}
+{"type":"text","text":"not changes to existing wgpu*/doeNative* signatures or a new provider registry."}
+{"type":"text","text":"Null retain/release/undo are no-ops; borrow_queue requires a live non-null instance."}
+{"type":"text","text":"C++ sees only C-compatible opaque handles and records, never `_Atomic` internals."}
+{"type":"text","text":"All object calls require externally established lifetime, as the original handles"}
+{"type":"text","text":"do. The copied configuration's allocator/hook targets must remain valid, be"}
+{"type":"text","text":"thread-safe for their calls and return normally through final destruction."}
+{"type":"text","text":"`state` may be null for a stateless allocator, as in the admitted callback seam."}
+{"type":"text","text":"Both allocator function pairs are mandatory. Optional observer/label hooks mean"}
+{"type":"text","text":"no-op; optional external count means zero. Native integration supplies all three."}
+{"type":"text","text":"No hook acquires an implicit reference. No foreign hook runs under a queue lock."}
+{"type":"text","text":"The allocated hook is observation-only for an unpublished, uninitialized object:"}
+{"type":"text","text":"it cannot retain, borrow or reenter instance APIs. remove_label runs after the"}
+{"type":"text","text":"count has reached zero and queue teardown succeeds; its instance pointer is a"}
+{"type":"text","text":"cleanup identity only, not a usable lease. It cannot retain, borrow, resurrect"}
+{"type":"text","text":"or reenter instance APIs. The deallocation hook likewise cannot resurrect or"}
+{"type":"text","text":"reenter the dying instance. These restrictions do not limit ordinary delivery"}
+{"type":"text","text":"callback reentry while its real event/full-call leases remain live."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Allocation, identity and finalization"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Validation precedence is exact: if out is NULL, return INVALID_ARGUMENT"}
+{"type":"text","text":"   without reading config. Otherwise write *out = NULL; reject a NULL config;"}
+{"type":"text","text":"   read abi_version and reject an unsupported version before reading nested"}
+{"type":"text","text":"   allocator/hook fields. Then validate both allocator function pairs, snapshot"}
+{"type":"text","text":"   the configuration by value, and begin fallible work. Null state/vtable tokens"}
+{"type":"text","text":"   are allowed when their allocator treats them as unused. Config and out must"}
+{"type":"text","text":"   be valid nonoverlapping storage through return. Query accepted"}
+{"type":"text","text":"   `doe_future_queue_requirements` for version 1. Compute a"}
+{"type":"text","text":"   checked aligned queue offset after the private C control and total extent;"}
+{"type":"text","text":"   use max(control alignment, queue alignment). Check align-up/addition and"}
+{"type":"text","text":"   power-of-two assumptions before mutation. No guessed queue byte array or"}
+{"type":"text","text":"   inclusion of its private internal layout is needed."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Obtain one untyped allocation from object_allocator with exact extent/alignment."}
+{"type":"text","text":"   The control prefix and disjoint trailing queue storage acquire their own C"}
+{"type":"text","text":"   effective types through typed initialization and the accepted queue-init API."}
+{"type":"text","text":"   Initialized storage is never moved or copied. The private control stores the"}
+{"type":"text","text":"   sole `_Atomic uint32_t` count, queue pointer, original allocator bindings,"}
+{"type":"text","text":"   cleanup hooks and exact allocation extent/alignment."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Invoke allocated exactly once immediately after successful allocation, before"}
+{"type":"text","text":"   queue initialization, matching current make/create observation timing. The"}
+{"type":"text","text":"   pointer is observation-only and unpublished; this hook cannot call object APIs"}
+{"type":"text","text":"   or retain it. Trace actual allocation extent, including queue/padding, not"}
+{"type":"text","text":"   sizeof an opaque pointer or an old Zig object. Initialization failure can thus"}
+{"type":"text","text":"   have a creation-observation row without a published handle, as before."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Initialize count to one, explicit queue and header state, then publish only"}
+{"type":"text","text":"   after queue init succeeds. Queue ordinary init failure has completed its own"}
+{"type":"text","text":"   rollback: free the single allocation and return QUEUE_INITIALIZATION/NULL."}
+{"type":"text","text":"   Allocation/checked-layout failures return the matching status/NULL, not panic."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"CLEANUP_REQUIRED on queue init is diagnostic termination, without freeing live"}
+{"type":"text","text":"   synchronization. The public native API has no cleanup-only object channel."}
+{"type":"text","text":"   Do not retry setup, claim rollback, leak-and-return success, or expose a usable"}
+{"type":"text","text":"   instance. Standalone futures' separate exclusive cleanup retry API is unchanged."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"C retain uses relaxed load/CAS, rejects zero and UINT32_MAX before increment,"}
+{"type":"text","text":"   and never resurrects or wraps. Ordinary release performs the existing"}
+{"type":"text","text":"   acquire/release decrement and exactly one final-owner decision. Releasing a"}
+{"type":"text","text":"   zero count terminates diagnostically. This does not make concurrent use after"}
+{"type":"text","text":"   the final owning lease or arbitrary stale pointers valid."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Every ordinary release first invokes the existing external_texture_count hook"}
+{"type":"text","text":"   for the same pointer key. When positive, use the existing CAS behavior: reduce"}
+{"type":"text","text":"   only while count > 1, with acq_rel success and relaxed load/failure, otherwise"}
+{"type":"text","text":"   preserve one and return. Do not replace this guard with a second C texture"}
+{"type":"text","text":"   count, a generic registry, a weak reference, or unconditional destruction."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"`undo_retain` is a DIFFERENT operation: a non-final acq_rel decrement of the"}
+{"type":"text","text":"   speculative retain before external-texture registration. It ignores the"}
+{"type":"text","text":"   registry, requires an independent original owner and rejects count <= 1."}
+{"type":"text","text":"   The two existing allocation-rollback sites use it. It cannot finalize, and"}
+{"type":"text","text":"   normal release is not silently substituted for it."}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"On ordinary final release, require accepted queue deinit OK, then remove label,"}
+{"type":"text","text":"   invalidate private magic and deallocate with the captured original allocator,"}
+{"type":"text","text":"   pointer, total extent and alignment. Snapshot every deallocation input before"}
+{"type":"text","text":"   free and never reread control afterward. Pending/active/BUSY, cleanup-required"}
+{"type":"text","text":"   or other unexpected statuses terminate with operation/status diagnostics;"}
+{"type":"text","text":"   none permits label removal/free, false success, or ordinary rollback."}
+{"type":"break"}
+{"type":"text","text":"The opaque C control's first member is the existing instance magic value"}
+{"type":"text","text":"0xD0E10001, deliberately defined by C, not inferred from the old Zig layout."}
+{"type":"text","text":"from_handle uses memcpy to read that C prefix only from a non-null live/readable"}
+{"type":"text","text":"handle. A mismatch returns NULL; a matching authentic selected instance yields"}
+{"type":"text","text":"its C identity. No type-punning of the old non-extern DoeInstance or other Zig"}
+{"type":"text","text":"object is allowed. Like the old magic check, this is not authentication of"}
+{"type":"text","text":"arbitrary forged storage, inaccessible memory or stale pointers. Negative tests"}
+{"type":"text","text":"use sufficiently readable storage with an actual nonmatching marker and genuine"}
+{"type":"text","text":"live wrong-kind objects; never random addresses. Do not use an old-instance"}
+{"type":"text","text":"layout probe to recognize a new instance or permit live objects to change owner."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Stable queue and lease, without a Zig instance shell"}
+{"type":"break"}
+{"type":"text","text":"`doe_instance_borrow_queue` returns a plain NON-OWNING value containing the actual"}
+{"type":"text","text":"C queue pointer, the instance pointer as userdata, and C retain/release thunks."}
+{"type":"text","text":"Copying it does not retain. A caller already holds a lease covering its use and"}
+{"type":"text","text":"must acquire another lease explicitly before it escapes that scope. No temporary"}
+{"type":"text","text":"view address is stored, no queue/pthread storage is copied, no second future"}
+{"type":"text","text":"namespace is introduced. It is valid only while that exact instance is live."}
+{"type":"break"}
+{"type":"text","text":"Amend `doe_future_c_adapter.zig` narrowly:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Introduce `QueueView { queue_ptr: *c.doe_future_queue, lease: ?Lease }`, with"}
+{"type":"text","text":"  newFuture/register/borrowedQueue/waitAny/processEvents methods operating on the"}
+{"type":"text","text":"  pointer. View copying is explicitly non-owning. Null lease remains restricted"}
+{"type":"text","text":"  to explicitly initialized, externally quiesced standalone fixtures."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep PendingCompletions' existing owned C storage, initialization/deinit and"}
+{"type":"text","text":"  layout proof for the two older selected-native combinations. Its methods"}
+{"type":"text","text":"  delegate via a value returned by view(). This preserves existing consumers"}
+{"type":"text","text":"  without an extra queue, shell or C-instance allocation in those combinations."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Change selected `Completion.owner` from `?*PendingCompletions` to `?QueueView`."}
+{"type":"text","text":"  Registration snapshots the complete value before a producer can publish. It"}
+{"type":"text","text":"  does not acquire an event lease: the real request/event remains responsible."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"markReady snapshots owner/lease before entry, takes a full-call lease, calls"}
+{"type":"text","text":"  accepted C readiness and releases only after return. Do not read self afterward."}
+{"type":"text","text":"  Trampoline still reads dispatch at delivery time, not registration; pipeline"}
+{"type":"text","text":"  dispatch is installed late. finish retires, deinits, clears local owner before"}
+{"type":"text","text":"  payload destruction. Never-initialized finish remains harmless."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"QueueView wait/pump snapshot the value and hold a full-call lease, even when"}
+{"type":"text","text":"  used directly rather than through native exports. Existing old-instance wait"}
+{"type":"text","text":"  conversion remains typed and checked; do not duplicate scheduler policy."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe_future_owner.zig` adds `QueueRef`, selected-C QueueView versus retained"}
+{"type":"text","text":"  `*PendingCompletions`, and a borrow(pending) adapter. Original"}
+{"type":"text","text":"  `doe_future_ids.zig` remains byte-identical. Existing default inline tests"}
+{"type":"text","text":"  continue to use their original retained owner. Adapted selected tests are named."}
+{"type":"break"}
+{"type":"text","text":"New `doe_instance_c_adapter.zig` imports the authoritative C header, exposes its"}
+{"type":"text","text":"opaque Instance type and typed adapters, verifies the existing exact GCC future"}
+{"type":"text","text":"bridge layout before publishing a selected native instance, and has no import of object types,"}
+{"type":"text","text":"helpers, lifecycle or external-texture policy. This keeps dependency direction"}
+{"type":"text","text":"acyclic. `doe_native_object_types.zig` selects that opaque Instance only for the"}
+{"type":"text","text":"new flag, otherwise retains the current DoeInstance struct body unchanged."}
+{"type":"text","text":"`doe_native_object_helpers.zig` specializes instance cast/add-ref only under that"}
+{"type":"text","text":"flag, and adds typed instance_pending/instance_undo_retain accessors. Its generic"}
+{"type":"text","text":"object_should_destroy must reject use for the opaque selected instance at"}
+{"type":"field","key":"compile time","space":" ","value":"C alone may decide and perform its finalization. Other objects'"}
+{"type":"text","text":"reference policy does not change. Existing raw pointer identity is the key used"}
+{"type":"text","text":"by adapters, surfaces, external textures, labels and callbacks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native wait/pump and capability semantics"}
+{"type":"break"}
+{"type":"text","text":"The new C owner implements WGPU wait record adaptation using the actual pinned"}
+{"type":"text","text":"WGPUFutureWaitInfo type. Its count-zero path succeeds before reading instance or"}
+{"type":"text","text":"infos, including NULL/zero-time and NULL/infinite-time cases. For nonzero count,"}
+{"type":"text","text":"NULL instance returns Error3. Valid storage for count records is a precondition,"}
+{"type":"text","text":"except checked multiplication must reject overflow before reading any record."}
+{"type":"break"}
+{"type":"text","text":"Take one full-call C instance lease; checked-allocate accepted C wait records via"}
+{"type":"text","text":"wait_allocator; copy every input completed flag and ID; call accepted queue;"}
+{"type":"text","text":"copy all resulting flags back, free temporary storage, then release the lease."}
+{"type":"text","text":"OOM/size overflow returns Error3 without reading/modifying flags. Queue OK maps"}
+{"type":"text","text":"to Success1, TIMED_OUT to TimedOut2, all other fallible wait statuses to Error3,"}
+{"type":"text","text":"matching the current selected bridge. Do not split waits, treat timeout as"}
+{"type":"text","text":"retirement, drop duplicate records, change same-thread self-wait or deadlines. A pump defers identities issued after"}
+{"type":"text","text":"its own captured boundary; an explicit recursive ProcessEvents call captures a"}
+{"type":"text","text":"fresh boundary and may deliver those identities. Do not suppress that admitted"}
+{"type":"text","text":"recursive delivery merely because the outer pump will defer them."}
+{"type":"text","text":"All cleanup inputs survive a callback that releases the last caller reference."}
+{"type":"break"}
+{"type":"text","text":"Native adapter binds object_allocator to native_helpers.alloc and wait_allocator"}
+{"type":"text","text":"to the existing page allocator, using copied state/vtable identity and raw"}
+{"type":"text","text":"aligned allocate/free thunks. Test overrides are test-only. WGPUFuture and"}
+{"type":"text","text":"WGPUFutureWaitInfo already come from generated/webgpu_upstream.zig's import of"}
+{"type":"text","text":"this pinned header; freeze that provenance and full ABI field/enum/call probes."}
+{"type":"text","text":"Do not cast an unrelated doe_future_wait_info as a WGPU record. The C owner owns"}
+{"type":"text","text":"wait allocation/status/lifetime sequencing; Zig is not a second wait owner."}
+{"type":"break"}
+{"type":"text","text":"Standalone C process_events(NULL) is a no-op. For a live instance, C"}
+{"type":"text","text":"process_events holds a full-call reference through accepted queue return. The"}
+{"type":"text","text":"native wrapper recognizes its handle before this C call; its existing"}
+{"type":"text","text":"invalid/null ProcessEvents branch still drains"}
+{"type":"text","text":"queue/doe_queue_lifecycle.zig's global work-done registry. It is not converted"}
+{"type":"text","text":"into C instance state. Native null/readable-invalid AddRef/Release remain no-ops;"}
+{"type":"text","text":"nonzero invalid WaitAny returns Error3. Native CreateInstance continues to ignore"}
+{"type":"text","text":"the descriptor and maps ordinary C create failures to NULL."}
+{"type":"break"}
+{"type":"text","text":"C returns empty instance features (count0, pointer NULL), false for ALL feature"}
+{"type":"text","text":"values, and limits with nextInChain NULL and timedWaitAnyMaxCount0. The native"}
+{"type":"text","text":"limits export still returns Success1. FreeMembers remains a no-op. Adapter"}
+{"type":"text","text":"fieldwise copies the imported C capability records into the existing Zig extern"}
+{"type":"text","text":"records; it does not overlay unrelated pointer types. No TimedWaitAny promise"}
+{"type":"text","text":"is inferred from implemented waits. WGSL-language features remain unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Real consumers and required integration edits"}
+{"type":"break"}
+{"type":"text","text":"Paths below are relative to runtime/zig/src. No general device/backend rewrite."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"lifecycle/doe_instance_device_native.zig: conditional selected C create,"}
+{"type":"text","text":"  release/wait/pump; typed instance hooks for external count, labels, observation;"}
+{"type":"text","text":"  loss Event.create receives instance_pending value. All real adapter constructors,"}
+{"type":"text","text":"  backend selection and device logic otherwise remain unchanged. Adapter retain,"}
+{"type":"text","text":"  GetInstance and final release resolve through the selected helper/native exports."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"support/doe_native_object_types.zig and doe_native_object_helpers.zig: exact"}
+{"type":"text","text":"  opaque type selection and instance-only dispatch/accessors described above."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"support/doe_callback_c_adapter.zig: consume instance_pending(value) by value,"}
+{"type":"text","text":"  copy its exact queue and lease to accepted doe_callback_owner. Original"}
+{"type":"text","text":"  doe_callback_delivery.zig and its retained tests remain byte-identical; the new"}
+{"type":"text","text":"  instance selection cannot select that allocation implementation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"support/doe_device_loss.zig: Event.create owner parameter becomes"}
+{"type":"text","text":"  ?future_owner.QueueRef. Event's pending obligation still retains instance before"}
+{"type":"text","text":"  register and releases only after callback, completion finish and event release."}
+{"type":"text","text":"  Keep its device/reference mutex policy. A copied view supplies no implicit lease."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"dropin/wgpu_dropin_ext_a_pipeline.zig: next_async_future_id and"}
+{"type":"text","text":"  register_pipeline_future use instance_pending value. Request retains instance"}
+{"type":"text","text":"  before registration; retirement/free precedes its release; late dispatch and"}
+{"type":"text","text":"  actual readiness paths remain unchanged."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"resource/doe_external_texture_native.zig: replace the two rollback count"}
+{"type":"text","text":"  decrements with instance_undo_retain; both retain sites, registry keys,"}
+{"type":"text","text":"  register/deregister ordering, plane cleanup and final native Release remain."}
+{"type":"text","text":"  The silently caught registry-allocation failure is inherited separate debt,"}
+{"type":"text","text":"  not a license to change registry policy here. Successful textures remain GPU gates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface/doe_surface_native.zig: generic instance cast/add-ref and native release"}
+{"type":"text","text":"  must reach C identity/count. No body rewrite needed if this is proven. Its real"}
+{"type":"text","text":"  unconfigured Linux allocation retains instance; explicit non-null invalid device"}
+{"type":"text","text":"  binding releases it and frees surface. Actual compile-time has_vulkan closure,"}
+{"type":"text","text":"  standard/native entry and destructor must all be exercised. Configured runtime"}
+{"type":"text","text":"  equality still compares the same instance pointer; configuration is not qualified."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"dropin/wgpu_dropin_ext_a_exports.zig: selected C feature/limit adapters; current"}
+{"type":"text","text":"  native instance recognition for CreateSurface must identify the actual C object,"}
+{"type":"text","text":"  never fall through to the resolved incumbent for a genuine selected instance."}
+{"type":"text","text":"  Preserve invalid/foreign-route behavior rather than broadening provider ownership."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"dropin/wgpu_dropin_ext_b.zig: selected feature-free adapter only; no changes to"}
+{"type":"text","text":"  unrelated callbacks. Standard/native surface release recognition stays real."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"diagnostics/doe_program_identity_trace.zig: one narrow observation overload for"}
+{"type":"text","text":"  an opaque native object and explicit actual allocation size. Share existing row"}
+{"type":"text","text":"  writing/sequence/lock behavior; preserve before-init timing and schema. Keep the"}
+{"type":"text","text":"  logical instance type name source-bound, and disclose changed physical size."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Existing mod/API facades, dropin_abi_procs, proc manifest and actual local lookup"}
+{"type":"text","text":"  should need no symbol/signature change. Inspect and test them, do not add another"}
+{"type":"text","text":"  public proc registry. Any necessary edit outside this list requires review first."}
+{"type":"break"}
+{"type":"text","text":"The borrowed queue seam reaches buffer/queue/map/scope/compilation consumers via"}
+{"type":"text","text":"callback_owner and retained device->adapter->instance topology. They do not gain"}
+{"type":"text","text":"new resource ownership or success semantics. N-API, Bun and pinned Dawn proc-table"}
+{"type":"text","text":"consumers retain their public ABI and separate execution qualification gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reversible build route and files"}
+{"type":"break"}
+{"type":"field","key":"Declared C owner files","space":" ","value":"runtime/c/instance/{CATSCAN.md,CONTRACT.md,README.md,"}
+{"type":"text","text":"STYLE.md,PROVENANCE.md,Makefile,.gitignore}; include/doe_instance.h;"}
+{"type":"text","text":"src/{instance.c,wait.c,capabilities.c,internal.h}; tests/{test_api.c,test_cpp.cpp,"}
+{"type":"text","text":"test_faults.c,test_concurrency.c}; integration/{CONTRACT.md,build_archive.sh,"}
+{"type":"text","text":"native_consumer.c,abi_probe.c}. No implementation file is created by this contract package."}
+{"type":"break"}
+{"type":"text","text":"The instance archive is GCC-only PIC C11 with strict warnings and pthreads."}
+{"type":"text","text":"It contains only the instance owner, not copies of future/callback objects."}
+{"type":"text","text":"Use public futures headers and the existing pinned WebGPU header. Link exactly"}
+{"type":"text","text":"one externally built future archive and one callback archive. No hidden Zig C"}
+{"type":"text","text":"compilation, generated C, alternate scheduler, tool download or link fallback."}
+{"type":"break"}
+{"type":"text","text":"Add `-Dexperimental-c-instance-archive=/absolute/path/libdoe_instance.a` and"}
+{"type":"text","text":"`experimental_c_instance` boolean, default false. Presence requires BOTH existing"}
+{"type":"text","text":"explicit C-futures and C-callback archives, existing absolute paths, native"}
+{"type":"text","text":"Linux x86-64 and admitted callback prerequisite. Missing/unsupported inputs fail"}
+{"type":"text","text":"before execution, not switch owner. Existing combinations stay available:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"no C flags: original instance, original futures and original callback payload;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"futures only: original instance + accepted C futures, original callback payload;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"futures+callbacks: original instance + accepted C futures and C callbacks;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"futures+callbacks+instance: C instance + same accepted queue and C payload."}
+{"type":"break"}
+{"type":"text","text":"No instance-without-futures, instance-without-callbacks or runtime hot switching."}
+{"type":"text","text":"Extend configureCFuturesModule into a clearly named configured-owner helper,"}
+{"type":"text","text":"preserving each existing consumer, and wire the new boolean/include/archive to"}
+{"type":"text","text":"main/compute/full modules and every currently configured artifact root. Preserve"}
+{"type":"text","text":"explicit non-native browser-wasm rejection and generic retained-suite rejection."}
+{"type":"text","text":"Inventory the actual closure from build.zig, not just the default dropin target."}
+{"type":"break"}
+{"type":"text","text":"Add focused `test-c-instance-integration` with a generated"}
+{"type":"text","text":"runtime/zig/test_suite_c_instance.zig and tests/c_instance_integration_test.zig"}
+{"type":"text","text":"through config/zig-test-inventory.json. Do not pretend the existing selected"}
+{"type":"field","key":"fixtures with direct Zig instance fields compile unchanged","space":" ","value":"keep their old lanes"}
+{"type":"text","text":"available, adapt those same obligations into the instance lane using real C"}
+{"type":"text","text":"instances and observer/fault hooks, and explicitly reject old selected fixture"}
+{"type":"text","text":"steps under the instance flag if they are not generalized. No blanket full-suite"}
+{"type":"text","text":"claim. Update source-layout ownership, migration manifest, relevant charters and"}
+{"type":"text","text":"integration contracts together under this reviewed specification and the"}
+{"type":"text","text":"separately frozen evaluator cases."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance requirements and implementation gate"}
+{"type":"break"}
+{"type":"text","text":"The author acceptance requirements are in [EVALUATION.md](EVALUATION.md); they"}
+{"type":"text","text":"are not independently authored evaluator evidence. The design boundary and its"}
+{"type":"text","text":"two clarifications have been reviewed without an architectural blocker; callback"}
+{"type":"text","text":"acceptance is confirmed. Final exact-seal review and lead installation establish"}
+{"type":"text","text":"the installed specification. The independent evaluator must then freeze its own"}
+{"type":"text","text":"cases and baseline expectations before implementation; the existing future"}
+{"type":"text","text":"integration contract's value-view amendment must be installed with the boundary."}
+{"type":"text","text":"A review objection is a blocker, not authority to silently choose another"}
+{"type":"text","text":"architecture or expand the owner."}
+{"type":"break"}
+{"type":"text","text":"Future CPU acceptance can establish selected host instance ownership and named"}
+{"type":"text","text":"real CPU consumers only. Adapter/device/pipeline/resource success, real external"}
+{"type":"text","text":"textures and their final-release guard, configured surfaces/presentation, actual"}
+{"type":"text","text":"GPU timeout/loss/unknown completion, Vulkan/Metal/D3D12 hardware, package/proc-table"}
+{"type":"text","text":"and browser adoption remain distinct unexecuted gates. No C line count, fake"}
+{"type":"text","text":"object, compile-only consumer or CPU simulator closes them."}

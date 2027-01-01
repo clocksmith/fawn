@@ -1,0 +1,157 @@
+{"type":"document","version":1,"sha256":"8f7a1984fec40361328a397e0289614969e37d313dcd04df41a85d3682fc04dd","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"TSIR test results"}
+{"type":"break"}
+{"type":"field","key":"Environment","space":" ","value":"Linux VM, GCC 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1)."}
+{"type":"field","key":"Flags for every build","space":" ","value":"`-std=c11 -Wall -Wextra -Wpedantic -Werror"}
+{"type":"text","text":"-fsanitize=address,undefined -fno-sanitize-recover=all -g`, linked"}
+{"type":"text","text":"with `-lm`. No Zig toolchain, GPU, or network was used. Nothing was"}
+{"type":"text","text":"pushed to GitHub and nothing was written into `~/workspace/fawn-tree`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Exact commands"}
+{"type":"break"}
+{"type":"text","text":"From `~/workspace/doe-c-work/tsir/tests/`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"make clean"}
+{"type":"code","text":"make check"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`make check` builds all six test binaries from `../src/` (see the"}
+{"type":"text","text":"Makefile's SRC list) and runs each one. Any failing check prints a"}
+{"type":"text","text":"`FAIL` line with file and line, and `make check` stops at the first"}
+{"type":"text","text":"failing binary."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Results (final run, after completing the non-CSL TSIR pieces)"}
+{"type":"break"}
+{"type":"columns","cells":[" Binary "," Checks "," Failures "," Result "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" test_sha_scalar "," 81 "," 0 "," pass "]}
+{"type":"row","cells":[" test_digest "," 29 "," 0 "," pass "]}
+{"type":"row","cells":[" test_planner "," 69 "," 0 "," pass "]}
+{"type":"row","cells":[" test_reference_emit "," 92 "," 0 "," pass "]}
+{"type":"row","cells":[" test_new "," 64 "," 0 "," pass "]}
+{"type":"row","cells":[" test_new2 "," 53 "," 0 "," pass "]}
+{"type":"row","cells":[" Total "," 388 "," 0 "," pass "]}
+{"type":"break"}
+{"type":"text","text":"Output of the final run:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"./test_sha_scalar"}
+{"type":"code","text":"test_sha_scalar: 81 checks, 0 failures"}
+{"type":"code","text":"./test_digest"}
+{"type":"code","text":"test_digest: 29 checks, 0 failures"}
+{"type":"code","text":"./test_planner"}
+{"type":"code","text":"test_planner: 69 checks, 0 failures"}
+{"type":"code","text":"./test_reference_emit"}
+{"type":"code","text":"test_reference_emit: 92 checks, 0 failures"}
+{"type":"code","text":"./test_new"}
+{"type":"code","text":"test_new: 64 checks, 0 failures"}
+{"type":"code","text":"./test_new2"}
+{"type":"code","text":"test_new2: 53 checks, 0 failures"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What each binary covers (mapping to parity-test.md)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"test_sha_scalar: T-SHA-1..4 (empty, \"abc\", one-million-\"a\","}
+{"type":"text","text":"  streaming split), T-SCHEMA-1..3 (byte sizes, name tables,"}
+{"type":"text","text":"  exactness well-formedness), T-SCALAR-1..9 (f32/f16/bf16 round-trips"}
+{"type":"text","text":"  and RNE ties, expected bytes incl. overflow, identities, combine"}
+{"type":"text","text":"  with NaN propagation, integer unsupported, read-only lookup via"}
+{"type":"text","text":"  the reference tests)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"test_digest: T-DIGEST-1..8 (empty semantic exact string,"}
+{"type":"text","text":"  one-function exact string, escaping incl. `\\u0001`, optional"}
+{"type":"text","text":"  `null` fields, NaN rejection, manifest entry order and digest,"}
+{"type":"text","text":"  split-digest separation, rmsNorm-only digest restriction)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"test_planner: T-PLANNER-1..12 (tile choice incl. unparsable input,"}
+{"type":"text","text":"  PE grid, replicated/sliced/rejected/streamed/host-copied residency,"}
+{"type":"text","text":"  reduction and collective synthesis, fabric color exhaustion in"}
+{"type":"text","text":"  source order, default emitter params, accumulated rejections)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"test_reference_emit: T-REF-1..15 (empty kernel hash, rejection"}
+{"type":"text","text":"  first, rank-1 ops, binomial-vs-linear differing case"}
+{"type":"text","text":"  [1, 1e8, -1e8, 1] -> linear 1.0 / binomial 0.0, rank-2/4, GEMV"}
+{"type":"text","text":"  [17, 39], RMSNorm literal and uniform-field rejection, gather"}
+{"type":"text","text":"  incl. out-of-range unsupported, extended-op unsupported,"}
+{"type":"text","text":"  transcendental table metadata), T-EMIT-1..8 (metadata exact"}
+{"type":"text","text":"  strings, skeleton header and gates, semantic unsupported, dtype"}
+{"type":"text","text":"  routing, context helpers, CSL sqrt_nr and f16 pack loop exact"}
+{"type":"text","text":"  text), T-FRONTEND-1..3 (IR scalar mapping, hint classifier,"}
+{"type":"text","text":"  lowering unsupported; frontend_lower NULL now returns"}
+{"type":"text","text":"  TSIR_ERR_INVALID and kernel_body NULL now returns"}
+{"type":"text","text":"  TSIR_ERR_INVALID, matching the new typed APIs)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"test_new: T-FIR-1..8 (IR layout sizes/offsets, global-base and"}
+{"type":"text","text":"  int-literal queries, binding extraction with unreferenced-global"}
+{"type":"text","text":"  exclusion, for-loop axis lower/upper/step, while-loop rejection),"}
+{"type":"text","text":"  T-EXT-1..8 (identity byte copy, residual_add, gated silu/gelu,"}
+{"type":"text","text":"  attention_scores, l2_normalize, conv1d_depthwise,"}
+{"type":"text","text":"  linear_attention step plus dispatch fall-through), T-TRANS"}
+{"type":"text","text":"  (exp/tanh/sqrt exact cases and tolerances)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"test_new2: T-KB-1..7 (WGSL fused_gemv and gather exact full text,"}
+{"type":"text","text":"  MSL fused_gemv exact full text, SPIR-V gather ternary, WGSL/DXIL"}
+{"type":"text","text":"  rms_norm literal and uniform epsilon forms, bad uniform offset"}
+{"type":"text","text":"  invalid, CSL backend unsupported, unknown op unsupported,"}
+{"type":"text","text":"  semantic-aware DXIL header plus body), T-BOOT-1..4 (manifest"}
+{"type":"text","text":"  template and entry writer, bad digest invalid, unknown kernel"}
+{"type":"text","text":"  unsupported, oracle fused_gemv values path with exact reference"}
+{"type":"text","text":"  hash, rms_norm bytesHex path, gather array-of-buffers path,"}
+{"type":"text","text":"  mismatched kernel, malformed JSON, i32 elem not_implemented)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failures found and fixed during this run (not hidden)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"bf16 test expectation wrong (not code): 1.01171875 is a tie that"}
+{"type":"text","text":"   rounds to even 0x3F82, not 0x3F81. Test corrected; code unchanged."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Planner rejection order: collective rejections precede reduction"}
+{"type":"text","text":"   rejections in Zig order. Test corrected; code unchanged."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Digest escape test pattern: the test's own C string literal"}
+{"type":"text","text":"   over-escaped `\\u0001`. Test corrected after verifying the"}
+{"type":"text","text":"   library's canonical output byte-for-byte with a debug program."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`tsir_reference.c` exceeded the 999-line cap (1,336 lines). Split"}
+{"type":"text","text":"   into `tsir_reference.c` (633) and `tsir_reference_bodies.c` (708)"}
+{"type":"text","text":"   with shared helpers in `tsir_reference_internal.h` (43). All"}
+{"type":"text","text":"   tests still pass after the split."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"New-file line caps in this run: `tsir_frontend_lower.c` reached"}
+{"type":"text","text":"   1,094 lines and was split into bindings/axes, axes, reductions,"}
+{"type":"text","text":"   and orchestration files (all at most 452 lines);"}
+{"type":"text","text":"   `tsir_extended.c` reached 1,202 lines and was split into"}
+{"type":"text","text":"   `tsir_extended.c` (478) and `tsir_extended_ops.c` (737);"}
+{"type":"text","text":"   `test_new.c` reached 1,095 lines and was split into `test_new.c`"}
+{"type":"text","text":"   (701) and `test_new2.c` (409)."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"For-loop axis fixture: the loop condition must carry a load of"}
+{"type":"text","text":"   the induction local, as in Zig IR; a bare local_ref does not"}
+{"type":"text","text":"   match the upper-bound extractor. Fixture corrected; code"}
+{"type":"text","text":"   unchanged."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"Attention fixture expectations: hand-computed outputs corrected"}
+{"type":"text","text":"   to [15.378829, 25.378829] (the first draft had an arithmetic"}
+{"type":"text","text":"   slip); parity-test.md T-EXT-4 updated to the as-built fixture."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"L2 fixture collided with the identity path (one read plus one"}
+{"type":"text","text":"   write binding, equal shapes), which runs first in Zig too; the"}
+{"type":"text","text":"   output shape was changed to [5] so only l2_normalize matches."}
+{"type":"text","text":"   parity-test.md T-EXT-5 notes this."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Style compliance check (final tree)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every C source/header in `src/` and `tests/`: at most 999 physical"}
+{"type":"text","text":"  lines (largest: `tsir_bootstrap.c` 925, `tsir_digest.c` 923,"}
+{"type":"text","text":"  `test_reference_emit.c` 881, `test_new.c` 701)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every C source/header: `SPDX-License-Identifier: MIT` within the"}
+{"type":"text","text":"  first three lines (the Makefile carries it as a comment line 1)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every header: `#ifndef DOE_TSIR_*` / `#define` guard."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No hidden mutable globals in `src/` (all state is caller-owned or"}
+{"type":"text","text":"  automatic; name tables are read-only constants)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No public test-mutation hooks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Not established by these results"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Byte equality against Zig output (no Zig cross-check run; see"}
+{"type":"text","text":"  gaps.md G-NO-ZIG-CROSSCHECK and G-F64). In particular, no emitted"}
+{"type":"text","text":"  kernel-body text, reference hash for a transcendental-bearing op,"}
+{"type":"text","text":"  or manifest entry has been diffed against a Zig binary."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bit parity for exp/tanh/sqrt paths (double-precision evaluation,"}
+{"type":"text","text":"  see gaps.md G-TRANSCENDENTAL-BIT) and for the scientific-exponent"}
+{"type":"text","text":"  form of literal epsilon (see G-EPSILON-FORMAT)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The linear_attention interpreter result: Zig's own path falls"}
+{"type":"text","text":"  through (see G-LINEAR-DEAD-PATH); only the step math is tested."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GPU execution, DXIL/CSL/MSL/SPIR-V/WGSL compilation of emitted"}
+{"type":"text","text":"  text, Mac ASan, Doe-over-Dawn performance, release qualification,"}
+{"type":"text","text":"  or full browser qualification. None is claimed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The 103-row registry mapping (registry file not found in this"}
+{"type":"text","text":"  tree; see gaps.md G-REGISTRY)."}

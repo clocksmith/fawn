@@ -1,0 +1,81 @@
+{"type":"document","version":1,"sha256":"8d9291b25cd75e578995947b1159b87aa60adb01b36dd70e3f13af02cc645cc8","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Accepted M11: workgroup storage, initialization and uniformity"}
+{"type":"break"}
+{"type":"text","text":"The [frozen contract](MILESTONE_11.md) passes independent acceptance on candidate2."}
+{"type":"text","text":"One compiler now owns typed fixed workgroup roots, cooperative initialization,"}
+{"type":"text","text":"`workgroupBarrier` and source-level transitive control/data uniformity. The four"}
+{"type":"text","text":"public headers and seven exports are unchanged. This is standalone compiler and"}
+{"type":"text","text":"CPU target-model evidence, not native runtime adoption or physical GPU execution."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decisive evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 120 effective independently sealed/supplemented cases pass a fresh GCC"}
+{"type":"text","text":"  source build, including exact failures and output atomicity in six output modes."}
+{"type":"text","text":"  All emitted cases pass default Vulkan 1.1 validation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Independent uniformity expectations include 93 explicit graph slices and"}
+{"type":"text","text":"  constant-skipped RHS dependencies. Actual emitted SPIR-V runs under four"}
+{"type":"text","text":"  interleaving schedules with poisoned, reused workgroup memory, dynamic barrier"}
+{"type":"text","text":"  rendezvous and group isolation. The matrix covers 176 successful dispatches"}
+{"type":"text","text":"  and 16 expected race detections. All 17 target mutation controls are detected."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The unchanged 100-iteration, 200-source-barrier witness passes eight dispatches"}
+{"type":"text","text":"  over two isolated groups. Each dispatch executes 435,226,078 target instructions"}
+{"type":"text","text":"  and 201 barriers per group, including initialization. The complete case takes"}
+{"type":"text","text":"  5,084.373908 seconds. No restart, shortened loop/schedule, or validation-only"}
+{"type":"text","text":"  substitute was used. This is test cost, not compiled-code performance."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The unchanged CLI consumer freshly **emits and validates 52 of 98 paths; 43"}
+{"type":"text","text":"  paths are independently executed and nine are validation-only**. The other 46"}
+{"type":"text","text":"  paths reject explicitly. All 37 retained M10 target streams are byte-identical"}
+{"type":"text","text":"  and re-executed; the six mandatory new witnesses supply the additional execution"}
+{"type":"text","text":"  evidence. The [per-source ledger](../../../docs/c-migration/corpus-coverage-m11.json)"}
+{"type":"text","text":"  preserves these distinctions and does not count unrelated prebuilt modules."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native C/C++ source/archive/shared/prebuilt consumption, ABI queries, exact and"}
+{"type":"text","text":"  one-short capacities, workspace reuse, concurrency, allocation self-controls,"}
+{"type":"text","text":"  errno/fenv restoration, injected faults and ASan/UBSan pass within the tested"}
+{"type":"text","text":"  GCC 14.2/Linux x86-64 envelope. No Zig builds or runs the C compiler."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership, cost and preserved corrections"}
+{"type":"break"}
+{"type":"text","text":"Workgroup roots use shared typed access/layout, not fake resource bindings."}
+{"type":"text","text":"Lane zero writes whole typed null roots before the initialization barrier and"}
+{"type":"text","text":"before user control flow. Barriers order workgroup memory only, never storage"}
+{"type":"text","text":"buffers or other groups. Uniformity analyzes validated source, including syntax"}
+{"type":"text","text":"removed by constant short-circuit lowering, with bounded phase-owned storage and"}
+{"type":"text","text":"work accounting. Skipped numeric evaluation is not skipped semantic analysis."}
+{"type":"break"}
+{"type":"text","text":"Fixed workspace is 146,256 bytes; typed CLI workspace is 2,536,128 and old-job"}
+{"type":"text","text":"CLI workspace is 2,172,992. All 23 private records and phase slices match the"}
+{"type":"text","text":"frozen ledger. The independent 145-frame/14-unit audit derives conservative"}
+{"type":"text","text":"combined bounds of 204,608 fixed and 193,376 maximum-depth job bytes, within"}
+{"type":"text","text":"212,992/196,608 ceilings. These are derived library bounds, not observed stack"}
+{"type":"text","text":"peaks; system, external library, caller and sanitizer frames are excluded."}
+{"type":"break"}
+{"type":"text","text":"The author preserved an earlier unsupported-builtin diagnostic correction before"}
+{"type":"text","text":"candidate2. Independent evaluation observed no candidate2 compiler defect."}
+{"type":"field","key":"Original evaluator failures and corrections remain","space":" ","value":"reserved identifiers,"}
+{"type":"text","text":"status-label and constant-index fixture repairs before observation; one exact"}
+{"type":"text","text":"private-global PARSE_ERROR-to-UNSUPPORTED historical mapping required by the frozen"}
+{"type":"text","text":"contract; and four native supplement failures repaired only in alignment and"}
+{"type":"text","text":"REFLECTION-only descriptor expectations. All 576 retained M10 semantic cases"}
+{"type":"text","text":"are accounted for. No malformed/type-invalid family was broadly relaxed."}
+{"type":"break"}
+{"type":"text","text":"The long runner had no wall-clock timeout or live intra-case counters. Its"}
+{"type":"text","text":"recorded estimate was never a deadline or proof of progress. Per-dispatch event"}
+{"type":"text","text":"and per-invocation instruction bounds remained fail-closed; final counters and"}
+{"type":"text","text":"exit0, not elapsed time, establish completion. Original supervision records remain."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction and limits"}
+{"type":"break"}
+{"type":"text","text":"Use the [portable instructions](independent_tests_m11/PORTABLE_USAGE.md),"}
+{"type":"text","text":"[independent report](independent_tests_m11/REPORT.md), structured"}
+{"type":"text","text":"[verdict](independent_tests_m11/VERDICT.json), and its separate native replay."}
+{"type":"text","text":"Candidate source manifest SHA256 is"}
+{"type":"text","text":"`b124146a5044e288dcd7fbd153a7f75f3ecfc2e4451666b2f4e1b7771073b9af`;"}
+{"type":"text","text":"frozen contract manifest SHA256 is"}
+{"type":"text","text":"`9f5013276a311c610cade91062426b9ab6d7f993293c7fcd22ff183902c81f75`."}
+{"type":"break"}
+{"type":"text","text":"Other barriers, atomics, pointers, matrices, aliases, extensions, wider numeric"}
+{"type":"text","text":"builtins, multiple entries, graphics, textures, other targets and production"}
+{"type":"text","text":"TranslationInfo/cache/workgroup-metadata adoption remain open. Nine corpus"}
+{"type":"text","text":"emissions lack execution qualification. No GPU, runtime-wide lifetime, performance,"}
+{"type":"text","text":"TSan or whole-Doe completion claim follows. No production-default Zig owner is"}
+{"type":"text","text":"replaced by this acceptance."}

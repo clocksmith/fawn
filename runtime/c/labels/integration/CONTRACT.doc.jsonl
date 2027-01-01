@@ -1,0 +1,144 @@
+{"type":"document","version":1,"sha256":"1366f79df5db9904fd0a66b9e1859865d0dbd37e839c0a6161afd6125aedd4b7","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Real retained-consumer C-label seam"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"One selected owner, unchanged exported contract"}
+{"type":"break"}
+{"type":"text","text":"Add an explicit existing absolute external GCC PIC archive option:"}
+{"type":"text","text":"-Dexperimental-c-labels-archive=/absolute/libdoe_labels_native.a."}
+{"type":"text","text":"Its omission is the retained Zig owner, with no C label import/link/setup. Invalid,"}
+{"type":"text","text":"missing, wrong-target, stale or mismatched archives fail closed before link; never"}
+{"type":"text","text":"compile a fallback or select C merely because an archive happens to exist."}
+{"type":"text","text":"Initial envelope is native Linux x86-64. Standalone labels do not depend on C"}
+{"type":"text","text":"futures/callbacks/instance; the native option must compose independently with them"}
+{"type":"text","text":"and with the separately selected drop-in-policy option. Non-native/WASM selection"}
+{"type":"text","text":"rejects explicitly. Production/default selection remains unchanged."}
+{"type":"break"}
+{"type":"text","text":"Proposed exact consumer edits, after contract/cases seal and lead coordination:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"New native/support/doe_label_owner.zig selects retained doe_label_store.zig or"}
+{"type":"text","text":"   new doe_label_c_adapter.zig at compile time and aliases set/get/remove and the"}
+{"type":"text","text":"   three exported ABI functions. It owns no state or policy."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Replace the two direct imports in native/support/doe_native_object_helpers.zig"}
+{"type":"text","text":"   and native/api/doe_native_api_misc_exports.zig with that same owner facade."}
+{"type":"text","text":"   native/mod.zig already re-exports the misc facade, so all creation/lifecycle,"}
+{"type":"text","text":"   exported object setters and browser shared-memory calls converge on one owner."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"The C adapter imports only doe_labels_native_private.h, maps typed byte spans"}
+{"type":"text","text":"   and exports exactly existing doeNativeObjectSetLabel(handle,data,len),"}
+{"type":"text","text":"   doeNativeObjectGetLabel(handle,out_len), doeNativeObjectRemoveLabel(handle)."}
+{"type":"text","text":"   No WebGPU procedure name or public ABI record changes. get() preserves the"}
+{"type":"text","text":"   existing []const u8 interface for any native caller; zero maps to empty slice."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Original doe_label_store.zig is byte-for-byte retained and not imported in"}
+{"type":"text","text":"   selected builds. No simultaneous second map; no copying old labels into C."}
+{"type":"text","text":"   Provider selection is fixed for each loaded library, never toggled live."}
+{"type":"break"}
+{"type":"text","text":"The old void SetLabel silently preserves the old label on allocation failure."}
+{"type":"field","key":"The adapter must explicitly switch statuses","space":" ","value":"OK returns; OUT_OF_MEMORY and"}
+{"type":"text","text":"LAYOUT_OVERFLOW return without changing the old value. Unexpected statuses from"}
+{"type":"text","text":"this valid singleton binding terminate with operation/status diagnostics, not a"}
+{"type":"text","text":"silent no-op. GetLabel writes zero to a non-NULL out_len when absent, returns NULL"}
+{"type":"text","text":"for absence, and otherwise returns the exact borrowed pointer/length. NULL out_len"}
+{"type":"text","text":"is supported. Remove remains void and idempotent. No new get-copy ownership or"}
+{"type":"text","text":"string-termination convention is smuggled into these existing symbols."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native singleton allocation, setup and destruction"}
+{"type":"break"}
+{"type":"text","text":"Proposed private integration unit src/native.c owns exactly one static store for"}
+{"type":"text","text":"that artifact, with PTHREAD_MUTEX_INITIALIZER, empty table and an explicit libc"}
+{"type":"text","text":"malloc/free allocator. It uses the same typed store algorithms as the public API."}
+{"type":"text","text":"There is no lazy allocated control record, fallible first-use initialization,"}
+{"type":"text","text":"pthread_once failure, process-wide external registry or hidden Zig allocator."}
+{"type":"text","text":"The native singleton intentionally switches internal label allocation from the"}
+{"type":"text","text":"retained Zig GPA to C libc, not object allocations; this must appear in evidence."}
+{"type":"text","text":"All requested types have alignment no greater than max_align_t; label bytes use"}
+{"type":"text","text":"byte alignment. This native allocator binding owns/frees all its table/label bytes."}
+{"type":"break"}
+{"type":"text","text":"A private ELF/GCC destructor in native.c performs exclusive shutdown at quiescent"}
+{"type":"text","text":"DSO unload or normal process termination. This host integration extension is NOT"}
+{"type":"text","text":"required by the standalone C11 store archive. It destroys the static mutex and"}
+{"type":"text","text":"frees every remaining label and table without freeing the static control record."}
+{"type":"text","text":"No public teardown/test-mutation entry point is exported. Mutex destruction failure"}
+{"type":"text","text":"at this irreversible unload boundary emits diagnostics and aborts before freeing"}
+{"type":"text","text":"still-owned state; it cannot return a fake successful unload or silently leak."}
+{"type":"text","text":"The standalone API instead exposes recoverable exclusive destroy/retry as stated."}
+{"type":"break"}
+{"type":"text","text":"The embedder must quiesce every API call, object operation and borrowed label use"}
+{"type":"text","text":"before unloading; shutdown cannot create that quiescence or make outstanding"}
+{"type":"text","text":"foreign objects safe. Repeated dlopen/dlclose tests use genuinely unloaded modules,"}
+{"type":"text","text":"not RTLD_NODELETE aliases. No API call from a later teardown callback is admitted"}
+{"type":"text","text":"after this owner has shut down. Exact destructor/link retention is verified in"}
+{"type":"text","text":"the real native artifact. The reviewed native destructor choice is part of this frozen seam; if unavailable"}
+{"type":"text","text":"on a target, the selected target must"}
+{"type":"text","text":"reject rather than quietly adopt process-lifetime heap leakage."}
+{"type":"break"}
+{"type":"text","text":"Standalone stores remain separately allocated. Native static and standalone"}
+{"type":"text","text":"control records share one private typed record and internal destroy-contents"}
+{"type":"text","text":"helper, with an explicit ownership flag/parameter only where free differs. Do not"}
+{"type":"text","text":"copy the whole map implementation or genericize independent resource lifetimes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Singleton isolation and symbols"}
+{"type":"break"}
+{"type":"text","text":"Compile every C owner function with hidden ELF visibility for the native PIC"}
+{"type":"text","text":"archive, including the ordinary public C functions; static C/C++ callers can still"}
+{"type":"text","text":"link the separately built core archive. No C-only DSO API is promised in ABI 1."}
+{"type":"text","text":"Native private functions and state are local/hidden, never weak or preemptible."}
+{"type":"text","text":"The native DSO adds no public label symbol beyond the existing three exports."}
+{"type":"field","key":"Probe nm/readelf/relocations plus two actually loaded DSOs","space":" ","value":"assigning the same"}
+{"type":"text","text":"opaque token in A and B must give independent bytes and removal/unload in A must"}
+{"type":"text","text":"not affect B. Test loader namespace/interposition behavior, not merely two stores"}
+{"type":"text","text":"inside one executable. No provider/device identity is inferred from raw keys."}
+{"type":"text","text":"This owner does not repair existing fallback-setter routing outside its map."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Existing C-instance callback and lifecycle repair"}
+{"type":"break"}
+{"type":"text","text":"instanceRemoveLabel in native/lifecycle/doe_instance_device_native.zig:524–527"}
+{"type":"text","text":"calls native_helpers.label_store.remove. C instance src/instance.c:finalize calls"}
+{"type":"text","text":"that hook only after successful real future-queue deinit and before clearing magic"}
+{"type":"text","text":"and object deallocate. Neither callback signature, ordering, native allocation"}
+{"type":"text","text":"trace identity nor the instance refcount changes. The facade import replacement"}
+{"type":"text","text":"makes this existing callback consume C labels with no new C-instance dependency."}
+{"type":"text","text":"Its dying-instance key is not dereferenced by the label store."}
+{"type":"break"}
+{"type":"text","text":"Separate inherited defect repair, not implemented in this packet:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"File: runtime/zig/src/native/surface/doe_surface_native.zig."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Existing native_helpers import at line 22 is sufficient."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"In doeNativeSurfaceRelease after release_surface_instance(surf), immediately"}
+{"type":"text","text":"  before surface_allocator().destroy(surf), add"}
+{"type":"text","text":"  native_helpers.label_store.remove(surf_raw)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The existing successful final-reference guard still dominates this call."}
+{"type":"text","text":"  All backend/resource/device/instance cleanup ordering stays unchanged; no new"}
+{"type":"text","text":"  dependency/import, GPU call, descriptor behavior or refcount is introduced."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Seal an independent actual unconfigured-surface regression first. Record its"}
+{"type":"text","text":"  failure on the old source, then fix/default pass, then selected pass. Do not"}
+{"type":"text","text":"  rewrite accepted instance receipts or call their old coverage comprehensive."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shared build and routing files: coordination required"}
+{"type":"break"}
+{"type":"text","text":"DO NOT edit during the active compiler/drop-in-policy evaluation. Current shared"}
+{"type":"text","text":"route/build inputs are source-bound candidate3 observations, explicitly unaccepted."}
+{"type":"text","text":"Only the accepted M12 front-door documentation delta has been rebound; it does not"}
+{"type":"text","text":"qualify route producers. Lead integrates once source identities and exact patch"}
+{"type":"text","text":"window are agreed:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime/zig/build.zig: add explicit validated archive option, boolean to every"}
+{"type":"text","text":"  applicable ordinary/compute/full build_options record, include/link helper and"}
+{"type":"text","text":"  selected integration step. Apply to every real native module/artifact and any"}
+{"type":"text","text":"  concurrently added selected suite, without coupling labels to futures. Add"}
+{"type":"text","text":"  unsupported-target/WASM guard and source/receipt verification dependency to"}
+{"type":"text","text":"  selected ordinary artifacts, not only the special test step."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime/zig/source-layout.json: register facade/adapter ownership and consumer"}
+{"type":"text","text":"  disposition, update touched hashes/reasons without weakening import rules."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime/zig/src/README.md: regenerate from its canonical producer if required."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"config/zig-test-inventory.json and its canonical generator: register selected"}
+{"type":"text","text":"  tests/root under existing rules, preserving all old tests and counts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime/zig/test_suite_c_labels.zig and tests/c_labels_integration_test.zig:"}
+{"type":"text","text":"  new test-only selected root/consumer tests after independent case seal."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime/c/labels/: prospective child charter, README, STYLE, CONTRACT, headers,"}
+{"type":"text","text":"  src/store.c/internal.h/native.c, Makefile, explicit archive producer/receipt"}
+{"type":"text","text":"  verification, source provenance and independent test directory."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime/zig/CATSCAN.md, docs/c-migration/MIGRATION.md, docs/component-index.md"}
+{"type":"text","text":"  and affected generated inventories only when actual accepted boundary changes"}
+{"type":"text","text":"  justify updates. No accepted-production count changes from a draft or CPU pass."}
+{"type":"break"}
+{"type":"text","text":"Do not modify futures, callbacks or instance implementation/contract just to route"}
+{"type":"text","text":"labels. Keep their historical source manifests immutable; new native comparisons"}
+{"type":"text","text":"bind current shared sources separately. No compiler/archive producer edits are"}
+{"type":"text","text":"needed for the standalone label implementation. Every added build/verifier/helper"}
+{"type":"text","text":"is charged in the quality delivery closure; no registry framework is warranted."}

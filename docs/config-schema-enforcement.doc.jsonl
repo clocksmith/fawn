@@ -1,0 +1,99 @@
+{"type":"document","version":1,"sha256":"e367d6f1e83317446eeedc8e5e097759047625f9c175dc1450e003e5f8cb82b0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Config and schema enforcement"}
+{"type":"break"}
+{"type":"text","text":"Runtime behavior, benchmark interpretation, support state, and claim state must"}
+{"type":"text","text":"be explainable from versioned config, schema, and artifacts."}
+{"type":"break"}
+{"type":"text","text":"Required rules:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime-visible fields have a schema or explicit migration;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"production behavior does not depend on undocumented environment variables or"}
+{"type":"text","text":"  benchmark-only switches;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"fallback policy is declared and emits its original cause;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"removed fields and changed defaults carry migration notes;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"proof artifacts either discharge a named obligation or remain advisory;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"archives may preserve old shapes, but current producers must validate against"}
+{"type":"text","text":"  current schemas."}
+{"type":"break"}
+{"type":"text","text":"The normative stage and gate order lives in [`process.md`](process.md)."}
+{"type":"text","text":"Machine-owned tool boundaries live in `config/tool-surfaces.json`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Packed-integer controls introduction"}
+{"type":"break"}
+{"type":"text","text":"`config/wgsl-packed-integer-controls.schema.json` declares the repo-only physical"}
+{"type":"field","key":"correctness receipt","space":" ","value":"provider and library identity, shader/input/oracle/output"}
+{"type":"text","text":"hashes, dispatch count, and failure outcomes. The runner requires explicit Doe"}
+{"type":"text","text":"selection and observes the selected library in the process. Integer outputs and"}
+{"type":"text","text":"normalized packing are exact; the frozen non-exact binary16 conversion accepts"}
+{"type":"text","text":"only the adjacent values permitted by WGSL. A failed incumbent control remains"}
+{"type":"text","text":"failed. These receipts establish bounded correctness, not timing, inference"}
+{"type":"text","text":"acceleration, or complete WebGPU conformance. Existing runtime policy is unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native full-generation experiment introduction"}
+{"type":"break"}
+{"type":"text","text":"`config/doppler-generation.schema.json` declares the repo-only workload, analysis,"}
+{"type":"text","text":"candidate, provider manifest, independent CPU reference, raw application receipt,"}
+{"type":"text","text":"control summary, rejection and retained-artifact manifest. The schema gate registers"}
+{"type":"text","text":"current uncompressed contracts and summaries. The experiment's `validate.py`"}
+{"type":"text","text":"authenticates compressed receipts and validates their named schema definitions,"}
+{"type":"text","text":"complete-output oracle and reference/provider joins."}
+{"type":"break"}
+{"type":"text","text":"Doppler statistics and provider/build metadata remain extensible snapshots owned"}
+{"type":"text","text":"by their original implementations, rather than a duplicate Doe runtime contract."}
+{"type":"text","text":"Qualification receipts can omit the host peak-memory field; timing and profile"}
+{"type":"text","text":"receipts require it. Archived failed harness attempts are retained separately and"}
+{"type":"text","text":"grant no acceptance credit. Schema parseability does not establish measurement"}
+{"type":"text","text":"stability or performance admission. No production runtime policy migration remains"}
+{"type":"text","text":"after the candidate rejection; experimental changes are retained only as a patch."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Package comparability branch integration"}
+{"type":"break"}
+{"type":"text","text":"The comparability contract adds package readback-mode, actual readback-scope,"}
+{"type":"text","text":"and plan-identity obligations. Strict admission evaluates them alongside the"}
+{"type":"text","text":"existing effective-path, shader identity, result-output and structural checks."}
+{"type":"text","text":"Submit-scope comparison groups equivalent command materialization and completion"}
+{"type":"text","text":"work without changing selected timing. Each submit bucket uses its largest"}
+{"type":"text","text":"reported component as a conservative materiality bound, since aggregate fields"}
+{"type":"text","text":"overlap their subfields; these fractions are not additive cost accounting."}
+{"type":"text","text":"Regenerate the Lean contract after"}
+{"type":"text","text":"editing the obligation registry; fixture version 2 includes the additional facts."}
+{"type":"break"}
+{"type":"text","text":"Trace metadata version 1 gains optional `packageReadbackActualPaths` and"}
+{"type":"text","text":"`packageReadbackPathCounts` telemetry. Current package executors emit them;"}
+{"type":"text","text":"strict readback-scope admission requires complete observations when applicable."}
+{"type":"text","text":"Historical receipts are preserved, and schema parseability does not establish"}
+{"type":"text","text":"eligibility under the updated gate. The repo-only `mapAsync-host-copy` mode is"}
+{"type":"text","text":"schema-declared and bypasses combined/native-copy helpers after mapping. Existing"}
+{"type":"text","text":"readback selection policies keep their current modes; no production runtime or"}
+{"type":"text","text":"package binding changes accompany this integration."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implementation peers and benchmark cube migration"}
+{"type":"break"}
+{"type":"text","text":"`config/implementation-peers.json` introduces the canonical implementation-family"}
+{"type":"text","text":"inventory and native provider IDs. Its schema is registered in the blocking"}
+{"type":"text","text":"schema gate, which also validates local references and generated documentation."}
+{"type":"text","text":"Edit the registry and regenerate `docs/implementation-peers.md`; do not maintain"}
+{"type":"text","text":"a parallel peer inventory in prose or Python."}
+{"type":"break"}
+{"type":"text","text":"Benchmark cube policy version 2 replaces the native provider list with"}
+{"type":"text","text":"`sourceRegistryPath`. A provider-set entry must contain either that reference"}
+{"type":"text","text":"or an explicit `providers` list; native membership must use the reference."}
+{"type":"text","text":"Package provider sets retain explicit membership because bindings describe"}
+{"type":"text","text":"different integration surfaces. Cube consumers resolve the reference through"}
+{"type":"text","text":"`bench.lib.implementation_peers.resolve_provider_sets`; `compare_axes` derives"}
+{"type":"text","text":"native and direct-plan membership from the same registry. Existing profiles,"}
+{"type":"text","text":"runtime selection, timing, evidence and claim rules are unchanged. No historical"}
+{"type":"text","text":"benchmark receipt is migrated or requalified."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Schema target registry migration"}
+{"type":"break"}
+{"type":"text","text":"Registry version 2 preserves fixed `schema` targets and adds `schemasByKind`"}
+{"type":"text","text":"for globs containing different report types. Each glob declares exactly one"}
+{"type":"text","text":"selection form. The gate reads the report's explicit `kind`, requires a"}
+{"type":"text","text":"registered mapping, then validates its complete body with that schema. Missing"}
+{"type":"text","text":"or unknown kinds fail; directory suffixes do not establish report type."}
+{"type":"break"}
+{"type":"text","text":"The existing compute-program final-summary glob now routes matrices and package"}
+{"type":"text","text":"qualification separately. Its scope is unchanged, preserving historical"}
+{"type":"text","text":"observations rather than rewriting them to satisfy a different report contract."}
+{"type":"text","text":"Current accepted package and application summaries are registered explicitly."}

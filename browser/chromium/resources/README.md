@@ -155,7 +155,7 @@ renderer at [b4f5f48b](https://github.com/nemolize/dreamvision/tree/b4f5f48b9e14
 It copies application fields on one device. The browser-managed worker fork
 and the separately instrumented Dreamvision benchmark have their own tests.
 The product package needs no server, runtime downloads, or debugger.
-See the [browser resource style](STYLE.md) for the runner, state adapter and
+See the [browser resource style](STYLE.doc.jsonl) for the runner, state adapter and
 packaging boundaries.
 
 To qualify the standard WebGPU copy baseline on an installed copy of Chrome:

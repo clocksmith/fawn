@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C Metal backend",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C migration](../../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Execute Metal with resource/completion obligations."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own loading/lifetimes, compute/render, queries, drawables, transfers/retirement.\nExclude WGSL, WebGPU validation/policy, provider selection and qualification."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Typed ABI, compressed transfers, whole equal-count multisample copies.\nPublish IOSurface format/dimensions before textures; query selected-device/API capabilities."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Compiler inputs: [compute](include/doe_metal.h), [graphics](include/doe_metal_render.h).\nOutputs: statuses, completion-backed access, optional nonretiring notifications.\nDevice workgroups/formats and pipeline maxTotalThreadsPerThreadgroup bound execution."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Leases retain pending/unknown resources; failures forbid readback.\nNo interpretation, backend/Zig substitution or default changes. Separate host, SDK and physical evidence.\nQueue-ordered buffer/texture reuse requires known submitted, directly bound\n[tracked resources](https://developer.apple.com/documentation/metal/resource-synchronization);\nunsubmitted/unknown/untracked predecessors exclude reuse.\nEarlier outcomes precede dependent publication. Host access/eviction requires all uses retired;\nunlocked waits hold native leases.\nGPU waits retain producer dependencies; export the latest accepted texture-use point.\nGeneration-bound aspect snapshots preserve discards and companion depth/stencil through\nparent-format initialization/native component-copy transfers; publish after completion.\nSamples precede timestamp resolves. Native draw state controls depth clip/clamp/bias.\nRetain borrowed CAMetalLayer drawables through completion; presentDrawable proves no display timestamp.\nIndirect compute guards arguments in GPU scratch; indexed/indirect [draws](include/doe_metal_draw_guard.h)\nretain GPU normalizers/scans and command leases."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "[Checks](Makefile): arguments, rollback, ownership, completion.\n- Evidence: [timestamps: host](DEVELOPER_RECEIPT_TIMESTAMPS.json),\n[graphics: initialization/empty-raster/Apple](DEVELOPER_RECEIPT_GRAPHICS_PREREQUISITES.json)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "WebGPU policy, duplicate lifetimes or compile-only qualification."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Algorithms vary."
+    }
+  ]
+}

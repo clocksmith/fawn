@@ -1,0 +1,24 @@
+{"type":"document","version":1,"sha256":"99c9ebcf85f260d61676fbfb75761bdcd3b5c340424bcc2409fa69a51d27d810","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fixture seal 1 provenance"}
+{"type":"break"}
+{"type":"text","text":"All files named by FIXTURES_SEAL.sha256 were written before any Instance 1"}
+{"type":"text","text":"candidate implementation source was inspected or executed. Only the immutable"}
+{"type":"text","text":"frozen contract/header and accepted predecessor source/fixtures were read."}
+{"type":"text","text":"Cases inventory was sealed separately before implementation permission."}
+{"type":"break"}
+{"type":"text","text":"Public C/C++ source syntax was checked using GCC/G++ and the frozen header."}
+{"type":"text","text":"Native Zig source was formatted, not compiled against a candidate before seal."}
+{"type":"text","text":"No behavioral result is claimed merely from this fixture seal or syntax pass."}
+{"type":"break"}
+{"type":"text","text":"build_options.fixture.zig is the exact accepted callback fixture from"}
+{"type":"text","text":"3582e86472db945cc441eedb3796ec7f1b13d179 plus the one explicit"}
+{"type":"text","text":"experimental_c_instance=true declaration. It is a private focused-test build"}
+{"type":"text","text":"input, not a substitute for canonical generated options in four source-built DSOs."}
+{"type":"text","text":"The C and Zig ABI probes emit the full public crossing layouts independently;"}
+{"type":"text","text":"comparison sorts lines because their emitted field/type grouping differs."}
+{"type":"break"}
+{"type":"text","text":"The scope remains the 32 groups in CASES.md with pre-candidate baseline precision"}
+{"type":"text","text":"clarifications in BASELINE_CLARIFICATIONS.md. Test implementation supplements,"}
+{"type":"text","text":"compile repairs, failures, final candidate source identities and exact run coverage"}
+{"type":"text","text":"will be retained separately. No post-hoc fixture change may silently replace this"}
+{"type":"text","text":"version. Test-source backup must precede repairs after candidate handoff."}

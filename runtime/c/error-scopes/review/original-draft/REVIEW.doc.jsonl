@@ -1,0 +1,36 @@
+{"type":"document","version":1,"sha256":"f70adf177b6d9e1768308e216260a06ce5f9dad60c2417153ab46cc0da504d23","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Review handoff"}
+{"type":"break"}
+{"type":"text","text":"Packet is complete for independent design review, not implementation admission."}
+{"type":"text","text":"DRAFT.sha256 seals exact author-review inputs; it is not an accepted/frozen"}
+{"type":"text","text":"contract or independently authored case seal. No repository edit or build ran."}
+{"type":"break"}
+{"type":"field","key":"Recommended decision","space":" ","value":"no-heap caller storage, private actual typed C bridge,"}
+{"type":"text","text":"one C mutex, explicit final-address init and checked final deinit. C owns scopes;"}
+{"type":"text","text":"all six classifier callers retain one original Zig classifier. Standard future/"}
+{"type":"text","text":"payload delivery and device/GPU references do not move. Callbacks may reenter or"}
+{"type":"text","text":"release their last same-thread owner; no post-callback stack access is allowed."}
+{"type":"break"}
+{"type":"text","text":"Reviewer questions/gates:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Accept eight-function API with explicit status plus original pthread code,"}
+{"type":"text","text":"   cleanup-only retry and diagnostic termination on uncertain unlock failure?"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Accept post-create/pre-publication initialization and cold ReleaseInternal"}
+{"type":"text","text":"   rollback, without claiming unexecuted physical constructor cleanup?"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Confirm exact C/Zig callback ABI proof strategy, including the two narrowly"}
+{"type":"text","text":"   declared native legacy callback signatures, private layout probes and executed"}
+{"type":"text","text":"   bidirectional callback cases. No unrelated pointer/function casts are allowed."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Independently freeze expectations and fault/concurrency/negative controls"}
+{"type":"text","text":"   before implementation. Author EVALUATION.md is only a proposed obligation set."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Reconcile dirty shared build/source-layout/inventory/proc-manifest inputs with"}
+{"type":"text","text":"   their current owner; reread and rebind exact final sources before contract seal."}
+{"type":"break"}
+{"type":"field","key":"Observed source facts","space":" ","value":"retained owner260 physical lines, 33 named retained tests,"}
+{"type":"text","text":"47 direct .error_scopes accesses, six production shared-classifier calls and 24"}
+{"type":"text","text":"validation names. The 22 device-construction paths are lexical audit leads, not"}
+{"type":"text","text":"complete AST reachability or executed-test counts. SOURCE_INPUTS is authoritative"}
+{"type":"text","text":"for exact hashes, dimensions, rows and dirty-input identity."}
+{"type":"break"}
+{"type":"text","text":"No physical backend, package, browser, production-default, complete-file C"}
+{"type":"text","text":"replacement, 50% reduction or race-freedom result is claimed. Inherited Node addon"}
+{"type":"text","text":"routing PREFERS standard pop when present but gives it the native callback shape;"}
+{"type":"text","text":"it is not merely a fallback and stays explicitly unqualified, not silently fixed."}

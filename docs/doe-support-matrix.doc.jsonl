@@ -1,0 +1,117 @@
+{"type":"document","version":1,"sha256":"b3917cbc6e30a4d9ccb16d65ef99c4d9706da27192243c1586b9cc02ae24a354","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe support matrix"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Rule"}
+{"type":"break"}
+{"type":"text","text":"Support is a declared tuple, not a repository-wide adjective:"}
+{"type":"break"}
+{"type":"text","text":"`package version × host runtime × operating system × architecture × backend × adapter/driver × workload surface`"}
+{"type":"break"}
+{"type":"text","text":"A tuple is promoted only when installation, compatibility, correctness,"}
+{"type":"text","text":"reliability, performance, and evidence gates all pass. Machine-owned artifacts"}
+{"type":"text","text":"carry the changing state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Modern-stack qualification envelope"}
+{"type":"break"}
+{"type":"text","text":"Freeze the supported OS/version, architecture, GPU family, driver/API baseline,"}
+{"type":"text","text":"runtime surface and unchanged workload population before a campaign. Versioned"}
+{"type":"text","text":"host and workload records supply the concrete values; \"modern\" alone admits"}
+{"type":"text","text":"nothing. Compare Doe and pinned Dawn on the same device and declared boundaries,"}
+{"type":"text","text":"reporting every covered, unsupported, failed and unverified row. Keep numerical"}
+{"type":"text","text":"oracles, lifecycle/error behavior, latency distributions, CPU and memory costs."}
+{"type":"text","text":"Legacy compatibility is not required outside the declared envelope, but rejection"}
+{"type":"text","text":"must remain explicit. Removing a failing tuple or workload cannot create a win."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Surface classes"}
+{"type":"break"}
+{"type":"columns","cells":[" Surface "," Contract "," Current claim boundary "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" `doe-gpu` controlled-JavaScript compute "," Public npm package over the native Doe runtime "," Narrow Node, Bun, and Electron main-process workload tuples only "]}
+{"type":"row","cells":[" Native `webgpu.h` runtime "," Embeddable or drop-in Doe shared library "," Backend- and host-specific evidence only "]}
+{"type":"row","cells":[" Chromium integration "," Doe beneath Chromium WebGPU "," Diagnostic until browser release gates pass "]}
+{"type":"row","cells":[" TSIR/HostPlan/CSL "," Spatial-compute lowering and execution "," Simulator and hardware evidence remain distinct "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence classes"}
+{"type":"break"}
+{"type":"text","text":"Treat **implemented**, **wired**, **enabled by default**, and **verified on"}
+{"type":"text","text":"hardware** as separate claims; wiring or default selection never substitutes"}
+{"type":"text","text":"for hardware verification."}
+{"type":"break"}
+{"type":"columns","cells":[" State "," Meaning "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `claim-indexed` "," A named row has current report and claim sidecars in `reports/claim-index.json` "]}
+{"type":"row","cells":[" `diagnostic` "," Useful engineering evidence that cannot support promoted wording "]}
+{"type":"row","cells":[" `status-only` "," Capability or contract exists without a performance claim "]}
+{"type":"row","cells":[" `scaffolded` "," Code or configuration exists but the required execution evidence does not "]}
+{"type":"row","cells":[" `unsupported` "," The declared tuple or operation must fail explicitly "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current platform boundary"}
+{"type":"break"}
+{"type":"columns","cells":[" Platform/backend "," Package "," Native runtime "," Browser "," Boundary "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" macOS arm64 / Apple Metal "," Narrow Node/Bun evidence; Electron unproved "," Narrow native evidence "," Separate diagnostic lane "," Read claim index per row "]}
+{"type":"row","cells":[" Linux x64 / AMD Vulkan "," Narrow Node/Bun and Electron main-process evidence "," Narrow native evidence "," Separate diagnostic lane "," Read claim index per row "]}
+{"type":"row","cells":[" Linux x64 / AMD Strix Halo, RADV (initial qualification target) "," Unqualified on the frozen tuple "," Unqualified on the frozen tuple "," Not promoted "," Engineering target only; see below "]}
+{"type":"row","cells":[" Linux / Intel Tiger Lake Vulkan "," Diagnostic host evidence "," Diagnostic host evidence "," Not promoted "," Do not generalize "]}
+{"type":"row","cells":[" Windows / D3D12 "," Not promoted (first kernel and public C fixtures passed on CPU WARP) "," Bounded C D3D12 diagnostics "," Not promoted "," [Seven applications](../reports/benchmarks/windows-d3d12/20261225-applications/README.md) · [C D3D12 diagnostic](../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md) · [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json); complete tuple unqualified "]}
+{"type":"row","cells":[" Other tuples "," Unsupported unless explicitly listed "," Unsupported unless explicitly listed "," Unsupported "," Fail with typed cause "]}
+{"type":"break"}
+{"type":"text","text":"The table intentionally contains no benchmark percentages or mutable pass"}
+{"type":"text","text":"counts. Current evidence lives in `reports/claim-index.json` and the status"}
+{"type":"text","text":"artifacts it references."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Initial qualification target"}
+{"type":"break"}
+{"type":"text","text":"One workstation (AMD Ryzen AI Max+ 395, Radeon 8060S, RADV) is the initial"}
+{"type":"text","text":"engineering target. Its [host record](../reports/benchmarks/amd-vulkan/20261014-initial-qualification-target/README.md)"}
+{"type":"text","text":"freezes CPU, system memory, OS and kernel, firmware, Mesa/RADV, the selected"}
+{"type":"text","text":"Vulkan driver, GPU allocation limits and process limits. It binds existing"}
+{"type":"text","text":"workload and binary receipts by hash. System RAM, GPU allocation limits and"}
+{"type":"text","text":"measured residency are separate quantities. The label stays \"initial"}
+{"type":"text","text":"qualification target\" until the applicable acceptance below passes for a named"}
+{"type":"text","text":"surface. Existing CTS evidence covers only its recorded queries, and any changed"}
+{"type":"text","text":"tuple field needs a new record."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Controlled JavaScript runtime promotion requirements"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"clean npm installation with the correct native binary;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"first-kernel output oracle;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"versioned downstream-project suite;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"crash, hang, concurrency, teardown, and memory checks;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"end-to-end workload wins at declared p50, p95, and p99 thresholds;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"no hidden provider, backend, CPU, or cloud fallback;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"receipt with runtime, binary, adapter, driver, workload, output, and timing"}
+{"type":"text","text":"  identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Electron claims remain main-process and Node-side unless a separate renderer"}
+{"type":"text","text":"  or browser contract passes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native runtime promotion requirements"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"declared `webgpu.h` ABI and behavior surface;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"lifecycle, mapping, queue, error-scope, and device-loss behavior;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"backend-specific correctness and stress coverage;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"published CTS scope when conformance language is used;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"clean shared-library installation and consumer smoke test;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"matched incumbent comparison for every performance claim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser promotion requirements"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"downloadable browser artifact with hash-bound Doe and fallback runtimes;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"forced-Doe execution with hidden fallback disabled;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser compatibility, CTS, crash, recovery, presentation, and media-path"}
+{"type":"text","text":"  coverage;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hosted proof surface and launch receipt;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser-specific end-to-end comparisons."}
+{"type":"break"}
+{"type":"text","text":"Package and native evidence do not satisfy these gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source of truth"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public claims: `reports/claim-index.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tool/public boundary: `config/tool-surfaces.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Platform-package manifests: `packages/doe-gpu/package.json` and platform"}
+{"type":"text","text":"  package manifests"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WebGPU API inventory: `config/webgpu-spec-index.jsonl`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CTS evidence: `config/webgpu-cts-evidence.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Browser milestones: `browser/chromium/bench/workflows/browser-milestones.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cerebras evidence and generated status: `docs/cerebras-evidence-bundle.md` (`bench/tools/cerebras_status_snapshot.py` generates `bench/out/r3-cerebras-status/snapshot.json`)"}

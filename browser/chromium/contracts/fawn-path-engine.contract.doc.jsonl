@@ -1,0 +1,89 @@
+{"type":"document","version":1,"sha256":"6c40f0653203d3c552ade8ef8729910dd9b5378f20f0e798898b1ea6ccd542b1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"fawn_path_engine Contract (Draft)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Provide deterministic path processing for strokes/fills/clips via hybrid tessellation and SDF-assisted strategies."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership Boundary"}
+{"type":"break"}
+{"type":"text","text":"Owns:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Path geometry processing and raster eligibility checks."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Tessellation strategy selection from explicit policy."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Path rendering pass outputs and diagnostics."}
+{"type":"break"}
+{"type":"text","text":"Does not own:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"High-level scene semantics."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Text shaping semantics."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Browser layout decisions."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`pathStream[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"canonical path segments and contour markers"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`strokeState`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"width, joins, caps, miter limit, dash pattern"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`fillState`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fill rule and opacity state"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`clipState`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"clip path references and transforms"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`target`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"render target definition"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`geometryStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"segment counts"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"tessellated primitive counts"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`rasterStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"pass count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"emitted draw calls"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`fallbackStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fallback count and reason histogram"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`traceLink`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"hash chain anchor and module identity"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback Taxonomy (Draft)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`geometry_pathological`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`dash_pattern_unsupported`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`join_mode_unsupported`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`precision_guard_triggered`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`resource_budget_exceeded`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Determinism and Safety Rules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Strategy selection must be policy-driven, not heuristic-only."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Precision guards must be explicit and reason-coded."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Unsupported operations must fail with actionable taxonomy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gates"}
+{"type":"break"}
+{"type":"text","text":"Blocking:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Schema gate."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Correctness gate on canonical path corpus."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace gate for deterministic decision envelopes."}
+{"type":"break"}
+{"type":"text","text":"Advisory:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Performance gate for path-heavy workloads."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"KPI Candidates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Path correctness pass rate on canonical corpus."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Fallback rate by path class."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Tail latency trend for large path scenes."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Determinism rate across repeated seeded runs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Canonical path corpus defined and versioned."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Fallback thresholds documented and config-backed."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Output contract fields promoted with schema updates."}

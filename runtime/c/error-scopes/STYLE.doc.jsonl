@@ -1,0 +1,19 @@
+{"type":"document","version":1,"sha256":"2543492c78b8df36b39b0364a0d568e0e9d01f40c83e2c43ee5ae6be7deb7209","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Error-scope C style"}
+{"type":"break"}
+{"type":"text","text":"Follow [common C style](../STYLE.md) and the [exact contract](CONTRACT.md)."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Plain C11 typed state, seven small public functions, explicit status and original"}
+{"type":"text","text":"  pthread error. No heap, global registry, generic framework or second classifier."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use real caller-allocated or imported typed storage, never byte-array casts."}
+{"type":"text","text":"  Initialize at the final address; never copy/move an initialized mutex."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Snapshot result/handler/userdata under lock. Call foreign code only after unlock"}
+{"type":"text","text":"  and never access the stack after dispatch, including cleanup or counters."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep first-error, filter, 64-depth and 512-byte obligations exact. Unknown numeric"}
+{"type":"text","text":"  types and embedded NUL bytes are data, not new policy or string terminators."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Check argument/state precedence before mutex access. Preserve errno on every"}
+{"type":"text","text":"  callback-free nonterminal return and leave callback-induced errno visible."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Deinit failure retains storage/ownership for exclusive deinit retry only."}
+{"type":"text","text":"  Unexpected native operational statuses terminate with original diagnostics."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep baseline classification and standard future/payload/device owners separate;"}
+{"type":"text","text":"  every transitional adapter and build input remains charged migration work."}

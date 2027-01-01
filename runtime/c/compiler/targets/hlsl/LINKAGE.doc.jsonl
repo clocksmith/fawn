@@ -1,0 +1,63 @@
+{"type":"document","version":1,"sha256":"b15d02371c06d9400f980212544c6621676d408a048ccead81d8a54891226188","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"HLSL stage linkage"}
+{"type":"break"}
+{"type":"text","text":"The shared semantic owner and ABI7 reflection retain source-order interface"}
+{"type":"text","text":"leaves, formal/member identities, scalar types, vector widths and interpolation."}
+{"type":"text","text":"The HLSL adapter orders its carrier fields by ascending user location, followed"}
+{"type":"text","text":"by builtins in canonical builtin order. Assignments still name the original"}
+{"type":"text","text":"logical field IDs. Sorting does not change WGSL return values or reflection."}
+{"type":"break"}
+{"type":"text","text":"A native pipeline validates its selected fragment inputs against the selected"}
+{"type":"text","text":"vertex outputs, including scalar kind, vector width, interpolation and sampling."}
+{"type":"text","text":"It then compiles the vertex artifact with the compiler-owned"}
+{"type":"text","text":"`DOE_HLSL_INTERSTAGE_MASK` definition set to the uint32 mask of fragment-input"}
+{"type":"text","text":"locations. The generated vertex carrier declarations and assignments omit only"}
+{"type":"text","text":"unconsumed user outputs; position remains. The original entry function still"}
+{"type":"text","text":"executes once and computes its complete original return value. Fragment, compute"}
+{"type":"text","text":"and vertex-input carriers are not projected."}
+{"type":"break"}
+{"type":"text","text":"Without that definition, standalone output retains every declared location."}
+{"type":"text","text":"With the definition, any declared vertex-output location above 31 fails target"}
+{"type":"text","text":"compilation explicitly. There is no shift by a high location, silent truncation"}
+{"type":"text","text":"or narrower standalone admission. The native profile already validates location"}
+{"type":"text","text":"limits before deriving the mask. Zero is the valid position-only projection."}
+{"type":"text","text":"The optional definition is a target compilation parameter, not a WGSL semantic"}
+{"type":"text","text":"flag, new reflection layout, source rewrite or shader identity substitution."}
+{"type":"break"}
+{"type":"text","text":"DXGI has no `snorm10-10-10-2`. A pipeline that binds such an attribute gives the"}
+{"type":"text","text":"input layout the same 32 bits as `R10G10B10A2_UINT` and compiles the vertex"}
+{"type":"text","text":"artifact with `DOE_HLSL_SNORM10_MASK` set to the uint32 mask of those input"}
+{"type":"text","text":"locations. Each floating-point input below location 32 then takes a `uint4` and"}
+{"type":"text","text":"decodes it before the entry function runs. Without the definition, inputs keep"}
+{"type":"text","text":"their WGSL types."}
+{"type":"break"}
+{"type":"text","text":"WGSL entries whose identifiers equal a generated compilation control"}
+{"type":"text","text":"(`DOE_HLSL_ENTRY`, `DOE_HLSL_INTERSTAGE_MASK` or `DOE_HLSL_SNORM10_MASK`) receive"}
+{"type":"text","text":"distinct private target names. The same entry-name owner writes their actual DXC entry metadata. Source"}
+{"type":"text","text":"selection and logical reflection keep the original WGSL names; existing private"}
+{"type":"text","text":"prefix admission prevents another user entry from aliasing a mapped target name."}
+{"type":"break"}
+{"type":"text","text":"Both graphics stages use official DXC Shader Model 6.0, HLSL2021 and explicit"}
+{"type":"text","text":"`-pack-prefix-stable`. This policy keeps appended system values from changing the"}
+{"type":"text","text":"placement of the identical user prefix. Canonical sorting alone cannot align a"}
+{"type":"text","text":"fragment subset with unused lower/interleaved vertex outputs; projection is part"}
+{"type":"text","text":"of the contract. Existing compiler output capacity and charged traversal limits"}
+{"type":"text","text":"remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"Run `make linkage-dxc DXC=/path/to/dxc` in this directory. The control compiles"}
+{"type":"text","text":"fresh typed WGSL through this emitter, then compares actual DXIL user semantic"}
+{"type":"text","text":"registers, masks and scalar formats. It covers reversed declarations, sparse"}
+{"type":"text","text":"locations, float widths 1–4, integer/unsigned values, flat/perspective/linear and"}
+{"type":"text","text":"center/centroid/sample interpolation, fragment position presence/absence,"}
+{"type":"text","text":"front-facing, full/subset/empty projections, standalone high locations and"}
+{"type":"text","text":"explicit high-location rejection. An unprojected wrong-but-typed pair must show"}
+{"type":"text","text":"the register mismatch. The owner test also verifies unchanged logical records"}
+{"type":"text","text":"and inherited measurement, undersized-output and errno controls."}
+{"type":"break"}
+{"type":"text","text":"These are compiler/official-DXC host controls. Windows SDK pipeline construction,"}
+{"type":"text","text":"pixels, resource lifetime and physical-device qualification remain separate."}
+{"type":"text","text":"The original public seven-frame graphics consumer is unchanged."}
+{"type":"break"}
+{"type":"field","key":"Primary references","space":" ","value":"[Dawn typed interface sorting and pipeline projection](https://raw.githubusercontent.com/google/dawn/main/src/tint/lang/hlsl/writer/raise/shader_io.cc),"}
+{"type":"text","text":"[official DXIL signature contract](https://raw.githubusercontent.com/microsoft/DirectXShaderCompiler/main/docs/DXIL.rst)."}
+{"type":"text","text":"The pinned DXC `-help` owns the exact supported packing-option spelling."}

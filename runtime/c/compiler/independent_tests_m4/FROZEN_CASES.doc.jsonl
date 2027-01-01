@@ -1,0 +1,47 @@
+{"type":"document","version":1,"sha256":"d74fbee85765989f23b4bd3653e214700bf2cea3195f35fdf5304f6adad51cfe","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent M4 black-box freeze"}
+{"type":"break"}
+{"type":"text","text":"Frozen 2026-10-23 02:01 UTC before inspecting any changed compiler implementation."}
+{"type":"text","text":"Contract SHA256 e87de34c7167ee97fca5071a3fd58bf8492f16a63e60150aca72f4519b8e182b."}
+{"type":"text","text":"Header SHA256 5bf4f5e5a4e4624c094320ad9ec97119278bc7f6f06b0e47c01e444d42c6dc5b."}
+{"type":"break"}
+{"type":"text","text":"Retain all M2 164 admitted fixtures, M3 CLI protocol/fault behavior, and old invalid"}
+{"type":"text","text":"cases except individually enumerated now-admitted scalar expressions/lets."}
+{"type":"text","text":"A retained failure's diagnostic category/offset may change only because newly"}
+{"type":"text","text":"lexed syntax reaches a later stage; rejection itself remains mandatory."}
+{"type":"break"}
+{"type":"field","key":"New positives","space":" ","value":"unchanged scale and ReLU, renaming/declaration permutation/comments,"}
+{"type":"text","text":"u32 +,-,* precedence and left associativity, parentheses and max in both operand"}
+{"type":"text","text":"orders, modular overflow, direct invocation x values, f32 arithmetic/subtraction/max,"}
+{"type":"text","text":"operation-level RNE with no multiply/add contraction, exact decimal materialization,"}
+{"type":"text","text":"local inferred/annotated values, local snapshot after storage mutation, chained locals,"}
+{"type":"text","text":"u32 local indices/condition base, sibling local names, nested dominance and early"}
+{"type":"text","text":"returns, empty/unequal bindings, x zero/last/first OOB/UINT32_MAX and y/z independence."}
+{"type":"field","key":"Decimal oracle uses integers/Fraction only","space":" ","value":"16777217.0/16777219.0 ties,"}
+{"type":"text","text":"16777216.9/16777217.1 neighbors, 0.1, 0.00000001, 99999999.9, trailing f;"}
+{"type":"text","text":"verify identical words/reflection under every available locale and FE rounding mode."}
+{"type":"break"}
+{"type":"field","key":"New negatives","space":" ","value":"mixed types, local writes/duplicates/use-before-declaration,"}
+{"type":"text","text":"self-initializer/branch escape/sibling escape/visible user shadowing including dead"}
+{"type":"text","text":"source, max wrong arity/unknown calls/constructors, value named max cannot be called,"}
+{"type":"text","text":"spelled f32/u32 annotation cannot bypass a visible same-name value. Inferred values"}
+{"type":"text","text":"with contextual names remain admitted. Reject float constant-only +,-,*,max at any"}
+{"type":"text","text":"depth including suffixed forms and sharp (16777217.0-16777216.0) case; reject"}
+{"type":"text","text":"exponent/hex/.5/5./h/ten digits and unsupported unary/division/rem/bit syntax."}
+{"type":"break"}
+{"type":"field","key":"Exact limits","space":" ","value":"expression 64 nodes accepted/65 rejected, primary depth1,"}
+{"type":"text","text":"15 parentheses accepted/16 rejected, binary/max depth16 accepted/17 rejected,"}
+{"type":"text","text":"16 counted statements accepted/17 rejected; only exact initial unannotated"}
+{"type":"text","text":"let n=PARAM.x is free, annotated/parenthesized/further aliases count;"}
+{"type":"text","text":"four nested if levels accepted/five rejected. Account whole function and dead code."}
+{"type":"text","text":"API failure atomicity, ABI, all capacities, source/result/word guards, deterministic"}
+{"type":"text","text":"parallel calls, native C/C++ source consumption, malformed/mutated ASan/UBSan"}
+{"type":"text","text":"corpus; no heap/global or Zig dependencies. Both CLI modes, I/O faults, exact"}
+{"type":"text","text":"unchanged real consumer, unique-path 98-source audit (not full gate main)."}
+{"type":"break"}
+{"type":"text","text":"Oracle independent controls are frozen before candidate execution: synthetic opcode"}
+{"type":"text","text":"programs for FSub, FMul, u32 multiply and max lowering; mutate arithmetic opcode,"}
+{"type":"text","text":"max compare/select polarity, decimal constant, local saved-value use, branch edge"}
+{"type":"text","text":"and Phi predecessor. Wrong results and premature OOB accesses must be detected,"}
+{"type":"text","text":"not merely opcode presence. Vulkan1.1 independently validates every admitted module."}
+{"type":"text","text":"No new GPU/backend/NaN/subnormal/inf qualification beyond retained M1 additions."}

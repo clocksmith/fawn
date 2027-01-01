@@ -1,0 +1,101 @@
+{"type":"document","version":1,"sha256":"ac240c603e711e6816caeafc1cc8ef416a8e08304e388f4657a89aa6b7fb6618","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent M8 storage / IR / target / stack review"}
+{"type":"break"}
+{"type":"text","text":"Bound to candidate1 manifest a877ba32e0328f0e98d9c6d62f982dc706b657d7a73c1280a5034b0b9961ebba."}
+{"type":"text","text":"Reviewed actual storage.c, validate.c and spirv.c after exact preinspection seal,"}
+{"type":"text","text":"not developer test expectations. Author ledger was consulted as a claim to check."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Checked caller storage"}
+{"type":"break"}
+{"type":"text","text":"reserve_array checks alignment padding before advancing and count*element against"}
+{"type":"text","text":"remaining SIZE_MAX. compiler_job_layout bounds source/token/E/S before additions,"}
+{"type":"text","text":"computes I=1+4E+8S and256+32I in uint64, rejects final header-bound overflow, and"}
+{"type":"text","text":"then separately lays out statements, physical expressions, C records, token+end,"}
+{"type":"text","text":"instructions, locals, scope, values and staging words. Query outputs are assigned"}
+{"type":"text","text":"only after the entire layout succeeds; bind uses the same validated limits."}
+{"type":"text","text":"C=E+1 includes one old exact exempt constant, while each new declaration has a"}
+{"type":"text","text":"charged initializer node. Fixed physical expression storage separately preserves"}
+{"type":"text","text":"old if-wrapper/leading-constant exemptions. Actual capacities remain binding even"}
+{"type":"text","text":"with extra supplied workspace; focused tests repeat this three times."}
+{"type":"break"}
+{"type":"text","text":"Dependency resolution validate.c905-950 uses a loop and each unresolved constant's"}
+{"type":"text","text":"scan/parent fields. A parent is saved before replacing that union with final bits."}
+{"type":"text","text":"Every initializer name node is scanned, including skipped logical RHS; cycle"}
+{"type":"text","text":"edges are detected in visiting state before numeric publication. References use"}
+{"type":"text","text":"resolved NumericValue, not recursive declaration evaluation. Exact chains up to"}
+{"type":"text","text":"1024 declarations and258-node cycles were exercised. Source capacity does not"}
+{"type":"text","text":"increase recursion depth or create host-sized temporary arrays."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Whole IR bound"}
+{"type":"break"}
+{"type":"text","text":"append checks385 fixed operations or configuredI before every write. expression_emit"}
+{"type":"text","text":"suppresses appends when emit=false; ensure_value also returns without appending in"}
+{"type":"text","text":"that state. mandatory_rhs reevaluation, module constants and attributes explicitly"}
+{"type":"text","text":"pass emit=false. Folding is value-only until one concrete consumer requires one"}
+{"type":"text","text":"IR_CONSTANT; abstract intermediates never emit executable values. Localconst"}
+{"type":"text","text":"initializers cannot contain runtime paths and therefore do not hide emitted IR."}
+{"type":"break"}
+{"type":"text","text":"Per original source node, excluding child charges: literal/folded/name concrete"}
+{"type":"text","text":"consumer<=1; mutable/input/member/load<=1; unary/binary/compare/max/conversion/"}
+{"type":"text","text":"bitcast<=1; logical short circuit<=2; parentheses0. Immutable let reads reuse IDs."}
+{"type":"text","text":"Materialization mutates an unemitted typed payload, not extra IR. Every additional"}
+{"type":"text","text":"constant ensure belongs to an operand's charged source node. Thus4E is conservative."}
+{"type":"text","text":"Per statement, excluding expressions/children: local const/let/block/empty0;"}
+{"type":"text","text":"var<=2; assignment1; compound<=3; increment/decrement<=4; if3 markers plus at most"}
+{"type":"text","text":"one historical uncharged comparison; loop4 markers; control exit1. For initializer"}
+{"type":"text","text":"and update are separately charged S. Thus8S plus one old leading alias is safe."}
+{"type":"text","text":"Dead source is still validated but each source tree is lowered at most once for"}
+{"type":"text","text":"emission; the separate mandatory re-evaluation does not append."}
+{"type":"break"}
+{"type":"field","key":"Observed boundaries","space":" ","value":"original315-node/15-statement robust logical source passes"}
+{"type":"text","text":"job interpretation and hits fixed4096-word capacity. Corrected additional balanced"}
+{"type":"text","text":"mutable-bool source has319nodes/16statements and exceeds385 semantic operations;"}
+{"type":"text","text":"it passes job execution and fails both fixed adapters with named typed-instruction"}
+{"type":"text","text":"capacity and atomic outputs. This distinction is documented in evaluator errata."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Whole target ID bound"}
+{"type":"break"}
+{"type":"text","text":"Independently counted every reserve_ids site in spirv.c, including the ordinary"}
+{"type":"text","text":"result reservation at emit_block520 and module constants at221:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Constant/local load/unary/binary/compare/bitcast:1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Vector component input/uniform member load:2."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Max/masked shifts:2."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Unsigned robust load/store:7/5; signed robust load/store:10/8."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Unsigned div/rem:4; signed div/rem:8; float div/rem:1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"f32-to-integer conversion:7; other conversion:1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"If3, short-begin2, short-end1, loop-begin5; other markers0."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Each mutable Function variable ID is charged to its required declaration store."}
+{"type":"break"}
+{"type":"text","text":"All are <=32. Fixed global starting IDs below31 plus buffers8, inputs5, uniform"}
+{"type":"text","text":"pointers2, struct pairs16, member-index constants8, local pointer types4 and entry"}
+{"type":"text","text":"label1 total at most75, below256. Module constants require no extra global IDs"}
+{"type":"text","text":"unless a consumer emits an IR_CONSTANT, already charged above. Source-unused"}
+{"type":"text","text":"constants remain value records. reserve_ids checks each actual reservation;"}
+{"type":"text","text":"serialization independently checks word capacity. The job layout includes the"}
+{"type":"text","text":"final SPIR-V header bound, not only result IDs. All target/value indexes stay"}
+{"type":"text","text":"within I+1 caller-owned slots. Exact overflowing E/S and SIZE_MAX queries reject"}
+{"type":"text","text":"without touching requirements output."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native size and stack closure"}
+{"type":"break"}
+{"type":"text","text":"Independent GCC14.2 flags are -O2 -fno-fast-math -ffp-contract=off -frounding-math."}
+{"type":"text","text":"Measured LegacyWorkspace76512<=77760, ABI1 frame76592<=77824, all other library"}
+{"type":"text","text":"frames<=1344<=8192. No VLA/unbounded dynamic frame. Native audit and callgraph"}
+{"type":"text","text":"receipts are in native_host/candidate1-native, with all headers/exports unchanged."}
+{"type":"break"}
+{"type":"text","text":"Retained job64/32 and fixed18/4 expression/control envelopes, compound2C+1 and"}
+{"type":"text","text":"emitterD+C limits govern the same recursive SCCs. There is no dependency-count"}
+{"type":"text","text":"recursive SCC. To avoid understating larger M8 frames, use these deliberately"}
+{"type":"text","text":"broad conservative sums, excluding adapters/callers, not measured high-water marks:"}
+{"type":"text","text":"parser(2C+2)*144+(D+1)*384+1024=35488 bytes;"}
+{"type":"text","text":"semantic(2C+2)*624+(D+1)*(416+144+112)+4096=88960 bytes;"}
+{"type":"text","text":"emitter(D+C+1)*208+2048=22224 bytes at job maxima. The semantic sum intentionally"}
+{"type":"text","text":"charges both optional wrappers at every expression depth and includes the1344-byte"}
+{"type":"text","text":"numeric leaf in4096. These new sums exceed old M7 coarse estimates; no reduced-total-"}
+{"type":"text","text":"stack claim is made. Frozen contracts impose explicit frame/workspace ceilings and"}
+{"type":"text","text":"retained nesting/count bounds, not an immutable aggregate-byte estimate."}
+{"type":"break"}
+{"type":"field","key":"Verdict","space":" ","value":"ledger, explicit storage/IR/ID bounds and retained recursion envelope close"}
+{"type":"text","text":"for candidate1. No waiver of word bounds, source capacity, host restoration, or"}
+{"type":"text","text":"physical-backend qualification is implied."}

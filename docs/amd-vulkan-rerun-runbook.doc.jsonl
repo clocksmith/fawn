@@ -1,0 +1,380 @@
+{"type":"document","version":1,"sha256":"cc32b548d79533c9e6ffe9fd582e250f7e20494df6204b0567ae5f05fd0ea0da","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"AMD Vulkan Dawn-vs-Doe rerun runbook"}
+{"type":"break"}
+{"type":"text","text":"This runbook defines the uncontended AMD Strix Halo (`amd-host`, Radeon 8060S,"}
+{"type":"text","text":"Mesa RADV) rerun sequence once the protected host workloads finish and release"}
+{"type":"text","text":"the GPU. It covers three sequential stages:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Drop-in phase qualification** (`bench/tools/dropin_phase_cohort.py`) to"}
+{"type":"text","text":"   verify the opt-in `DOE_VK_RESOURCE_AMD_CANDIDATE` (`0x1c`) candidate against"}
+{"type":"text","text":"   both current `HEAD` (`0x3`) and the `profile == 0` reference baseline before"}
+{"type":"text","text":"   changing `doe_vk_resource_profile_select`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Unchanged Doppler generation** (`bench/external-projects/doppler-generation`)"}
+{"type":"text","text":"   to record matched Doe-versus-Dawn complete-operation latency, output"}
+{"type":"text","text":"   correctness, cancellation/reuse, host RSS, requested/retained buffer bytes,"}
+{"type":"text","text":"   and `amdgpu` VRAM/GTT telemetry, frozen before separate Apple Metal"}
+{"type":"text","text":"   confirmation."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Graphics presentation** (`bench/external-projects/d4da-world` and"}
+{"type":"text","text":"   `bench/cli.py graphics`) to verify native render readback and visible"}
+{"type":"text","text":"   swapchain presentation under matched Dawn and Doe controls."}
+{"type":"break"}
+{"type":"text","text":"Do not interrupt active foreign processes to force a run."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1. Demonstrated failure trace and candidate flags"}
+{"type":"break"}
+{"type":"text","text":"The [`2026-10-29` drop-in phase report](../reports/benchmarks/amd-vulkan/20261029-dropin-phase/README.md)"}
+{"type":"text","text":"and [`round5/receipt.json`](../reports/benchmarks/amd-vulkan/20261029-dropin-phase/round5/receipt.json)"}
+{"type":"text","text":"showed that the combined candidate beat Dawn on warm and complete operation"}
+{"type":"text","text":"across all three workloads while failing two internal Doe guardrails against the"}
+{"type":"text","text":"Round-5 `profile == 0` `main` baseline:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**`image_rgba_invert_1024` `teardownNs`:**"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Measured `1.107 [1.086, 1.143]` (`480.58 us` vs `423.51 us`) in"}
+{"type":"text","text":"     [`round5/combined/gate.out`](../reports/benchmarks/amd-vulkan/20261029-dropin-phase/round5/combined/gate.out)"}
+{"type":"text","text":"     and `1.167 [1.117, 1.207]` in"}
+{"type":"text","text":"     [`round5/m7r2/gate.out`](../reports/benchmarks/amd-vulkan/20261029-dropin-phase/round5/m7r2/gate.out)"}
+{"type":"text","text":"     against the `1.05` `statedPhaseAllowances` ceiling."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Code-path trace in [`descriptors.c`](../runtime/c/backends/vulkan/src/descriptors.c),"}
+{"type":"text","text":"     [`loader.c`](../runtime/c/backends/vulkan/src/loader.c), and"}
+{"type":"text","text":"     [`memory.c`](../runtime/c/backends/vulkan/src/memory.c):"}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"A `256`-set / `1024`-descriptor RADV `VkDescriptorPool` allocates an"}
+{"type":"text","text":"       approx. `144 KiB` virtual-memory BO (`256 * 32 B` set headers + `136 KiB`"}
+{"type":"text","text":"       mapped descriptor BO), crossing Mesa `radeonsi`/`radv` `pb_slabs`"}
+{"type":"text","text":"       (`MAX_SLAB_ENTRY_SIZE = 128 KiB`) into direct `DRM_IOCTL_AMDGPU_GEM_CREATE`"}
+{"type":"item","indent":"       ","marker":"+","space":" ","text":"`GEM_VA(UNMAP)` kernel teardown (`~35-50 us`) inside `wgpuDeviceRelease`."}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"Across 1 warmup + 32 timed iterations, `descriptors.c` still ran 33"}
+{"type":"text","text":"       `vkAllocateDescriptorSets` + `vkUpdateDescriptorSets` +"}
+{"type":"text","text":"       `vkFreeDescriptorSets` cycles even though all 33 dispatches bound the"}
+{"type":"text","text":"       identical `(pipeline, in_buffer, out_buffer, params_buffer)` tuple, and"}
+{"type":"text","text":"       `doe_vk_context_release` ran `doe_vk_pipeline_cache_clear` before"}
+{"type":"text","text":"       `doe_vk_descriptor_blocks_clear`."}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"On current `HEAD`, `4 MiB` suballocation blocks (`<= 2 MiB` slice ceiling)"}
+{"type":"text","text":"       exclude `image_rgba_invert_1024`'s `in_buffer` (`4 MiB`) and `out_buffer`"}
+{"type":"text","text":"       (`4 MiB`), leaving 3 `DEVICE_LOCAL | HOST_VISIBLE` (`WC`) kernel BOs"}
+{"type":"text","text":"       (`in_buffer`, `out_buffer`, and the `4 MiB` block holding `16 B` `params`)"}
+{"type":"text","text":"       plus 1 `HOST_CACHED` `readback` BO (`4` total kernel `vkFreeMemory` calls"}
+{"type":"text","text":"       at teardown)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**`vector_scale_add_262k` `warm.upload`:**"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Measured `1.114 [1.108, 1.122]` (`23.50 us` vs `21.17 us`, `+2.33 us` on"}
+{"type":"text","text":"     `2 x 1 MiB`) in [`round5/combined/gate.out`](../reports/benchmarks/amd-vulkan/20261029-dropin-phase/round5/combined/gate.out)"}
+{"type":"text","text":"     and `1.112 [1.108, 1.116]` in"}
+{"type":"text","text":"     [`round5/m2r2/gate.out`](../reports/benchmarks/amd-vulkan/20261029-dropin-phase/round5/m2r2/gate.out)"}
+{"type":"text","text":"     against the `1.02` `uploadLatencyPhaseGate` ceiling (while complete warm"}
+{"type":"text","text":"     operation improved to `0.630 [0.625, 0.635]` vs `main` and `0.619` vs Dawn)."}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Code-path trace in [`dropin_phase_harness.c`](../bench/drop-in/dropin_phase_harness.c)"}
+{"type":"text","text":"     and [`resources.c`](../runtime/c/backends/vulkan/src/resources.c):"}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"Between iteration `i` and iteration `i + 1`, `verify_vector` touches"}
+{"type":"text","text":"       `1 MiB` `input_a[(i%2)]`, `1 MiB` `input_b[(i%2)]`, `1 MiB` `expected[(i%2)]`,"}
+{"type":"text","text":"       and `1 MiB` `actual` (`4 MiB` working set), evicting `input_a[((i+1)%2)]`"}
+{"type":"text","text":"       and `input_b[((i+1)%2)]` from Strix Halo's `1 MiB` per-core Zen 5 L2 into"}
+{"type":"text","text":"       the `32 MiB` L3."}
+{"type":"item","indent":"     ","marker":"-","space":" ","text":"Under `profile == 0`, `doe_vk_buffer_write` runs `memcpy` from L3 into"}
+{"type":"text","text":"       `HOST_CACHED` (`WB`) RAM (`43.13 B/ns` single-core STREAM triad ceiling)."}
+{"type":"text","text":"       Under `DEVICE_LOCAL_HOST_WRITES`, `memcpy` streams `1 MiB` straight from"}
+{"type":"text","text":"       L3 into uncached `WC` memory, contending L3 demand fills against the"}
+{"type":"text","text":"       core's write-combining buffers (`WCB`s)."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Opt-in candidate controls (`doe_vk_resource_profile_select` unchanged)"}
+{"type":"break"}
+{"type":"text","text":"Default selection in [`device_selection.c`](../runtime/c/backends/vulkan/src/device_selection.c)"}
+{"type":"text","text":"remains unchanged (`0x3` on Strix Halo; `0x1` on `256 MiB`-BAR discrete AMD; `0x0`"}
+{"type":"text","text":"elsewhere). Three opt-in candidate flags in [`doe_vk.h`](../runtime/c/backends/vulkan/include/doe_vk.h)"}
+{"type":"text","text":"(`DOE_VK_RESOURCE_AMD_CANDIDATE = 0x1cu`) are exposed through"}
+{"type":"text","text":"`doe_vk_options.{resource_profile_add, resource_profile_clear}` and native build"}
+{"type":"text","text":"macros `VK_PROFILE_ADD` / `VK_PROFILE_CLEAR` in [`runtime/c/native/Makefile`](../runtime/c/native/Makefile):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`DOE_VK_RESOURCE_DESCRIPTOR_REUSE` (`0x4u`): sizes descriptor blocks at `32`"}
+{"type":"text","text":"  sets / `128` descriptors per type (`~18 KiB` RADV BO inside `pb_slabs <= 128 KiB`),"}
+{"type":"text","text":"  retires written dispatches into a `16`-slot context cache with zero retained"}
+{"type":"text","text":"  resource references and synchronous eviction on buffer, texture, view, sampler,"}
+{"type":"text","text":"  or pipeline destruction, skips redundant `vkAllocateDescriptorSets`,"}
+{"type":"text","text":"  `vkUpdateDescriptorSets`, and `vkFreeDescriptorSets` on matching bindings, and"}
+{"type":"text","text":"  destroys descriptor pools before pipeline-cache teardown."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`DOE_VK_RESOURCE_SUBALLOCATE_4MB` (`0x8u`): admits `<= 4 MiB` uncached"}
+{"type":"text","text":"  (`!HOST_CACHED`) buffers into `12 MiB` suballocation blocks while keeping"}
+{"type":"text","text":"  `HOST_CACHED` readback buffers on their existing `<= 2 MiB` / `4 MiB` rule,"}
+{"type":"text","text":"  coalescing `image_rgba_invert_1024`'s three device-input/output buffers into a"}
+{"type":"text","text":"  single `12 MiB` BO."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`DOE_VK_RESOURCE_CHUNKED_WC_WRITE` (`0x10u`): stages `>= 64 KiB` writes into"}
+{"type":"text","text":"  uncached `!HOST_CACHED` mappings through an aligned `8 KiB` L1D stack buffer"}
+{"type":"text","text":"  in [`resources.c`](../runtime/c/backends/vulkan/src/resources.c) so L3-to-L1D"}
+{"type":"text","text":"  reads decouple from L1D-to-WCB stores."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2. Host containment and uncontended preflight (`amd-host`)"}
+{"type":"break"}
+{"type":"text","text":"Protected workloads observed on `amd-host` (`PID 204252`, `PID 1259994`) must"}
+{"type":"text","text":"exit on their own before any GPU measurement begins. Never signal, renice, or"}
+{"type":"text","text":"stop foreign processes without explicit owner direction."}
+{"type":"break"}
+{"type":"text","text":"Run this read-only check on `amd-host` before reserving a window:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"ps -p 204252,1259994 -o pid,user,pcpu,pmem,etime,comm || true"}
+{"type":"code","text":"systemctl list-units --type=service --state=running | grep -E 'reploid|doppler|ollama|vllm' || true"}
+{"type":"code","text":"sudo -n sh -c 'cat /sys/kernel/debug/dri/*/clients' 2>/dev/null || lsof /dev/dri/renderD128 /dev/dri/card* 2>/dev/null || true"}
+{"type":"code","text":"dmesg -T | tail -n 50 | grep -iE 'amdgpu.*(error|fault|hang|reset)' || true"}
+{"type":"code","text":"reports/benchmarks/amd-vulkan/20261029-dropin-phase/round5/tools/quiet-check.sh true"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Required preflight state before Stage 1, Stage 2, or Stage 3 starts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Neither protected PID (`204252`, `1259994`) nor any foreign `amdgpu` DRM"}
+{"type":"text","text":"   client holds `/dev/dri/renderD128`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`dmesg` shows zero recent `amdgpu` GPU resets, page faults, or ring hangs."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`quiet-check.sh` reports `cpuBusyPercent <= 3.0` over a `10 s` window."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"During every timed window, `window_gate.py` (or `run-campaign.py`'s built-in"}
+{"type":"text","text":"   DRM monitor) records `foreignGpuClients == 0`, `foreignGpuBusyPercent <= 2.0`,"}
+{"type":"text","text":"   and `foreignCpuPercentOfCapacity <= 5.0`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3. Stage 1: Matched Dawn and Doe drop-in phase cohorts"}
+{"type":"break"}
+{"type":"text","text":"Build four explicit Doe C shared libraries from the exact same checkout plus"}
+{"type":"text","text":"pinned source-built Dawn (`d04f88359`, `bench/vendor/dawn/out/Release/libwebgpu_dawn.so`,"}
+{"type":"text","text":"`sha256` `54040e4349ef6e9dc57d096b0563cdd1419c423ed353ff1c9552e70f6ddfb7f3`):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"RUN_ROOT=\"$PWD/bench/out/amd-vulkan/$(date -u +%Y%m%d)-cand-rerun\""}
+{"type":"code","text":"mkdir -p \"$RUN_ROOT/builds\" \"$RUN_ROOT/harnesses\" \"$RUN_ROOT/raw\" \"$RUN_ROOT/summaries\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 1. Current HEAD default (0x3 on Strix Halo)"}
+{"type":"code","text":"make -C runtime/c/native -j\"$(nproc)\" BUILD=\"$RUN_ROOT/builds/doe-main\" \\"}
+{"type":"code","text":"  VK_PROFILE_ADD=0u VK_PROFILE_CLEAR=0u all"}
+{"type":"code","text":""}
+{"type":"code","text":"# 2. Pre-fccbd09f5 profile == 0 reference (per-submit pools + HOST_CACHED WB)"}
+{"type":"code","text":"make -C runtime/c/native -j\"$(nproc)\" BUILD=\"$RUN_ROOT/builds/doe-ref0\" \\"}
+{"type":"code","text":"  VK_PROFILE_ADD=0u VK_PROFILE_CLEAR=0x3u all"}
+{"type":"code","text":""}
+{"type":"code","text":"# 3. Full AMD candidate (0x3 | 0x1c = 0x1f)"}
+{"type":"code","text":"make -C runtime/c/native -j\"$(nproc)\" BUILD=\"$RUN_ROOT/builds/doe-cand\" \\"}
+{"type":"code","text":"  VK_PROFILE_ADD=0x1cu VK_PROFILE_CLEAR=0u all"}
+{"type":"code","text":""}
+{"type":"code","text":"# 4. Optional single-flag isolations if attribution is needed"}
+{"type":"code","text":"make -C runtime/c/native -j\"$(nproc)\" BUILD=\"$RUN_ROOT/builds/doe-cand-reuse\" \\"}
+{"type":"code","text":"  VK_PROFILE_ADD=0x4u VK_PROFILE_CLEAR=0u all"}
+{"type":"code","text":"make -C runtime/c/native -j\"$(nproc)\" BUILD=\"$RUN_ROOT/builds/doe-cand-sub4m\" \\"}
+{"type":"code","text":"  VK_PROFILE_ADD=0x8u VK_PROFILE_CLEAR=0u all"}
+{"type":"code","text":"make -C runtime/c/native -j\"$(nproc)\" BUILD=\"$RUN_ROOT/builds/doe-cand-wc8k\" \\"}
+{"type":"code","text":"  VK_PROFILE_ADD=0x10u VK_PROFILE_CLEAR=0u all"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Prepare frozen inputs and link identical `dropin_phase_harness` binaries:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"DAWN_SO=\"$PWD/bench/vendor/dawn/out/Release/libwebgpu_dawn.so\""}
+{"type":"code","text":"sha256sum \"$DAWN_SO\" \"$RUN_ROOT\"/builds/*/libwebgpu_doe_c.so > \"$RUN_ROOT/library-sha256.txt\""}
+{"type":"code","text":""}
+{"type":"code","text":"PYTHONPATH=. python3 bench/tools/dropin_phase_cohort.py prepare --out \"$RUN_ROOT/inputs\""}
+{"type":"code","text":""}
+{"type":"code","text":"for pair in \\"}
+{"type":"code","text":"  \"dawn:$DAWN_SO\" \\"}
+{"type":"code","text":"  \"dawn-aa:$DAWN_SO\" \\"}
+{"type":"code","text":"  \"doe-main:$RUN_ROOT/builds/doe-main/libwebgpu_doe_c.so\" \\"}
+{"type":"code","text":"  \"doe-ref0:$RUN_ROOT/builds/doe-ref0/libwebgpu_doe_c.so\" \\"}
+{"type":"code","text":"  \"doe-cand:$RUN_ROOT/builds/doe-cand/libwebgpu_doe_c.so\"; do"}
+{"type":"code","text":"  name=\"${pair%%:*}\""}
+{"type":"code","text":"  lib=\"${pair#*:}\""}
+{"type":"code","text":"  PYTHONPATH=. python3 bench/tools/dropin_phase_cohort.py build \\"}
+{"type":"code","text":"    --backend vulkan --library \"$lib\" --output \"$RUN_ROOT/harnesses/$name\""}
+{"type":"code","text":"  PYTHONPATH=. python3 bench/tools/dropin_phase_cohort.py build \\"}
+{"type":"code","text":"    --backend vulkan --upload-split --library \"$lib\" --output \"$RUN_ROOT/harnesses/${name}-split\""}
+{"type":"code","text":"done"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Execute `192` balanced pairs (`32` timed iterations per process after 1 warmup)"}
+{"type":"text","text":"inside gated uncontended windows, plus a `24`-pair `--upload-split` diagnostic"}
+{"type":"text","text":"for `vector_scale_add_262k`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"for workload in \\"}
+{"type":"code","text":"  buffer_upload_readback_exact_1mb \\"}
+{"type":"code","text":"  vector_scale_add_262k \\"}
+{"type":"code","text":"  image_rgba_invert_1024; do"}
+{"type":"code","text":"  PYTHONPATH=. python3 bench/tools/dropin_phase_cohort.py run \\"}
+{"type":"code","text":"    --inputs \"$RUN_ROOT/inputs\" \\"}
+{"type":"code","text":"    --workload \"$workload\" \\"}
+{"type":"code","text":"    --pairs 192 \\"}
+{"type":"code","text":"    --iterations 32 \\"}
+{"type":"code","text":"    --provider \"dawn=$RUN_ROOT/harnesses/dawn\" \\"}
+{"type":"code","text":"    --provider \"dawn-aa=$RUN_ROOT/harnesses/dawn-aa\" \\"}
+{"type":"code","text":"    --provider \"doe-ref0=$RUN_ROOT/harnesses/doe-ref0\" \\"}
+{"type":"code","text":"    --provider \"doe-main=$RUN_ROOT/harnesses/doe-main\" \\"}
+{"type":"code","text":"    --provider \"doe-cand=$RUN_ROOT/harnesses/doe-cand\" \\"}
+{"type":"code","text":"    --out \"$RUN_ROOT/raw/$workload.jsonl\""}
+{"type":"code","text":""}
+{"type":"code","text":"  for control in dawn doe-ref0 doe-main; do"}
+{"type":"code","text":"    PYTHONPATH=. python3 bench/tools/dropin_phase_cohort.py summarize \\"}
+{"type":"code","text":"      --raw \"$RUN_ROOT/raw/$workload.jsonl\" \\"}
+{"type":"code","text":"      --control \"$control\" \\"}
+{"type":"code","text":"      --out \"$RUN_ROOT/summaries/${workload}-vs-${control}.json\""}
+{"type":"code","text":"  done"}
+{"type":"code","text":"done"}
+{"type":"code","text":""}
+{"type":"code","text":"PYTHONPATH=. python3 bench/tools/dropin_phase_cohort.py run \\"}
+{"type":"code","text":"  --inputs \"$RUN_ROOT/inputs\" \\"}
+{"type":"code","text":"  --workload vector_scale_add_262k \\"}
+{"type":"code","text":"  --pairs 24 \\"}
+{"type":"code","text":"  --iterations 32 \\"}
+{"type":"code","text":"  --provider \"doe-ref0=$RUN_ROOT/harnesses/doe-ref0-split\" \\"}
+{"type":"code","text":"  --provider \"doe-main=$RUN_ROOT/harnesses/doe-main-split\" \\"}
+{"type":"code","text":"  --provider \"doe-cand=$RUN_ROOT/harnesses/doe-cand-split\" \\"}
+{"type":"code","text":"  --out \"$RUN_ROOT/raw/vector_scale_add_262k-upload-split.jsonl\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Stage 1 promotion gate (prerequisite for changing `doe_vk_resource_profile_select`)"}
+{"type":"break"}
+{"type":"text","text":"Promote `DOE_VK_RESOURCE_AMD_CANDIDATE` into `doe_vk_resource_profile_select` in"}
+{"type":"text","text":"[`device_selection.c`](../runtime/c/backends/vulkan/src/device_selection.c) only if"}
+{"type":"text","text":"all of the following hold across valid windows (`failedProcesses == 0`,"}
+{"type":"text","text":"`dawn-aa/dawn` `warm.operation` median in `[0.95, 1.05]` with `1.0` inside CI95):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Versus `dawn`: `doe-cand/dawn` `complete` and `warm.operation` CI95 upper"}
+{"type":"text","text":"   bounds `< 1.0` on all three workloads."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Versus `doe-ref0` and `doe-main`: `image_rgba_invert_1024` `teardownNs` ratio"}
+{"type":"text","text":"   CI95 upper bound `<= 1.05` (and median `<= 1.05`)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Versus `doe-ref0` and `doe-main`: `vector_scale_add_262k` `warm.upload` ratio"}
+{"type":"text","text":"   CI95 upper bound `<= 1.02` (or, if one candidate bit misses its target while a"}
+{"type":"text","text":"   subset passes all guardrails, rebuild and re-verify that exact subset in a"}
+{"type":"text","text":"   fresh `192`-pair cohort before promotion)."}
+{"type":"break"}
+{"type":"text","text":"Select the winning Doe library (`$SELECTED_DOE_SO`) for Stages 2 and 3, rebuild"}
+{"type":"text","text":"`packages/doe-gpu` against `$SELECTED_DOE_SO` (or pass `DOE_WEBGPU_LIB` via a"}
+{"type":"text","text":"frozen provider manifest), and record its SHA-256."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4. Stage 2: Unchanged Doppler generation versus matched Dawn"}
+{"type":"break"}
+{"type":"text","text":"Follow [`bench/external-projects/doppler-generation/README.md`](../bench/external-projects/doppler-generation/README.md)"}
+{"type":"text","text":"against [`complete-generation-v2.json`](../bench/external-projects/doppler-generation/complete-generation-v2.json)."}
+{"type":"text","text":"Do not alter Doppler's model, prompt, tokenizer, stopping logic, or WebGPU calls."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"DOPPLER_DIR=\"$PWD/bench/external-projects/doppler-generation\""}
+{"type":"code","text":"GEN_OUT=\"$RUN_ROOT/doppler-generation-v2\""}
+{"type":"code","text":"MEM_OUT=\"$RUN_ROOT/doppler-memory-cohort\""}
+{"type":"code","text":"mkdir -p \"$GEN_OUT\" \"$MEM_OUT\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 1. Generate or verify the independent CPU token/stopping oracle"}
+{"type":"code","text":"python3 \"$DOPPLER_DIR/reference.py\" \\"}
+{"type":"code","text":"  \"$DOPPLER_DIR/complete-generation-v2.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/reference.json\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 2. Write providers.json binding exact library paths and SHA-256 digests"}
+{"type":"code","text":"#    (doe -> $SELECTED_DOE_SO, dawn -> $DAWN_SO, same Node binary and Doppler commit)"}
+{"type":"code","text":""}
+{"type":"code","text":"# 3. Qualify exact outputs, stopping reason, cancellation, subsequent reuse, and cleanup"}
+{"type":"code","text":"node \"$DOPPLER_DIR/run-generation.mjs\" \\"}
+{"type":"code","text":"  \"$DOPPLER_DIR/complete-generation-v2.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/providers.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/reference.json\" \\"}
+{"type":"code","text":"  dawn \"$GEN_OUT/dawn-qualification.json\""}
+{"type":"code","text":""}
+{"type":"code","text":"node \"$DOPPLER_DIR/run-generation.mjs\" \\"}
+{"type":"code","text":"  \"$DOPPLER_DIR/complete-generation-v2.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/providers.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/reference.json\" \\"}
+{"type":"code","text":"  doe \"$GEN_OUT/doe-qualification.json\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 4. Run the uninstrumented balanced complete-generation v2 campaign (refuses foreign DRM clients)"}
+{"type":"code","text":"python3 \"$DOPPLER_DIR/run-campaign.py\" \\"}
+{"type":"code","text":"  \"$DOPPLER_DIR/complete-generation-v2.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/providers.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/reference.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 5. Run the separate matched memory cohort (host RSS, requested/retained buffers, DRM VRAM/GTT)"}
+{"type":"code","text":"python3 \"$DOPPLER_DIR/run-memory-cohort.py\" \\"}
+{"type":"code","text":"  \"$DOPPLER_DIR/memory-contract.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/providers-dawn.json\" \\"}
+{"type":"code","text":"  \"$GEN_OUT/providers-doe.json\" \\"}
+{"type":"code","text":"  \"$MEM_OUT\""}
+{"type":"code","text":""}
+{"type":"code","text":"python3 \"$DOPPLER_DIR/analyze-memory.py\" \\"}
+{"type":"code","text":"  \"$DOPPLER_DIR/memory-contract.json\" \\"}
+{"type":"code","text":"  \"$MEM_OUT\" \\"}
+{"type":"code","text":"  \"$MEM_OUT/memory-report.json\""}
+{"type":"code","text":""}
+{"type":"code","text":"python3 \"$DOPPLER_DIR/validate-memory.py\" --local-archives \"$MEM_OUT/memory-report.json\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 6. Admit or reject the complete-generation baseline with bound memory report"}
+{"type":"code","text":"python3 \"$DOPPLER_DIR/analyze-campaign.py\" \\"}
+{"type":"code","text":"  --root \"$GEN_OUT\" \\"}
+{"type":"code","text":"  --contract \"$DOPPLER_DIR/complete-generation-v2.json\" \\"}
+{"type":"code","text":"  --memory-report \"$MEM_OUT/memory-report.json\" \\"}
+{"type":"code","text":"  --out \"$GEN_OUT/campaign-analysis.json\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Stage 2 required evidence (freeze before Apple Metal confirmation)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`dawn-qualification.json` and `doe-qualification.json`: exact token stream and"}
+{"type":"text","text":"   stopping match against `reference.json` across all three frozen Q4 Gemma"}
+{"type":"text","text":"   cases, settled cancellation, clean subsequent generation on the reused"}
+{"type":"text","text":"   provider, and clean device teardown without deferred-destruction warnings."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`campaign-analysis.json`: zero failed processes, zero foreign DRM clients"}
+{"type":"text","text":"   around every sample, per-provider A/A intervals (`doe_aa_b/doe_aa_a` and"}
+{"type":"text","text":"   `dawn_aa_b/dawn_aa_a`) inside `[0.95, 1.05]` with `1.0` inside CI95 for every"}
+{"type":"text","text":"   case, plus complete-operation, load/preparation, first-token, and decode"}
+{"type":"text","text":"   distributions."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`memory-report.json` validated by `validate-memory.py`: peak and post-cleanup"}
+{"type":"text","text":"   host process RSS, requested/retained `GPUBuffer` bytes, active buffer count"}
+{"type":"text","text":"   returning to baseline after cleanup, and Linux `amdgpu` VRAM/GTT snapshots."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Freeze the reviewed AMD Vulkan report and raw receipts under"}
+{"type":"text","text":"   `reports/benchmarks/amd-vulkan/<date>-doppler-generation/` before running"}
+{"type":"text","text":"   separate Apple Metal confirmation via [`metal-macos-proof-bundle-runbook.md`](metal-macos-proof-bundle-runbook.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5. Stage 3: Graphics submission, readback, and presentation"}
+{"type":"break"}
+{"type":"text","text":"Keep native Vulkan library execution distinct from browser-owned page WebGPU"}
+{"type":"text","text":"until direct Chromium wire ownership is implemented (`pageRuntimeOwnershipVerified`"}
+{"type":"text","text":"in [`bench/external-projects/d4da-world/README.md`](../bench/external-projects/d4da-world/README.md))."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3A. Native Vulkan D4DA shader/render/readback check (available now)"}
+{"type":"break"}
+{"type":"text","text":"Verify physical Vulkan render-pipeline compilation, draw submission, queue"}
+{"type":"text","text":"completion, and mapped readback against `$SELECTED_DOE_SO`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"env -u VK_ICD_FILENAMES DOE_WEBGPU_LIB=\"$SELECTED_DOE_SO\" \\"}
+{"type":"code","text":"  node bench/external-projects/d4da-world/check-mix-readback.mjs \\"}
+{"type":"code","text":"  > \"$RUN_ROOT/d4da-native-mix-readback.json\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3B. Visible Three.js D4DA world presentation (`bench/cli.py graphics`)"}
+{"type":"break"}
+{"type":"text","text":"Requires an active graphical display on `amd-host` (headless captures omit the"}
+{"type":"text","text":"swapchain terrain and are rejected by the compositor PNG oracle):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# 1. Negative control: must fail live-canvas presentation verification"}
+{"type":"code","text":"python3 bench/cli.py graphics \\"}
+{"type":"code","text":"  --source-root /path/to/d4da \\"}
+{"type":"code","text":"  --provider dawn \\"}
+{"type":"code","text":"  --negative-control omit-canvas \\"}
+{"type":"code","text":"  --out \"$RUN_ROOT/graphics-dawn-omit-canvas\" || true"}
+{"type":"code","text":""}
+{"type":"code","text":"# 2. Matched Dawn visible baseline (Solid, Translucent, Ghost modes)"}
+{"type":"code","text":"python3 bench/cli.py graphics \\"}
+{"type":"code","text":"  --source-root /path/to/d4da \\"}
+{"type":"code","text":"  --provider dawn \\"}
+{"type":"code","text":"  --out \"$RUN_ROOT/graphics-dawn\""}
+{"type":"code","text":""}
+{"type":"code","text":"# 3. Forced-Doe browser comparison (run only once browser pageRuntimeOwnershipVerified"}
+{"type":"code","text":"#    is wired in Fawn Chromium; until then, --provider doe fails closed by design)"}
+{"type":"code","text":"python3 bench/cli.py graphics \\"}
+{"type":"code","text":"  --source-root /path/to/d4da \\"}
+{"type":"code","text":"  --browser /path/to/fawn-chromium \\"}
+{"type":"code","text":"  --provider doe \\"}
+{"type":"code","text":"  --doe-library \"$SELECTED_DOE_SO\" \\"}
+{"type":"code","text":"  --out \"$RUN_ROOT/graphics-doe\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Stage 3 required evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Sensitivity of `--negative-control omit-canvas` (rejected as expected)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Independent planar-terrain CPU pixel oracle pass via mapped canvas readback"}
+{"type":"text","text":"   plus live compositor PNG sample verification across Solid, Translucent, and"}
+{"type":"text","text":"   Ghost modes."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Frame cadence (`p50`, `p95`, `p99`), preparation latency, CPU RSS, Linux DRM"}
+{"type":"text","text":"   `amdgpu` VRAM/GTT memory counters, and explicit scene disposal + `GPUDevice.destroy()`"}
+{"type":"text","text":"   teardown without validation errors or GPU resets."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Explicit provider-ownership proof (`Dawn` vs forced `Doe` with fallback"}
+{"type":"text","text":"   disabled); never credit `check-mix-readback.mjs` native readback as browser"}
+{"type":"text","text":"   swapchain presentation."}

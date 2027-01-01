@@ -1,0 +1,23 @@
+{"type":"document","version":1,"sha256":"3205a7a4c9b1446d2724e97924cdf527711527e8b40f38b0f990ff0c466bc9e0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Instance 1 installation handoff"}
+{"type":"break"}
+{"type":"text","text":"This package is ready for final exact-seal review and lead installation under"}
+{"type":"text","text":"runtime/c/instance/. It is contract/header/evaluation input only, not candidate"}
+{"type":"text","text":"implementation or independent tests. Preserve planning/ and its revision1 seal."}
+{"type":"break"}
+{"type":"text","text":"The accepted predecessor is 3582e86472db945cc441eedb3796ec7f1b13d179. Source binding"}
+{"type":"text","text":"has been refreshed against accepted Git blobs and matching working-tree bytes;"}
+{"type":"text","text":"all reviewed runtime/build/ABI inputs are unchanged. The callback acceptance"}
+{"type":"text","text":"prerequisite is closed. Original snapshots remain intact and no deletion is needed."}
+{"type":"break"}
+{"type":"text","text":"Install CONTRACT.md, include/doe_instance.h, integration/CONTRACT.md, EVALUATION.md,"}
+{"type":"text","text":"PROVENANCE.md, SOURCE_INPUTS.json, SOURCE_INPUTS.sha256 and CONTRACT.sha256 together."}
+{"type":"text","text":"The lead owns corresponding charter/migration/inventory installation when it"}
+{"type":"text","text":"admits implementation; do not change source during this handoff. Independent"}
+{"type":"text","text":"instance evaluator cases must be authored/sealed separately before candidate code."}
+{"type":"break"}
+{"type":"text","text":"Both reviewed precision fixes are carried into the contract and header: recursive"}
+{"type":"text","text":"ProcessEvents gets a fresh boundary; allocation and final-cleanup hooks cannot"}
+{"type":"text","text":"reenter/resurrect an unpublished/dying instance. No scope expansion or code/test/"}
+{"type":"text","text":"build run was performed. Active compiler/M10 files are untouched. Four-provider"}
+{"type":"text","text":"rollback, no fake GPU evidence and no production-default promotion remain required."}

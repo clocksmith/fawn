@@ -9,7 +9,7 @@ Fawn's browser.
 ## Scope: a human-operated review tool
 
 This is a narrow exception to Fawn's rule that automated browser actions go
-through the workspace dispatcher ([INTENT](../../../INTENT.md#execution-and-lifetime-safety)).
+through the workspace dispatcher ([INTENT](../../../intent.json#execution-and-lifetime-safety)).
 It holds only while every click is a person's own decision: the person picks
 one exact target, approves it, and presses **Finish** for that one item, and
 the extension rechecks the page before clicking. No agent picks targets, no

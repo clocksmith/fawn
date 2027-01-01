@@ -1,0 +1,82 @@
+{"type":"document","version":1,"sha256":"4aac38f7e38b5e7d3f7f9e3d6f226535e9ff647b753aa286ffc69737def5f27f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Apple Metal runtime release bundle"}
+{"type":"break"}
+{"type":"text","text":"This document is the Apple-local runtime release receipt for Doe."}
+{"type":"break"}
+{"type":"text","text":"Use it for the exact bundle entrypoint and artifact map. Use `docs/status.md`"}
+{"type":"text","text":"for the current Apple claim language and caveats."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Canonical command"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/publish_apple_runtime_release.py --timestamp 20260328T031800Z"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Since 0ab27a96fe the command packages the C provider (`libwebgpu_doe_c.dylib`)"}
+{"type":"field","key":"and refuses a Zig drop-in. The bundle below predates that","space":" ","value":"it is a Zig"}
+{"type":"text","text":"reference build and does not qualify the shipped C provider."}
+{"type":"break"}
+{"type":"text","text":"The most recent Apple bundle on this host (Zig reference) is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/apple_runtime_release_manifest.json`"}
+{"type":"break"}
+{"type":"text","text":"That manifest records:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the raw and stripped `libwebgpu_doe.dylib` (Zig) paths"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SHA-256 hashes, sizes, strip command, and dependency list under `artifact`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the exact build + runner invocations under `invocation`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the bound runtime receipts under `artifacts`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bound runtime receipts"}
+{"type":"break"}
+{"type":"text","text":"The current manifest ties one Apple runtime deliverable to:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"drop-in ABI evidence:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/dropin_report.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/dropin_symbol_report.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/dropin_behavior_report.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/dropin_benchmark_report.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native consumer evidence:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/apple_runtime_consumer_report.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime compare + backend-gate evidence:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/apple_metal_compare_dev.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/metal_sync_conformance_gate.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/metal_timing_policy_gate.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CTS release publication:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/cts_baseline.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/cts_trend.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime footprint publication:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/runtime_footprint_report.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-runtime-release/20260328T031800Z/runtime_footprint_report.md`"}
+{"type":"break"}
+{"type":"text","text":"`config/webgpu-cts-evidence.json` now points at that bundle CTS baseline."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Apple package companion receipts"}
+{"type":"break"}
+{"type":"text","text":"The current Apple package receipts that sit beside the runtime bundle are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bun Gemma64 claimable:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-metal/20260328T035500Z/gemma64.bun-package.ir.compare.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-metal/20260328T035500Z/gemma64.bun-package.warm.ir.compare.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bun Gemma1B claimable:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-metal/20260328T035500Z/gemma1b.bun-package.ir.compare.json`"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-metal/20260328T035500Z/gemma1b.bun-package.warm.ir.compare.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Node/Dawn Gemma64 explicitly unsupported on `mac.lan`:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-metal/20260328T040500Z/gemma64.node-package.ir.workspace/inference_gemma3_270m_prefill_64tok_decode_64tok/right/node_webgpu_package.run000.meta.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Node/Dawn Gemma1B explicitly unsupported on `mac.lan`:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`bench/out/apple-metal/20260328T040500Z/gemma1b.node-package.ir.workspace/inference_gemma3_1b_prefill_64tok_decode_64tok/right/node_webgpu_package.run000.meta.json`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"text","text":"This is Apple Metal evidence only."}
+{"type":"break"}
+{"type":"text","text":"It is sufficient for:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Apple-local runtime receipts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Apple-local package claims that name the exact Bun workloads/runtimes"}
+{"type":"break"}
+{"type":"text","text":"It is not sufficient for:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a broad runtime-replacement claim"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a non-Apple package-performance claim"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"conformance language"}

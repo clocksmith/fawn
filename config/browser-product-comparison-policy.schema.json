@@ -114,7 +114,7 @@
       ],
       "properties": {
         "contractPath": {
-          "const": "docs/fawn-workspace-contract.md"
+          "const": "docs/fawn-workspace-contract.doc.jsonl"
         },
         "strategyPath": {
           "const": "config/doe-product-strategy.json#fawnWorkspace"

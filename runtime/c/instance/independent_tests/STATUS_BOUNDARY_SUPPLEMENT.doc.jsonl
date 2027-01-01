@@ -1,0 +1,15 @@
+{"type":"document","version":1,"sha256":"7776f2112498aaf31930d13d60f1feb8841981ad199846c50ec593282c2a7f38","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Status/active cleanup executable supplement"}
+{"type":"break"}
+{"type":"text","text":"These concrete expected observations were sealed in C07/C12/C13 before"}
+{"type":"text","text":"implementation. This additional executable was authored after reading the exact"}
+{"type":"text","text":"GCC-only core, so is disclosed as a post-handoff realization, not blind code."}
+{"type":"text","text":"It checks real active queue teardown after callback retirement (no pending node),"}
+{"type":"text","text":"unexpected requirement/process statuses, all accepted wait-status translations"}
+{"type":"text","text":"with real accepted queue output flags, and non-input-order wait selection."}
+{"type":"break"}
+{"type":"text","text":"Wrappers call the actual accepted queue before substituting a named return"}
+{"type":"text","text":"status, except the requirements fault which fails before queue creation."}
+{"type":"text","text":"They do not implement a queue. The active fatal fixture deliberately omits a"}
+{"type":"text","text":"full-call lease to reach the already-required BUSY diagnostic path, never to claim"}
+{"type":"text","text":"such use legal or successful. No production sources are edited."}

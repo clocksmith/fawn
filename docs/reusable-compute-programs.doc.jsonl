@@ -1,0 +1,757 @@
+{"type":"document","version":1,"sha256":"1b690b7aa6d7e6a83ec8a0981c232073da737bda802efdc73ec415298fcb72ca","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Reusable compute programs"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/compute-program` is the explicit fixed-shape interface for repeated"}
+{"type":"text","text":"compute. Its declarations contain WGSL source, shader entry points, buffers,"}
+{"type":"text","text":"ordered dispatches, bindings, and an output. The schema is"}
+{"type":"text","text":"[`compute-program.schema.json`](../config/compute-program.schema.json)."}
+{"type":"text","text":"It has no Doppler or browser dependency."}
+{"type":"text","text":"This is the initial declared DoePlan surface. Existing `doe-gpu/plan` capture"}
+{"type":"text","text":"lowering remains a separate ingestion contract; no automatic capture is implied."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Qualified scope"}
+{"type":"break"}
+{"type":"columns","cells":[" Tuple or capability "," Current boundary "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Linux AMD Vulkan; Node, Bun, Electron main process "," Local retained-package correctness and lifecycle evidence; see the [live status](status/reusable-compute-programs.md) "]}
+{"type":"row","cells":[" Apple Metal "," Host recording requires physical requalification; GPU recording is unsupported "]}
+{"type":"row","cells":[" Windows D3D12 "," No qualified package or plan lane in this change "]}
+{"type":"row","cells":[" Declared buffer compute in bind group zero "," Fixed dimensions, ordered dispatches, changing exact-size input bytes "]}
+{"type":"row","cells":[" Texture plans, dynamic dimensions, automatic arbitrary capture "," Outside this descriptor; unsupported declarations fail validation "]}
+{"type":"break"}
+{"type":"text","text":"The image and heat examples are repository applications. The declared"}
+{"type":"text","text":"HoloScript LIF fixture preserves an external shader and CPU twin while adapting"}
+{"type":"text","text":"orchestration to a prepared program. These diagnostic cases do not complete the"}
+{"type":"text","text":"external-application portfolio or general WebGPU conformance requirements."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Application startup evidence"}
+{"type":"break"}
+{"type":"text","text":"The isolated startup experiment uses"}
+{"type":"text","text":"[`compute-program-startup-experiment.json`](../config/compute-program-startup-experiment.json)"}
+{"type":"text","text":"and its schema. This additive repository-only contract inherits frozen workload,"}
+{"type":"text","text":"sampling, and regression limits from the existing tail policy. It assesses"}
+{"type":"text","text":"device readiness separately from warm execution and preserves original tail"}
+{"type":"text","text":"comparisons. A passing startup experiment alone is not an ordinary-provider"}
+{"type":"text","text":"advantage over Dawn. Run its assessment with"}
+{"type":"text","text":"`python3 -m bench.runners.assess_compute_program_startup --input <cohort> --output <new-assessment> --policy config/compute-program-startup-experiment.json`."}
+{"type":"break"}
+{"type":"text","text":"Evaluation report version `6` defines `deviceStartupMs` from provider import"}
+{"type":"text","text":"through a resolved device request, before benchmark evidence collection."}
+{"type":"text","text":"`deviceStartupTimingScope` names that boundary. `providerEvidenceMs` separately"}
+{"type":"text","text":"records provider identity collection, hashing, and binary retention; it is not"}
+{"type":"text","text":"runtime startup or an optimization acceptance cost. Application invocation"}
+{"type":"text","text":"measurements and public runtime behavior are unchanged."}
+{"type":"break"}
+{"type":"text","text":"Earlier reports include provider-specific evidence work inside startup timing."}
+{"type":"text","text":"Their values and verdicts remain historical. New comparisons reject mixed"}
+{"type":"text","text":"startup scopes, including legacy startup measurements from different provider"}
+{"type":"text","text":"families. A shorter measurement after this correction is not a runtime speedup."}
+{"type":"field","key":"The retained diagnosis (unavailable artifact","space":" ","value":"`bench/out/compute-program/20260908-startup-scope/README.md`)"}
+{"type":"field","key":"and uninstrumented validation (unavailable artifact","space":" ","value":"`bench/out/compute-program/20260908-startup-scope/validation/outcome.json`)"}
+{"type":"text","text":"keep the original observations and corrected scope separate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bounded candidate jobs"}
+{"type":"break"}
+{"type":"text","text":"`python3 bench/cli.py program candidate --help` is the repository front door"}
+{"type":"text","text":"for evaluating candidate WGSL. The acceptance job is independent of the candidate:"}
+{"type":"text","text":"[`program-candidate.schema.json`](../config/program-candidate.schema.json) binds"}
+{"type":"text","text":"the original descriptor, replaceable shader, trusted CPU reference, declared"}
+{"type":"text","text":"dependencies, input bytes, float64 expected results, numerical tolerances,"}
+{"type":"text","text":"process/resource limits, sampling, and required performance. Pin the job hash"}
+{"type":"text","text":"before candidate development. Changing an acceptance file requires a new job;"}
+{"type":"text","text":"changing the candidate cannot silently change its acceptance."}
+{"type":"break"}
+{"type":"text","text":"Reproduce the included search fixtures with"}
+{"type":"text","text":"`python3 bench/fixtures/program-candidate/prepare.py`, then"}
+{"type":"text","text":"`python3 bench/fixtures/program-candidate/prepare-batched.py`. Each prints its"}
+{"type":"text","text":"job hash. The batch is a distinct useful operation; it does not overwrite the"}
+{"type":"text","text":"single-query result or make a slower single query acceptable."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/cli.py program candidate \\"}
+{"type":"code","text":"  --job bench/fixtures/program-candidate/batched-job.json \\"}
+{"type":"code","text":"  --job-sha256 <independently-pinned-job-hash> \\"}
+{"type":"code","text":"  --candidate bench/fixtures/program-candidate/batched-distance.wgsl \\"}
+{"type":"code","text":"  --package-qualification <retained-package-summary.json> \\"}
+{"type":"code","text":"  --output bench/out/compute-program/<new-run> \\"}
+{"type":"code","text":"  --node /usr/bin/node --backend vulkan --execution gpu-recorded \\"}
+{"type":"code","text":"  --render-node /dev/dri/renderD128"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The runner installs the exact qualified packages, snapshots acceptance inputs,"}
+{"type":"text","text":"and runs the trusted reference and candidate in separate processes inside one"}
+{"type":"text","text":"Linux namespace and cgroup. `--render-node` explicitly selects the only exposed"}
+{"type":"text","text":"GPU character device. The default"}
+{"type":"text","text":"[`isolation policy`](../config/program-candidate-isolation.json) bounds charged"}
+{"type":"text","text":"host memory, tasks, temporary storage, and individual output files. A different"}
+{"type":"text","text":"`--isolation-policy` must satisfy the same schema; there is no unrestricted mode."}
+{"type":"text","text":"Bubblewrap and a working user systemd manager with cgroup v2 enforcement are"}
+{"type":"text","text":"required. Missing isolation fails before candidate execution. The namespace has"}
+{"type":"text","text":"no host networking, home directory, desktop sockets, or workspace mount. System"}
+{"type":"text","text":"libraries and declared inputs are read-only; only numerical outputs, native"}
+{"type":"text","text":"journals/SPIR-V, retained provider binaries, and the execution report are writable."}
+{"type":"text","text":"The kernel limits are checked before entering the namespace. It retains"}
+{"type":"text","text":"every first, warmup, and timed output. Independent verification recomputes"}
+{"type":"text","text":"numerical acceptance and timing summaries, then checks native shader identities,"}
+{"type":"text","text":"dispatch geometry, submissions, and SPIR-V. Worker timing includes input cloning"}
+{"type":"text","text":"through float32 output, including GPU upload, completion, and readback; parent"}
+{"type":"text","text":"IPC time, process preparation, device initialization, CPU time, sampled process"}
+{"type":"text","text":"RSS, and teardown are reported separately. The same prepared program survives"}
+{"type":"text","text":"between cases; each case's first invocation is identified separately. Preparation"}
+{"type":"text","text":"recovery includes process creation and the first-invocation difference."}
+{"type":"text","text":"Native journaling remains enabled and contributes to GPU"}
+{"type":"text","text":"path cost. Acceptance requires correct outputs and the job's performance and"}
+{"type":"text","text":"preparation-recovery criteria on every case. Results remain diagnostic; a CPU"}
+{"type":"text","text":"reference comparison is neither incumbent-provider qualification nor production"}
+{"type":"text","text":"promotion."}
+{"type":"break"}
+{"type":"text","text":"Use `--previous <summary.json>` to check environment changes. It verifies prior"}
+{"type":"text","text":"artifact hashes and compares adapter/driver identity, OS/kernel, Node binary,"}
+{"type":"text","text":"file-backed loaded runtime/driver hashes, and isolation policy/tool/implementation"}
+{"type":"text","text":"identities. Kernel-provided virtual objects"}
+{"type":"text","text":"are identified separately. Every invocation reruns acceptance regardless of"}
+{"type":"text","text":"whether the environment changed; previous acceptance never substitutes for"}
+{"type":"text","text":"fresh execution. Raw outputs, sources, inputs, package archives, and manifests"}
+{"type":"text","text":"are retained under the output directory."}
+{"type":"break"}
+{"type":"field","key":"Migration","space":" ","value":"job inputs remain at their recorded version; acceptance rules and"}
+{"type":"text","text":"fixture hashes are unchanged. Execution version `2` declares `nativeTracePath`"}
+{"type":"text","text":"under the dedicated writable native directory. Report version `2` binds the"}
+{"type":"text","text":"isolation invocation and checked kernel limits. The schemas still validate"}
+{"type":"text","text":"historical version `1` evidence, which does not acquire isolation retroactively."}
+{"type":"text","text":"The current command requires an explicit render device and always uses the"}
+{"type":"text","text":"versioned isolation policy. Public compute-program semantics and `run()`"}
+{"type":"text","text":"completion are unchanged."}
+{"type":"break"}
+{"type":"text","text":"The executor accepts fixed invocation-lifetime buffer programs on Linux/Vulkan"}
+{"type":"text","text":"and explicitly selected execution modes. Resident jobs, texture jobs, other"}
+{"type":"text","text":"physical platforms, and automatic candidate generation remain outside this"}
+{"type":"text","text":"executor. References remain trusted acceptance code. Host library mounts do not"}
+{"type":"text","text":"establish complete dependency closure. The cgroup caps memory charged by the"}
+{"type":"text","text":"kernel, including native host allocations; it does not guarantee a cap on all"}
+{"type":"text","text":"GPU/driver allocations. Output-file limits are per file, not a total disk quota."}
+{"type":"text","text":"Deadlines and cancellation terminate the owned service and detached descendants;"}
+{"type":"text","text":"they cannot preempt a GPU kernel or establish driver-loss recovery. The exposed"}
+{"type":"text","text":"GPU still shares the host kernel and driver, so this boundary is not a guarantee"}
+{"type":"text","text":"against hostile shader or driver exploits. Independent external applications"}
+{"type":"text","text":"and physical platform acceptance remain necessary before broader claims."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Execution and lifetime"}
+{"type":"break"}
+{"type":"text","text":"The shipped Node example at"}
+{"type":"text","text":"[`packages/doe-gpu/examples/live-simulation.js`](../packages/doe-gpu/examples/live-simulation.js)"}
+{"type":"text","text":"provides a terminal workspace for resident heat diffusion. Generate editable"}
+{"type":"text","text":"WGSL with `node packages/doe-gpu/examples/live-simulation.js --write-shader heat.wgsl`,"}
+{"type":"text","text":"then start the workspace with `--backend vulkan --execution gpu-recorded`."}
+{"type":"text","text":"Enter `edit heat.wgsl` after changing the file, or `rate 0.1` to change the next"}
+{"type":"text","text":"iteration's parameter. `format new-format` proposes an explicitly different"}
+{"type":"text","text":"state interpretation; `approve id` and `decline id` resolve its reset decision."}
+{"type":"text","text":"`view` displays a snapshot of the checked GPU result with a relative intensity"}
+{"type":"text","text":"scale, not the CPU oracle. `cancel`, `save path.wgsl`, and `status` manage edits."}
+{"type":"text","text":"`close` waits for worker cleanup; `reopen` explicitly initializes fresh state"}
+{"type":"text","text":"using the last accepted shader, format, and rate. It is not completed-result"}
+{"type":"text","text":"replay or unfinished-computation recovery. `quit` closes the terminal."}
+{"type":"break"}
+{"type":"text","text":"Candidates run in a separate bounded process against the unchanged independent"}
+{"type":"text","text":"heat reference and configured adversarial inputs while the old simulation"}
+{"type":"text","text":"continues. The active process pauses at an iteration boundary for assessment"}
+{"type":"text","text":"and activation; destructive edits stay paused for the exact reset decision."}
+{"type":"text","text":"Activation prepares the replacement on the original device and reports its"}
+{"type":"text","text":"pause and replacement preparation duration; initial preparation is also visible."}
+{"type":"text","text":"The compiler is not made asynchronous by this example. Numerical failure in an"}
+{"type":"text","text":"active frame stops simulation and remains visible in the terminal, where the"}
+{"type":"text","text":"operator can close and explicitly reopen. Already modified GPU state is not"}
+{"type":"text","text":"assumed recoverable. Cancellation closes candidate processes or waits for"}
+{"type":"text","text":"bounded active submissions; it does not preempt a kernel."}
+{"type":"break"}
+{"type":"field","key":"Migration","space":" ","value":"this is an additive Node example using the existing program API."}
+{"type":"text","text":"`config/live-simulation.json` owns its dimensions, reference tolerances, inputs,"}
+{"type":"text","text":"and process limits, with matching shipped assets. Heap limits constrain the"}
+{"type":"text","text":"JavaScript heap; reported worker RSS is host process memory, not GPU memory."}
+{"type":"text","text":"The application fixes its GPU buffer extents and has no automatic backend"}
+{"type":"text","text":"fallback. Physical Metal and other hosts require separate application testing."}
+{"type":"break"}
+{"type":"text","text":"Pass a device and select `gpu-recorded`, `native-recorded`, or `webgpu`. The recorded modes accept"}
+{"type":"text","text":"the registered Doe Node addon provider, also usable through Bun's Node addon"}
+{"type":"text","text":"support. It requires a native contract version supporting the declaration, derived at"}
+{"type":"text","text":"build time from the schema's `nativeContractVersion` definition. Native version"}
+{"type":"text","text":"2 accepts descriptor versions 1, 2, and 3; version 3's additional state-update"}
+{"type":"text","text":"policy runs in the package. Older libraries reject resident declarations before"}
+{"type":"text","text":"allocation. The native command ABI has not changed."}
+{"type":"text","text":"`gpu-recorded` requires the library to report support for the program's device:"}
+{"type":"text","text":"`doeNativeComputeProgramSupported(device)` answers from that device's backend."}
+{"type":"text","text":"The C library reports a Vulkan device on any OS. Metal, D3D12, unknown backends and a missing"}
+{"type":"text","text":"device report no support, and a missing symbol in an older library reads as"}
+{"type":"field","key":"unsupported. The addon and library ship as one package build","space":" ","value":"an addon older"}
+{"type":"text","text":"than this per-device signature must not load a newer library."}
+{"type":"text","text":"It owns a compiled GPU command buffer, retained pipelines, and descriptor pools."}
+{"type":"text","text":"Buffer identities and extents are checked before submission; mapping or changing"}
+{"type":"text","text":"an allocation invalidates the recording. Programs own private descriptor state;"}
+{"type":"text","text":"ordinary cache replacement cannot invalidate their commands."}
+{"type":"text","text":"Preparation does not dispatch the program; newly allocated resident state is"}
+{"type":"text","text":"zeroed once and drained before preparation returns. Native pipeline creation costs are"}
+{"type":"text","text":"included in preparation. The program holds leases on every resource it uses, and"}
+{"type":"text","text":"each submission revalidates them; see the"}
+{"type":"text","text":"[compute-program extension](../runtime/c/native/README.md#doe-compute-program-extension)."}
+{"type":"text","text":"Program close releases owned bind groups, layouts, pipelines, shaders, and"}
+{"type":"text","text":"buffers when their last program or output lease ends. Buffer destruction drains"}
+{"type":"text","text":"submitted work and releases backing storage even while native handles remain"}
+{"type":"text","text":"referenced. Ordinary Vulkan caches discard descriptors for destroyed buffers"}
+{"type":"text","text":"while retaining compatible pipelines and unrelated live bindings. Device"}
+{"type":"text","text":"teardown releases its queue reference; native resources retain the device they"}
+{"type":"text","text":"need for subsequent cleanup. These lifecycle corrections preserve declaration,"}
+{"type":"text","text":"options, and receipt schema versions. Checkpoint DRM allocation and residency"}
+{"type":"text","text":"records in the [live status](status/reusable-compute-programs.md) are resource"}
+{"type":"text","text":"retention diagnostics, not peak-memory or driver-loss evidence."}
+{"type":"text","text":"Linux package qualification runs the same native resource-retention regression"}
+{"type":"text","text":"in Node, Bun, and Electron. It retains closed programs while checking DRM"}
+{"type":"text","text":"allocation totals and device teardown, including timestamp scratch storage and"}
+{"type":"text","text":"labeled queues. This adds acceptance evidence within qualification version 2;"}
+{"type":"text","text":"it does not change its schema or establish another platform's resource behavior."}
+{"type":"text","text":"Native compute command recording owns pipelines, bind groups, indirect buffers,"}
+{"type":"text","text":"copy resources, and query-resolution destinations until command buffer release."}
+{"type":"text","text":"Finishing transfers those references from the encoder; abandoning the encoder"}
+{"type":"text","text":"releases them. Compute passes pin their encoder, and encoders and command"}
+{"type":"text","text":"buffers retain their cleanup device. Fused compute/copy constructors follow the"}
+{"type":"text","text":"same ownership rule, including failed preparation. This corrects caller-release"}
+{"type":"text","text":"lifetimes without changing public declarations or receipts. Explicit resource"}
+{"type":"text","text":"destruction still invalidates its backing storage. General JavaScript garbage"}
+{"type":"text","text":"collection and rendering dependency ownership require separate qualification."}
+{"type":"text","text":"Native-direct JavaScript submission consumes command buffers and rejects reused"}
+{"type":"text","text":"or duplicate buffers before submission. Finished encoders and ended compute"}
+{"type":"text","text":"passes release their native handles. Native-direct mapped ranges use host-owned"}
+{"type":"text","text":"ArrayBuffers on every host; writable mappings copy back before unmap, read"}
+{"type":"text","text":"mappings do not, and unmap or destruction detaches the returned range. This"}
+{"type":"text","text":"replaces external ArrayBuffers that Electron cannot create. The existing"}
+{"type":"text","text":"mapped-range timing includes the host copy, so older native-direct measurements"}
+{"type":"text","text":"do not establish the same readback cost. Package qualification checks command"}
+{"type":"text","text":"consumption, mapped-at-creation writes, write remapping, and detachment in each"}
+{"type":"text","text":"controlled host. These corrections add no public fields or fallback mode."}
+{"type":"text","text":"Compatible descriptor layouts permit sharing the compiled pipeline while"}
+{"type":"text","text":"keeping descriptor sets independent, as specified by"}
+{"type":"text","text":"[Vulkan layout compatibility](https://docs.vulkan.org/spec/latest/chapters/descriptorsets.html#descriptorsets-compatibility)."}
+{"type":"break"}
+{"type":"text","text":"Optional `gpuTiming: 'timestamp-query'` requires a device created with the"}
+{"type":"text","text":"`timestamp-query` feature. The default is `off`, declared in the options schema."}
+{"type":"text","text":"Timed programs retain a query set and resolve buffer, and include timestamp"}
+{"type":"text","text":"readback in the existing output mapping. Vulkan GPU recordings retain and"}
+{"type":"text","text":"validate the query pool as well as their buffers. Destroying a query invalidates"}
+{"type":"text","text":"replay before submission. Updates preserve the selected timing mode."}
+{"type":"break"}
+{"type":"text","text":"Receipt schema version 5 requests queue completion and readback mapping together"}
+{"type":"text","text":"and waits for both before consuming bytes. `completionMode` is `queue-and-map`"}
+{"type":"text","text":"when output or timestamps need mapping, and `queue-only` otherwise. Failure"}
+{"type":"text","text":"waits for both operations to settle and unmaps any successfully mapped buffer"}
+{"type":"text","text":"before resource leases can be released. Cancellation checks still discard output"}
+{"type":"text","text":"and invalidate submitted resident state. This scheduling applies to every"}
+{"type":"text","text":"provider using the declared program interface."}
+{"type":"break"}
+{"type":"text","text":"Version 5 `timingMs.submitWait` includes submission and concurrent mapping;"}
+{"type":"text","text":"`readback` includes byte copying, timestamp decoding, and unmapping. Versions"}
+{"type":"text","text":"1–4 retain their sequential queue-then-map timing meaning. Evaluation rejects"}
+{"type":"text","text":"mixed completion schedules, and historical receipts must not be relabeled."}
+{"type":"text","text":"Complete useful-operation wall time remains the application metric. The"}
+{"type":"text","text":"[WebGPU promise ordering contract](https://gpuweb.github.io/gpuweb/#promise-ordering)"}
+{"type":"text","text":"does not permit assuming that either independently awaited operation completes"}
+{"type":"text","text":"the other; both remain explicit."}
+{"type":"break"}
+{"type":"text","text":"Receipt schema version 5 retains nullable `gpuTiming`: source, compute-pass scope,"}
+{"type":"text","text":"begin/end values, period, counter width, and elapsed nanoseconds. Doe Vulkan"}
+{"type":"text","text":"resolves queries to nanoseconds on the GPU, including when another GPU command"}
+{"type":"text","text":"consumes the destination. Query-owned scratch storage and cached conversion"}
+{"type":"text","text":"pipelines avoid per-resolve CPU retrieval or a queue wait. The conversion uses"}
+{"type":"text","text":"the exact physical f32 period, floors the product, and retains its low u64 bits;"}
+{"type":"text","text":"the versioned contract is `config/vulkan-timestamp-policy.json`."}
+{"type":"text","text":"Subtraction of normalized integer values preserves precision at large epochs."}
+{"type":"text","text":"Unrepresentable intervals, including a hardware counter wrap that cannot be"}
+{"type":"text","text":"reconstructed from normalized values, fail explicitly. The evaluation harness declares"}
+{"type":"text","text":"the pinned Deno/wgpu Vulkan tick behavior explicitly and binds its calibration"}
+{"type":"text","text":"to a retained physical Vulkan profile and upstream implementation sources."}
+{"type":"text","text":"Nanosecond support must be explicit in the loaded Doe addon and library;"}
+{"type":"text","text":"older libraries and other Doe backends fail timed preparation until supported."}
+{"type":"text","text":"The additive `doeNativeComputeProgramTimestampNanoseconds` ABI reports resolved"}
+{"type":"text","text":"units; the historical calibration ABI continues to expose physical tick units."}
+{"type":"text","text":"Receipt versions 1, 2, and 3 remain readable. Version 2 Doe timings retain their"}
+{"type":"text","text":"historical raw-tick interpretation; they must not be relabeled as nanoseconds."}
+{"type":"text","text":"Pass-end markers use bottom-of-pipeline completion. GPU duration excludes input"}
+{"type":"text","text":"upload, scratch clearing, query resolution, and readback. Complete invocation"}
+{"type":"text","text":"wall time continues to include those operations and their instrumentation cost."}
+{"type":"text","text":"Requested buffer accounting includes public timing buffers and alignment padding;"}
+{"type":"text","text":"it does not measure internal query scratch or peak device allocation."}
+{"type":"break"}
+{"type":"text","text":"`native-recorded` records host commands and replays them in the native runtime. The WebGPU"}
+{"type":"text","text":"control keeps allocations, pipelines, and bindings resident and encodes each"}
+{"type":"text","text":"invocation. These are explicit modes, with no fallback between them."}
+{"type":"break"}
+{"type":"field","key":"Descriptor version 1 preserves invocation-local behavior","space":" ","value":"upload exact-size"}
+{"type":"text","text":"input snapshots, clear scratch and output buffers, execute the ordered passes,"}
+{"type":"text","text":"wait, then map/copy/unmap output. Version 2 adds buffer `lifetime`, defaulting to"}
+{"type":"text","text":"`invocation`. With `lifetime: 'program'`, inputs may be omitted after their first"}
+{"type":"text","text":"initialization, and scratch/output state persists across runs. Newly allocated"}
+{"type":"text","text":"resident state starts at zero. Shapes and source cannot change in place; uniform"}
+{"type":"text","text":"buffers must be inputs and bindings remain in group zero."}
+{"type":"break"}
+{"type":"text","text":"Prepare with `readback: 'none'` to keep output on the GPU. This removes output"}
+{"type":"text","text":"copying, mapping, and readback allocation; optional timing still resolves and"}
+{"type":"text","text":"maps its own query bytes. `run()` returns `output: null` and `outputHash: null`"}
+{"type":"text","text":"when output bytes were not observed. The default remains `readback: 'output'`."}
+{"type":"text","text":"`program.output()` returns an opaque, same-device reference after a successful"}
+{"type":"text","text":"run. Pass it as another program's input to copy on the GPU. The consumer holds"}
+{"type":"text","text":"a resource lease through completion. Producer runs and updates reject while"}
+{"type":"text","text":"leased; closing a producer drains its work and releases its ownership while"}
+{"type":"text","text":"an already accepted consumer retains its copy source. New uses reject after"}
+{"type":"text","text":"producer execution, update, close, or device loss. References never expose a"}
+{"type":"text","text":"raw GPU buffer and copied or forged reference objects are rejected."}
+{"type":"break"}
+{"type":"text","text":"Receipt version 4 records program-instance identity, output generation,"}
+{"type":"text","text":"input origins, prior resident-state origins, copied bytes, and API submission"}
+{"type":"text","text":"count. A byte hash is present only when the bytes are known. Storage input roles"}
+{"type":"field","key":"do not imply read-only WGSL","space":" ","value":"after execution their resident contents carry"}
+{"type":"text","text":"program/generation provenance and a null input hash until uploaded again."}
+{"type":"text","text":"Uniform inputs retain known initialization hashes. Provenance identifies the"}
+{"type":"text","text":"producing execution; it is not a numerical oracle or an output content hash."}
+{"type":"text","text":"The recorded path uses a preceding input-copy submission when needed; ordinary"}
+{"type":"text","text":"WebGPU submits input-copy and compute command buffers together. Both wait for"}
+{"type":"text","text":"completion, and receipts expose this distinction."}
+{"type":"break"}
+{"type":"text","text":"`update(descriptor)` validates and prepares a replacement. Identical resource"}
+{"type":"text","text":"keys share allocations and compiled state; changed keys acquire replacements."}
+{"type":"text","text":"Resident contents survive only when their complete buffer declaration is"}
+{"type":"text","text":"unchanged. Changed dimensions, type, role, or lifetime allocate fresh state."}
+{"type":"text","text":"Only successful preparation invalidates the prior program. Failed preparation"}
+{"type":"text","text":"releases temporary resources and leaves the prior program available. Device"}
+{"type":"text","text":"loss requires preparation on a new device. Programs reject overlapping runs,"}
+{"type":"text","text":"and program operations serialize error-scope ownership on a shared device."}
+{"type":"text","text":"Applications must keep unrelated device operations outside a program operation."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"State-update approval migration"}
+{"type":"break"}
+{"type":"text","text":"Descriptor versions 1 and 2 preserve their previous update behavior. Version 3"}
+{"type":"text","text":"requires a nonempty, application-owned `stateFormat` on program-lifetime buffers"}
+{"type":"text","text":"and rejects it on invocation-lifetime buffers. Changing a format explicitly"}
+{"type":"text","text":"changes state interpretation even when the byte size is identical. Keeping a"}
+{"type":"text","text":"format declares compatible interpretation; the runtime does not infer semantic"}
+{"type":"text","text":"equivalence of arbitrary shader edits."}
+{"type":"break"}
+{"type":"text","text":"`assessUpdate(next)` runs while the program is idle and returns an immutable"}
+{"type":"text","text":"assessment with retained, replaced, discarded, and created resident state."}
+{"type":"text","text":"Replaced entries include both declarations. Its schema is `updateAssessment`"}
+{"type":"text","text":"under the descriptor schema. Assessment causes no allocation or GPU work beyond"}
+{"type":"text","text":"host metadata. If either the old or proposed descriptor is version 3, replacing"}
+{"type":"text","text":"or discarding resident buffers requires"}
+{"type":"text","text":"`update(next, { assessment, reset: 'approve' })`. The default is `preserve`."}
+{"type":"text","text":"Downgrading a descriptor cannot bypass this check. Compatible edits can call"}
+{"type":"text","text":"`update(next)` directly."}
+{"type":"break"}
+{"type":"text","text":"Approval is bound to the exact immutable proposed descriptor, original program"}
+{"type":"text","text":"instance, and invocation revision. Starting another accepted run expires the"}
+{"type":"text","text":"assessment, even if that run is subsequently cancelled. An invalid input rejected"}
+{"type":"text","text":"before a run starts does not expire it. Serialized or copied assessments carry"}
+{"type":"text","text":"information without authority. A rejected reset throws `DOE_PROGRAM_RESET_REQUIRED`"}
+{"type":"text","text":"with its assessment; a foreign, copied, or stale approval throws"}
+{"type":"text","text":"`DOE_PROGRAM_STALE_ASSESSMENT`. No replacement resource is acquired before these"}
+{"type":"text","text":"checks. Failed replacement preparation preserves old state; its assessment can"}
+{"type":"text","text":"be retried while that state remains at the assessed revision. Success closes the"}
+{"type":"text","text":"old program and releases its resources only after replacement preparation."}
+{"type":"break"}
+{"type":"text","text":"Updates still require an idle program and own its device error scopes during"}
+{"type":"text","text":"preparation. This contract does not imply background pipeline compilation or"}
+{"type":"text","text":"kernel preemption."}
+{"type":"break"}
+{"type":"text","text":"Cancellation before submission prevents dispatch. Cancellation after submission"}
+{"type":"text","text":"drains already-submitted work and discards output; it does not preempt a running"}
+{"type":"text","text":"GPU kernel. A cancelled invocation that may have changed resident state"}
+{"type":"text","text":"invalidates that program; continuing from an unobserved partial state requires"}
+{"type":"text","text":"explicit preparation. Invocation-local programs remain reusable after drained"}
+{"type":"text","text":"cancellation. Cancellation during mapping also discards output and unmaps the"}
+{"type":"text","text":"readback buffer. Runs without a cancellation signal do not schedule a separate"}
+{"type":"text","text":"event-loop turn solely for cancellation. `close()` prevents further runs,"}
+{"type":"text","text":"drains the active invocation, and releases retained state. Use a process boundary for deadlines that must survive"}
+{"type":"text","text":"a hung driver. Program allocations are requested buffer bytes, not measured"}
+{"type":"text","text":"peak device memory."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduction"}
+{"type":"break"}
+{"type":"text","text":"The packaged applications accept ASCII grayscale PGM files:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"node packages/doe-gpu/examples/compute-program.js image input.pgm edges.pgm vulkan"}
+{"type":"code","text":"node packages/doe-gpu/examples/compute-program.js heat input.pgm heat.pgm vulkan 32"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-compute-program.js"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`examples/compute-programs.js` supplies image denoising/edges and heat diffusion"}
+{"type":"text","text":"declarations. Independent CPU oracles live under `bench/oracles/`; neither"}
+{"type":"text","text":"hash equality nor the runtime provides the numerical truth."}
+{"type":"break"}
+{"type":"text","text":"Evaluation policy, tolerances, dimensions, sample settings, deadline, and CPU"}
+{"type":"text","text":"outcome threshold live in"}
+{"type":"text","text":"[`compute-program-evaluation.json`](../config/compute-program-evaluation.json)."}
+{"type":"text","text":"Use `python3 bench/cli.py program evaluate --help` for the"}
+{"type":"text","text":"sequential physical-device matrix. Raw results live under"}
+{"type":"text","text":"`bench/out/compute-program/`. Measurements remain diagnostic until independent"}
+{"type":"text","text":"fairness and outcome admission; Deno/wgpu and Node/Dawn host differences remain"}
+{"type":"text","text":"explicit. Native audit traces run separately from timing samples."}
+{"type":"text","text":"The gate rechecks retained output bytes against the independent CPU oracle,"}
+{"type":"text","text":"verifies native dispatch/source/backend-artifact identities, and recomputes rows."}
+{"type":"text","text":"Use `python3 bench/cli.py program verify <matrix>/summary.json`."}
+{"type":"text","text":"The evaluation policy selects the nearest-rank estimator for both the Python"}
+{"type":"text","text":"aggregate and JavaScript process statistics. Historical comparison callers keep"}
+{"type":"text","text":"their existing estimator. Raw samples, provider binaries, evaluation policy,"}
+{"type":"text","text":"and implementation sources are retained with each new matrix. Use its retained"}
+{"type":"text","text":"policy with `program verify --policy` when the repository policy has changed."}
+{"type":"text","text":"New matrices retain their resolved `policy.json`, including copied external"}
+{"type":"text","text":"fixtures. Pass that policy to verification so the matrix remains independent of"}
+{"type":"text","text":"the original fixture location."}
+{"type":"text","text":"Evaluation policy schema version 4 declares `gpuTiming` and"}
+{"type":"text","text":"`dawnTimestampQuantization` (`default` or `disabled`); historical policies leave"}
+{"type":"text","text":"timing off. Run schema version 3 records GPU duration statistics. The gate"}
+{"type":"text","text":"recomputes durations from raw counter values and calibration, validates timing"}
+{"type":"text","text":"buffer work, and recomputes GPU percentiles. Historical receipts and older"}
+{"type":"text","text":"run schemas remain readable. Quantized timestamps and different resolve paths"}
+{"type":"text","text":"must be accounted for before comparing GPU timing or instrumentation costs."}
+{"type":"text","text":"Timed Vulkan policies also select `vulkanDeviceIndex`, `wgpuTimestampUnits`,"}
+{"type":"text","text":"`timestampSources`, and `timestampPeriodRelativeTolerance`. The tolerance only"}
+{"type":"text","text":"accounts for decimal rounding in `vulkaninfo` JSON. Physical device selection"}
+{"type":"text","text":"initializes Doe's timestamp period even when the runtime's separate diagnostic"}
+{"type":"text","text":"query pool has never been created. Missing calibration, a different adapter,"}
+{"type":"text","text":"an ambiguous compute-queue counter width, or a period mismatch fails the gate."}
+{"type":"text","text":"New run artifacts retain the loaded native addon and physical clock profile."}
+{"type":"text","text":"Preparation break-even uses mean preparation cost and median"}
+{"type":"text","text":"invocation savings; no break-even is asserted when invocation does not improve."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Calibration before candidate decisions"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 -m bench.runners.run_compute_program_calibration \\"}
+{"type":"code","text":"  --output bench/out/compute-program/<new-calibration-run>"}
+{"type":"code","text":"python3 -m bench.gates.compute_program_calibration_gate \\"}
+{"type":"code","text":"  --report bench/out/compute-program/<new-calibration-run>/report.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"[`compute-program-calibration.json`](../config/compute-program-calibration.json)"}
+{"type":"text","text":"selects the accepted qualification and repeated cohorts. Both labels install the"}
+{"type":"text","text":"same archives. Fresh processes alternate execution order; successive cohorts"}
+{"type":"text","text":"reverse their initial order. The original startup and tail policies own sample"}
+{"type":"text","text":"counts and regression limits. Nothing is tuned to admit a preferred candidate."}
+{"type":"break"}
+{"type":"text","text":"Calibration passes its referenced tail policy explicitly to the executor's"}
+{"type":"text","text":"`--policy` argument. The default remains the canonical repository policy."}
+{"type":"text","text":"Each cohort retains the selected policy and derived invocation policy. Review"}
+{"type":"text","text":"requires both to match calibration, including warmup, timed samples, work,"}
+{"type":"text","text":"and thresholds; a calibrated candidate cannot select a different procedure."}
+{"type":"break"}
+{"type":"text","text":"The calibration retains the existing regression checks in both label directions."}
+{"type":"text","text":"Its metric rows retain apparent improvements as well as losses. The report"}
+{"type":"text","text":"binds inputs, package bytes, logs, raw outputs, and available boundary hwmon"}
+{"type":"text","text":"temperature observations. Storage policy version 2 checks free space before each"}
+{"type":"text","text":"cohort and shares identical numerical outputs through hash-verified hard links."}
+{"type":"text","text":"The executor also checks the same configured free-space bound before each child"}
+{"type":"text","text":"and retains outputs immediately afterward, including failed children. A cohort"}
+{"type":"text","text":"owns its content index, with one immutable representative per distinct output"}
+{"type":"text","text":"among its declared processes and invocations; allocation or I/O failure aborts"}
+{"type":"text","text":"the run. Representatives are verified before sharing, and fresh child paths"}
+{"type":"text","text":"prevent overwriting an earlier execution. Every original path and byte remains"}
+{"type":"text","text":"available to replay. The process-retention receipt accumulates sharing operations"}
+{"type":"text","text":"over the cohort. Atomic report and observer-sidecar replacement preserves the"}
+{"type":"text","text":"last valid receipt if a write fails; calibration writes an initial incomplete"}
+{"type":"text","text":"report before launching a cohort. Existing"}
+{"type":"text","text":"per-process Linux DRM admission still rejects"}
+{"type":"text","text":"observed foreign GPU activity. Boundary sampling does not establish an isolated"}
+{"type":"text","text":"machine, and builds must not run during the physical measurement cohort."}
+{"type":"break"}
+{"type":"text","text":"Calibration version 3 uses the separately versioned"}
+{"type":"text","text":"[`compute-program-decision.json`](../config/compute-program-decision.json)."}
+{"type":"text","text":"Each matched pair contributes one ratio for each process cost and each"}
+{"type":"text","text":"within-process invocation percentile. The executor records the actual child"}
+{"type":"text","text":"identity, report hash, and start/completion boundaries. Replayed processes,"}
+{"type":"text","text":"missing pairs, overlapping pairs, and reversed execution order fail admission."}
+{"type":"text","text":"Repeating invocations cannot increase the number of independent observations."}
+{"type":"break"}
+{"type":"text","text":"The decision layer computes non-interpolated binomial order-statistic intervals"}
+{"type":"text","text":"for the median paired ratio, with a Bonferroni correction across applications,"}
+{"type":"text","text":"metrics, and both execution orders. The orders remain separate. The interval"}
+{"type":"text","text":"construction is based on the sign test; see"}
+{"type":"text","text":"[NIST median confidence limits](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/mediancl.htm)."}
+{"type":"text","text":"The configured family error budget applies to one complete assessment, assuming"}
+{"type":"text","text":"independent pairs with a common median within each order stratum. Boundary host"}
+{"type":"text","text":"observations retain CPU pressure, load, frequency governors, affinity, and"}
+{"type":"text","text":"available temperatures. They neither prove statistical independence nor isolate"}
+{"type":"text","text":"the host. This workflow currently requires Linux child-process identity sources."}
+{"type":"break"}
+{"type":"text","text":"`consistent` means all finite adjusted A/A intervals include the identity ratio."}
+{"type":"text","text":"It establishes no improvement and does not assert tight equivalence. The"}
+{"type":"text","text":"separate `promotionResolutionPassed` field requires every interval to fit within"}
+{"type":"text","text":"the unchanged regression band in both directions. Missing bounds or unresolved"}
+{"type":"text","text":"precision cannot permit promotion. A consistent but imprecise calibration can"}
+{"type":"text","text":"admit an experiment that ends in rejection or an inconclusive result."}
+{"type":"break"}
+{"type":"text","text":"These intervals describe typical paired processes. A within-process tail ratio"}
+{"type":"text","text":"is not a confidence bound on pooled invocation tails or population startup p99."}
+{"type":"text","text":"All original pooled and process-quantile guards remain necessary for candidate"}
+{"type":"text","text":"acceptance, including extreme observed samples. The gate verifies input"}
+{"type":"text","text":"freshness, actual executions, package equality, numerical results, and native"}
+{"type":"text","text":"work before recomputing the uncertainty assessment. Historical procedure"}
+{"type":"text","text":"versions keep their original verdicts; a new procedure requires a fresh accepted"}
+{"type":"text","text":"baseline run before evaluating a candidate."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Tail experiment and diagnostic sidecars"}
+{"type":"break"}
+{"type":"text","text":"`config/compute-program-tail-experiment.json` freezes the retained package"}
+{"type":"text","text":"controls, original comparison, development and transfer applications, sampling,"}
+{"type":"text","text":"acceptance thresholds, and diagnostic bounds before tuning. Run"}
+{"type":"text","text":"`python3 -m bench.runners.run_compute_program_tail_experiment --help` for the"}
+{"type":"text","text":"focused alternating-package experiment. Frozen sampling preserves the original"}
+{"type":"text","text":"invocation policy; expanded sampling changes only process and timed-run counts."}
+{"type":"text","text":"The original comparison remains retained alongside both. Acceptance requires"}
+{"type":"text","text":"the declared application median improvement, permitted slow-tail and process-cost"}
+{"type":"text","text":"regressions, and repeated process improvement. Transfer uses the same correction"}
+{"type":"text","text":"without application-specific retuning. These decisions remain diagnostic."}
+{"type":"break"}
+{"type":"text","text":"The additive, repo-only `--diagnostics=<experiment-policy.json>` option on"}
+{"type":"text","text":"`bench/runners/run-compute-program.mjs` buffers host events and writes them after"}
+{"type":"text","text":"measurement. It preserves the run/receipt schemas and adds an explicit"}
+{"type":"text","text":"instrumentation limitation to `measurementLimits`. Instrumented runs cannot"}
+{"type":"text","text":"confirm an application performance benefit. Invocation identity is the existing"}
+{"type":"text","text":"`programInstance:run` pair; no public program option or receipt field is added."}
+{"type":"break"}
+{"type":"text","text":"Diagnostic TSV sidecar contract version 1:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`events.tsv`: event name, invocation ordinal, monotonic `startMs`/`endMs`,"}
+{"type":"text","text":"  and kind. Method kinds are synchronous return, fulfilled settlement, and"}
+{"type":"text","text":"  rejected settlement, encoded as `0`, `1`, and `2`. GC kinds retain Node's"}
+{"type":"text","text":"  observed GC classification; GC intervals join by time, not callback delivery."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invocations.tsv`: ordinal, invocation identity, start/end, live heap before"}
+{"type":"text","text":"  and after, and voluntary/involuntary process context-switch deltas. Heap"}
+{"type":"text","text":"  deltas are not allocation counts; process switches do not identify a thread."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`limits.txt`: schema version, configured event bound, dropped-event count,"}
+{"type":"text","text":"  and observation scope. Overflow fails diagnostic collection explicitly."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`correlated-invocations.tsv`: receipt and wall/CPU timings joined to that"}
+{"type":"text","text":"  invocation's GC overlap, heap/switch observations, and longest synchronous"}
+{"type":"text","text":"  API calls. Settlement intervals overlap synchronous calls and are not summed."}
+{"type":"break"}
+{"type":"text","text":"Comparison TSVs retain complete invocation rows, process costs, p50/p95/p99"}
+{"type":"text","text":"statistics, raw control/treatment ratios, and the predeclared acceptance"}
+{"type":"text","text":"decision. `claimStatus` stays diagnostic. A reproducible bundle contains exact"}
+{"type":"text","text":"inputs, executors, package archives, policies, and replay commands; independent"}
+{"type":"text","text":"reproduction additionally requires retained results from another operator."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"External declared simulation"}
+{"type":"break"}
+{"type":"text","text":"Prepare HoloScript through the existing external reproduction front door, then"}
+{"type":"text","text":"freeze the declared simulation from the pinned Git objects:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/cli.py program prepare-lif \\"}
+{"type":"code","text":"  --upstream=bench/out/external-projects/holoscript-snn-webgpu/upstream \\"}
+{"type":"code","text":"  --output=bench/out/compute-program/20260905-holoscript-lif-final-fixture \\"}
+{"type":"code","text":"  --case=large-65536x10"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The destination must be new. The fixture retains source, license, shader,"}
+{"type":"text","text":"TypeScript compiler, CPU oracle, input bytes, expected outputs, and numerical"}
+{"type":"text","text":"requirements. Compilation uses the upstream package's pinned TypeScript"}
+{"type":"text","text":"dependency. The membrane comparison requires both original tolerances; final"}
+{"type":"text","text":"spikes must match exactly. A packing pass retains both observables in the public"}
+{"type":"text","text":"program's output. Every provider executes that same pass and the same batched"}
+{"type":"text","text":"ticks. This is an explicit orchestration adaptation; the unchanged application"}
+{"type":"text","text":"compatibility receipts remain separate."}
+{"type":"break"}
+{"type":"text","text":"Use `program evaluate --policy config/compute-program-external-evaluation.json`"}
+{"type":"text","text":"with the usual physical backend and executable arguments. That policy binds the"}
+{"type":"text","text":"fixture hash. Alternative frozen cases require an explicit policy referencing"}
+{"type":"text","text":"their generated fixture and hash. Unknown applications without a fixture fail."}
+{"type":"text","text":"The profile includes resident simulation acceptance; inspect its current"}
+{"type":"text","text":"[numerical qualification state](status/reusable-compute-programs.md) before"}
+{"type":"text","text":"interpreting a failed run. A failed oracle stops the matrix before timing claims."}
+{"type":"text","text":"The generic fixture loader and existing matrix handle multiple inputs and"}
+{"type":"text","text":"strict external observables without a separate performance harness."}
+{"type":"break"}
+{"type":"text","text":"For a continuously advancing simulation, pass `--sequence-runs` to the same"}
+{"type":"text","text":"`program prepare-lif` command. Freeze enough oracle states for cold execution,"}
+{"type":"text","text":"every warmup, and every timed run; audits also require the post-cancellation"}
+{"type":"text","text":"invocation. The sequence fixture uses program-lifetime buffers and uploads"}
+{"type":"text","text":"inputs only on its first invocation. Its unchanged upstream CPU twin advances"}
+{"type":"text","text":"through the same batches of ticks before any GPU run. Ordinary Doe, Dawn, and"}
+{"type":"text","text":"wgpu receive the same resident declarations and input schedule as prepared Doe."}
+{"type":"text","text":"This is a distinct workload from repeatedly resetting the simulation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained package qualification"}
+{"type":"break"}
+{"type":"text","text":"Use `python3 bench/cli.py program qualify-package --help` to retain"}
+{"type":"text","text":"package archives once, install those exact archives with install scripts enabled"}
+{"type":"text","text":"in fresh directories, and exercise Node, Bun, and Electron. That harness runs"}
+{"type":"text","text":"the ordinary provider, repeated lifecycle, and plan regressions from the"}
+{"type":"text","text":"installed package. It grants neither registry publication nor release admission."}
+{"type":"break"}
+{"type":"text","text":"The existing integration regressions accept `--prolonged` for sustained Linux"}
+{"type":"text","text":"resource reuse and live simulation checks:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-native-resource-retention.js --prolonged"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-live-simulation.js --prolonged"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The resource fixture checks output on every invocation, post-close allocation"}
+{"type":"text","text":"stability while closed programs remain reachable, and complete device cleanup."}
+{"type":"text","text":"The simulation checks each evolving frame against its independent heat reference"}
+{"type":"text","text":"and retains reset, edit, cancellation, and reopening checks. Its progress deadline"}
+{"type":"text","text":"restarts after each accepted frame. Logs distinguish sampled worker RSS and DRM"}
+{"type":"text","text":"allocation totals from peak device residency; neither establishes driver-loss"}
+{"type":"text","text":"recovery. For retained-package evidence, use the qualifier's import substitutions"}
+{"type":"text","text":"and validate the installed package against its retained archives before and after"}
+{"type":"text","text":"running these fixtures."}
+{"type":"break"}
+{"type":"text","text":"Qualification artifact version 2 stores archive and evidence filenames relative"}
+{"type":"text","text":"to its own directory. Move that directory intact to reproduce elsewhere;"}
+{"type":"text","text":"recorded hashes do not change. The loader rejects escaping references and checks"}
+{"type":"text","text":"all retained artifacts. Version 1 preserves its original path semantics."}
+{"type":"break"}
+{"type":"text","text":"Pass that retained summary to the existing evaluator with"}
+{"type":"text","text":"`program evaluate --package-qualification <summary.json>` instead of"}
+{"type":"text","text":"`--native-library`. The evaluator installs the same wrapper and platform"}
+{"type":"text","text":"archives offline with install scripts enabled, loads the installed program"}
+{"type":"text","text":"executor for every provider, and loads Doe's native library from that"}
+{"type":"text","text":"installation. The gate checks archive hashes, every packaged file, the"}
+{"type":"text","text":"qualification's host/library agreement, and the actual loaded library. Changed"}
+{"type":"text","text":"package bytes and mixed package sources fail before comparisons are admitted."}
+{"type":"text","text":"Installed files, archives, install logs, and execution artifacts remain in the"}
+{"type":"text","text":"evaluation directory."}
+{"type":"text","text":"The evaluator also retains the complete qualification inputs under"}
+{"type":"text","text":"`package-inputs/`, so a version 2 qualification remains usable after its original"}
+{"type":"text","text":"directory is unavailable."}
+{"type":"text","text":"The Dawn control is pinned in `bench/package.json` and `bench/package-lock.json`;"}
+{"type":"text","text":"`npm ci --prefix bench` installs that declared comparator dependency."}
+{"type":"break"}
+{"type":"text","text":"Evaluation artifact version 5 adds `packageQualification` and `packageRoot`."}
+{"type":"text","text":"Both are null for workspace-library evaluation; package evaluation binds the"}
+{"type":"text","text":"qualification hash and the installed wrapper path. Earlier evaluation versions"}
+{"type":"text","text":"retain their meanings and cannot carry these fields. This changes repository"}
+{"type":"text","text":"evaluation artifacts, not public compute-program descriptors or run receipts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Migration and evidence boundaries"}
+{"type":"break"}
+{"type":"text","text":"Evaluation policy version 5 requires an explicit `gpuActivity` value. `off`"}
+{"type":"text","text":"preserves execution without host observations. `reject-observed-linux-drm`"}
+{"type":"text","text":"requires Vulkan on a Linux host with a single PCI DRM render device. The generic"}
+{"type":"text","text":"policy explicitly disables this platform-specific check; the AMD external"}
+{"type":"text","text":"policy enables it. Earlier policy versions retain their original behavior."}
+{"type":"text","text":"Timestamp settings remain independent, with their existing grouped contract."}
+{"type":"break"}
+{"type":"text","text":"The Python evaluator brackets each measured child process with raw DRM fdinfo"}
+{"type":"text","text":"snapshots outside the child's timing interval. The versioned"}
+{"type":"text","text":"`*.gpu-activity.json` sidecar binds these observations to the evaluation hash,"}
+{"type":"text","text":"policy hash, and physical device. Shared file descriptors are deduplicated by"}
+{"type":"text","text":"DRM client identity. Positive foreign engine activity, disappeared clients,"}
+{"type":"text","text":"missing counters, and counter regressions reject timing admission. Matrix"}
+{"type":"text","text":"verification recomputes admission from the raw sidecar and requires every run"}
+{"type":"text","text":"to use the matrix's policy. Numerical audit execution is unchanged."}
+{"type":"break"}
+{"type":"text","text":"GPU activity sidecar version 2 adds the host `bootId` and a nullable `process`"}
+{"type":"field","key":"identity on each retained descriptor","space":" ","value":"task `name`, `parentPid`, and `startTicks`"}
+{"type":"text","text":"from [Linux process stat](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html)."}
+{"type":"text","text":"Start ticks are relative to that boot, not a wall-clock timestamp. The observer"}
+{"type":"text","text":"reads identity around descriptor collection; inaccessible, exited, or changed"}
+{"type":"text","text":"identities remain null while raw GPU counters remain available for rejection."}
+{"type":"text","text":"Task names are diagnostic labels, not executable identity or ownership proof."}
+{"type":"text","text":"Arguments and environment data are not collected. Version 1 remains readable"}
+{"type":"text","text":"without these fields and receives no retroactive attribution. This observer"}
+{"type":"text","text":"revision requires a fresh frozen calibration; thresholds, counter admission,"}
+{"type":"text","text":"application timing scopes, and accepted runtime bytes are unchanged."}
+{"type":"break"}
+{"type":"text","text":"The observer covers readable clients at process boundaries. It records unreadable"}
+{"type":"text","text":"processes and cannot observe clients that start and exit between snapshots."}
+{"type":"text","text":"Passing this check does not prove exclusive access or replace an isolated"}
+{"type":"text","text":"performance host. Rejected runs retain their numerical outputs and observations;"}
+{"type":"text","text":"they cannot produce comparison rows. Counter identity and units follow the"}
+{"type":"text","text":"[Linux DRM usage-statistics contract](https://docs.kernel.org/gpu/drm-usage-stats.html)."}
+{"type":"text","text":"No public program descriptor, receipt, or package ABI changes with this policy."}
+{"type":"break"}
+{"type":"text","text":"The Vulkan pipeline cache now treats precomputed hashes as lookup hints, not"}
+{"type":"text","text":"identity proofs. Rebuild the native library to apply this correction; public"}
+{"type":"text","text":"descriptor, receipt, and ABI fields are unchanged. Earlier hash-only failures"}
+{"type":"text","text":"remain retained independently of corrected physical execution."}
+{"type":"break"}
+{"type":"text","text":"The Vulkan compute pipeline policy is an additive build contract. Existing"}
+{"type":"text","text":"package descriptors, public receipts, and native ABI versions keep their"}
+{"type":"text","text":"meanings; rebuild the native library to apply the policy. Native lifecycle"}
+{"type":"text","text":"regressions check shared Vulkan handles, private descriptor pools, changed code"}
+{"type":"text","text":"and layouts, allocation failures, creator teardown, and device isolation with"}
+{"type":"text","text":"actual dispatch/readback. Package resource counters continue to describe public"}
+{"type":"text","text":"resource acquisition and must not be interpreted as native pipeline counts."}
+{"type":"break"}
+{"type":"text","text":"Vulkan buffer publication reserves registry capacity before native allocation"}
+{"type":"text","text":"and initialization. Failed publication cannot leave a queued clear without a"}
+{"type":"text","text":"resource owner. Resizing drains prior work and retains the old allocation until"}
+{"type":"text","text":"its replacement is created. This ownership correction changes no descriptor,"}
+{"type":"text","text":"receipt, or ABI fields; earlier failure artifacts remain historical evidence."}
+{"type":"break"}
+{"type":"text","text":"This is an additive contract. Existing plan/capture and Doppler Program Bundle"}
+{"type":"text","text":"formats keep their meanings; they are not automatically executable programs."}
+{"type":"text","text":"The preparation counters and run receipt schemas accompany the descriptor."}
+{"type":"text","text":"No runtime checks have been removed by a proof claim."}
+{"type":"break"}
+{"type":"text","text":"Evaluation policy schema version 2 adds `preparedExecution` and"}
+{"type":"text","text":"`percentileMethod`. Run receipts add the `gpu-recorded` execution value. Native"}
+{"type":"text","text":"identity traces add `compute_program_prepared` and `compute_program_submitted`"}
+{"type":"text","text":"events binding the retained recording, dispatch count, and submission index."}
+{"type":"text","text":"GPU replay audits require preparation once and matching subsequent submissions;"}
+{"type":"text","text":"re-encoding dispatches on every invocation does not satisfy that contract."}
+{"type":"text","text":"`program verify-native` validates the shared native replay contract and SPIR-V"}
+{"type":"text","text":"artifacts. Native object-creation records now have a schema alongside dispatch"}
+{"type":"text","text":"and submission records. Its dispatch count describes encoded records; replay"}
+{"type":"text","text":"submission events carry the repeated work count."}
+{"type":"text","text":"Compute pipeline release now honors retained references during program updates."}
+{"type":"break"}
+{"type":"text","text":"Evaluation policy schema version 3 adds hash-bound `fixtures`. Evaluation run"}
+{"type":"text","text":"schema version 2 replaces the single `inputPath` with `inputPaths` and records"}
+{"type":"text","text":"the optional retained fixture. Historical policy and run versions remain"}
+{"type":"text","text":"readable. Public compute-program descriptors and run receipts keep their"}
+{"type":"text","text":"existing versions. Fixture schema, provenance, complete oracle coverage, and"}
+{"type":"text","text":"input extents are blocking validation requirements."}
+{"type":"break"}
+{"type":"text","text":"Fixture schema version 2 adds an explicit `sequence` with `inputs:"}
+{"type":"text","text":"'initialize-once'` and ordered, hash-bound expected states. This version requires"}
+{"type":"text","text":"program-lifetime buffers; mixed lifetimes and varying inputs require a future"}
+{"type":"text","text":"sequence contract. Evaluation run schema version 4 retains `warmups`,"}
+{"type":"text","text":"`lifecycleRuns`, and `failedRun` alongside cold and timed samples. Numerical"}
+{"type":"text","text":"failures retain the actual output and receipt. The gate checks every successful"}
+{"type":"text","text":"invocation's oracle, resource work, and preceding state generation, including"}
+{"type":"text","text":"warmups and cancellation recovery. Timed percentiles still exclude those"}
+{"type":"text","text":"untimed records. Earlier fixture and evaluation versions keep their reset"}
+{"type":"text","text":"semantics and remain readable; public receipt version 4 is unchanged."}
+{"type":"break"}
+{"type":"text","text":"Vulkan cache insertion failures now restore active compute and descriptor"}
+{"type":"text","text":"ownership. Rebuild the native library to receive the correction; cache keys,"}
+{"type":"text","text":"public descriptors, and receipt fields are unchanged."}
+{"type":"break"}
+{"type":"text","text":"Vulkan `clearBuffer` now records a GPU fill at submission, with transfer"}
+{"type":"text","text":"dependencies, instead of performing a mapped host clear during encoding."}
+{"type":"text","text":"Buffer copies also use ordered GPU commands, including copy-only submissions"}
+{"type":"text","text":"after an asynchronous compute submission. Host-visible memory does not permit"}
+{"type":"text","text":"a CPU copy to race an unfinished GPU producer. The unchanged UMAP workload"}
+{"type":"text","text":"and the separate-submission regression exercise this boundary."}
+{"type":"text","text":"JavaScript buffer copies and clears invalidate host shadows at submission as"}
+{"type":"text","text":"well as encoding; partial uploads cannot validate stale untouched bytes."}
+{"type":"text","text":"Existing command field layouts"}
+{"type":"text","text":"remain unchanged; programs must be recorded again after updating the library."}
+{"type":"text","text":"Replay dispatches share one conservative compute barrier. Its source and"}
+{"type":"text","text":"destination scopes already cover the former identical dependency barrier;"}
+{"type":"text","text":"the shared helper clears the covered tracking state. Indirect dispatches retain"}
+{"type":"text","text":"their separate argument-read dependency before that bookkeeping is cleared."}
+{"type":"text","text":"This removes duplicate barriers without claiming proof-driven elimination."}
+{"type":"break"}
+{"type":"text","text":"Vulkan MAP_READ allocations prefer CPU-cached memory while requiring host visibility and"}
+{"type":"text","text":"coherence. If no supported cached coherent type exists, selection retains the"}
+{"type":"text","text":"required properties. This changes allocation policy for ordinary WebGPU and"}
+{"type":"text","text":"prepared programs alike. GPU copies, completion waits, mapping, and numerical"}
+{"type":"text","text":"checks still execute. The performance effect depends on physical memory types;"}
+{"type":"text","text":"see the [Vulkan property contract](https://docs.vulkan.org/refpages/latest/refpages/source/VkMemoryPropertyFlagBits.html)."}
+{"type":"break"}
+{"type":"text","text":"Remaining strategy acceptance includes a meaningful application advantage over"}
+{"type":"text","text":"the strongest controls, actual peak GPU memory, independently"}
+{"type":"text","text":"reproduced Metal results, a frozen external application portfolio, and external"}
+{"type":"text","text":"repeat use. Repository example programs are not externally owned applications."}
+{"type":"text","text":"A reusable"}
+{"type":"text","text":"host recording alone does not establish the broader program compiler envisioned"}
+{"type":"text","text":"in [`thesis.md`](thesis.md)."}

@@ -1,0 +1,209 @@
+{"type":"document","version":1,"sha256":"46ce421a484c7898f4f1d15baa6330835906af9269ea63f0b422473272148548","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Determinism Run Plan"}
+{"type":"break"}
+{"type":"text","text":"Blog-focused plan for measuring GPU numerical drift in WebGPU LLM inference."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export B=apple-metal   # or amd-vulkan"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Backend-specific setup:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[APPLE-METAL-RUN-PLAN.md](APPLE-METAL-RUN-PLAN.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[AMD-VULKAN-RUN-PLAN.md](AMD-VULKAN-RUN-PLAN.md)"}
+{"type":"break"}
+{"type":"text","text":"---"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run matrix"}
+{"type":"break"}
+{"type":"text","text":"10 runs across 3 models, 2 GPUs, and 2 WebGPU runtimes."}
+{"type":"break"}
+{"type":"columns","cells":[" ID "," Model "," GPU "," Runtime "," Fixture suffix "]}
+{"type":"alignment","cells":["----","-------","-----","---------","----------------"]}
+{"type":"row","cells":[" 2a "," Gemma 270M "," Apple Metal "," Doe "," `.gemma270m` "]}
+{"type":"row","cells":[" 2b "," Gemma 270M "," AMD Vulkan "," Doe "," `.gemma270m` "]}
+{"type":"row","cells":[" 2c "," Gemma 1B "," Apple Metal "," Doe "," `.gemma1b` "]}
+{"type":"row","cells":[" 2d "," Gemma 1B "," AMD Vulkan "," Doe "," `.gemma1b` "]}
+{"type":"row","cells":[" 2e "," Qwen 3.5 0.8B "," Apple Metal "," Doe "," `.qwen08b` "]}
+{"type":"row","cells":[" 2f "," Qwen 3.5 0.8B "," AMD Vulkan "," Doe "," `.qwen08b` "]}
+{"type":"row","cells":[" 6a "," Gemma 270M "," Apple Metal "," Dawn "," `.gemma270m.dawn` "]}
+{"type":"row","cells":[" 6c "," Gemma 270M "," AMD Vulkan "," Dawn "," `.gemma270m.dawn-vulkan` "]}
+{"type":"row","cells":[" 6d "," Qwen 3.5 0.8B "," Apple Metal "," Dawn "," `.qwen08b.dawn` "]}
+{"type":"row","cells":[" 6f "," Qwen 3.5 0.8B "," AMD Vulkan "," Dawn "," `.qwen08b.dawn-vulkan` "]}
+{"type":"break"}
+{"type":"field","key":"All runs","space":" ","value":"256 prompts, 16 decode steps, top-64 logits captured, 3 repeats, `--persist-logits`."}
+{"type":"break"}
+{"type":"text","text":"Comparison axes:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Hardware**: Metal vs Vulkan (2a vs 2b, 2c vs 2d, 2e vs 2f)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Model family**: Gemma vs Qwen (2a vs 2e, 2b vs 2f)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Model size**: 270M vs 1B vs 0.8B (2a vs 2c, 2b vs 2d)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Runtime on Metal**: Doe vs Dawn (2a vs 6a, 2e vs 6d)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Runtime on Vulkan**: Doe vs Dawn (2b vs 6c, 2f vs 6f)"}
+{"type":"break"}
+{"type":"text","text":"---"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Layer 0: Operator counterexamples (~2 min, no model needed)"}
+{"type":"break"}
+{"type":"text","text":"Synthetic inputs proving GPU floating-point non-associativity at the operator level. Same computation, different accumulation order, different result."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# Attention slice (forward vs pairwise) — diverges on both backends"}
+{"type":"code","text":"python3 bench/runners/run_reduction_order_logit_flip.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/$B-attention-slice-logit-flip.json \\"}
+{"type":"code","text":"  --output-root bench/out/$B-attention-slice-logit-flip"}
+{"type":"code","text":""}
+{"type":"code","text":"# RMSNorm slice (tree vs serial) — diverges on both backends"}
+{"type":"code","text":"python3 bench/runners/run_reduction_order_logit_flip.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/$B-rmsnorm-slice-logit-flip.json \\"}
+{"type":"code","text":"  --output-root bench/out/$B-rmsnorm-slice-logit-flip"}
+{"type":"code","text":""}
+{"type":"code","text":"# Dot product (forward/reverse/pairwise) — diverges on Metal only"}
+{"type":"code","text":"python3 bench/runners/run_reduction_order_counterexample.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/$B-reduction-order-dot-product.json \\"}
+{"type":"code","text":"  --output-root bench/out/$B-reduction-order-dot-product"}
+{"type":"code","text":""}
+{"type":"code","text":"# Matmul logit flip (forward/reverse/pairwise)"}
+{"type":"code","text":"python3 bench/runners/run_reduction_order_logit_flip.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/$B-reduction-order-logit-flip.json \\"}
+{"type":"code","text":"  --output-root bench/out/$B-reduction-order-logit-flip"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"---"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Layer 2: Full greedy 16-step sweeps"}
+{"type":"break"}
+{"type":"field","key":"Runner","space":" ","value":"`run_real_logit_hunt.py`"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Single-run (full 256 prompts)"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_real_logit_hunt.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/$B-full-greedy-16step.MODEL.json \\"}
+{"type":"code","text":"  --output-root bench/out/$B-full-greedy-16step \\"}
+{"type":"code","text":"  --persist-logits"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Replace `MODEL` with `gemma270m`, `gemma1b`, or `qwen08b`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Batch splits (for resumability)"}
+{"type":"break"}
+{"type":"text","text":"Each Doe fixture has 6 batch splits (44 prompts × 5 + 36 × 1 = 256):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"for i in 0 1 2 3 4 5; do"}
+{"type":"code","text":"  python3 bench/runners/run_real_logit_hunt.py \\"}
+{"type":"code","text":"    --fixture bench/fixtures/determinism/$B-full-greedy-16step.MODEL.batch$i.json \\"}
+{"type":"code","text":"    --output-root bench/out/$B-full-greedy-16step \\"}
+{"type":"code","text":"    --persist-logits"}
+{"type":"code","text":"done"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Cross-backend runs (Layer 6)"}
+{"type":"break"}
+{"type":"text","text":"These use the same runner but point to fixtures with a `backendLane` override:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# Dawn on Metal"}
+{"type":"code","text":"python3 bench/runners/run_real_logit_hunt.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/apple-metal-full-greedy-16step.gemma270m.dawn.json \\"}
+{"type":"code","text":"  --output-root bench/out/apple-metal-dawn-full-greedy-16step \\"}
+{"type":"code","text":"  --persist-logits"}
+{"type":"code","text":""}
+{"type":"code","text":"# Dawn on Vulkan"}
+{"type":"code","text":"python3 bench/runners/run_real_logit_hunt.py \\"}
+{"type":"code","text":"  --fixture bench/fixtures/determinism/amd-vulkan-full-greedy-16step.gemma270m.dawn-vulkan.json \\"}
+{"type":"code","text":"  --output-root bench/out/amd-vulkan-dawn-full-greedy-16step \\"}
+{"type":"code","text":"  --persist-logits"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Same pattern for `qwen08b.dawn` and `qwen08b.dawn-vulkan`."}
+{"type":"break"}
+{"type":"text","text":"---"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Layer 3: Offline analysis (Python-only, consumes Layer 2)"}
+{"type":"break"}
+{"type":"text","text":"Set `$HARVEST` to the Layer 2 output path (the `.real-logit-hunt.json` file)."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# Extract harvest portion"}
+{"type":"code","text":"python3 -c \""}
+{"type":"code","text":"import json"}
+{"type":"code","text":"d = json.load(open('$HARVEST'))"}
+{"type":"code","text":"json.dump(d['harvest'], open('harvest-only.json','w'))"}
+{"type":"code","text":"\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3a. Exhaustive f16 flip scan"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/scan_f16_flip_exhaustive.py \\"}
+{"type":"code","text":"  --harvest harvest-only.json \\"}
+{"type":"code","text":"  --model-root ../doppler/models/local/MODEL_DIR \\"}
+{"type":"code","text":"  --answer-set-registry config/determinism-answer-set-registry.json \\"}
+{"type":"code","text":"  --top-k 64 --pairwise --cross-answer-set \\"}
+{"type":"code","text":"  > bench/out/$B-f16-flip-exhaustive-scan.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3b. Cascade divergence (16-step)"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_cascade_divergence_tracker.py \\"}
+{"type":"code","text":"  --harvest harvest-only.json \\"}
+{"type":"code","text":"  --model-root ../doppler/models/local/MODEL_DIR \\"}
+{"type":"code","text":"  --steps 16 --top-k 64 \\"}
+{"type":"code","text":"  --answer-set-registry config/determinism-answer-set-registry.json \\"}
+{"type":"code","text":"  --output-root bench/out/$B-cascade-divergence"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3c. Sampled decode sensitivity (NEW)"}
+{"type":"break"}
+{"type":"text","text":"Simulates what happens under sampled decoding (temp=0.7, top-k=4) using the persisted logits from Layer 2. No GPU needed."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/simulate_sampled_sensitivity.py \\"}
+{"type":"code","text":"  --harvest $HARVEST \\"}
+{"type":"code","text":"  --temperatures 0.0 0.3 0.5 0.7 1.0 1.5 \\"}
+{"type":"code","text":"  --top-k 4 \\"}
+{"type":"code","text":"  --output bench/out/$B-sampled-sensitivity.MODEL.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Produces per-prompt, per-step, per-temperature:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`tokenFlip`: did the most-probable sampled token change between repeats?"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pDisagreement`: probability that two independent samples from different repeats would disagree"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`flipRateByStep`: flip rate broken down by decode step (step 0 = prefill)"}
+{"type":"break"}
+{"type":"text","text":"---"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output structure"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"bench/out/$B-full-greedy-16step/"}
+{"type":"code","text":"  <timestamp>/"}
+{"type":"code","text":"    <scenario_id>.real-logit-hunt.json    # main result"}
+{"type":"code","text":"    embeddings/                            # prefill embedding hashes"}
+{"type":"code","text":"    logits/                                # persisted logit tensors (if --persist-logits)"}
+{"type":"code","text":""}
+{"type":"code","text":"bench/out/$B-f16-flip-exhaustive-scan.json"}
+{"type":"code","text":"bench/out/$B-cascade-divergence/"}
+{"type":"code","text":"bench/out/$B-sampled-sensitivity.MODEL.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Key output fields"}
+{"type":"break"}
+{"type":"columns","cells":[" Field "," Source "," Meaning "]}
+{"type":"alignment","cells":["-------","--------","---------"]}
+{"type":"row","cells":[" `byteDriftObserved` "," Layer 2 "," Any byte-level logit difference between repeats "]}
+{"type":"row","cells":[" `greedyTokenFlipObserved` "," Layer 2 "," Greedy winner changed between repeats "]}
+{"type":"row","cells":[" `minTop2Gap` "," Layer 2 "," Smallest margin between #1 and #2 token "]}
+{"type":"row","cells":[" `totalFlips` "," Layer 3a "," Count of f16-induced token flips "]}
+{"type":"row","cells":[" `divergenceRate` "," Layer 3b "," Fraction of sequences that diverge by step N "]}
+{"type":"row","cells":[" `flipRate` "," Layer 3c "," Fraction of steps where sampled token flips "]}
+{"type":"row","cells":[" `pDisagreement` "," Layer 3c "," P(different token) under sampling at temp T "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Backend matrix"}
+{"type":"break"}
+{"type":"columns","cells":[" Backend "," Machine "," Plan "]}
+{"type":"alignment","cells":["---------","---------","------"]}
+{"type":"row","cells":[" Doe on Apple Metal "," Apple Silicon Mac "," [APPLE-METAL-RUN-PLAN.md](APPLE-METAL-RUN-PLAN.md) "]}
+{"type":"row","cells":[" Doe on AMD Vulkan "," AMD Radeon (GFX1151) "," [AMD-VULKAN-RUN-PLAN.md](AMD-VULKAN-RUN-PLAN.md) "]}
+{"type":"row","cells":[" Dawn on Apple Metal "," Apple Silicon Mac "," Layer 6 above "]}
+{"type":"row","cells":[" Dawn on AMD Vulkan "," AMD Radeon "," Layer 6 above "]}

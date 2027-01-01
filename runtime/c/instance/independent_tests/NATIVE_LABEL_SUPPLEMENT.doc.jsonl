@@ -1,0 +1,11 @@
+{"type":"document","version":1,"sha256":"8efa73702dbd2b39695aaa4c2685fd629526f705c87a7ff4ae2674d51829e2a2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Label regression supplement"}
+{"type":"break"}
+{"type":"text","text":"Written after fixed native source handoff as a concrete realization of sealed"}
+{"type":"text","text":"N05 label/allocator regressions. Sixty-four real native instance lifetimes per"}
+{"type":"text","text":"provider copy a seven-byte embedded-NUL label, overwrite its source, retain and"}
+{"type":"text","text":"release, and check the copied bytes. Odd iterations transfer the last instance"}
+{"type":"text","text":"lease to an actual unconfigured surface. Label survives nonfinal releases and"}
+{"type":"text","text":"vanishes after final release. Final observation uses only the label-store integer"}
+{"type":"text","text":"key; no freed instance memory is inspected and no spare owner reference is kept."}
+{"type":"text","text":"This supplements, rather than retroactively changes, preimplementation fixtures."}

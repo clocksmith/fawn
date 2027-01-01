@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C compiler and runtime",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own the C compiler and runtime, with independent consumer/backend qualification."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns C implementations and explicit native boundaries under this directory.\n- Does not select production providers, relax acceptance or inherit hardware qualification."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes the staged C migration; the compiler child owns source meaning and target artifacts.\n- The [modules owner](modules/catscan.json) preserves host policy models and numeric service contracts."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [migration gates](../../docs/c-migration/MIGRATION.doc.jsonl), original subsystem contracts and source-bound tests.\n- Outputs: independently buildable C artifacts, explicit unsupported behavior and reproducible acceptance evidence."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Default selection is not qualification; keep historical evidence unchanged.\n- No hidden Zig generation, compiler invocation, linking fallback or runtime delegation in the C path.\n- Explicit ownership, checked size arithmetic, deterministic diagnostics and original source attribution remain mandatory.\n- CPU simulation and target validation do not establish physical hardware qualification."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Each owner passes its declared contract, independent tests, native consumption and applicable lifecycle/backend gates before being marked migrated.\n- New work follows the [common C guide](STYLE.doc.jsonl) and prospective\n  [quality/size contract](../../docs/c-migration/QUALITY_TARGET.doc.jsonl); size never\n  substitutes for feature, readability or correctness acceptance.\n- Evidence: [migration manifest](../../docs/c-migration/MIGRATION.doc.jsonl)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Mechanical line translation, macro frameworks, fake backends or unsupported qualification claims."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any implementation is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

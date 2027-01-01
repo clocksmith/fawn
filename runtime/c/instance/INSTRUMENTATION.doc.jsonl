@@ -1,0 +1,27 @@
+{"type":"document","version":1,"sha256":"f2b1b9a694563b205aafaaa61c809f9c60f632d3eb1592734eb74fee233c858b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Instance acceptance instrumentation clarification"}
+{"type":"break"}
+{"type":"text","text":"This is an additive clarification of the already frozen requirement to inject"}
+{"type":"text","text":"failure at the actual retained DoeSurface allocation, not a new production"}
+{"type":"text","text":"allocator or lifetime policy. The original contract and seal remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"The existing surface owner has no injectable allocation binding. A test-only"}
+{"type":"text","text":"`test_surface_allocator` binding in `doe_surface_native.zig` supplies the allocator"}
+{"type":"text","text":"only when `builtin.is_test`. It feeds the actual `native_helpers.create(DoeSurface,"}
+{"type":"text","text":"allocator)` call, preserving the existing creation observation, and both actual"}
+{"type":"text","text":"surface destruction paths. Production still uses `native_helpers.alloc` exactly"}
+{"type":"text","text":"as the old `make(DoeSurface)` route did. No simulated surface/device is substituted."}
+{"type":"break"}
+{"type":"text","text":"A test must keep this allocator binding and its state valid and unchanged from"}
+{"type":"text","text":"allocation through destruction, and externally serialize changes to the binding."}
+{"type":"text","text":"It must not change the binding while another test thread can create or destroy a"}
+{"type":"text","text":"surface. Allocation failure happens before instance retain and is observed through"}
+{"type":"text","text":"the actual native consumer; successful test allocations use matched destruction."}
+{"type":"text","text":"This does not qualify retained Zig allocation under C-only sanitizer instrumentation."}
+{"type":"break"}
+{"type":"text","text":"For invalid-device rejection fixtures, readable storage must cover every field"}
+{"type":"text","text":"accessed by the retained non-extern DoeDevice recognizer and meet its alignment."}
+{"type":"text","text":"A four-byte marker alone does not establish that precondition. Initialized,"}
+{"type":"text","text":"properly sized/aligned nonmatching storage may test rejection; it must never be"}
+{"type":"text","text":"used as a fabricated valid device. Preserve the first invalid fixture failure"}
+{"type":"text","text":"and disclose its correction separately from candidate implementation fixes."}

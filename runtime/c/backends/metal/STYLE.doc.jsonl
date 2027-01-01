@@ -1,0 +1,55 @@
+{"type":"document","version":1,"sha256":"fef5e9094e4ab32dd67fef3494ab2d113c14ce2f538f4c1dfabc229073f2f185","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Metal native C style"}
+{"type":"break"}
+{"type":"text","text":"The [common guide](../../STYLE.md) remains authoritative. This owner adds only"}
+{"type":"text","text":"Metal-specific boundary rules:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C Objective-C calls use the exact typed selector signature. A function pointer"}
+{"type":"text","text":"  conversion belongs only in the loader; method callers use named typed fields."}
+{"type":"text","text":"  MTLSize/MTLOrigin/NSRange are explicit NSUInteger records. Swizzles are four"}
+{"type":"text","text":"  uint8 channels, not four NSUInteger fields or guessed opaque storage."}
+{"type":"text","text":"  Render clear colors use four doubles, viewport six doubles, and native scissor"}
+{"type":"text","text":"  four NSUInteger fields. Stencil masks/clear/reference use uint32; indexed base"}
+{"type":"text","text":"  vertex uses signed NSInteger. Do not route these through a generic size setter."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Create/new objects return one native reference; autoreleased command buffers"}
+{"type":"text","text":"  are retained before their pool drains. Encoders are borrowed only within the"}
+{"type":"text","text":"  encoding call and must end before the pool drains. Temporary library/function,"}
+{"type":"text","text":"  NSString, texture-descriptor and sampler-descriptor references stay local."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Speculative initialization belongs to the recording's resource-use entry:"}
+{"type":"text","text":"  one bit per buffer, or color/depth/stencil bits per texture mip/layer (one full"}
+{"type":"text","text":"  volume for 3D)."}
+{"type":"text","text":"  Only successful native completion may publish it. Error/unknown must not become"}
+{"type":"text","text":"  initialized or readable output. Render STORE preserves only loaded or cleared"}
+{"type":"text","text":"  aspects; DISCARD never proves complete shader coverage. Resolve publication"}
+{"type":"text","text":"  changes the target aspect independently of source preservation. Combined"}
+{"type":"text","text":"  attachments require both aspects explicitly represented in the pass. Discard"}
+{"type":"text","text":"  native recordings before their leases."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Attachment initialization reads those same speculative bits, preflights all"}
+{"type":"text","text":"  selected subresources, then records real zero clears for missing aspects and"}
+{"type":"text","text":"  LOAD/STORE for initialized companions. It never adds a frontend availability"}
+{"type":"text","text":"  flag or publishes state before terminal success."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Empty logical viewport/scissor lowers to safe native raster state with an empty"}
+{"type":"text","text":"  scissor while the original nonempty draw still executes. Alpha-to-coverage uses"}
+{"type":"text","text":"  the typed BOOL pipeline selector. This owner has no fixed-function partial"}
+{"type":"text","text":"  sample-mask operation; such masks reject before native mutation."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validate a complete render pass before native mutation; bind explicit per-stage"}
+{"type":"text","text":"  snapshots and clear absent native slots between draws. No open encoder escapes"}
+{"type":"text","text":"  the call. Reuse the compute buffer/image checks and shared MSL function builder"}
+{"type":"text","text":"  where semantics agree rather than creating another binding or source policy."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Query visibility modes/offsets must form non-reentrant contiguous runs. Do not"}
+{"type":"text","text":"  repeatedly reset a native offset between draws in the same run. Require"}
+{"type":"text","text":"  initialized result storage, retain it normally, and never synthesize a count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Timestamp availability is a speculative per-sample command snapshot. An index"}
+{"type":"text","text":"  is written at most once by strict primitives per recording. Explicit ordered"}
+{"type":"text","text":"  boundaries may rewrite after a native event orders preceding work and resolves;"}
+{"type":"text","text":"  other reuse waits until its prior owner settles. A native error poisons the sample buffer; no second completion"}
+{"type":"text","text":"  path publishes it. Resolving records does not certify non-error counter values."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep device/public validation separate. This API accepts already validated MSL"}
+{"type":"text","text":"  and explicit compiler slot/workgroup facts, not source-derived heuristics."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Terminal error operation, native code and bounded copied message belong to the"}
+{"type":"text","text":"  existing command failure snapshot. Capture the NSError while its pool is live,"}
+{"type":"text","text":"  before retiring native/resource obligations. A later poll or caller error output"}
+{"type":"text","text":"  must not replace the first snapshot or retain an Objective-C string pointer."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tests may replace the private native call table or exact typed message calls;"}
+{"type":"text","text":"  no production constructor accepts a simulator. Assert identities and call"}
+{"type":"text","text":"  ordering, not invented GPU results. Document SDK and physical gaps separately."}

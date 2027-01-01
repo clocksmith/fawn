@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C futures",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Provide independent C instance future identities and completion queues."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns issuance, borrowed completion registration, readiness, eligible delivery, waits and retirement.\n- Does not own payload allocation, instance/device leases, GPU completion or production selection."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes the implementation, public header, default-off native bridge and CPU\n  consumer checks.\n\nPrivate [host primitives](../platform/catscan.json) supply OS operations only.\nSemantic and lifetime authority stays here; Win32 source does not extend acceptance."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [ABI and lifetime contract](CONTRACT.doc.jsonl), [experimental consumer seam](integration/CONTRACT.doc.jsonl), [native callbacks](../../../docs/native-callback-contract.doc.jsonl) and [device lifecycle](../../../docs/native-device-lifecycle-contract.doc.jsonl).\n- Outputs: [public C header](include/doe_futures.h), explicitly initialized caller-owned queues and observable result statuses."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- IDs never recycle; callbacks run outside synchronization locks.\n- Timeout is not retirement; unknown completion cannot justify freeing live state.\n- Borrowed payload/node/owner lifetimes remain explicit through callback return and outer call completion.\n- No library allocation, hidden Zig dependency or inherited GPU qualification.\n- Selected bridge adapts real retained consumers; payload allocation and\n  instance/device lease policy remain with their native owners. Mixed-language\n  consumer evidence is not a Zig-free runtime claim."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Source-bound characterization, native consumption and independent CPU lifetime/concurrency evaluation satisfy the [contract](CONTRACT.doc.jsonl#acceptance-before-migration-claims).\n- Experimental integration additionally preserves explicit initialization,\n  full-call owner lifetime, cleanup failure and default build reversibility.\n- Evidence: [migration gates](../../../docs/c-migration/MIGRATION.doc.jsonl)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Production-default selection, all-API parity, asynchronous GPU execution and performance claims."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Implementation freedom requires these boundaries and acceptance evidence."
+    }
+  ]
+}

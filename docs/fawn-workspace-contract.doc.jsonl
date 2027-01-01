@@ -1,0 +1,275 @@
+{"type":"document","version":1,"sha256":"1cd9c1b0e0f01f8cfa0ec847272700ed95a9af47e105a455ceb5dea1ba974cb8","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Gammatron durable workspace contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"**shared service (`@doe/gammatron`, formerly \"Fawn Workspace\") implemented in"}
+{"type":"text","text":"[Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace) ([pointer](../browser/workspace/README.md)); behavioral gates frozen; see"}
+{"type":"text","text":"[status](status/fawn-workspace.md) for admitted evidence**."}
+{"type":"text","text":"(**Naming boundary:** **Doe** is the WebGPU runtime, **Fawn** is the custom"}
+{"type":"text","text":"Chromium browser build, and **Gammatron** is this browser-agnostic workspace layer"}
+{"type":"text","text":"running on stock Chrome by default. Historical file paths and the `fawnWorkspace`"}
+{"type":"text","text":"key in [the strategy contract](../config/doe-product-strategy.json) are retained"}
+{"type":"text","text":"so frozen evidence bindings stay intact.)"}
+{"type":"text","text":"This contract owns prospective shared-service behavior and acceptance."}
+{"type":"text","text":"[Goals](../GOALS.md) own product intent, [the thesis](thesis.md) owns rationale,"}
+{"type":"text","text":"and `fawnWorkspace` in [the strategy contract](../config/doe-product-strategy.json)"}
+{"type":"text","text":"binds the steps' current assessments to admitted evidence. Do not add a roadmap"}
+{"type":"text","text":"here."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Service and workflow boundaries"}
+{"type":"break"}
+{"type":"text","text":"An explicitly selected Fawn browser build must use the same trusted dispatcher"}
+{"type":"text","text":"and private-pipe adapters as installed Chromium. Service schema 4 binds an actual"}
+{"type":"text","text":"browser executable, declared dependency files and the selected C runtime by"}
+{"type":"text","text":"SHA-256 before each launch. Missing or changed files fail without fallback;"}
+{"type":"text","text":"Dawn rollback is explicit. Qualification retains that profile alongside the"}
+{"type":"text","text":"unchanged service rules and checks the observed executable. This launch contract"}
+{"type":"field","key":"does not establish Doe GPU ownership","space":" ","value":"page execution, presentation, lifetime and"}
+{"type":"text","text":"missing-C controls remain the Chromium integration's acceptance boundary."}
+{"type":"break"}
+{"type":"text","text":"Fawn provides durable browser workspaces in the environment Doe builds for"}
+{"type":"text","text":"agents. Begin with one shared observation, action, and recovery service above"}
+{"type":"text","text":"stock Chromium, with narrow CDP/Playwright adapters. Persist workspace identity,"}
+{"type":"text","text":"authorization, ownership generation, observation versions and action records."}
+{"type":"text","text":"Workflow adapters implement task-specific logic using the same machinery."}
+{"type":"break"}
+{"type":"text","text":"The service is an authority boundary, not another unconstrained automation"}
+{"type":"text","text":"client. All Fawn-controlled automated browser mutations pass through its trusted"}
+{"type":"text","text":"dispatcher. Human browser activity and unrelated external actors remain possible"}
+{"type":"text","text":"and must be accounted for by observation and preconditions. Direct CDP access"}
+{"type":"text","text":"cannot be an undocumented route around Fawn's dispatch checks. Define adapter"}
+{"type":"text","text":"credentials, caller authentication and mutation coverage before runtime admission."}
+{"type":"break"}
+{"type":"text","text":"File disclosure requires an administrator's explicit selected bytes and site/page"}
+{"type":"text","text":"grant. Agents receive file identifiers, never arbitrary local read paths. Upload"}
+{"type":"text","text":"dispatch checks those grants and immutable snapshots again, including revocation"}
+{"type":"text","text":"while queued. Attachment and application acceptance are separate observations;"}
+{"type":"text","text":"either can remain uncertain. A site may read attached bytes before form submission,"}
+{"type":"text","text":"and revocation cannot retract prior disclosure. Bounded staged snapshots outlive"}
+{"type":"text","text":"open-page use and retire only after browsers close. The"}
+{"type":"text","text":"[upload API and config migration](https://github.com/clocksmith/gamma/blob/main/projects/workspace/README.md#explicit-file-uploads)"}
+{"type":"text","text":"own the concrete input shapes and development checks."}
+{"type":"break"}
+{"type":"text","text":"Add Chromium hooks and browser-runtime integration only when measured benefits"}
+{"type":"text","text":"justify their compatibility and maintenance costs. Authority, visibility or"}
+{"type":"text","text":"efficiency already available through existing interfaces is not such a benefit."}
+{"type":"text","text":"The workspace does not depend on native runtime wins. Chromium security and semantics remain browser-owned; workflow"}
+{"type":"text","text":"policy cannot move into the GPU runtime or shared authority machinery."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Versioned observations and action admission"}
+{"type":"break"}
+{"type":"text","text":"The optional [client trace prototype](https://github.com/clocksmith/gamma/blob/main/projects/workspace/trace-dag.md) reuses"}
+{"type":"text","text":"completed, slot-bound paths above this service. Its structural fingerprints are"}
+{"type":"text","text":"lookup hints, not authority. Replay binds fresh observations and retains normal"}
+{"type":"text","text":"admission, dispatch and value-retention checks. Final submission is excluded."}
+{"type":"text","text":"Live element metadata adds role, bounded label and input type; the structural"}
+{"type":"text","text":"hash and truncation flag are live response fields, not new journal authority."}
+{"type":"text","text":"Existing journals remain readable unchanged."}
+{"type":"break"}
+{"type":"text","text":"The opt-in workflow agent may publish a planner-derived trace only after a"}
+{"type":"text","text":"caller-provided independent review check succeeds. Structural cache misses and"}
+{"type":"text","text":"proven never-dispatched stale actions may return to the planner with a fresh"}
+{"type":"text","text":"observation. Unknown effects, pending actions and authorization failures stop"}
+{"type":"text","text":"instead. Model output cannot grant permission, renew a revoked grant or authorize"}
+{"type":"text","text":"submission. A planner's completion assertion alone does not establish completion."}
+{"type":"text","text":"Admission errors carry `details.neverDispatched: {code}` only after the service"}
+{"type":"text","text":"persists `COMMAND_REJECTED`. A stale-looking error code alone permits no retry."}
+{"type":"break"}
+{"type":"text","text":"Opt-in [personal persistence](https://github.com/clocksmith/gamma/blob/main/projects/workspace/workflow-store.md) isolates"}
+{"type":"text","text":"owner/account/template namespaces and adds account context to prefix identity."}
+{"type":"text","text":"Trusted task definitions check account context and slot disclosure before dispatch."}
+{"type":"text","text":"Verified learning publishes under a cross-process lock after reloading the latest"}
+{"type":"text","text":"revision, retaining immutable versions and separate run receipts. Persistence"}
+{"type":"text","text":"failure never authorizes repeating browser effects. Installed task policy may"}
+{"type":"field","key":"enable independently verified repair publication","space":" ","value":"retain the executed prefix,"}
+{"type":"text","text":"narrow the repaired suffix to the exact observed structure, then atomically merge"}
+{"type":"text","text":"under the existing account/disclosure rules. Public imports remain excluded;"}
+{"type":"text","text":"fixture verifiers establish no general ATS oracle."}
+{"type":"break"}
+{"type":"text","text":"Observations carry workspace identity, a durable version and the owner generation"}
+{"type":"text","text":"under which they were issued. Page changes produce new observations or explicit"}
+{"type":"text","text":"versioned changes. Every automated mutation identifies:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"workspaceId, actionId, ownerId, ownerGeneration, authorizedIntent,"}
+{"type":"code","text":"target, observationVersion, preconditions"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"These names describe required semantics, not a released wire schema. The eventual"}
+{"type":"text","text":"protocol must specify target identity, authorization scope, observation expiry,"}
+{"type":"text","text":"precondition evaluation and migration before implementation is admitted."}
+{"type":"break"}
+{"type":"text","text":"Check ownership, authorization and preconditions again at dispatch, not only at"}
+{"type":"text","text":"queue admission. Reject stale or unauthorized requests consistently in every"}
+{"type":"text","text":"adapter. A condition that can no longer be established cannot silently pass."}
+{"type":"text","text":"Observation and action are not an atomic browser or external transaction:"}
+{"type":"text","text":"intervening page changes, in-flight activity and external effects remain possible."}
+{"type":"text","text":"Report this boundary in results and recovery information."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Durable ownership and handoff"}
+{"type":"break"}
+{"type":"text","text":"Serialize handoff with admission and dispatch. Durably advance the owner"}
+{"type":"text","text":"generation before admitting the new owner's commands, invalidate queued old-owner"}
+{"type":"text","text":"commands, and reject stale generations after restart. Restore durable authority"}
+{"type":"text","text":"before accepting any new command; failure to restore it fails closed."}
+{"type":"break"}
+{"type":"field","key":"The dispatch/handoff boundary must make ordering observable","space":" ","value":"a mutation is either"}
+{"type":"text","text":"dispatched under the old authority before handoff, or rejected afterward. Handoff"}
+{"type":"text","text":"prevents further old-owner dispatch, but cannot undo browser activity or external"}
+{"type":"text","text":"requests already underway. Give the new owner outstanding action records and"}
+{"type":"text","text":"their current outcome/dispatch status, including uncertainty."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Action records and uncertain recovery"}
+{"type":"break"}
+{"type":"text","text":"Persist the authorized action intent before dispatch. Keep dispatch evidence"}
+{"type":"text","text":"separate from outcome evidence. Distinguish **completed**, **failed** and"}
+{"type":"text","text":"**unknown** outcomes; identify **provably never dispatched** separately. An"}
+{"type":"text","text":"exception, timeout, browser loss or missing completion record cannot alone prove"}
+{"type":"text","text":"that an external effect did not occur. Persist uncertainty across process restart,"}
+{"type":"text","text":"browser reopening and owner handoff."}
+{"type":"break"}
+{"type":"text","text":"Missing acknowledgment or completion never authorizes another submission."}
+{"type":"text","text":"Where dispatch or external effects are uncertain, reconcile observable"}
+{"type":"text","text":"application state, use supported external idempotency, or request human review."}
+{"type":"text","text":"Record the basis and result of reconciliation. A local action identifier is not"}
+{"type":"text","text":"an external idempotency key and cannot prevent duplicate external effects."}
+{"type":"text","text":"Resubmission requires an explicit safe disposition rather than a retry inferred"}
+{"type":"text","text":"from absence of success. A genuinely never-dispatched action still requires"}
+{"type":"text","text":"current authorization, owner generation and dispatch preconditions."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reuse and behavioral acceptance"}
+{"type":"break"}
+{"type":"text","text":"Implement document research, controlled form submission and artifact export"}
+{"type":"text","text":"through the same service and prove consistent behavior across all three. Only"}
+{"type":"text","text":"workflow adapters differ. Freeze fixtures,"}
+{"type":"text","text":"expected task outcomes, authorization scopes, failure locations and independent"}
+{"type":"text","text":"oracles before testing. Every adapter must reject stale commands identically and"}
+{"type":"text","text":"preserve unknown outcomes across restart. Required cases include:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Failure before dispatch, after external submission, and after completion but"}
+{"type":"text","text":"  before acknowledgment; establish actual dispatch/effects independently of logs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Handoff racing with admission and dispatch, stale queued requests and stale"}
+{"type":"text","text":"  observations, restart with stale owner generations, and outstanding requests"}
+{"type":"text","text":"  transferred to a new owner."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Durable intent surviving interruption; uncertain effects staying unknown after"}
+{"type":"text","text":"  reopening; reconciliation, supported external idempotency and human review"}
+{"type":"text","text":"  preserving safety without duplicate submissions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Adapters attempting mutation outside the dispatcher, unauthorized intent and"}
+{"type":"text","text":"  targets, violated preconditions and unavailable durable authority."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Equivalent current commands and failures in each adapter, with workflow logic"}
+{"type":"text","text":"  outside the service and no workflow-specific authority bypass."}
+{"type":"break"}
+{"type":"text","text":"Use controlled external-effect fixtures with independent receipts to distinguish"}
+{"type":"text","text":"submission, completion and acknowledgment. A synthetic log claiming no duplicates"}
+{"type":"text","text":"cannot prove that an external action occurred once. Ordinary browser/GPU crash,"}
+{"type":"text","text":"device-loss or artwork tests do not meet these requirements."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Product-value comparison"}
+{"type":"break"}
+{"type":"text","text":"Compare the implemented workspace against competent stock Chromium/Playwright"}
+{"type":"text","text":"automation on the same declared browser/runtime and equivalent useful workflows,"}
+{"type":"text","text":"authorization, persistence, recovery opportunities and inputs. Include the"}
+{"type":"text","text":"baseline's reasonable state handling and supported idempotency; do not cripple"}
+{"type":"text","text":"it to manufacture a gain. Freeze success and safety oracles and material"}
+{"type":"text","text":"advantage/regression criteria before execution."}
+{"type":"break"}
+{"type":"text","text":"Measure task success, incorrect actions, recovery, observation volume, complete"}
+{"type":"text","text":"task latency, service overhead and integration effort. Retain failures, raw"}
+{"type":"text","text":"observations, fixture and source identities and uncertainty. Efficient snapshots"}
+{"type":"text","text":"or fewer tokens alone cannot establish useful durable work."}
+{"type":"break"}
+{"type":"text","text":"The [browser comparison policy](../config/browser-product-comparison-policy.json)"}
+{"type":"text","text":"keeps historical A/B/C/D causal lanes and K0 eligibility intact. Their existing"}
+{"type":"text","text":"receipts are not workspace-service evidence. Runtime substitution and external"}
+{"type":"text","text":"comparators require independently admitted comparisons rather than inherited"}
+{"type":"text","text":"claims."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selective deeper capabilities"}
+{"type":"break"}
+{"type":"text","text":"Local computation supports accepted workflows where useful. Doppler owns model"}
+{"type":"text","text":"semantics. DoeRuntime integration is explicit and independently qualified;"}
+{"type":"text","text":"workspace acceptance does not qualify the runtime or a model. DoeLab tests"}
+{"type":"text","text":"improvements offline and DoeProof records the independently evaluated evidence."}
+{"type":"text","text":"Fawn remains the integrated product. Chromium hooks and browser-runtime"}
+{"type":"text","text":"integration earn inclusion only through measured, separately attributed workflow"}
+{"type":"text","text":"benefits that justify their compatibility and maintenance costs."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current admission boundary"}
+{"type":"break"}
+{"type":"text","text":"The trusted dispatcher, durable ownership generations, versioned-observation"}
+{"type":"text","text":"admission and uncertain-action journal are implemented in"}
+{"type":"text","text":"[Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace). Its protocol section"}
+{"type":"text","text":"specifies target identity, authorization scope, observation expiry and scope,"}
+{"type":"text","text":"precondition evaluation, migration, adapter credentials, caller authentication"}
+{"type":"text","text":"and mutation coverage."}
+{"type":"break"}
+{"type":"text","text":"The behavioral gates are frozen in"}
+{"type":"text","text":"[`config/fawn-workspace-qualification.json`](../config/fawn-workspace-qualification.json)."}
+{"type":"text","text":"It holds cases, authorization scopes, failure locations, expected outcomes, the"}
+{"type":"text","text":"fixture site's hash and its independent oracles. The"}
+{"type":"text","text":"[qualification harness](https://github.com/clocksmith/gamma/blob/main/projects/workspace/README.md#qualification) runs every"}
+{"type":"text","text":"case through each adapter and workflow. Its semantic validator admits a full"}
+{"type":"text","text":"result only for committed source matching the frozen identities, after"}
+{"type":"text","text":"re-verifying every journal and reconciling effects with the fixture's own"}
+{"type":"text","text":"receipts. The product-value comparison's scenarios, measures and material"}
+{"type":"text","text":"criteria are frozen in `workspaceComparison` of"}
+{"type":"text","text":"[the comparison policy](../config/browser-product-comparison-policy.json)."}
+{"type":"text","text":"[Status](status/fawn-workspace.md) records which results are admitted."}
+{"type":"break"}
+{"type":"text","text":"The existing [fixture executor](../bench/fawn_matrix/executors/live_workloads.mjs)"}
+{"type":"text","text":"directly dispatches fixture actions; it is benchmark machinery, not this service."}
+{"type":"text","text":"[GPU/browser recovery parity](../browser/chromium/contracts/browser-recovery-parity.contract.md)"}
+{"type":"text","text":"has a different scope. Existing browser milestones and historical receipts keep"}
+{"type":"text","text":"their original meaning and status."}
+{"type":"break"}
+{"type":"text","text":"Workspace completion and release claims remain blocked until the implemented"}
+{"type":"text","text":"service and independent behavioral and workflow evidence satisfy this contract."}
+{"type":"text","text":"`fawnWorkspace` in the strategy schema binds each step's assessment to admitted"}
+{"type":"text","text":"evidence; passing `bench.tests.test_fawn_workspace_strategy` checks that binding,"}
+{"type":"text","text":"not runtime behavior."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Protocol 4: product clients and page identity"}
+{"type":"break"}
+{"type":"text","text":"A workspace retains one profile and owner generation, with independently identified"}
+{"type":"text","text":"pages. Omitted `pageId` means `main` for existing clients and journals. Observations"}
+{"type":"field","key":"have globally monotonic versions but page-local currentness","space":" ","value":"reading another tab"}
+{"type":"text","text":"does not invalidate a page, and a version from another page cannot authorize an"}
+{"type":"text","text":"action. All action, completion and reconciliation probes address the recorded page."}
+{"type":"text","text":"Reconciliation derives both the probe and its read grant from the original action's"}
+{"type":"text","text":"page, regardless of an omitted or different caller `pageId`. URL-only and empty"}
+{"type":"text","text":"condition checks still require that page's current read authority. The focused"}
+{"type":"text","text":"[two-adapter regression](https://github.com/clocksmith/gamma/blob/main/projects/workspace/test/browser/reconciliation-scope.test.js)"}
+{"type":"text","text":"covers wrong-tab grants, revocation, regional limits and recovery without retry."}
+{"type":"text","text":"Playwright and raw CDP discover popups and retain closed identities. Administrators"}
+{"type":"text","text":"can inspect pages, create a blank tab, focus a tab and select a region through the"}
+{"type":"text","text":"supported service API. Raw browser handles are never public."}
+{"type":"break"}
+{"type":"text","text":"New product workspaces use `scopedReads: true`. Their grants require explicit"}
+{"type":"text","text":"`pageIds` and `readRegions` (null means whole page). Reads check page identity,"}
+{"type":"text","text":"origin, expiry and revocation before observation and recheck the returned origin."}
+{"type":"text","text":"Region grants disclose only contained text and controls, not the surrounding page."}
+{"type":"text","text":"A popup requires a separate grant. Legacy workspaces preserve their protocol-3 read"}
+{"type":"text","text":"behavior; replay does not silently expand or replace their authority."}
+{"type":"break"}
+{"type":"text","text":"Form destinations honor the form action unless the submitter explicitly overrides"}
+{"type":"text","text":"it. That inherited destination participates in target identity, including regional"}
+{"type":"text","text":"actions whose button markup stayed unchanged. Optional journal fields are encoded"}
+{"type":"text","text":"before hashing, so the persisted JSON and its hash agree across restart. Existing"}
+{"type":"text","text":"valid journal hashes are unchanged; corrupt records remain rejected."}
+{"type":"break"}
+{"type":"text","text":"On restart, open page identities are recreated as blank pages. The client shows"}
+{"type":"field","key":"the last known URL and requires explicit reopening","space":" ","value":"restoration never replays a"}
+{"type":"text","text":"navigation or external effect. Closed tabs and their evidence remain recorded."}
+{"type":"break"}
+{"type":"text","text":"The loopback product client is a separate human and agent client of this protocol."}
+{"type":"text","text":"It keeps source captures, repository evidence, assumptions, findings, decisions and"}
+{"type":"text","text":"questions in a separate hash-linked investigation journal. Revisions bind their"}
+{"type":"text","text":"source and dependency revisions; corrections mark transitive dependents for review."}
+{"type":"text","text":"Those records do not authorize browser effects or establish that a conclusion is true."}
+{"type":"break"}
+{"type":"text","text":"A delegation names pages, origins, regions, allowed actions and a bounded task."}
+{"type":"text","text":"Sharing saved investigation records is a separate explicit choice. Selected local"}
+{"type":"text","text":"repository roots are independent read capabilities. The planner receives neither"}
+{"type":"text","text":"browser-control handles nor service credentials. Restart takes human control and"}
+{"type":"text","text":"makes no model calls; resuming always requires a new delegation. Client development"}
+{"type":"text","text":"checks and controlled-planner journeys do not discharge the frozen complete-task"}
+{"type":"text","text":"comparison or establish live-model quality, external adoption or Doe GPU ownership."}

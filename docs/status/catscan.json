@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Status",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Documentation](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Route readers to the current promoted boundary, active blockers, and machine-owned ground truth for each Doe domain."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns concise live status front doors and append-only historical routing.\n- Does not own strategy, architecture, contract definitions, or copied artifact inventories."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Status policy: [`README.md`](README.md).\n- Current public evidence: [`../../reports/claim-index.json`](../../reports/claim-index.json).\n\nOutputs:\n- Topical live shards and immutable history links routed from [`../status.doc.jsonl`](../status.doc.jsonl)."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Live shards state boundaries and blockers without embedding mutable counts.\n- New state enters the relevant live shard; historical snapshots remain in immutable Git history.\n- Diagnostic, claimable, scaffolded, and unsupported states remain distinct."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Status links resolve and public claims remain artifact-backed.\n- Evidence: [`../../bench/tests/test_doc_link_coverage.py`](../../bench/tests/test_doc_link_coverage.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- A chronological engineering diary or a second strategy document."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

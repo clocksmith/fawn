@@ -1,0 +1,38 @@
+{"type":"document","version":1,"sha256":"8b14add21ca4511375dcd2de829081f4579222f9997ddedf1b74fb58ba52907c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Real copy-submit path, read-only trace"}
+{"type":"break"}
+{"type":"field","key":"Consumer","space":" ","value":"the remaining Metal copy-submit gap. This source read corrects the"}
+{"type":"text","text":"interpretation of the older native probe; it is not a timing verdict."}
+{"type":"field","key":"Doe source","space":" ","value":"`125654e63`; Dawn source: `d04f88359`."}
+{"type":"break"}
+{"type":"text","text":"Dawn's public queue write (`src/dawn/native/Queue.cpp:338`) stages the upload"}
+{"type":"text","text":"through `Buffer.cpp:1136` and `metal/DeviceMTL.mm:327`. The pending command"}
+{"type":"text","text":"context's `EnsureBlit` (`metal/CommandRecordingContext.mm:103`) leaves its blit"}
+{"type":"text","text":"encoder open. The copy in timed submit reuses it"}
+{"type":"text","text":"(`metal/CommandBufferMTL.mm:1220-1240`); `AcquireCommands` closes it"}
+{"type":"text","text":"(`CommandRecordingContext.mm:78-87`). These workloads remain below the uploader's"}
+{"type":"text","text":"16 MiB submission threshold (`DynamicUploader.cpp:142-155`). The next command"}
+{"type":"text","text":"buffer is prepared after commit (`metal/QueueMTL.mm:253`), inside submit."}
+{"type":"break"}
+{"type":"text","text":"Doe writes its Shared allocation on the CPU (`runtime/c/native/src/buffers.c:438`,"}
+{"type":"text","text":"`runtime/c/backends/metal/src/resources.c:79`). Its timed submit opens a new blit"}
+{"type":"text","text":"encoder (`objc_commands.c:23-34`). Dawn's nonmappable input is Private"}
+{"type":"text","text":"(`metal/BufferMTL.mm:69-75`); Doe's buffers are Shared"}
+{"type":"text","text":"(`runtime/c/native/src/backend_buffers.c:28-30`). Both paths preserve actual"}
+{"type":"text","text":"completion and full-output checks. Complete-operation timings include the write"}
+{"type":"text","text":"and submit on both providers."}
+{"type":"break"}
+{"type":"text","text":"The retained `submit_probe.m:35-44` creates the supposed Dawn blit inside its"}
+{"type":"text","text":"interval and uses a Shared input. Its `:53-59` pool variant uses"}
+{"type":"text","text":"`@autoreleasepool`; actual Doe uses `NSAutoreleasePool new/drain`"}
+{"type":"text","text":"(`objc_runtime.c:19-24`). Thus equal probe timings do not establish equivalent"}
+{"type":"text","text":"work inside the real submit interval, and the probe's pool variant does not"}
+{"type":"text","text":"measure the actual Doe pool adapter."}
+{"type":"break"}
+{"type":"text","text":"Dawn's actual dylib imports `objc_autoreleasePoolPush/Pop`; the installed SDK's"}
+{"type":"text","text":"`usr/lib/libobjc.A.tbd:70-71` exports both. A separate candidate may test those"}
+{"type":"text","text":"primitives while preserving each existing scope. Foundation can already use them"}
+{"type":"field","key":"internally","space":" ","value":"no speedup is inferred. The decisive next diagnostic separates actual"}
+{"type":"text","text":"pool entry, encoder creation, copy, endEncoding and pool drain, using Dawn's"}
+{"type":"text","text":"already-open upload encoder as its control. No source changes or GPU run were"}
+{"type":"text","text":"needed for this trace."}

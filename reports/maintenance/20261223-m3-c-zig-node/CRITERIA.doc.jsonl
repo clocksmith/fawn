@@ -1,0 +1,23 @@
+{"type":"document","version":1,"sha256":"44cbe62f565590edc785630193d533cf0b7adf8b9fed5afec7cd369dddad4929","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C against Zig on Apple M3, Node package: rules fixed before any run"}
+{"type":"break"}
+{"type":"text","text":"Written 2026-12-23, before either library was timed. The gate is in docs/c-migration/MIGRATION.md:"}
+{"type":"text","text":"keep the M3 Node fallback until current builds retest uploads, pipeline creation and queue completion."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Same public doe-gpu JavaScript and the same native addon in both arms. Only DOE_WEBGPU_LIB differs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both libraries built today from commit 9ccf435e90, optimized, on this machine."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Persistent shader caches off in both arms. Each process runs every case for one library."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Processes alternate C, Zig, Zig, C, ... so drift hits both arms alike."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every case checks its output against values computed in JavaScript. A wrong or missing output fails the arm."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A process's figure for a case is the median of its samples. The arm's figure is the median over processes."}
+{"type":"break"}
+{"type":"text","text":"Pass, for the path as a whole:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"The geometric mean of C/Zig latency over all cases is at most 1.10."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"In each of the three named groups (upload, pipeline, completion) the geometric mean is at most 1.15."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"No single case is slower by more than 1.5x, unless the absolute difference is under 20 microseconds."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Peak process memory with C is at most 1.10x Zig."}
+{"type":"break"}
+{"type":"text","text":"Anything else is a fail and the Zig fallback stays until it is fixed or the owner decides otherwise."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"14:52: before any timing was read, the large test shader's bare literal 1 became 1.000000, because Zig rejected f32 * 1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Also renamed the helper functions: one was called f16, a built-in type name that Zig refuses and C accepts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Round 1 (14:49 to 14:52, C at 9ccf435e90) failed rule 3 on both readback cases. Round 2 uses the same rules, script and Zig library; C is c98a666a11 with the direct-copy fix."}

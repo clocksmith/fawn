@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Registered benchmark inventory",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Benchmark and evidence system](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Make recorded measurements discoverable by workload, execution, machine and measured artifact."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own registration adaptation, normalized identity, current selection, lossless storage\nand readable projections. Exclude measurement execution, classification thresholds\nand public claim authority."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "The existing cube inventory; old imports remain compatibility facades."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Input: [sources](../../reports/benchmarks/sources.json),\n[row schema](../../config/benchmark-cube-row.schema.json),\n[cube schema](../../config/benchmark-cube.schema.json),\n[policy](../../config/benchmark-cube-policy.json).\nOutput: generated CURRENT, family histories, compact index and optional dashboard."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Execution/report/freeze clocks remain separate; mtime never proves execution.\nUnknown machines stay isolated. Storage interning never merges observations.\nEvery failure, metric, exact value, uncertainty and evidence reference survives expansion.\nLatest measured and qualified remain independently scoped; another binary cannot\ninherit a win. Views consume shared selections without changing classification.\nHistoric missing evidence remains missing; new provenance records only observed facts."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "Codec round trips, identity/selection regressions, generated freshness and dashboard\nfilter controls pass.\n- Evidence: [inventory controls](../tests/test_benchmark_inventory.py)\nand [view controls](../tests/test_benchmark_inventory_views.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "A second ingestion service, database, scoreboard or historical qualification rewrite."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Algorithms vary within these boundaries."
+    }
+  ]
+}

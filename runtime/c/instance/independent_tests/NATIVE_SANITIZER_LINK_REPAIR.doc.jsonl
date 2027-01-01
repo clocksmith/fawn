@@ -1,0 +1,10 @@
+{"type":"document","version":1,"sha256":"5f76c02fd5ca05fa9b153886df90c2c420d3e3785c47068c17411fe69f38ae5b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Native sanitizer link-directory repair"}
+{"type":"break"}
+{"type":"text","text":"The first native sanitizer invocation exits 1 before compilation because the"}
+{"type":"text","text":"runner resolved GCC's libasan.so/libubsan.so symlinks and then used the targets'"}
+{"type":"text","text":"directory for -l linkage. That directory contains versioned sonames only. The"}
+{"type":"text","text":"repair uses the original GCC-reported library directory, retaining -lasan,"}
+{"type":"text","text":"-lubsan/-ltsan and the same exact installed runtime bytes. No flags, source,"}
+{"type":"text","text":"instrumented objects or test assertions change. Original failure is preserved;"}
+{"type":"text","text":"no sanitizer execution is claimed from that failed lookup."}

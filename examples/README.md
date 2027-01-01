@@ -2,7 +2,7 @@
 
 This document tracks the command-stream examples in `examples/*_commands.json`.
 It does not cover quirk sample JSON under `examples/quirks/` or notes such as
-`examples/intel_gen12_temp_buffer.md`.
+`examples/intel_gen12_temp_buffer.doc.jsonl`.
 
 ## Status legend
 

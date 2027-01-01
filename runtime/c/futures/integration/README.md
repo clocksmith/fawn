@@ -8,8 +8,8 @@ sh runtime/c/futures/integration/build_archive.sh "$OUTPUT/archive"
 ```
 
 The bridge was written for a Zig consumer that has been retired; see
-[MIGRATION.md](../../../../docs/c-migration/MIGRATION.md). The frozen
-[contract](CONTRACT.md) and [source seals](CONTRACT.sha256) are unchanged. The
+[MIGRATION.md](../../../../docs/c-migration/MIGRATION.doc.jsonl). The frozen
+[contract](CONTRACT.doc.jsonl) and [source seals](CONTRACT.sha256) are unchanged. The
 sections below describe that consumer's accepted behaviour.
 
 ## Lifetime and failure boundary
@@ -51,12 +51,12 @@ Optional `build_archive.sh OUTPUT address,undefined` and `... thread` compile
 instrumented C archives. Corresponding native consumers must link matching
 sanitizer runtimes. Such instrumentation covers C/bridge consumers only, not
 all retained Zig memory or synchronization. LeakSanitizer availability is separate
-from AddressSanitizer. See [implementation provenance](PROVENANCE.md) for this
+from AddressSanitizer. See [implementation provenance](PROVENANCE.doc.jsonl) for this
 candidate's observed results, first failures and boundaries.
 
 ## Next opaque-instance seam
 
-The additive [borrowed queue-view amendment](INSTANCE_VIEW_AMENDMENT.md) is frozen
+The additive [borrowed queue-view amendment](INSTANCE_VIEW_AMENDMENT.doc.jsonl) is frozen
 for the next default-off C instance owner. It requires new regression evidence
 for changed adapters; this owner's historical acceptance is not transferred to
 unimplemented or untested instance paths.

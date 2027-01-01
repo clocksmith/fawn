@@ -1,6 +1,7 @@
 """The parked CSL lane stays out of the default build, and its manifest and guide agree."""
 import json
 import unittest
+from bench.lib.document_records import read_document
 from pathlib import Path
 
 import jsonschema
@@ -21,7 +22,7 @@ class CslQuarantineTests(unittest.TestCase):
             self.assertFalse((ROOT / path).exists(), path)
         tools, emitter = self.manifest["removedTools"], self.manifest["removedEmitter"]
         self.assertLessEqual(set(emitter["sources"]), set(paths))
-        guide = (ROOT / "docs/csl-quarantine.md").read_text()
+        guide = read_document(ROOT / "docs/csl-quarantine.md")
         for fact in [
             tools["removedOn"], tools["lastCommit"], tools["zigVersion"], tools["buildDirectory"],
             tools["buildCommand"], tools["directoryVariable"], *(tool["executable"] for tool in tools["tools"]),

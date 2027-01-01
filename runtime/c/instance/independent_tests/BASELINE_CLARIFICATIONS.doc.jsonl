@@ -1,0 +1,22 @@
+{"type":"document","version":1,"sha256":"db8cb438f584608ea5c093a42489daee8f22a33e5ebd007803f6cc44fe413329","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Pre-candidate baseline clarifications"}
+{"type":"break"}
+{"type":"field","key":"2026-10-23","space":" ","value":"CASES seal 1 remains intact. Its BASELINE_CHECK reports exactly one"}
+{"type":"field","key":"worktree mismatch","space":" ","value":"docs/c-migration/MIGRATION.md, changed by lead specification"}
+{"type":"text","text":"installation while the evaluator was sealing. All 123 accepted Git blobs match."}
+{"type":"text","text":"Installed specification commit is 6baac036a980981ac94328d1fe9d751e85cf54ea;"}
+{"type":"text","text":"INSTANCE_VIEW_AMENDMENT.md has SHA256"}
+{"type":"text","text":"01e84a49e3f0b62f67361e31b3396a76408f1d76130ed3444413f64a7b9bbc98."}
+{"type":"break"}
+{"type":"text","text":"Reading the accepted baseline queue storage implementation (not candidate code)"}
+{"type":"field","key":"clarifies C06","space":" ","value":"a single pthread_condattr_destroy failure after successful setup"}
+{"type":"text","text":"returns CLEANUP_REQUIRED immediately, so it belongs in terminal C07, not ordinary"}
+{"type":"text","text":"rollback. Mutex-init, condattr-init, setclock and cond-init failures return ordinary"}
+{"type":"text","text":"SYSTEM_ERROR if their real rollback succeeds. A failure during rollback may"}
+{"type":"text","text":"instead return CLEANUP_REQUIRED. This corrects the inventory's imprecise mention"}
+{"type":"text","text":"of a combined fault without changing the frozen contract or relaxing acceptance."}
+{"type":"break"}
+{"type":"text","text":"C14 direct standalone readiness requires the test producer's explicit full-call"}
+{"type":"text","text":"lease around accepted doe_future_mark_ready; the public C instance API contains"}
+{"type":"text","text":"no readiness wrapper. N01 independently covers the real selected Zig Completion"}
+{"type":"text","text":"markReady lease, rather than inferring it from that C producer fixture."}

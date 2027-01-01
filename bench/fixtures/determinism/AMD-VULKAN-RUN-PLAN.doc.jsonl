@@ -1,0 +1,42 @@
+{"type":"document","version":1,"sha256":"c89e78d3b69c5682a8fe49343f68140e0f60c6b60ac7ff05f43d048b2756fa55","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"AMD Vulkan"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"export B=amd-vulkan"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"See [RUN-PLAN.md](RUN-PLAN.md) for the full procedure."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Hardware"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"AMD GPU with Vulkan support (tested: Radeon GFX1151, RADV, Mesa 25.0.7)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Chromium with WebGPU + Vulkan ANGLE"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A C compiler (for doe-c-runtime)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Prerequisites"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"# 1. Build doe-c-runtime"}
+{"type":"code","text":"make -C runtime/c/runtime-cli bench-bin"}
+{"type":"code","text":""}
+{"type":"code","text":"# 2. Verify Vulkan"}
+{"type":"code","text":"python3 bench/runners/preflight_vulkan_host.py"}
+{"type":"code","text":""}
+{"type":"code","text":"# 3. Verify models exist"}
+{"type":"code","text":"ls ../doppler/models/local/gemma-3-270m-it-q4k-ehf16-af32/manifest.json"}
+{"type":"code","text":"ls ../doppler/models/local/gemma-3-1b-it-q4k-ehf16-af32/manifest.json"}
+{"type":"code","text":"ls ../doppler/models/local/qwen-3-5-0-8b-q4k-ehaf16/manifest.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Runs on this machine"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**2b** Gemma 270M / Doe"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**2d** Gemma 1B / Doe"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**2f** Qwen 3.5 0.8B / Doe"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**6c** Gemma 270M / Dawn (requires Dawn Vulkan build)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**6f** Qwen 3.5 0.8B / Dawn"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Notes"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Layer 0: attention-slice and rmsnorm-slice diverge on AMD Vulkan. Dot product does not (8-term reduction too small to trigger non-associativity on this hardware)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Batch splits recommended due to longer per-prompt inference time."}

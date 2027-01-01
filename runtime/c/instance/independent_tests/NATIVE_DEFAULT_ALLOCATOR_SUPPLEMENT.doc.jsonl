@@ -1,0 +1,10 @@
+{"type":"document","version":1,"sha256":"f2e21331cafff0982cc02baf88ad905369bdff1502fc6c39d718dd8b34c0bc1b","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Default allocator regression supplement"}
+{"type":"break"}
+{"type":"text","text":"Presealed N05 requires adjacent default allocator obligations as well as the"}
+{"type":"text","text":"future/callback/loss/lease/pipeline/work-done/trace cases. Review of the selected"}
+{"type":"text","text":"23-name inventory found it omitted the retained command-storage allocator"}
+{"type":"text","text":"identity test. The original 23-name inventory and root remain untouched. A v2"}
+{"type":"text","text":"root and filter list add that one unchanged test, for 24 expected matches. This"}
+{"type":"text","text":"is an explicitly post-handoff coverage correction, not blind test authorship."}
+{"type":"text","text":"No new runtime behavior or GPU is introduced, and no assertion is relaxed."}

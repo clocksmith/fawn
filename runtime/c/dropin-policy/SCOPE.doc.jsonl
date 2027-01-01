@@ -1,0 +1,62 @@
+{"type":"document","version":1,"sha256":"c7c6c837bd539dc87bb19c3f355606c89fca7b891454a37156211da73734ab65","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Embedded configuration and process-once route owner"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"independently reviewed frozen contract; not implemented or accepted."}
+{"type":"field","key":"Accepted source","space":" ","value":"fbd5f079edc8f397eae16adc4240f5b2598e318b on"}
+{"type":"text","text":"experimental/c-migration-dot-20261023. Independent cases must be sealed before"}
+{"type":"text","text":"implementation. No build, fixture campaign, source deletion, installation,"}
+{"type":"text","text":"default-provider change, commit or push was performed for this package."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selected route"}
+{"type":"break"}
+{"type":"text","text":"One plain C11 static archive owns manifest-first symbol ownership, complete route"}
+{"type":"text","text":"decisions, independent behavior/ownership lazy publication and the first-use"}
+{"type":"text","text":"FAWN_BACKEND_LANE observation. Existing Python at build time interprets the two"}
+{"type":"text","text":"embedded JSON inputs into readable immutable C records. Malformed/default/fatal"}
+{"type":"text","text":"classifications remain data and are observed at their original lazy boundary."}
+{"type":"text","text":"The C archive compiles, links and runs with GCC without Zig or callbacks."}
+{"type":"break"}
+{"type":"text","text":"The native consumer passes immutable identity descriptors projected directly"}
+{"type":"text","text":"from active dropin_proc_manifest.zig groups and backend.zig LANE_SPECS. These"}
+{"type":"text","text":"retained sources continue owning typed native proc completeness and accepted"}
+{"type":"text","text":"lane identities. No copied registry, Zig policy callback, hidden Zig generator,"}
+{"type":"text","text":"or assumption that governed-lanes.json generates backend.zig is permitted."}
+{"type":"break"}
+{"type":"text","text":"Actual wgpuGetProcAddress and loadRequiredProc must select the same C owner."}
+{"type":"field","key":"Correction to the historical trace","space":" ","value":"loadOptionalProc has NO route call. It loads"}
+{"type":"text","text":"the sidecar GetProcAddress after the public path's routing; do not add routing to"}
+{"type":"text","text":"it. Diagnostics must continue naming the original owner, not the rerouted owner."}
+{"type":"break"}
+{"type":"text","text":"Keep proc implementations/bindings, sidecar loader/cache, diagnostic ring and"}
+{"type":"text","text":"last-error storage, instance/device/callback/future lifetimes, and physical"}
+{"type":"text","text":"backends unchanged. Route selection is independent of existing C future,"}
+{"type":"text","text":"callback and instance selections, default-off and explicitly reversible."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Deliberate, narrowly reviewed differences"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Ownership input admission profile 1 accepts schemaVersion only as an unquoted"}
+{"type":"text","text":"   JSON integer 2 or 3, and symbol/owner only as JSON strings. The retained typed"}
+{"type":"text","text":"   parser also admits quoted/integral-float schema versions and coerced byte"}
+{"type":"text","text":"   arrays. No actual embedded input or supported runtime-injection caller uses"}
+{"type":"text","text":"   those forms. The selected C path turns them into an EMPTY ownership table"}
+{"type":"text","text":"   on the first manifest miss. This is NOT exact std.json parity or early build"}
+{"type":"text","text":"   rejection. Original controls and independent old/new cases must remain."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Runtime JSON, copied-symbol and environment-copy allocations disappear from"}
+{"type":"text","text":"   this owner. Their OOM fallbacks cannot be reproduced when the allocation does"}
+{"type":"text","text":"   not exist. This is an eliminated failure site, not a whole-resolver zero-"}
+{"type":"text","text":"   allocation claim or an explanation of the matched Debug allocation crash."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"For a valid nonmanifest name with both fatal configurations, ownership is"}
+{"type":"text","text":"   evaluated before behavior. This explicitly defines previously uncharacterized"}
+{"type":"text","text":"   cross-state failure precedence; do not claim the source expression proved it."}
+{"type":"break"}
+{"type":"text","text":"The lead and independent reviewer accepted these three explicit differences after"}
+{"type":"text","text":"checking actual caller and input provenance. Nothing"}
+{"type":"text","text":"here changes production selection or grants implementation before the case seal."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Review entrypoints"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CONTRACT.md and include/doe_dropin_policy.h: decisions, lifetime, failure, ABI."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SOURCE_TRACE.md and SOURCE_INPUTS.json: exact source and historical rebind."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"FILE_MAP.md: proposed implementation and dependency edges."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ACCEPTANCE.md: author obligations, not independently authored cases."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CONTRACT.sha256: installed contract seal, not implementation acceptance."}

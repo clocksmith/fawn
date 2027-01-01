@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Browser",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Doe](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Govern Fawn durable browser workspaces and Doe's Chromium GPU execution integration\nas separately admitted surfaces independent of package and native claims."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns workspace authority above Chromium and selected GPU integration boundaries.\n- Does not own Chromium-wide policy, package wrappers, native runtime semantics, or browser claims without a released artifact."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Browser boundary: [`../docs/browser-lane.doc.jsonl`](../docs/browser-lane.doc.jsonl).\n- Runtime surface law: [`../docs/runtime-surface-boundary.doc.jsonl`](../docs/runtime-surface-boundary.doc.jsonl).\n- Workspace contract: [`../docs/fawn-workspace-contract.doc.jsonl`](../docs/fawn-workspace-contract.doc.jsonl).\n\nOutputs:\n- Governed browser integration components and separately classified browser evidence."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Browser evidence never inherits package or native claim status.\n- The incumbent browser wrapper is not represented as Doe beneath `navigator.gpu`.\n- Forced-provider identity and fallback state remain explicit.\n- Workspace authority/recovery acceptance never inherits GPU/browser receipts.\n- Chromium hooks and browser-runtime integration are added only when measured\n  benefits justify their compatibility and maintenance costs."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Workspace work routes through its shared-service contract; runtime substitution\n  routes through Chromium acceptance and release contracts.\n- Evidence: [`chromium/acceptance.doc.jsonl`](chromium/acceptance.doc.jsonl)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Uncontrolled automation outside the workspace contract, Chromium-wide replacement,\n  or generic browser benchmark claims."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

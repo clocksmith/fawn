@@ -1,0 +1,160 @@
+{"type":"document","version":1,"sha256":"c11c7f5740730c244892e27cc2bade80c060e86040d52a9ed9f32a2a76a22c94","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Operator diff demo runbook"}
+{"type":"break"}
+{"type":"text","text":"Purpose:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"record the currently validated operator-diff proof path"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"preserve the architectural meaning of the demo without promoting scratch"}
+{"type":"text","text":"  `/tmp` artifacts into governed benchmark catalogs"}
+{"type":"break"}
+{"type":"text","text":"This runbook documents a validated ad-hoc flow using the existing"}
+{"type":"text","text":"`bench/cli.py compare` harness with scratch configs and"}
+{"type":"text","text":"workloads under `/tmp`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preconditions"}
+{"type":"break"}
+{"type":"text","text":"The Doe runtime binary must be current."}
+{"type":"break"}
+{"type":"text","text":"Before running the demo flow, rebuild:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"make -C runtime/c/runtime-cli bench-bin"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"An old binary may not emit semantic operator artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Runtime invocation shape"}
+{"type":"break"}
+{"type":"text","text":"Each side runs `runtime/c/runtime-cli/bin/doe-c-runtime` with:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`--execute`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`--trace`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`--trace-jsonl`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`--trace-meta`"}
+{"type":"break"}
+{"type":"text","text":"The command JSON includes semantic fields:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`semanticOpId`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`semanticStage`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`semanticPhase`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`semanticTokenIndex`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`semanticLayerIndex`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`semanticExecutionPlanHash`"}
+{"type":"break"}
+{"type":"text","text":"and capture fields:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`captureBufferHandle`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`captureOffset`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`captureSize`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What the runtime emits"}
+{"type":"break"}
+{"type":"text","text":"For a traced semantic operator run, the runtime now emits:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`.operators.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`.capture.bin`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`.repro.commands.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`.repro.meta.json`"}
+{"type":"break"}
+{"type":"text","text":"The compare harness reads `operatorRecordManifestPath` from trace meta and"}
+{"type":"text","text":"computes `operatorDiff` automatically."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Validated proof ladder"}
+{"type":"break"}
+{"type":"text","text":"Three ad-hoc proof states were validated using scratch workloads in `/tmp`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"1. Matched structural comparison"}
+{"type":"break"}
+{"type":"text","text":"Setup:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"same kernel on both sides"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"same semantic metadata on both sides"}
+{"type":"break"}
+{"type":"text","text":"Expected result:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`operatorDiff.status = \"matched\"`"}
+{"type":"break"}
+{"type":"text","text":"What this proves:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"semantic artifacts are emitted"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"manifests are discovered by the compare harness"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"compare logic can confirm structural match"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"2. Semantic identity mismatch"}
+{"type":"break"}
+{"type":"text","text":"Setup:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"same kernel on both sides"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"different `semanticOpId` / `semanticLayerIndex`"}
+{"type":"break"}
+{"type":"text","text":"Expected result:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`firstDivergence.type = \"semantic_identity_mismatch\"`"}
+{"type":"break"}
+{"type":"text","text":"What this proves:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the compare layer diffs semantic operator identity, not just raw command rows"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3. Capture digest mismatch"}
+{"type":"break"}
+{"type":"text","text":"Setup:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"same semantic metadata on both sides"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"same command shape"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"same execution status"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"different kernels that write different captured bytes"}
+{"type":"break"}
+{"type":"text","text":"Validated kernel pair:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"left: `bench/kernels/zero_initialize_workgroup_memory_2048.wgsl`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"right: `bench/kernels/concurrent_execution_runsingle_u32.wgsl`"}
+{"type":"break"}
+{"type":"text","text":"Expected result:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`operatorDiff.status = \"diverged\"`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`firstDivergence.type = \"capture_digest_mismatch\"`"}
+{"type":"break"}
+{"type":"text","text":"What this proves:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the compare layer can detect byte-level divergence at a semantic operator"}
+{"type":"text","text":"  boundary"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the path is now close to a real numerical cross-device drift case"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Architectural significance"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"The semantic bridge works"}
+{"type":"break"}
+{"type":"text","text":"Doppler-side semantic labels flow through command JSON into the Doe runtime,"}
+{"type":"text","text":"which attaches them to GPU dispatch results, captures, and repro bundles."}
+{"type":"break"}
+{"type":"text","text":"The compare layer then diffs at the semantic operator level rather than the raw"}
+{"type":"text","text":"GPU command level."}
+{"type":"break"}
+{"type":"text","text":"This is the core \"owns both layers\" advantage."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"The capture path works"}
+{"type":"break"}
+{"type":"text","text":"Buffer readback -> SHA-256 -> digest comparison means the system can detect"}
+{"type":"text","text":"output divergence without requiring epsilon thresholds just to establish that a"}
+{"type":"text","text":"difference exists."}
+{"type":"break"}
+{"type":"text","text":"Drift budgets and operator-class tolerances can be layered on top later."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"The repro bundle path works"}
+{"type":"break"}
+{"type":"text","text":"Each divergent operator produces standalone repro artifacts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`.repro.commands.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`.repro.meta.json`"}
+{"type":"break"}
+{"type":"text","text":"These are the operational basis for the forensic bundle framing in strategy doc"}
+{"type":"text","text":"`#9`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this does not yet prove"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"governed benchmark-catalog integration"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"real cross-backend or cross-device divergence on a buyer-facing workload"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"product packaging for `doe-gpu diagnose`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gap from this runbook to `doe-gpu diagnose`"}
+{"type":"break"}
+{"type":"text","text":"What remains is mostly packaging and productization:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"generate configs/commands from model input instead of hand-built scratch JSON"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"run left/right across real backend differences (for example Metal vs Vulkan)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface the first divergence directly in CLI output rather than only JSON"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Related docs"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/README.md`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`docs/status.md`"}

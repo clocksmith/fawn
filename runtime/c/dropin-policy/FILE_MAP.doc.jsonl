@@ -1,0 +1,125 @@
+{"type":"document","version":1,"sha256":"34bf2bbb5f7b534c5c98fbf228dde69e958b5af3cf636d3bf9e507e0e0437756","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Proposed file map and dependency closure"}
+{"type":"break"}
+{"type":"text","text":"No repository file below is changed by this planning package. Compiler M11 and"}
+{"type":"text","text":"the accepted C instance/future/callback implementations remain untouched. Lead"}
+{"type":"text","text":"alone installs/commits a reviewed contract. Runtime implementation waits for the"}
+{"type":"text","text":"independent case seal."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"New owner: runtime/c/dropin-policy/"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CATSCAN.md, CONTRACT.md, README.md, STYLE.md, PROVENANCE.md: compact owner,"}
+{"type":"text","text":"  semantics, independent build route, restricted C style and source identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"include/doe_dropin_policy.h: this package's reviewed header, sole ABI source."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"src/policy.c: singleton binding, lazy publication, ownership and route owner."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"src/internal.h: private state/helpers only if policy.c needs a second source;"}
+{"type":"text","text":"  do not create an allocator/framework or one file per recognized symbol."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tools/generate_config.py: one iterative JSON admission/classification pass,"}
+{"type":"text","text":"  immutable tables and source receipt. Shared byte parsing, separate behavior"}
+{"type":"text","text":"  and typed-ownership duplicate/type policies. No float128 compatibility layer."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tools/verify_archive.py: validate supplied archive and dependency receipt at"}
+{"type":"text","text":"  native build selection; source/header/JSON/target identity mismatches fail."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Makefile: explicit GCC C11 PIC static archive; strict g++17 consumer with"}
+{"type":"text","text":"  exceptions/RTTI disabled; existing Python/stdlib only. Build output under an"}
+{"type":"text","text":"  explicit BUILD directory, preferably /tmp. No installed Zig prerequisite."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tests/: author C/C++/generator/concurrency/death cases after independent seal."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"integration/abi_probe.c, native_consumer.c, native_policy_probe.zig: layout,"}
+{"type":"text","text":"  actual-dlopen consumer, and source-bound test-only native visibility where the"}
+{"type":"text","text":"  existing private required-proc/diagnostic seam otherwise cannot be observed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"independent_tests/: evaluator-owned inputs, oracle, seal and reports. The"}
+{"type":"text","text":"  author does not create/overwrite evaluator cases or expectations."}
+{"type":"break"}
+{"type":"text","text":"Generated_config.c is a deterministic build output, not an additional hand-kept"}
+{"type":"text","text":"policy registry. Its const records/byte arrays are compiled into the archive by"}
+{"type":"text","text":"GCC. A C-only consumer supplies static fixture manifest/lane descriptors and can"}
+{"type":"text","text":"link/run with the archive without any Zig objects/runtime/compiler. Native"}
+{"type":"text","text":"manifest/lane projection is caller-owned data, not hidden archive generation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained native seam"}
+{"type":"break"}
+{"type":"field","key":"runtime/zig/src/dropin/dropin_policy_c_adapter.zig (new)","space":" ","value":"sole C-header boundary;"}
+{"type":"text","text":"imports the header, creates static projected identity arrays, invokes bind then"}
+{"type":"text","text":"the C APIs, converts named codes explicitly, and maps status to diagnostic panic."}
+{"type":"text","text":"It contains no route/default/strict/env/manifest-conflict decision or once state."}
+{"type":"break"}
+{"type":"field","key":"runtime/zig/src/dropin/dropin_runtime_config.zig","space":" ","value":"retain existing implementation"}
+{"type":"text","text":"for unselected builds; selected public behavior/owner/route calls go exclusively"}
+{"type":"text","text":"to the C adapter. Original JSON parsing/once state must be unreachable in the"}
+{"type":"text","text":"selected path. Keep symbolNameSlice's public ABI view behavior; selected routing"}
+{"type":"text","text":"uses the same view data/length admission in C, not a pre-normalized empty name."}
+{"type":"break"}
+{"type":"field","key":"runtime/zig/src/dropin/dropin_proc_manifest.zig","space":" ","value":"add a narrow immutable projection"}
+{"type":"text","text":"of active entry identities from the existing active groups. Keep actual proc"}
+{"type":"text","text":"pointers, typed resolveEntryProc checks and assertUniqueEntryGroups here. Do not"}
+{"type":"text","text":"copy literal names to a second C registry. Projection must use the same TIER."}
+{"type":"break"}
+{"type":"field","key":"runtime/zig/src/contracts/backend.zig","space":" ","value":"expose a const view of the existing"}
+{"type":"text","text":"LaneSpec/LANE_SPECS names and aliases (or equivalent immutable projection). Do not"}
+{"type":"text","text":"alter backend selection, other parseLane consumers or governance source. Native"}
+{"type":"text","text":"adapter flattens canonical/alias identity rows, not normalization decisions."}
+{"type":"break"}
+{"type":"field","key":"runtime/zig/src/dropin/wgpu_dropin_lib.zig","space":" ","value":"routeAndRecordForName must obtain the"}
+{"type":"text","text":"original owner through the selected runtime facade, removing the direct"}
+{"type":"text","text":"manifest-first shortcut there only for selected routing if necessary. Public"}
+{"type":"text","text":"GetProcAddress and required-proc route calls use that same facade. Do not modify"}
+{"type":"text","text":"loadOptionalProc or loader/cache semantics. Original-owner diagnostics and all"}
+{"type":"text","text":"last-error/resolved/fallback observations remain source-matched."}
+{"type":"break"}
+{"type":"text","text":"Runtime options/source map/test inventory/charters/migration ledger: document"}
+{"type":"text","text":"the experimental owner and add real integration tests through owning tools. No"}
+{"type":"text","text":"source deletion, regenerated unrelated inventory churn or weakening failing gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Build selection and stale-input prevention"}
+{"type":"break"}
+{"type":"field","key":"Proposed option","space":" ","value":"-Dexperimental-c-dropin-policy-archive=/absolute/archive.a."}
+{"type":"text","text":"Absent means retained Zig, with no generator/archive prerequisite. Present means"}
+{"type":"text","text":"one independently GCC-built owner, no fallback to Zig on a bad/missing archive."}
+{"type":"text","text":"The option does NOT require C futures/callbacks/instance and must not be nested"}
+{"type":"text","text":"inside their build branch. Add the boolean consistently to default, compute and"}
+{"type":"text","text":"full build-option modules, plus every test/module consuming those options."}
+{"type":"text","text":"Reject selected unsupported target/ABI rather than accidentally linking a host"}
+{"type":"text","text":"archive into another target. No default-provider/backend switch is authorized."}
+{"type":"break"}
+{"type":"text","text":"The Make dependency DAG includes both JSON files, both schemas, generator source,"}
+{"type":"text","text":"header, all C implementation/private headers, compiler target/options and generated"}
+{"type":"text","text":"output. Receipt binds all of them plus exact archive SHA-256, generator admission"}
+{"type":"text","text":"profile, compiler version and command. JSON changes regenerate the tables; even"}
+{"type":"text","text":"schema-only changes refresh the receipt/archive provenance without silently making"}
+{"type":"text","text":"the schema an admission parser. Failed generation uses an atomic replacement"}
+{"type":"text","text":"discipline and never appears as successful reuse of stale output."}
+{"type":"break"}
+{"type":"text","text":"Native selection verifies receipt and actual archive bytes against current owner"}
+{"type":"text","text":"sources/JSON/header/target/options before linking. The native build separately"}
+{"type":"text","text":"depends on the adapter, active manifest source/TIER, backend lane source, build"}
+{"type":"text","text":"options and pinned WebGPU ABI header. Reading hashes only in a narrative receipt"}
+{"type":"field","key":"is insufficient","space":" ","value":"actual selected build dependency edges and verifier execution"}
+{"type":"text","text":"must be demonstrated by incremental edited-input tests. An externally supplied"}
+{"type":"text","text":"stale archive either rebuilds through its named Make route or fails selected"}
+{"type":"text","text":"configuration with the exact mismatched input; it never silently qualifies."}
+{"type":"break"}
+{"type":"field","key":"Current source modules requiring consistent include/link policy","space":" ","value":"doe_module,"}
+{"type":"text","text":"compute_doe_module, full_doe_module and every executable/test root using their"}
+{"type":"text","text":"build_options. The exact build.zig closure includes dropin_lib, core_dropin_lib,"}
+{"type":"text","text":"full_dropin_lib; exe, module_runner; metal_staged_write_bench, metal_compute_bench;"}
+{"type":"text","text":"emit_msl_exe, emit_ir_digest_exe, emit_csl_exe, emit_tsir_attention_canary_exe,"}
+{"type":"text","text":"emit_hlsl_exe, emit_dxil_exe, emit_spirv_exe; doe_plan_executor,"}
+{"type":"text","text":"webgpu_plan_executor, csl_sim_runner, csl_bundle_emitter, csl_host_plan_tool,"}
+{"type":"text","text":"tsir_bootstrap_manifest_inputs, tsir_bootstrap_oracle;"}
+{"type":"text","text":"test_exec, device_test_exec, core_test_exec, full_test_exec, d3d12_test_exec,"}
+{"type":"text","text":"wgsl_test_exec; the two Metal bench test roots; shader_bench_exe/tests,"}
+{"type":"text","text":"host_hotpath_bench_exe/tests, compilation_bench_exe/tests,"}
+{"type":"text","text":"runtime_compile_report_exe/tests; and selected instance/callback/futures"}
+{"type":"text","text":"integration roots. Add the new route integration root too. Pure C ORT roots and"}
+{"type":"text","text":"isolated WGSL/browser roots without this build_options/import path are not new"}
+{"type":"text","text":"policy consumers. webgpu_plan_executor, csl_sim_runner and tsir_bootstrap_oracle"}
+{"type":"text","text":"import the same selected doe_module even though their roots do not import"}
+{"type":"text","text":"build_options directly (build.zig:1200-1256 and1320-1330); include that transitive"}
+{"type":"text","text":"closure. This is a bounded include/link configuration, not a new build framework."}
+{"type":"text","text":"Ordinary static linking may discard unused owner code, but no importer may have"}
+{"type":"text","text":"unresolved selected-owner calls or a second state authority."}
+{"type":"break"}
+{"type":"text","text":"Check link maps/hidden symbol visibility and static descriptor identities for"}
+{"type":"text","text":"exactly one route state owner per artifact, including duplicate module imports."}
+{"type":"text","text":"No artifact may read selected=true while omitting its archive, or route partly"}
+{"type":"text","text":"through the retained Zig config once state. Source/architecture/inventory gates"}
+{"type":"text","text":"and actual consumers, not symbol presence alone, prove closure."}

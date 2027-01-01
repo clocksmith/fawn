@@ -1,0 +1,134 @@
+{"type":"document","version":1,"sha256":"05d432409f9090ec2834613b4aab5e3526fa0145f2530b8c3b517383776d938e","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M9 implementation candidate: developer evidence, not acceptance"}
+{"type":"break"}
+{"type":"text","text":"2026-10-23. Frozen contract commit:"}
+{"type":"text","text":"`1aa59cd5fe3987a85e8d6348bad4a96326a5cb3c`."}
+{"type":"field","key":"Accepted predecessor","space":" ","value":"`4e03682849db8101cc8ed35a8243433c305852d5`."}
+{"type":"text","text":"Independent M9 evaluation is pending. Production/default Zig is unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Implemented owner"}
+{"type":"break"}
+{"type":"text","text":"One shared parser represents calls as typed call syntax plus linked argument"}
+{"type":"text","text":"roots. All module declarations/signatures precede body resolution. Function"}
+{"type":"text","text":"records own statement/expression/IR/local ranges. Parameters remain in their"}
+{"type":"text","text":"separate token-derived records; signatures use module lookup, and bodies use"}
+{"type":"text","text":"nearest local/formal/module/predeclared lookup. Signature duplicate detection"}
+{"type":"text","text":"uses iterative heapsort in the idle target-value slice. No helper/parameter"}
+{"type":"text","text":"count-sized automatic storage, library allocation, or call-count host recursion."}
+{"type":"break"}
+{"type":"text","text":"Semantics validates every body/return and resolves dead/skipped calls into a"}
+{"type":"text","text":"physical-expression callee map. Iterative white/gray/black DFS checks all functions."}
+{"type":"text","text":"Typed argument segments are emission-only, reserved before nested arguments,"}
+{"type":"text","text":"filled once left-to-right. Function parameters have semantic IDs beyond the"}
+{"type":"text","text":"instruction range. Every helper emits once with reserved target function IDs,"}
+{"type":"text","text":"explicit parameters/calls/results/returns and its own Function variables."}
+{"type":"text","text":"Identical function signatures share target types. Helpers access global resources"}
+{"type":"text","text":"without entry capture; reflection remains declaration-based. No resource-load"}
+{"type":"text","text":"cache or purity assumption crosses calls."}
+{"type":"break"}
+{"type":"text","text":"The closed scalar builtin registry owns six identities, arities and overload"}
+{"type":"text","text":"families. Constant evaluation uses exact integer ordering and the frozen host"}
+{"type":"text","text":"float policy. Runtime math is typed GLSL.std.450; runtime clamp is ordered"}
+{"type":"text","text":"min(max(value,low),high), never GLSL Clamp. Mandatory constant bounds are checked"}
+{"type":"text","text":"independently of skipped value evaluation. All public API exits preserve errno;"}
+{"type":"text","text":"FP restoration still precedes sole word publication."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Storage and target proof"}
+{"type":"break"}
+{"type":"text","text":"The frozen formulas are implemented without public-header changes:"}
+{"type":"text","text":"F=T/6, P=T/4, A=E, callee slots=physical expressions, I=1+4E+8S (job),"}
+{"type":"text","text":"V=I+P+1, S+1 locals/scope and C=E+1 constants. Fixed I remains385, with all"}
+{"type":"text","text":"historical accounting exemptions retained. Fixed values898 include512 formals."}
+{"type":"text","text":"Each complete empty function needs6 tokens; each formal needs4 disjoint tokens;"}
+{"type":"text","text":"each argument has a distinct charged expression root. Headers/empty bodies and"}
+{"type":"text","text":"formals do not consume fictitious E/S capacity. Calls consume E, call statements"}
+{"type":"text","text":"S, and value returns S plus their ordinary expression nodes."}
+{"type":"break"}
+{"type":"text","text":"Each layout slice checks multiplication/alignment/size. Appends/ranges check"}
+{"type":"text","text":"configured capacities before indexing. Instruction semantic IDs are1..I;"}
+{"type":"text","text":"formal IDs are I+1..I+P, so the map's last legal index is I+P. Function and"}
+{"type":"text","text":"argument identities are checked declaration/expression indices, not target IDs."}
+{"type":"text","text":"B=256+32I+3F+P is computed in uint64 and checked before narrowing; every actual"}
+{"type":"text","text":"reservation checks B. Function metadata costs<=3 IDs each, formals1 each,"}
+{"type":"text","text":"user calls1 including void, scalar math1, min/max2, clamp4, return0. Existing"}
+{"type":"text","text":"M8 operation maxima remain<=32 IDs. Mutable variables remain charged to their"}
+{"type":"text","text":"source declaration IR. The fixed bound is14111."}
+{"type":"break"}
+{"type":"text","text":"The whole-module conservative word ledger is2048+256I+32F+4P+A. Shared signature"}
+{"type":"text","text":"interning and absent helper/formal debug names only reduce that bound. Each"}
+{"type":"text","text":"formal costs at most one signature word and three parameter words; each user"}
+{"type":"text","text":"argument adds one call word. User calls use four fixed words, min/max11,"}
+{"type":"text","text":"clamp22, scalar math6 and return-value2. All staging writes separately check W."}
+{"type":"text","text":"TypeFunction3+P and FunctionCall4+A check the16-bit format limit before operand"}
+{"type":"text","text":"serialization; oversized lists are named UNSUPPORTED failures, not word-budget"}
+{"type":"text","text":"failures or truncation. The direct job test supplies W=1,000,000 and enough"}
+{"type":"text","text":"source/token/expression storage to actually reach the format boundary."}
+{"type":"break"}
+{"type":"field","key":"GCC14.2 measurements","space":" ","value":"workspace119408 bytes/alignment8; core10896; Syntax2784;"}
+{"type":"text","text":"IrProgram7928; FunctionRecord80; FormalRecord16; ArgumentSyntax8; Expression40;"}
+{"type":"text","text":"ConstantSyntax40; LocalBinding120; IrInstruction48. ABI1 frame119520; maximum"}
+{"type":"text","text":"other frame1344 (numeric literal parser). These fit122880/123136/8192 ceilings."}
+{"type":"text","text":"The M8 workspace76512/frame76592 measurements remain unchanged historical facts."}
+{"type":"break"}
+{"type":"field","key":"Measured recursive frames","space":" ","value":"expression192/primary176, statement112/block32;"}
+{"type":"text","text":"semantic expression432/call528/mandatory-RHS144/index112/block624; target block256."}
+{"type":"text","text":"For D<=64,C<=32 jobs, conservative paths including rejecting levels are:"}
+{"type":"text","text":"parse `(2C+2)*144+(D+1)*368+1024=34448`;"}
+{"type":"text","text":"sema `(2C+2)*624+(D+1)*1216+4096=124320`;"}
+{"type":"text","text":"emit `(D+C+1)*256+2048=26880` bytes. Nonrecursive leaves/wrappers fit the fixed"}
+{"type":"text","text":"margins. ABI1 uses D18/C4, so its largest derived semantic path33440 plus its"}
+{"type":"text","text":"119520 wrapper is152960 bytes, excluding caller frames. These are conservative"}
+{"type":"text","text":"call-path sums, not observed high-water marks. F/P never increase host recursion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Developer checks and preserved failures"}
+{"type":"break"}
+{"type":"field","key":"Evidence root","space":" ","value":"`doe-c-migration-evidence-20261023/milestone9-implementation` in"}
+{"type":"text","text":"the authorized cloud workspace. Candidate source/artifact manifest is separate."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Eight new instruction-model tests pass real frames, calls/returns, argument"}
+{"type":"text","text":"  side effects/order, fresh locals, repeated/loop calls, shadowing, must_use,"}
+{"type":"text","text":"  dead/skipped cycles, returns, builtin stages and signed zero. Every positive"}
+{"type":"text","text":"  module passes explicit `spirv-val --target-env vulkan1.1`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ASan/UBSan passes the same eight tests, with LeakSanitizer disabled."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Direct job API checks pass1,000 empty helpers with E=S=0;65,532-formal signature"}
+{"type":"text","text":"  success and65,533 failure;65,531-argument call success and65,532 failure. The"}
+{"type":"text","text":"  successful large call emits589915 words. Guard bytes and failure output"}
+{"type":"text","text":"  atomicity are checked. Math underflow/success and overflow/failure preserve"}
+{"type":"text","text":"  a distinct errno sentinel."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All ten exact frozen witnesses compile through the unchanged C CLI and pass"}
+{"type":"text","text":"  Vulkan1.1 validation. This is validation-only witness evidence, not execution"}
+{"type":"text","text":"  qualification. Independent execution/oracle and full-corpus gates remain due."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Existing M8 scalar instruction tests and numeric tests pass. Native boundary,"}
+{"type":"text","text":"  control, expression, uniform/layout and exact cap-adapted job/compute/scalar"}
+{"type":"text","text":"  API suites pass their original allocation/FP/concurrency/reuse/atomicity checks."}
+{"type":"text","text":"  Existing exact M8 job-lift adapter passes all11 methods. Export checks pass."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Old tests remain byte unchanged. Raw failures at77760/96208 private byte ceilings"}
+{"type":"text","text":"  are classified by exact adapters changing only those assertions to122880."}
+{"type":"text","text":"  The existing M8 exact test_api adapter gains only its trailing empty-helper"}
+{"type":"text","text":"  rejection lift; its10,248 checks pass. The existing14-case constant adapter"}
+{"type":"text","text":"  passes. Earlier Python rejections for admitted blocks, decimal literals,"}
+{"type":"text","text":"  shadowing and constant attributes, plus an inert pre-folding mutation control,"}
+{"type":"text","text":"  remain historical failures, not broadly relaxed or claimed as passing. One"}
+{"type":"text","text":"  incorrect direct-script Python invocation was rerun via its module path."}
+{"type":"break"}
+{"type":"text","text":"First candidate build failure was GCC's maybe-uninitialized alias-ID warning;"}
+{"type":"text","text":"explicit zero initialization repaired it. Contract review also corrected the new"}
+{"type":"text","text":"format-bound diagnostic category to frozen UNSUPPORTED before format tests."}
+{"type":"text","text":"A new developer overflow fixture initially searched for `nonfinite` while the"}
+{"type":"text","text":"stable diagnostic says `not finite`; only that test substring changed to `finite`."}
+{"type":"text","text":"Original failure logs remain. No evaluator fixture has been inspected."}
+{"type":"break"}
+{"type":"text","text":"The frozen right-operand float tie policy intentionally aligns the former M8"}
+{"type":"field","key":"constant-max discrepancy","space":" ","value":"M8 source numeric_binary selected its left operand on"}
+{"type":"text","text":"equality, while target max selected its right operand. A source-backed executable"}
+{"type":"text","text":"probe of baseline numeric.c and current numeric.c records both +/-0 orders at"}
+{"type":"text","text":"f32 and AbstractFloat widths; the M9 instruction test checks runtime too. This is"}
+{"type":"text","text":"a deterministic policy alignment, not automatically a WGSL conformance defect,"}
+{"type":"text","text":"because signed-zero latitude applies. Old contracts/receipts were not rewritten."}
+{"type":"break"}
+{"type":"text","text":"The numeric helper's standalone /tmp binaries also report typed-math and injected"}
+{"type":"text","text":"FP/errno checks passing, but their source handoff is currently incomplete. Those"}
+{"type":"text","text":"logs are explicitly provenance-limited, not a substitute for reproducible native"}
+{"type":"text","text":"checks or independent evaluation. No Python/libm self-comparison establishes"}
+{"type":"text","text":"accuracy. Physical GPU is unavailable; no runtime adoption, performance, general"}
+{"type":"text","text":"WGSL conformance or full migration completion is claimed."}

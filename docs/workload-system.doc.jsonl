@@ -1,0 +1,211 @@
+{"type":"document","version":1,"sha256":"279607d21d2e96810e99f87b2ea48e0befc47044d4d1c0a1c546a5e1ecf11dd6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Workload system"}
+{"type":"break"}
+{"type":"text","text":"Doe has no unit-test category. Every check is a correctness-bearing workload."}
+{"type":"text","text":"Workload size does not create a separate category, and timing does not make a"}
+{"type":"text","text":"workload claim-bearing."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Contract"}
+{"type":"break"}
+{"type":"text","text":"Each workload declares:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"immutable input paths, hashed by the runner;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an expected outcome and oracle;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an executor identity and kind: pure, native, browser, or comparison;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a correctness-only or claim-bearing policy;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"typed evidence extensions required by that policy."}
+{"type":"break"}
+{"type":"text","text":"The consolidated ledger keeps only the fields every executor shares:"}
+{"type":"text","text":"workload identity, input identity, expected outcome, executor identity,"}
+{"type":"text","text":"correctness and first failing boundary, measured timing, policy identity, and"}
+{"type":"text","text":"evidence-extension references. Metal state, browser identity, parser"}
+{"type":"text","text":"diagnostics, proof metadata, and statistical evidence belong in typed"}
+{"type":"text","text":"extensions rather than the core envelope."}
+{"type":"break"}
+{"type":"text","text":"Broad repository workloads use `repository-tree` inputs. The runner hashes"}
+{"type":"text","text":"tracked and nonignored source bytes, including deleted tracked paths, while"}
+{"type":"text","text":"excluding ignored build outputs and dependency caches from source identity."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion law"}
+{"type":"break"}
+{"type":"text","text":"Every workload measures elapsed time. Correctness-only policy treats that"}
+{"type":"text","text":"timing as diagnostic observation. Claim-bearing policy additionally requires"}
+{"type":"text","text":"its declared evidence extensions. A failing oracle prevents claim evidence"}
+{"type":"text","text":"from being attached to the result, and a missing required extension fails the"}
+{"type":"text","text":"workload at the evidence boundary."}
+{"type":"break"}
+{"type":"text","text":"Compilation, process exit, or schema validity can be an oracle only when that"}
+{"type":"text","text":"is the declared outcome. A GPU performance workload needs a semantic output"}
+{"type":"text","text":"oracle before it can enter claim-bearing comparison and promotion gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Program execution identity extension"}
+{"type":"break"}
+{"type":"text","text":"Native program-identity evidence uses"}
+{"type":"text","text":"`doe_program_execution_identity_receipt/v1`. The deterministic receipt binds"}
+{"type":"text","text":"the runtime executable, command declaration, WGSL source, semantic and IR"}
+{"type":"text","text":"identities, target artifact bytes, shader manifest, execution trace, backend"}
+{"type":"text","text":"and lane, fallback state, dispatch count, independent oracle reference, and"}
+{"type":"text","text":"actual output digest. Its verifier rebuilds the entire receipt from current"}
+{"type":"text","text":"bytes; changing any bound input invalidates the receipt."}
+{"type":"break"}
+{"type":"text","text":"The receipt proves the runtime-reported chain for one executed program. It does"}
+{"type":"text","text":"not by itself prove driver binary identity, operating-system dependency"}
+{"type":"text","text":"closure, general compiler correctness, application promotion, or performance."}
+{"type":"text","text":"The schema is"}
+{"type":"text","text":"[`../config/program-execution-identity-receipt.schema.json`](../config/program-execution-identity-receipt.schema.json),"}
+{"type":"text","text":"and the repo-only builder/verifier is"}
+{"type":"text","text":"[`../bench/tools/program_execution_identity_receipt.py`](../bench/tools/program_execution_identity_receipt.py)."}
+{"type":"break"}
+{"type":"text","text":"For unchanged package applications, the public observer and native Vulkan"}
+{"type":"text","text":"identity journal form two independent extensions. The observer owns"}
+{"type":"text","text":"application-visible calls and output checkpoints. When"}
+{"type":"text","text":"`DOE_PROGRAM_IDENTITY_TRACE_PATH` is set, the native runtime appends schema-"}
+{"type":"text","text":"checked compute, direct-render, and submission rows and materializes the exact"}
+{"type":"text","text":"hash-named SPIR-V bytes. Compute admission requires source hash, entry point,"}
+{"type":"text","text":"workgroup identity, and a later same-process outer submission. Direct-render"}
+{"type":"text","text":"admission requires both stage source identities, both entry points, normalized"}
+{"type":"text","text":"draw arguments, and `internal_submit_and_wait_succeeded`: the runtime writes that row"}
+{"type":"text","text":"only after it has seen the submission's fence complete. Recording a"}
+{"type":"text","text":"draw does not execute it. Both paths require artifact digest"}
+{"type":"text","text":"validation and the application oracle. The row schema is"}
+{"type":"text","text":"[`../config/native-program-identity-trace-row.schema.json`](../config/native-program-identity-trace-row.schema.json)."}
+{"type":"text","text":"This diagnostic journal does not establish dependency closure, driver identity,"}
+{"type":"text","text":"performance, or release eligibility."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native command-graph oracle migration"}
+{"type":"break"}
+{"type":"text","text":"Native output-oracle schema version 1 remains the compatibility contract for"}
+{"type":"text","text":"one isolated kernel dispatch. It creates a fresh zero-filled execution context,"}
+{"type":"text","text":"runs the oracle-owned dispatch count, and captures that dispatch's declared"}
+{"type":"text","text":"binding."}
+{"type":"break"}
+{"type":"text","text":"Schema version 2 adds `scope=command_graph`. The runtime replays buffer writes"}
+{"type":"text","text":"and every preceding dispatch in one context, then captures the declared binding"}
+{"type":"text","text":"from the final oracle-bearing dispatch. The scenario-level benchmark IR field"}
+{"type":"text","text":"is materialized only onto the final expanded dispatch, so nested repeat"}
+{"type":"text","text":"structure remains source-owned rather than duplicated."}
+{"type":"break"}
+{"type":"text","text":"Version 2 also requires an explicit `reference_class`. An"}
+{"type":"text","text":"`independent_v1` reference can satisfy strict claim admission."}
+{"type":"text","text":"`cross_runtime_consensus_v1` records exact provider parity and is useful"}
+{"type":"text","text":"structural evidence, but it cannot satisfy the independent semantic-oracle"}
+{"type":"field","key":"obligation. Migration is additive","space":" ","value":"version 1 inputs retain their original"}
+{"type":"text","text":"isolated behavior and do not gain a new required field."}
+{"type":"break"}
+{"type":"text","text":"Schema version 3 adds `float32_reference_tolerance_v1` for complete floating-"}
+{"type":"text","text":"point buffers whose independently generated reference is stable semantically"}
+{"type":"text","text":"but not byte-identical across GPU implementations. The contract binds the"}
+{"type":"text","text":"reference file path and SHA-256, requires `independent_v1`, and declares both"}
+{"type":"text","text":"absolute and relative tolerances. Each finite output value passes when its"}
+{"type":"text","text":"absolute error is no greater than `absolute_tolerance + relative_tolerance *"}
+{"type":"text","text":"abs(reference)`. A missing, changed, non-finite, wrongly sized, or out-of-"}
+{"type":"text","text":"tolerance reference fails the oracle. Trace evidence records compared and"}
+{"type":"text","text":"mismatched values plus maximum errors; the mismatch count owns the verdict"}
+{"type":"text","text":"because near-zero values can have a high diagnostic relative error while still"}
+{"type":"text","text":"passing the absolute tolerance."}
+{"type":"break"}
+{"type":"text","text":"Version 3 is additive. Exact version 1 and 2 oracles keep their byte-hash"}
+{"type":"text","text":"behavior, and consensus output cannot be relabeled as an independent tolerant"}
+{"type":"text","text":"reference."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Package adapter identity migration"}
+{"type":"break"}
+{"type":"text","text":"Run-receipt schema version 1 now permits additive `vendorID`, `deviceID`, and"}
+{"type":"text","text":"`driverVersion` fields under `hostIdentity.adapter`. Package traces carry the"}
+{"type":"text","text":"same fields in `adapterInfo`. Vulkan records the native packed driver version;"}
+{"type":"text","text":"comparison normalizes that value to its semantic version before checking an"}
+{"type":"text","text":"incumbent provider's textual driver description."}
+{"type":"break"}
+{"type":"text","text":"Older receipts remain schema-readable and use zero for absent numeric identity"}
+{"type":"field","key":"fields. That compatibility does not make them claimable","space":" ","value":"strict Vulkan package"}
+{"type":"text","text":"comparison requires one matching nonzero vendor/device identity and driver"}
+{"type":"text","text":"version on both providers. This migration closes the previous path where a"}
+{"type":"text","text":"generic adapter label could pass hardware-path comparability."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Executors"}
+{"type":"break"}
+{"type":"text","text":"Executors are adapters beneath the workload law:"}
+{"type":"break"}
+{"type":"columns","cells":[" Kind "," Job "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `pure` "," Deterministic transforms, schemas, hashing, and rejection paths "]}
+{"type":"row","cells":[" `native` "," Runtime, compiler, and device-backed execution "]}
+{"type":"row","cells":[" `browser` "," Stock or forced-Doe Chromium execution with browser and device evidence "]}
+{"type":"row","cells":[" `comparison` "," Matched multi-product execution and structural equivalence "]}
+{"type":"break"}
+{"type":"text","text":"C and Python test processes, browser lanes, and Doe-versus-Dawn runs are"}
+{"type":"text","text":"execution mechanisms. Their raw output is not an independent source of"}
+{"type":"text","text":"truth; the workload ledger records the verdict and binds the detailed output"}
+{"type":"text","text":"through extensions. Process executors preserve the actual return code and"}
+{"type":"text","text":"stdout/stderr as typed extensions so a failed oracle remains diagnosable."}
+{"type":"text","text":"`process-json` oracles also validate stdout against a declared schema and"}
+{"type":"text","text":"expected semantic status before attaching the structured result."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current front door"}
+{"type":"break"}
+{"type":"text","text":"The suite contract is"}
+{"type":"text","text":"[`config/doe-workload-suite.json`](../config/doe-workload-suite.json). Run the"}
+{"type":"text","text":"full registered slice or one workload with:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"python3 bench/cli.py workload"}
+{"type":"code","text":"python3 bench/cli.py workload --workload-id c_runtime_contracts"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The runner emits one `doe-workload-ledger` plus extension files. Existing"}
+{"type":"text","text":"focused checks remain in place while their invocation moves behind registered"}
+{"type":"text","text":"workloads. Existing run, compare, and claim receipts become typed extensions"}
+{"type":"text","text":"for claim-bearing workloads; they are not replaced or weakened."}
+{"type":"break"}
+{"type":"text","text":"The core suite wraps the repository Python contracts, the C package and Node"}
+{"type":"text","text":"bridge builds, Node and Bun package contracts, matched package upload/readback"}
+{"type":"text","text":"and browser-render oracles, and the C runtime and compiler checks. Browser identity and device evidence"}
+{"type":"text","text":"remain typed process-JSON evidence rather than fields in the core ledger."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Correctness-bearing benchmark pilots"}
+{"type":"break"}
+{"type":"text","text":"The package upload/readback slice executes one plan through Doe and the"}
+{"type":"text","text":"Dawn-backed Node provider. Each side reads the complete uploaded buffer and"}
+{"type":"text","text":"must match the plan-owned SHA-256 oracle; agreement between providers is not"}
+{"type":"text","text":"sufficient. The active catalog row supersedes the earlier partial-capture row,"}
+{"type":"text","text":"whose plan remains available only for replaying historical receipts. A paired"}
+{"type":"text","text":"corruption workload changes the expected digest and passes only when both"}
+{"type":"text","text":"providers reject it."}
+{"type":"break"}
+{"type":"text","text":"The browser render slice executes one manifest row through stock Chromium with"}
+{"type":"text","text":"Dawn and the forced-Doe Chromium build with Doe. The projection manifest owns the render dimensions,"}
+{"type":"text","text":"viewport/scissor rectangle, inside and outside colors, row layout, and expected"}
+{"type":"text","text":"SHA-256. Each runtime must match every RGBA8 byte and prove the selected runtime"}
+{"type":"text","text":"identity. Its paired corruption workload changes only the expected digest and"}
+{"type":"text","text":"passes only when both runtimes reject the otherwise identical GPU result."}
+{"type":"text","text":"Timing is recorded but remains correctness-only evidence."}
+{"type":"break"}
+{"type":"text","text":"Strict comparison still separates correctness from performance promotion. A"}
+{"type":"text","text":"row becomes diagnostic when selected operation timing and workload-unit wall"}
+{"type":"text","text":"disagree on the direction of any required claim percentile. The faster scope"}
+{"type":"text","text":"cannot hide a loss in the other scope."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Duplicate-test removal gate"}
+{"type":"break"}
+{"type":"text","text":"A standalone test body can be removed after its registered workload executes"}
+{"type":"text","text":"the same production path, preserves the assertion in a structured oracle,"}
+{"type":"text","text":"proves oracle sensitivity with a deliberate invalid outcome, and passes in the"}
+{"type":"text","text":"consolidated ledger. Keep any focused test that still owns a unique property,"}
+{"type":"text","text":"rejection path, or smaller first-failure boundary. Migration removes duplicate"}
+{"type":"text","text":"assertions; it does not trade coverage for timing."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Migration order"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Register existing deterministic checks without changing their assertions."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Add semantic output oracles to GPU timing workloads that currently prove"}
+{"type":"text","text":"   only submission or duration."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Register native and browser execution through their existing front doors."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Register Doe-versus-incumbent comparisons as claim-bearing workloads whose"}
+{"type":"text","text":"   extensions contain matched receipts, structural-equivalence results, and"}
+{"type":"text","text":"   claim decisions."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Make repository and release gates consume the consolidated ledger for the"}
+{"type":"text","text":"   workloads they own."}
+{"type":"break"}
+{"type":"field","key":"Migration is monotonic","space":" ","value":"an old mechanism remains callable while being wrapped."}
+{"type":"text","text":"After the duplicate-test removal gate passes, the workload becomes the only"}
+{"type":"text","text":"authoritative implementation of that contract."}

@@ -1,0 +1,22 @@
+{"type":"document","version":1,"sha256":"7f4937e8fd86fae2a167e80e7d9a6abb52e98cba96f064c7a177ce92d290b552","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"UMAP SGD benchmark oracle"}
+{"type":"break"}
+{"type":"text","text":"The harness executes the pinned upstream `GPUSgd` implementation and its two"}
+{"type":"text","text":"unchanged WGSL shaders. It replaces the upstream test's ambient `Math.random`"}
+{"type":"text","text":"with the declared deterministic generator in `sgd-benchmark.inputs.json`."}
+{"type":"break"}
+{"type":"text","text":"A sample passes only when all output values are finite, the x-axis spread"}
+{"type":"text","text":"exceeds the frozen floor, the mean inter-cluster distance exceeds the mean"}
+{"type":"text","text":"intra-cluster distance by the frozen ratio, and every point's nearest neighbor"}
+{"type":"text","text":"has the same fixture label. Every measured run in one clean process must return"}
+{"type":"text","text":"the same 192 output bytes. Provider replay must reproduce that identity."}
+{"type":"break"}
+{"type":"text","text":"Timing covers `GPUSgd.init()`, all 500 two-pass epochs, synchronization, mapped"}
+{"type":"text","text":"readback, and output materialization. Process startup, Vitest startup, and"}
+{"type":"text","text":"provider probing are reported separately and cannot become selected-operation"}
+{"type":"text","text":"performance evidence."}
+{"type":"break"}
+{"type":"field","key":"Cross-provider byte identity is reported but is not required","space":" ","value":"a provider may"}
+{"type":"text","text":"pass through the semantic oracle when floating-point bytes differ. A runtime"}
+{"type":"text","text":"ownership win requires Doe to beat the governed incumbent at both p50 and p95"}
+{"type":"text","text":"by the predeclared material margin while preserving the same semantic work."}

@@ -1,0 +1,110 @@
+{"type":"document","version":1,"sha256":"68bfd848b974b4b6f6d040ba871c685c9d563ddb9d966fa4e7ce6e1eb16a58b6","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe JSON/config style guide"}
+{"type":"break"}
+{"type":"text","text":"This guide is the JSON and configuration file style contract for `config/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core principles"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema-first: every hand-authored config file has a corresponding"}
+{"type":"text","text":"  `.schema.json`; legacy and generated artifacts are documented separately."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Strict validation: schemas default to `\"additionalProperties\": false`; a"}
+{"type":"text","text":"  schema that intentionally allows extension says so in the schema and"}
+{"type":"text","text":"  migration notes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Config is the source of truth for runtime behavior; no hidden code defaults"}
+{"type":"text","text":"  override config values."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Machine-readable: config files are consumed by tooling, not just humans."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"File naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`kebab-case.json` for data files."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`kebab-case.schema.json` for schemas (paired with data file)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Domain-scoped prefixes: `backend-runtime-policy.json`,"}
+{"type":"text","text":"  `numeric-stability-policy.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Variant suffixes for alternate profiles: `browser-claim-policy.release.json`,"}
+{"type":"text","text":"  `claim-cycle.active.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Generated files go in `config/generated/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Field naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`camelCase` for new JSON object keys."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Existing `snake_case` fields are part of the on-disk contract in several"}
+{"type":"text","text":"  registries and trace outputs; renaming them needs a migration."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ID fields use `Id` suffix: `backendId`, `moduleId`, `policyId`,"}
+{"type":"text","text":"  `workloadId`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Boolean fields use `is`/`has`/`requires` prefix when the bare noun is"}
+{"type":"text","text":"  ambiguous (`isBlocking`, `requiresLean`); bare booleans are fine when"}
+{"type":"text","text":"  unambiguous (`blocking`, `shipped`, `applicable`)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Identifier naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workload and artifact identifiers: `snake_case`"}
+{"type":"text","text":"  (`kernel_dispatch_stress`, `upload_aligned_4k`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Policy and route identifiers: `kebab-case` with `/` separators"}
+{"type":"text","text":"  (`numeric-stability/prefer-stable-on-selected-token-disagreement-v1`)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Schema conventions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"JSON Schema Draft 2020-12."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Always include `$schema`, `title`, `type`, `additionalProperties`, and"}
+{"type":"text","text":"  `required` at the top level."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Lock `schemaVersion` with `\"const\"` constraint."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `\"enum\"` for restricted string values."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Nested object schemas carry their own `additionalProperties` (default"}
+{"type":"text","text":"  `false`) and `required`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `\"format\": \"date-time\"` for ISO 8601 timestamps and `\"format\": \"uri\"`"}
+{"type":"text","text":"  for repository references."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/backend-runtime-policy.schema.json` is a representative template."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Versioning"}
+{"type":"break"}
+{"type":"text","text":"Two versioning dimensions, never conflated:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Schema version** (`schemaVersion`): integer, locked in schema with"}
+{"type":"text","text":"  `\"const\"`. Increments when the config structure changes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Content version** (`registryVersion`, `catalogVersion`): stable"}
+{"type":"text","text":"  human-readable identifier: date-stamped, semantic, or a mixed release label"}
+{"type":"text","text":"  such as `2026-03-29-execution-profiles-v1`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Cross-references"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reference other configs by **path** when the consumer resolves at load time:"}
+{"type":"text","text":"  `\"sourcePolicyPath\": \"config/backend-runtime-policy.json\"`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reference by **ID** when the consumer looks up in a registry:"}
+{"type":"text","text":"  `\"triggerPolicyId\": \"numeric-instability/selected-token-disagreement-v1\"`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Never embed one config's content inside another; reference and resolve."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Hash and provenance"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hash fields use `Hash` suffix: `quirkSetHash`, `selectionPolicyHash`,"}
+{"type":"text","text":"  `traceHash`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Proof links carry `theorem`, `module`, `category`, and `artifactPath`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source provenance fields: `sourceRepo`, `sourcePath`, `sourceCommit`,"}
+{"type":"text","text":"  `observedAt`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Arrays and collections"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Array property names are plural: `backends`, `obligations`, `modules`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Items in arrays are objects with an `id` or `*Id` field for addressability."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Order is significant only when documented (e.g. obligation evaluation order)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Formatting"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"2-space indentation and a trailing newline."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keys sorted alphabetically within objects when generated; hand-authored files"}
+{"type":"text","text":"  may use logical grouping."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`json.dumps(value, indent=2, sort_keys=True) + \"\\n\"` is the canonical"}
+{"type":"text","text":"  serialization for emitted config artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Migration"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bump `schemaVersion` in both the data file and the schema `\"const\"`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Update all consumers in the same change."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Record contract-impacting changes in the appropriate `docs/status/*.md` shard."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Validation"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bench/lib/config_validation.py` validates configs against their schemas;"}
+{"type":"text","text":"  `bench/gates/schema_gate.py` (blocking-gate runner) checks every registered"}
+{"type":"text","text":"  pair; `bench/tests/test_config_schemas.py` generates positive and negative"}
+{"type":"text","text":"  cases per schema."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Run the schema gate when you edit a config or schema, not otherwise."}

@@ -1,0 +1,21 @@
+{"type":"document","version":1,"sha256":"3df7fa4d37df233868c999d9c22e52e2040656cc53ea9215ae14c318be7233e0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn hosted demonstrations"}
+{"type":"break"}
+{"type":"text","text":"The [start page](../../browser/chromium/resources/fawn-cycle.html) cycles Flows,"}
+{"type":"text","text":"Magnets and Particles. The Scene selector can hold any of the three or open"}
+{"type":"text","text":"DreamVision. The [artwork guide](../../browser/chromium/resources/README.md)"}
+{"type":"text","text":"documents drawing, export and scene transitions, including the separate"}
+{"type":"text","text":"DreamVision canvas. The historical benchmark inputs live in the"}
+{"type":"text","text":"[fixture directory](../../bench/browser/fixtures/fawn/README.md)."}
+{"type":"break"}
+{"type":"text","text":"Checks are local visual and lifecycle checks in a WebGPU browser; focused clock/input contracts are retained. Physical-phone, Safari, native Doe and performance qualification"}
+{"type":"text","text":"remain separate. The [20261013 publication receipt](../../reports/releases/fawn/20261013-publication.json)"}
+{"type":"text","text":"records an earlier hosted identity. [Workspace status](fawn-workspace.md) covers the"}
+{"type":"text","text":"durable-work service."}
+{"type":"break"}
+{"type":"text","text":"Doe owns the source under `browser/chromium/resources/`; sibling D4DA owns the"}
+{"type":"text","text":"isolated package through `firebase.fawn.json`. The canonical surface is"}
+{"type":"text","text":"[CanvasContext](https://canvascontext.com/); its [live manifest](https://canvascontext.com/release.json)"}
+{"type":"text","text":"identifies the published source. It distinguishes the deployed version from the source described above."}
+{"type":"break"}
+{"type":"field","key":"History","space":" ","value":"[the preceding living-material status](https://github.com/doerun/doe/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive/20261013-fawn-living-material.md)."}

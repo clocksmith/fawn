@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Nursery archive",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[Documentation](../../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Retain navigation from historical nursery paths to their current owners without implying product maturity from the directory name."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns archive navigation and migration pointers for former nursery surfaces.\n- Does not own executable CI surfaces, product strategy, or promoted APIs."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes files beneath this directory except child-chartered components, which narrow this authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Nursery boundary: [`README.md`](README.md).\n- Tool classification: [`../../../config/tool-surfaces.json`](../../../config/tool-surfaces.json).\n\nOutputs:\n- Pointers to current browser integration, CTS tooling, and workflow owners."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Current executable surfaces remain with their named component owners.\n- Incubation state cannot support a promoted product claim.\n- Historical evidence retains the paths of its producer checkout."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Archive classification and current navigation remain valid.\n- Evidence: [`../../../bench/gates/tool_surface_gate.py`](../../../bench/gates/tool_surface_gate.py)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- A dumping ground for abandoned or unowned code."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any mechanism is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

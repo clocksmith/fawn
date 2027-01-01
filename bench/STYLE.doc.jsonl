@@ -1,0 +1,192 @@
+{"type":"document","version":1,"sha256":"1c5b178ab1eb698e1ed2f64ba30436dd677b4bb8b5910d4d876178e3b0dc4f57","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe Python style guide"}
+{"type":"break"}
+{"type":"text","text":"This guide is the Python style contract for `bench/`, `pipeline/` and"}
+{"type":"text","text":"`scripts/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core principles"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fail fast with descriptive errors. No silent fallbacks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep modules focused (see File size)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fairness before speed: benchmark code must prove both sides did equivalent"}
+{"type":"text","text":"  work before presenting a faster result as evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"For package/runtime benchmarks, compare the effective readback path from"}
+{"type":"text","text":"  trace telemetry, not the requested mode; native map-read-copy-unmap versus"}
+{"type":"text","text":"  `mapAsync` needs the declared comparison class. Fixed-path experiments need"}
+{"type":"text","text":"  path parity; application replacement needs equivalent output/completion"}
+{"type":"text","text":"  semantics and complete timing boundaries. Follow"}
+{"type":"text","text":"  `docs/performance-strategy.md`; existing frozen gates keep their meaning."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Read raw timing before percent deltas: compute the speed ratio from"}
+{"type":"text","text":"  `baselineStatsMs` and `comparisonStatsMs` before calling a result a win."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Treat speedups at or above `reliability.suspiciousSpeedupRatio` as suspected"}
+{"type":"text","text":"  path or measurement differences until the report proves otherwise: check"}
+{"type":"text","text":"  cache/prepared-session state, skipped work, one-sided"}
+{"type":"text","text":"  setup/upload/submit/readback costs, hidden fallback, stale artifacts, and"}
+{"type":"text","text":"  timing scope."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"File naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Modules: `snake_case.py` (e.g. `bench_utils.py`, `config_validation.py`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Test files: `test_<module>.py` (e.g. `test_mine_quirks.py`,"}
+{"type":"text","text":"  `test_config_schemas.py`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Shell-invoked entry points: prefer `kebab-case.py` (e.g. `run-gate.py`)."}
+{"type":"text","text":"  Imported utility modules may stay `snake_case.py` even when also runnable."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Imports"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `from __future__ import annotations` in new files, kept at the top."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Standard library first, then third-party, then local."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use absolute imports. No relative imports."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Package modules and canonical front doors must not mutate `sys.path`."}
+{"type":"text","text":"  `bench` and `pipeline` are importable packages; invoke their canonical"}
+{"type":"text","text":"  entrypoints with `python3 -m ...`."}
+{"type":"text","text":"  `config/python-import-boundaries.json` isolates legacy directly executed"}
+{"type":"text","text":"  scripts, and the blocking schema gate enforces protected paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prefer `pathlib.Path` over `os.path` in new code; some legacy files still use"}
+{"type":"text","text":"  `os.path`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Functions: `snake_case` (`load_json`, `build_match_object`,"}
+{"type":"text","text":"  `detect_repo_root`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Classes: `PascalCase` (`ToggleHit`, `SchemaTargetEntry`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Variables and fields: `snake_case` (`toggle_candidates`, `scanned_files`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Constants: `UPPER_SNAKE_CASE` (`HASH_SEED`, `MAX_LINES`,"}
+{"type":"text","text":"  `DEFAULT_ALLOWED_SUFFIXES`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Private functions: leading underscore (`_infer_schema_path`,"}
+{"type":"text","text":"  `_format_path`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Boolean variables: `is_`/`has_`/`should_` prefix when the bare name is"}
+{"type":"text","text":"  ambiguous"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Type hints"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Annotate all function parameters and return types."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `str | None`, not `Optional[str]`, and built-in generics"}
+{"type":"text","text":"  (`list[str]`, `dict[str, Any]`), not `List[str]`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `Any` sparingly; prefer narrow types when the shape is known."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"python"}
+{"type":"code","text":"def load_validated_config("}
+{"type":"code","text":"    config_path: str | Path,"}
+{"type":"code","text":"    schema_path: str | Path | None = None,"}
+{"type":"code","text":") -> dict[str, Any]:"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Docstrings"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"NumPy-style with triple double quotes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Module docstrings for non-trivial modules; function docstrings for public"}
+{"type":"text","text":"  functions, omitted for trivial helpers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `Parameters`, `Returns`, `Raises` sections for complex signatures."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"python"}
+{"type":"code","text":"def load_json(path: Path) -> Any:"}
+{"type":"code","text":"    \"\"\"Load a JSON or JSONL file and return its parsed content."}
+{"type":"code","text":""}
+{"type":"code","text":"    For ``.json`` files the return type mirrors the top-level JSON value."}
+{"type":"code","text":"    For ``.jsonl`` files a list of parsed objects is returned."}
+{"type":"code","text":"    \"\"\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Error handling"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Raise specific exception types (`FileNotFoundError`, `ValueError`,"}
+{"type":"text","text":"  `json.JSONDecodeError`). Avoid bare `Exception` in new code; a few legacy"}
+{"type":"text","text":"  aggregation paths keep it to continue processing."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Include actionable context: what was expected, what was received, which"}
+{"type":"text","text":"  file."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `from exc` for exception chaining."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Entry points"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `def main() -> int:` returning 0/1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prefer `if __name__ == \"__main__\": raise SystemExit(main())` for new"}
+{"type":"text","text":"  scripts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Parse arguments in a separate `parse_args()`; small legacy helpers may"}
+{"type":"text","text":"  inline CLI setup."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CLI arguments"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use `argparse` with structured argument definitions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hyphenated names: `--source-root`, `--allow-suffix`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`help` text for every argument."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`required=True` for mandatory arguments; `choices=[]` for enumerated values."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"JSON handling"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Always specify `encoding=\"utf-8\"` in file operations."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Canonical output: `json.dumps(value, indent=2, sort_keys=True) + \"\\n\"`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"JSONL: one object per line, skip blank lines on read."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Data classes"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prefer `@dataclass` over raw dicts for typed internal state;"}
+{"type":"text","text":"  `@dataclass(frozen=True)` for immutable records."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Formatting"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Line length: prefer 80 characters in new and touched files; the tree is not"}
+{"type":"text","text":"  uniformly enforced."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"4-space indentation (PEP 8 default)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No formatter is mandated; touched code follows PEP 8 and the line length."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Testing"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Test value"}
+{"type":"break"}
+{"type":"text","text":"Every test must identify an observable behavior and the defect it would catch."}
+{"type":"text","text":"An assertion is useful only when its failure calls for a concrete repair to that"}
+{"type":"text","text":"behavior or its test fixture."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Do not add tests that copy configuration literals, pin current model lists,"}
+{"type":"text","text":"  benchmark winners, timestamps or tuning values, search source text for an"}
+{"type":"text","text":"  implementation spelling, or compare hand-maintained mirror files."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Test configuration through its consumer: precedence, explicit nulls, rejected"}
+{"type":"text","text":"  inputs, authorization, serialization and resulting execution. Configuration"}
+{"type":"text","text":"  is data, not a second implementation to reproduce in assertions."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Expected results need an independent contract or oracle. Do not calculate"}
+{"type":"text","text":"  expectations with the same helper under test or duplicate its branches."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Use controlled fixtures, temporary files and deterministic clocks. Ordinary"}
+{"type":"text","text":"  tests must not require old local benchmark output, current production state,"}
+{"type":"text","text":"  network access or a fresh qualification campaign."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep one canonical generator/schema check where delivery requires it; run it"}
+{"type":"text","text":"  when its inputs change. Do not duplicate that check in unit tests. Test the"}
+{"type":"text","text":"  generator or validator itself with valid, invalid and failure-path inputs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"When a test repeatedly fails, identify its protected behavior. Fix a real"}
+{"type":"text","text":"  defect; replace a brittle fixture or assertion; delete a test with no remaining"}
+{"type":"text","text":"  behavioral obligation. Do not preserve permanent noise, blindly update"}
+{"type":"text","text":"  snapshots, weaken safety assertions, or delete a useful test just to get green."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Python test execution"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workloads are the promotion and evidence category; focused module tests stay"}
+{"type":"text","text":"  valid for a smaller first-failure boundary or unique oracle sensitivity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Remove a focused behavioral test as a workload duplicate only after the"}
+{"type":"text","text":"  duplicate-removal gate proves equivalent sensitivity. Tests that only pin"}
+{"type":"text","text":"  config literals or restate another file need no gate; remove the duplication."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Name tests `test_<behavior>`. Pytest collects both module functions and"}
+{"type":"text","text":"  existing `unittest.TestCase` classes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Install `bench/requirements.txt` and run the touched module with"}
+{"type":"text","text":"  `python3 -m pytest bench/tests/test_<module>.py`. Use"}
+{"type":"text","text":"  `python3 -m pytest bench/tests` when the full suite is required."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"python"}
+{"type":"code","text":"class TestSchemaCompliance(unittest.TestCase):"}
+{"type":"code","text":"    def test_reference_toggle_schema(self):"}
+{"type":"code","text":"        record = self._make_candidate()"}
+{"type":"code","text":"        errors = _validate_quirk_record(record)"}
+{"type":"code","text":"        self.assertEqual(errors, [], f\"schema errors: {errors}\")"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Comments"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comments explain why, not what."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Section separators: `# ---` or `# ===` for major sections in large files."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No TODO/FIXME comments. An open blocker goes on its topic's page under"}
+{"type":"text","text":"  [`docs/status/`](../docs/status/README.md), without a date."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"File size"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"1200 lines max per Python file. `scripts/check-health.mjs` fails on a new file"}
+{"type":"text","text":"  above that and names the older ones it allows."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Split by cohesive functionality, not arbitrary line count."}

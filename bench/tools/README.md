@@ -12,7 +12,7 @@ Categories:
   `verify_cerebras_validation_archive.py`,
   `pack_cerebras_emulator_source_archive.py`,
   `summarize_cerebras_evidence_archive.sh`. Front door:
-  [`docs/cerebras.md`](../../docs/cerebras.md).
+  [`docs/cerebras.doc.jsonl`](../../docs/cerebras.doc.jsonl).
 - **Receipt synthesizers** (`synthesize_*.py`) — emit typed receipts from
   raw runner artifacts. Each receipt class has a fixed schema and a
   hash-link guard.

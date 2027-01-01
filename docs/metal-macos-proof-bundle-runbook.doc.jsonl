@@ -1,0 +1,119 @@
+{"type":"document","version":1,"sha256":"ad582c3b47828ce798bf57ca306c0dc964201808fe29878f7cb16dc914bb1b14","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Metal macOS Dawn-vs-Doe proof bundle runbook"}
+{"type":"break"}
+{"type":"text","text":"This runbook is for final strict apples-to-apples Metal proof on Apple Silicon hosts where Dawn Metal is available."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Host is macOS on Apple Silicon (`arm64`) with Metal capability."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"The Dawn delegate shared library is present under `bench/vendor/dawn/out/Release`."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`make -C runtime/c/runtime-cli bench-bin bench-bin-dawn` has built the C runtime"}
+{"type":"text","text":"   CLIs for Doe and Dawn."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1. Host preflight"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/preflight_metal_host.py"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"field","key":"Expected","space":" ","value":"preflight reports Metal-capable host and exits `0`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2. Strict local-metal comparable run"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py \\"}
+{"type":"code","text":"  --config bench/native-compare/compare.config.apple.metal.compare.json \\"}
+{"type":"code","text":"  --report bench/out/metal.macos.final.local.comparable.json \\"}
+{"type":"code","text":"  --workspace bench/out/runtime-comparisons.metal.macos.final.local.comparable \\"}
+{"type":"code","text":"  --with-local-metal-gates \\"}
+{"type":"code","text":"  --with-local-metal-preflight \\"}
+{"type":"code","text":"  --trace-semantic-parity-mode required \\"}
+{"type":"code","text":"  --with-claim-gate \\"}
+{"type":"code","text":"  --claim-require-comparison-status comparable \\"}
+{"type":"code","text":"  --claim-require-claim-status claimable \\"}
+{"type":"code","text":"  --claim-require-claimability-mode local \\"}
+{"type":"code","text":"  --claim-require-min-timed-samples 7 \\"}
+{"type":"code","text":"  --with-cycle-gate \\"}
+{"type":"code","text":"  --cycle-contract config/claim-cycle.active.json \\"}
+{"type":"code","text":"  --cycle-artifact-class claim"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3. Strict local-metal release run"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py \\"}
+{"type":"code","text":"  --config bench/native-compare/compare.config.apple.metal.release.json \\"}
+{"type":"code","text":"  --report bench/out/metal.macos.final.local.release.json \\"}
+{"type":"code","text":"  --workspace bench/out/runtime-comparisons.metal.macos.final.local.release \\"}
+{"type":"code","text":"  --with-local-metal-gates \\"}
+{"type":"code","text":"  --with-local-metal-preflight \\"}
+{"type":"code","text":"  --trace-semantic-parity-mode required \\"}
+{"type":"code","text":"  --with-claim-gate \\"}
+{"type":"code","text":"  --claim-require-comparison-status comparable \\"}
+{"type":"code","text":"  --claim-require-claim-status claimable \\"}
+{"type":"code","text":"  --claim-require-claimability-mode release \\"}
+{"type":"code","text":"  --claim-require-min-timed-samples 15 \\"}
+{"type":"code","text":"  --with-cycle-gate \\"}
+{"type":"code","text":"  --cycle-contract config/claim-cycle.active.json \\"}
+{"type":"code","text":"  --cycle-artifact-class claim"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4. metal_doe_app lane strict run"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py \\"}
+{"type":"code","text":"  --config bench/native-compare/compare.config.apple.metal.compare.json \\"}
+{"type":"code","text":"  --report bench/out/metal.macos.final.metal_doe_app.comparable.json \\"}
+{"type":"code","text":"  --workspace bench/out/runtime-comparisons.metal.macos.final.metal_doe_app.comparable \\"}
+{"type":"code","text":"  --with-local-metal-gates \\"}
+{"type":"code","text":"  --with-local-metal-preflight \\"}
+{"type":"code","text":"  --local-metal-lane metal_doe_app \\"}
+{"type":"code","text":"  --trace-semantic-parity-mode required \\"}
+{"type":"code","text":"  --with-claim-gate \\"}
+{"type":"code","text":"  --claim-require-comparison-status comparable \\"}
+{"type":"code","text":"  --claim-require-claim-status claimable \\"}
+{"type":"code","text":"  --claim-require-claimability-mode local \\"}
+{"type":"code","text":"  --claim-require-min-timed-samples 7"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5. Strict no-fallback proof"}
+{"type":"break"}
+{"type":"text","text":"Strict-lane run:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py \\"}
+{"type":"code","text":"  --config bench/native-compare/compare.config.apple.metal.compare.json \\"}
+{"type":"code","text":"  --report bench/out/metal.macos.final.strict_nofallback.json \\"}
+{"type":"code","text":"  --workspace bench/out/runtime-comparisons.metal.macos.final.strict_nofallback \\"}
+{"type":"code","text":"  --with-local-metal-gates \\"}
+{"type":"code","text":"  --local-metal-lane metal_doe_app \\"}
+{"type":"code","text":"  --trace-semantic-parity-mode required"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Optional invariance check (legacy env var should be inert):"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"FAWN_BACKEND_SWITCH=force_dawn_delegate \\"}
+{"type":"code","text":"python3 bench/runners/run_release_pipeline.py \\"}
+{"type":"code","text":"  --config bench/native-compare/compare.config.apple.metal.compare.json \\"}
+{"type":"code","text":"  --report bench/out/metal.macos.final.strict_nofallback.legacy_env.json \\"}
+{"type":"code","text":"  --workspace bench/out/runtime-comparisons.metal.macos.final.strict_nofallback.legacy_env \\"}
+{"type":"code","text":"  --with-local-metal-gates \\"}
+{"type":"code","text":"  --local-metal-lane metal_doe_app \\"}
+{"type":"code","text":"  --trace-semantic-parity-mode required"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Expected strict evidence:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Left backend selection remains `doe_metal` on both runs."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`fallbackUsed` is `false` for every sample."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`bench/gates/backend_selection_gate.py` passes for `metal_doe_app`."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Legacy `FAWN_BACKEND_SWITCH` no longer changes runtime backend routing."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"6. Required proof bundle artifacts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Comparable report JSON + workspace traces."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Release report JSON + workspace traces."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`metal_doe_app` comparable report JSON."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Strict no-fallback report JSON (plus optional legacy-env invariance report)."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Claim rehearsal artifacts emitted by release pipeline (`*.claim-rehearsal.*`)."}

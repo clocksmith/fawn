@@ -1,0 +1,81 @@
+{"type":"document","version":1,"sha256":"8c231789aa20add2ac37a3b9e6a7fe96287cce8a7dc8553ddabc847316f16b4b","eol":"\n"}
+{"type":"text","text":"> Scope note, 2026-11-24: this is the conditional Doe Chromium-lane maintenance policy. It does not state Fawn's adopted direction. Fawn's adopted direction is branching the live page, see [GOALS.md](../GOALS.md). Do not read the \"no maintained fork is currently selected\" line as Fawn having no fork; it is conditional on a Doe-lane selection decision that has not been made."}
+{"type":"break"}
+{"type":"heading","level":1,"space":" ","title":"Doe Chromium fork maintenance policy"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"**conditional; no maintained fork is currently selected**. Chromium hooks"}
+{"type":"text","text":"and browser-runtime integration are added only when measured benefits justify"}
+{"type":"text","text":"their compatibility and maintenance costs. This policy states the maintenance"}
+{"type":"text","text":"cost such a selection accepts and applies only after that decision. Fawn's"}
+{"type":"text","text":"durable browser workspaces run above stock Chromium and require no fork; see the"}
+{"type":"text","text":"[workspace contract](fawn-workspace-contract.md)."}
+{"type":"break"}
+{"type":"text","text":"Purpose:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"define how the Doe Chromium lane stays current on Chromium security updates while carrying the minimum Doe integration delta."}
+{"type":"break"}
+{"type":"text","text":"Scope:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"this document governs `browser/chromium` operational maintenance."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"it does not relax runtime or benchmark gate policy in `docs/process.md`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"1. Integration boundary"}
+{"type":"break"}
+{"type":"text","text":"Doe-specific Chromium changes must stay isolated to explicit WebGPU runtime integration boundaries:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runtime selector flags/boot wiring"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe library load path handling"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WebGPU runtime identity/diagnostic wiring"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"branding/packaging assets"}
+{"type":"break"}
+{"type":"text","text":"Goal:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"keep the Doe delta reviewable and rebase-conflict surface bounded."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"2. Patch cadence and SLA"}
+{"type":"break"}
+{"type":"text","text":"Security cadence targets:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Critical Chromium security updates:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"patch/rebase target within 72 hours."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"High severity updates:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"patch/rebase target within 7 calendar days."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Regular stable updates:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"patch/rebase target per Chromium release cycle."}
+{"type":"break"}
+{"type":"text","text":"If SLA is missed:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"log deviation reason and recovery ETA in status tracking before next release artifact publication."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"3. Rebase strategy"}
+{"type":"break"}
+{"type":"text","text":"Preferred order:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"fast-forward/cherry-pick security fixes when feasible."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"full branch rebase for milestone synchronization."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"resolve integration conflicts only in declared Doe-owned boundary files."}
+{"type":"break"}
+{"type":"text","text":"Non-goal:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"broad downstream divergence across unrelated Chromium subsystems."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"4. Evidence required per Chromium update"}
+{"type":"break"}
+{"type":"text","text":"Per update cut, record:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Chromium base revision and Doe lane revision."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"security update class (critical/high/regular)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"changed-file set inside Doe-owned boundary."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"successful app launch proof artifact."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Doe runtime selection proof artifact (`chrome://version` command line or equivalent)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"5. Release guardrails"}
+{"type":"break"}
+{"type":"text","text":"Before shipping a patched Chromium lane build:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"app bundle executable metadata must resolve correctly (`CFBundleExecutable`)."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"runtime flags must preserve Doe launch path in produced wrapper."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"benchmark evidence claims must remain scoped to published artifact status."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"6. Ownership model"}
+{"type":"break"}
+{"type":"text","text":"Roles:"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"lane maintainer:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"rebases patchset and resolves integration boundary conflicts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"runtime maintainer:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"validates Doe runtime wiring and backend selection behavior."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"release maintainer:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"validates packaging/signing/distribution and publishes update notes."}
+{"type":"break"}
+{"type":"text","text":"Minimum merge criteria:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"all three responsibilities explicitly acknowledged in release notes or checklist artifacts."}

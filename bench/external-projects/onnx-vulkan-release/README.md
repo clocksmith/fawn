@@ -2,7 +2,7 @@
 
 Build and qualify a versioned native evaluation integration preserving the
 existing ONNX WebGPU operators, model, source-matched consumer and numerical
-oracle. The [operator installation guide](../../../docs/onnx-vulkan-installation.md)
+oracle. The [operator installation guide](../../../docs/onnx-vulkan-installation.doc.jsonl)
 owns the supported boundary. This adds delivery and installation acceptance;
 the earlier application performance decision retains its original meaning.
 

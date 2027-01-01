@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C callback payloads",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Own native callback payload allocation, publication and retirement with explicit event and full-call instance lifetime."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns one callback payload allocation, context transfer, event lease and readiness-call lease.\n- Does not own future selection, typed API resources, device/backend objects, task scheduling or production selection."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes this independent C owner and its default-off retained native adapter."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [payload contract](CONTRACT.doc.jsonl), [retained seam](integration/CONTRACT.doc.jsonl), [accepted futures](../futures/CONTRACT.doc.jsonl).\n- Outputs: [plain-C API](include/doe_callbacks.h), owned reply lifetime and explicit pre-transfer errors."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- The accepted future queue is the only pending list and identity source.\n- Callback/resource cleanup precedes retirement, payload free and event lease release.\n- A full-call lease outlives callback-driven payload and last-caller release.\n- Failed allocation consumes no identity or reference and leaves context with its caller.\n- Retained typed deliverers own API statuses, resources and borrowed pointee lifetimes.\n- Historical evidence, Zig runs included, remains intact and never qualifies in place of C; CPU rejection-path evidence never qualifies GPU success."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Independent C/native tests cover the [frozen obligations](CONTRACT.doc.jsonl#acceptance-before-implementation-admission), actual retained consumers and reversible build selection before migration claims.\n- Evidence: [independent acceptance and reproduction](RESULTS.doc.jsonl)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- New scheduler, device-loss or successful pipeline ownership, production replacement, GPU execution and performance claims."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any implementation is permitted if it preserves these boundaries and passes the acceptance evidence."
+    }
+  ]
+}

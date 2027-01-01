@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C host primitives",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C migration](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Provide private, typed CPU synchronization, thread-handle and monotonic-time\nprimitives for the existing C runtime owners on POSIX and Win32."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Owns direct native operations and partial primitive construction/cleanup.\nScheduling, queues, reference counts, device leases, callbacks and completion\npolicy remain with their existing owners."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Includes the shared private headers and focused host CPU controls. Native platform\nselection remains a build choice; consumer state machines remain outside."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs and lifetime obligations: [primitive contract](README.md).\nOutputs: [private header](include/doe_platform.h), original native errors,\ndistinct timeouts and retained failed cleanup obligations."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Use actual pthread/Windows SDK types and functions; no handwritten platform ABI.\n- No allocation, emulated pthread API, scheduler or second resource owner.\n- Timeout and detach never establish callback completion or permit early free.\n- Recursive condition waits require exactly one lock acquisition.\n- Preserve original POSIX fault boundaries and retryable partial cleanup."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "The shared CPU control runs on each claimed host. GNU boundary fault controls\nand unchanged consumer fault/time tests preserve their declared contracts.\nSDK compilation, CPU execution and physical backend execution remain distinct.\n- Evidence: [shared CPU control](tests/test_primitives.c), [fault control](tests/test_posix_faults.c)\nand [build routes](Makefile)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Public WebGPU/D3D12 integration, GPU qualification, provider selection and\nproduction-default changes."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Any direct native implementation is permitted if it preserves this boundary and\nthe calling owners' existing behavior and cleanup contracts."
+    }
+  ]
+}

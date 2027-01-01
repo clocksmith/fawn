@@ -1,0 +1,48 @@
+{"type":"document","version":1,"sha256":"5a07fc519bcde564105c5245c5097ae0aeeb1458e0eb9f9298df1f6b029b2dc2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Preliminary real-kernel attention_head512_f16kv fixture"}
+{"type":"break"}
+{"type":"text","text":"**Status: PRELIMINARY (D2 sketch, held pre-B merge).**"}
+{"type":"break"}
+{"type":"text","text":"Companion to `attention_head256_f16kv`. Same preliminary shape, same"}
+{"type":"text","text":"schema gaps. See `tests/tsir/real/attention_head256_f16kv/attention_head256_f16kv.notes.md`"}
+{"type":"text","text":"for the full list of schema gaps, regeneration checklist, and baseline-pin"}
+{"type":"text","text":"rationale — they apply to this fixture identically."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Target kernel"}
+{"type":"break"}
+{"type":"text","text":"Doppler's `src/gpu/kernels/attention_head512_f16kv.wgsl`, entry `main`,"}
+{"type":"text","text":"workgroup size 16, `HEAD_DIM=512`, `HEAD_DIM_VECS=128`, `BLOCK_SIZE=16`,"}
+{"type":"text","text":"`enable f16`. Same 7-binding layout as the head256 variant (u, Q, K, V,"}
+{"type":"text","text":"output, kv_len_buffer, page_table)."}
+{"type":"break"}
+{"type":"text","text":"Gemma 3 1B Q4K does not bind this kernel — it uses `attn_head256` only."}
+{"type":"text","text":"`attention_head512_f16kv` is reserved for larger-head Gemma variants"}
+{"type":"text","text":"(and other model families with HEAD_DIM=512). This fixture is authored"}
+{"type":"text","text":"alongside head256 so workstream B's emitter fixes can be validated"}
+{"type":"text","text":"against both fixed-shape prefill geometries the Doppler kernel registry"}
+{"type":"text","text":"ships today, and so D3's attention body-op schema extension has a"}
+{"type":"text","text":"second validation target at a different per-block geometry"}
+{"type":"text","text":"(BLOCK_SIZE=16 vs head256's BLOCK_SIZE=32)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What differs from head256"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`HEAD_DIM`: 512 (vs 256)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`HEAD_DIM_VECS`: 128 (vs 64)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`BLOCK_SIZE`: 16 (vs 32) — halved so the workgroup-scoped shared"}
+{"type":"text","text":"  block still fits: head256 uses 32 × 64 × 8 bytes = 16 KiB, head512"}
+{"type":"text","text":"  uses 16 × 128 × 8 bytes = 16 KiB. Same workgroup memory budget."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`workgroupSize`: 16 (vs 32) — matches `BLOCK_SIZE`."}
+{"type":"break"}
+{"type":"text","text":"All other structural properties are identical at the TSIR-semantic"}
+{"type":"text","text":"level. The residency plan on WSE-3 under D3 will pick different"}
+{"type":"text","text":"chunk sizes for K/V fabric-streaming because the per-step block"}
+{"type":"text","text":"geometry differs, but the pe_replicated Q / fabric_streamed K,V /"}
+{"type":"text","text":"pe_sliced output shape is the same."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Regeneration"}
+{"type":"break"}
+{"type":"text","text":"Follow the checklist in"}
+{"type":"text","text":"`attention_head256_f16kv.notes.md § Regeneration checklist (D3 post-B)`"}
+{"type":"text","text":"but substitute the head512 filenames and register"}
+{"type":"text","text":"`attention_head512_f16kv` in `REAL_KERNEL_FIXTURES` at the same time as"}
+{"type":"text","text":"`attention_head256_f16kv`."}

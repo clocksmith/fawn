@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C D3D12 backend",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C compiler and runtime](../../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "D3D12 compute/offscreen-graphics/transfers/timestamps preserve resource/completion obligations."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns adapters/devices/resources/pipelines/commands/queues/fences.\n- Owns DXC/FXC invocation, bytecode/module lifetime; compiler owns meaning/profiles.\n- Excludes WebGPU validation, provider selection and qualification."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Windows ABI/fixtures; [guide](README.md)."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "- Inputs: [resources/bytecode](include/doe_d3d12.h), [stages](include/doe_d3d12_render.h), [HLSL/entry/stage/module](include/doe_d3d12_shader.h).\n- Outputs: identity/caps/statuses, completion-backed readback."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "MapWrite lends zeroed UPLOAD; mapped-at-creation storage retains DEFAULT/shadow.\n\n- Unknown completion retains dependencies/events; release/timeout cannot settle; unresolved destruction rejects.\n- Pending ordered buffers forbid CPU access; unlocked observers, context events, serialized retirement.\n- DXGI imports retain texture/command leases; COMMON states and producer/release fences preserve ownership.\n- No hidden delegation/default change.\n- Portable: ownership; SDK: composition, never execution.\n- Compilers retain diagnostics/blobs/modules; no CLI, filesystem includes, profile fallback or source interpretation.\n- Verify LUID/software identity without retries.\n- WARP requires explicit selection/software identity; CPU evidence never qualifies hardware/public integration.\n- HWND preserves context/texture/command owners, DXGI backbuffer identity and PRESENT/COPY_DEST transitions.\n- Execute precedes Present/signal; only completion/terminal loss retires leases; retained frames block resize."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- [Owner controls](Makefile) cover rollback/ranges/order/lifetime.\n- [SDK](tests/test_windows_caps.c), [DXC](tests/native_shader.c) and [driver](tests/native_mesh.c) retain separate scopes.\n- Evidence: [host receipt](DEVELOPER_RECEIPT_INDIRECT_UNIFORM.json), [SDK/driver scope](README.md)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Complete graphics, textures, presentation, queries or WebGPU replacement claims."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Preserve boundaries/acceptance."
+    }
+  ]
+}

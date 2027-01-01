@@ -1,0 +1,35 @@
+{"type":"document","version":1,"sha256":"8cd62240214b6bd397eb7167c335358e48efd9f3190885216a3803a6d0ba4ca0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe status: TSIR"}
+{"type":"break"}
+{"type":"text","text":"This is the live status front door for Tiled Spatial IR. Parity receipts under"}
+{"type":"text","text":"`reports/parity/` and manifest `integrityExtensions.lowerings[]` entries own"}
+{"type":"text","text":"the executable state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current boundary"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR has schema, digest, frontend, planner, reference-interpreter, collective,"}
+{"type":"text","text":"  and backend-emitter surfaces."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bootstrap-family receipts prove the contract plumbing; they do not prove"}
+{"type":"text","text":"  broad real-model backend execution."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The [C compiler host companion](../../runtime/c/compiler/host/README.md)"}
+{"type":"text","text":"  exposes non-CSL TSIR source, manifest and oracle consumers. The"}
+{"type":"text","text":"  [delivery record](../../reports/maintenance/20261026-noncsl-c-parity-delivery/README.md)"}
+{"type":"text","text":"  bounds the tested C routes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Open obligations"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Wire and qualify real WebGPU execution through the parity CLI with"}
+{"type":"text","text":"  kernel-family receipts. The separate CSL target requires explicit selection"}
+{"type":"text","text":"  under the [quarantine boundary](../csl-quarantine.md) before a hardware"}
+{"type":"text","text":"  campaign can proceed."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bind promoted receipts into downstream manifests without parallel identity"}
+{"type":"text","text":"  sources."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Land AOT convert-time lowering only after the execution and parity gates are"}
+{"type":"text","text":"  real."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ground truth"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Lowering contract: [`../tsir-contract.md`](../tsir-contract.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Receipts: `reports/parity/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Historical entries:"}
+{"type":"text","text":"  [`archive/2026-04-to-2026-07-tsir.md`](https://github.com/doerun/doe/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive/2026-04-to-2026-07-tsir.md)"}

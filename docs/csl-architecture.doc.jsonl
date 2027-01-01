@@ -1,0 +1,488 @@
+{"type":"document","version":1,"sha256":"3f03ee645118ca0d3d1577a943cd3c11019a460fddec719e22843433d71b086a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe CSL architecture"}
+{"type":"break"}
+{"type":"text","text":"**Quarantined optional component:** see [scope and explicit opt-in](csl-quarantine.md)."}
+{"type":"text","text":"Not part of default builds or installation."}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What this path is"}
+{"type":"break"}
+{"type":"text","text":"Doe's Cerebras CSL path is not a standard WebGPU backend."}
+{"type":"break"}
+{"type":"text","text":"Metal, Vulkan, and D3D12 keep the ordinary GPU execution model: WGSL lowers to"}
+{"type":"text","text":"backend shader/codegen targets that still preserve SIMT-style concepts such as"}
+{"type":"text","text":"workgroups, barriers, and subgroup operations."}
+{"type":"break"}
+{"type":"text","text":"The CSL path uses a different boundary. It recognizes supported computation"}
+{"type":"text","text":"patterns, lowers them into an explicit host-side execution contract, and then"}
+{"type":"text","text":"emits Cerebras-specific artifacts for PE-grid and fabric execution."}
+{"type":"break"}
+{"type":"text","text":"This is a retargeting path, not a claim that Cerebras is implementing the"}
+{"type":"text","text":"WebGPU runtime contract directly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"The abstraction stack"}
+{"type":"break"}
+{"type":"text","text":"For Gemma-4, the intended source program is the production Doppler INT4 PLE"}
+{"type":"text","text":"RDRR WebGPU inference path exported as a closed Doppler-owned program bundle:"}
+{"type":"text","text":"manifest identity, execution graph, deterministic WebGPU command-producing JS"}
+{"type":"text","text":"entrypoint, declared WGSL modules and digests, runtime profile, artifact"}
+{"type":"text","text":"identities, and reference transcript. Doe does not replace that authoring"}
+{"type":"text","text":"surface for the Cerebras lane and does not re-declare kernels through Doe"}
+{"type":"text","text":"configs. Doe selects the exported bundle and governs the lowering of that"}
+{"type":"text","text":"surface into explicit Cerebras contracts and receipts. The Doe-side"}
+{"type":"text","text":"Doppler-equivalent WebGPU harness is not a substitute for this production"}
+{"type":"text","text":"reference when making Cerebras-facing parity claims. See"}
+{"type":"text","text":"`docs/doppler-ingest.md` for the Doe-owned ingest boundary."}
+{"type":"break"}
+{"type":"text","text":"The current CSL lowering stack is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"WGSL enters the normal Doe compiler pipeline and becomes Doe IR."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"The CSL classifier inspects that IR and chooses a supported kernel pattern."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Doppler `execution-v1` steps are lowered into an explicit `HostPlan`."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"CSL emitters render `layout.csl`, `pe_program.csl`, compile/runtime config,"}
+{"type":"text","text":"   and simulator-plan artifacts from that `HostPlan`."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"External Cerebras tools or the simulator runner consume those artifacts."}
+{"type":"break"}
+{"type":"text","text":"In the current classifier/template path, the explicit `HostPlan` is the"}
+{"type":"text","text":"contract boundary between higher-level execution intent and Cerebras-specific"}
+{"type":"field","key":"emission. That role is not the intended steady state","space":" ","value":"under the TSIR migration"}
+{"type":"text","text":"described in `docs/tsir-contract.md` and"}
+{"type":"text","text":"`docs/doppler-ingest.md` §Lowering architecture, kernel meaning, residency,"}
+{"type":"text","text":"collectives, and numerical exactness move into TSIR (semantic + realization),"}
+{"type":"text","text":"and `HostPlan` sits downstream of TSIR realization as the"}
+{"type":"text","text":"runtime-orchestration contract for launches, tensors, streams, and receipts."}
+{"type":"text","text":"Until TSIR is wired end to end, the current-path statement above is the"}
+{"type":"text","text":"operative rule, and model-scale Gemma-4 evidence still flows through it."}
+{"type":"text","text":"For model-scale Gemma-4 evidence, the `HostPlan` must stay tied back to the"}
+{"type":"text","text":"source manifest, captured graph, weight identity, and input contract so parity"}
+{"type":"text","text":"receipts can distinguish same-program portability from a separate hand-authored"}
+{"type":"text","text":"CSL demo. The binding surface for that evidence is"}
+{"type":"text","text":"`/home/x/deco/fawn/config/doe-csl-reference-parity.schema.json`, which already"}
+{"type":"text","text":"separates `sourceProgram`, `referenceRun`, `cslRun`, `comparison`, and"}
+{"type":"text","text":"`promotionCriteria`. The model-scale proof target is not a single tensor"}
+{"type":"text","text":"snapshot. It is a bounded deterministic prefill+decode transcript: full prefill,"}
+{"type":"text","text":"fixed-step greedy decode, real KV/cache state, per-step logits hashes, matching"}
+{"type":"text","text":"selected token IDs, matching final generated token sequence, no synthetic"}
+{"type":"text","text":"inputs or weights, and no stub stages."}
+{"type":"break"}
+{"type":"text","text":"Simulator and hardware execution use the same receipt path. The default target"}
+{"type":"text","text":"is local simfabric. When `DOE_CSL_CMADDR` or the governed-lane"}
+{"type":"text","text":"`--csl-cmaddr IP_ADDRESS:PORT` flag is present, the SDK runtime command is"}
+{"type":"text","text":"allowed to target a CS system. Doe records that system targeting was requested"}
+{"type":"text","text":"without persisting the endpoint or credentials; SDK authentication material"}
+{"type":"text","text":"stays in the caller's environment."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"TSIR generalization path"}
+{"type":"break"}
+{"type":"text","text":"The current classifier/template stack above is still the operative"}
+{"type":"text","text":"implementation for CSL. It is not the intended steady state for general"}
+{"type":"text","text":"WGSL -> CSL lowering."}
+{"type":"break"}
+{"type":"text","text":"The general-lowering direction is a Tiled Spatial IR (TSIR) between"}
+{"type":"text","text":"WGSL IR and backend emitters:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"WGSL IR -> TSIR semantic -> TSIR realization -> mechanical CSL emitter"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"with a parity oracle defined against TSIR rather than against any backend."}
+{"type":"break"}
+{"type":"text","text":"That architecture is documented in"}
+{"type":"text","text":"[`docs/tsir-contract.md`](./tsir-contract.md); live status is in"}
+{"type":"text","text":"[`docs/status/tsir.md`](./status/tsir.md). The in-tree"}
+{"type":"text","text":"`runtime/c/compiler/src/tsir/` surface is the Phase A compiler surface for that"}
+{"type":"text","text":"plan — schema, digests, frontend, residency planner, reference interpreter,"}
+{"type":"text","text":"collective-synthesis pass, and five backend emitters (including a"}
+{"type":"text","text":"TSIR-to-CSL emitter). Realization-only entry points still serialize"}
+{"type":"text","text":"contract skeletons; semantic-aware entry points emit executable bodies"}
+{"type":"text","text":"for the Phase A bootstrap families. It is not yet a completed replacement"}
+{"type":"field","key":"for the classifier/template path described in this document","space":" ","value":"the live CSL"}
+{"type":"text","text":"lane still routes through the classifier."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"SDK complete-program implication"}
+{"type":"break"}
+{"type":"text","text":"CSL evidence is a complete-program contract, not a single-kernel contract."}
+{"type":"text","text":"The SDK execution shape couples layout code, one or more PE programs, compiler"}
+{"type":"text","text":"parameters, exported symbols, RPC entrypoints, memcpy channels, and host-side"}
+{"type":"text","text":"runtime calls."}
+{"type":"break"}
+{"type":"text","text":"That has direct consequences for Doe receipts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A CSL compile artifact should bind the emitted `layout.csl`, each"}
+{"type":"text","text":"  `pe_program.csl`, the `cslc` command shape, compile-time parameters, output"}
+{"type":"text","text":"  directory, and compiler metadata such as `out.json` when present."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A runtime or simulator trace should bind exported mutable/readonly symbols,"}
+{"type":"text","text":"  host-to-device and device-to-host copy rectangles, element counts, data"}
+{"type":"text","text":"  type/order/streaming mode, RPC launch names, and command-stream completion"}
+{"type":"text","text":"  requirements such as `unblock_cmd_stream`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Multi-PE smoke should graduate before inter-PE communication: replicated"}
+{"type":"text","text":"  work over a `width x 1` rectangle exercises PE-grid parameterization,"}
+{"type":"text","text":"  per-PE copies, and result gathering without adding fabric routing as a"}
+{"type":"text","text":"  confounder."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Inter-PE or time-marching programs add a routing-resource contract: colors,"}
+{"type":"text","text":"  task IDs, entrypoints, memcpy-reserved resources, per-direction routes,"}
+{"type":"text","text":"  chunking, and completion callbacks must be explicit receipt fields so a"}
+{"type":"text","text":"  compile/run cannot silently collide with the SDK runtime's reserved colors."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Multi-stage host flows should be represented as an ordered operation graph,"}
+{"type":"text","text":"  not as a single run flag. For example: H2D input copies, RPC launch with"}
+{"type":"text","text":"  scalar arguments, D2H reduction/timestamp copy after checkpoint unblock,"}
+{"type":"text","text":"  RPC output-preparation launch, then D2H tensor copy."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Streaming-mode memcpy ordering is part of the contract. The SDK GEMV"}
+{"type":"text","text":"  streaming example starts computation from wavelet-triggered receive tasks"}
+{"type":"text","text":"  instead of an explicit kernel launch, and warns that swapping the stream"}
+{"type":"text","text":"  order can hang the program. Doe receipts therefore need to preserve"}
+{"type":"text","text":"  stream order and nonblocking/blocking mode per H2D/D2H operation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CSL operation graph contract"}
+{"type":"break"}
+{"type":"text","text":"`config/csl-operation-graph.schema.json` is the shared receipt shape for the"}
+{"type":"text","text":"host/device operation sequence that surrounds emitted CSL code. It is"}
+{"type":"text","text":"deliberately separate from the current simulator-plan schema so it can be"}
+{"type":"text","text":"validated and adopted incrementally by the SDK driver, simulator result, and"}
+{"type":"text","text":"governed-lane report."}
+{"type":"break"}
+{"type":"text","text":"The top-level discriminator is `orchestrationMode`:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`memcpy`: direct `cslc` compile plus `SdkRuntime` `memcpy_h2d`,"}
+{"type":"text","text":"  `memcpy_d2h`, and `launch` operations. This covers the Gemma 4 E2B"}
+{"type":"text","text":"  validation steps and SDK patterns such as single-PE GEMV, replicated multi-PE GEMV, and"}
+{"type":"text","text":"  checkerboard GEMV. Streaming H2D/D2H is still `memcpy` mode when"}
+{"type":"text","text":"  the host operation is `SdkRuntime.memcpy_*` with `streaming=true`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sdklayout`: Python `SdkLayout` code regions, ports, connections, streams,"}
+{"type":"text","text":"  and async direct-link `SdkRuntime.send` / `receive` operations. This is now"}
+{"type":"text","text":"  the active streaming-executor contract for generated layer-block execution,"}
+{"type":"text","text":"  including E2B, 31B, and later streamed-weight model lanes."}
+{"type":"break"}
+{"type":"text","text":"The schema carries typed CSL compile params, the `cslc` fabric/arch/memcpy"}
+{"type":"text","text":"command shape, exported device symbols, and an ordered operation list. The"}
+{"type":"text","text":"operation graph is intentionally explicit about ROI rectangles, elements per"}
+{"type":"text","text":"PE, data type, row/column order, streaming mode, blocking mode, RPC function"}
+{"type":"text","text":"names, and `unblock_cmd_stream` completion requirements."}
+{"type":"break"}
+{"type":"text","text":"Within `orchestrationMode=\"memcpy\"`, `executionPattern` is the second"}
+{"type":"text","text":"discriminator:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`rpc_launch`: copy data through exported device symbols, launch an exported"}
+{"type":"text","text":"  device function through the memcpy RPC mechanism, then copy results back."}
+{"type":"text","text":"  Launch ops carry `unblockCheckpointRequired` because the host command stream"}
+{"type":"text","text":"  cannot safely proceed to the following copy unless the device function"}
+{"type":"text","text":"  releases it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`streaming_memcpy_driven`: use `memcpy_h2d` / `memcpy_d2h` with"}
+{"type":"text","text":"  `targetKind=\"memcpy_color\"` and `streaming=true` so wavelet-triggered device"}
+{"type":"text","text":"  tasks drive computation. This is the production-shaped E2B matvec/attention"}
+{"type":"text","text":"  lane because checkerboard-style GEMV streams `x`, `b`, and `y` over memcpy"}
+{"type":"text","text":"  colors instead of launching a separate RPC compute entrypoint."}
+{"type":"break"}
+{"type":"text","text":"`reservedResources` is optional on day one. It records color, queue, task-ID,"}
+{"type":"text","text":"and memcpy-channel reservations so future gates can detect collisions between"}
+{"type":"text","text":"multiple emitted kernels. The current gate validates graph references and"}
+{"type":"text","text":"source-level unblock obligations, but deliberately does not run the"}
+{"type":"text","text":"cross-kernel resource-collision check until the E2B path exercises concurrent"}
+{"type":"text","text":"kernel composition."}
+{"type":"break"}
+{"type":"text","text":"`bench/gates/csl_operation_graph_gate.py` validates the first enforceable"}
+{"type":"text","text":"invariants:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every memcpy op references an exported `device_variable`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every launch op references an exported `device_function`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every memcpy ROI fits the declared PE grid"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every `memcpy` launch marked `unblockCheckpointRequired` ends the referenced"}
+{"type":"text","text":"  CSL function with `sys_mod.unblock_cmd_stream()`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every `sdklayout` send/receive references a declared stream, every stream"}
+{"type":"text","text":"  references a declared port, every port references a declared code region,"}
+{"type":"text","text":"  and every connection references declared ports"}
+{"type":"break"}
+{"type":"text","text":"SDK library-backed domains are a separate pattern family. The SDK 3D FFT"}
+{"type":"text","text":"example imports `<kernels/fft/fft3d_layout>` and binds a pencil-decomposition"}
+{"type":"text","text":"data reshuffle contract around a library layout helper. Doe should represent"}
+{"type":"text","text":"that as a declared library-backed CSL pattern and operation graph, not by"}
+{"type":"text","text":"silently synthesizing arbitrary PE routing from generic WGSL."}
+{"type":"break"}
+{"type":"text","text":"Reference SDK patterns for this contract:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GEMV 1 complete program: canonical memcpy RPC launch and"}
+{"type":"text","text":"  `sys_mod.unblock_cmd_stream()` completion shape."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GEMV 5 multiple PEs: canonical multi-PE ROI and row-major distribution shape."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GEMV 9 memcpy streaming and GEMV checkerboard: canonical"}
+{"type":"text","text":"  streaming-memcpy-driven shape with memcpy colors and fabric/buffer flags."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SDK 2.10 release notes: CSL parameter, queue, and WSE-3 compiler/runtime"}
+{"type":"text","text":"  boundary."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SdkLayout 5 GEMV: code regions, ports, connections, streams, and async"}
+{"type":"text","text":"  `send` / `receive` ordering."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Host Runtime and Tensor Streaming: `SdkRuntime` lifecycle, copy mode,"}
+{"type":"text","text":"  streaming mode, ROI semantics, and `load` / `run` / `stop`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SdkLayout API: compile-time `libs`, `cslc_prefix`, `f16_type`, and optional"}
+{"type":"text","text":"  port-map emission are part of the host contract when the generated runner"}
+{"type":"text","text":"  depends on SDK libraries or non-default float formats."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Why CSL is different"}
+{"type":"break"}
+{"type":"text","text":"Doe's CSL backend does not assume that GPU-style execution primitives carry"}
+{"type":"text","text":"over unchanged."}
+{"type":"break"}
+{"type":"text","text":"The classifier is explicit about this:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"GPU backends can translate IR mechanically because they share a SIMT model."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CSL cannot rely on that model because WSE execution is expressed in terms of"}
+{"type":"text","text":"  PE-local memory, fabric routing, and pattern-specific templates."}
+{"type":"break"}
+{"type":"text","text":"That is why the CSL path classifies first and emits second."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What survives the lowering"}
+{"type":"break"}
+{"type":"text","text":"Some information remains explicit across the WGSL -> CSL boundary:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"model dimensions and execution phases"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"quantization and storage formats such as `f16`, `q4k`, and `q8_0`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"KV-cache layout and decode metadata"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"recognized operator families such as matmul, reduction, gather, dequant,"}
+{"type":"text","text":"  attention, and sampling"}
+{"type":"break"}
+{"type":"text","text":"These become explicit fields in the host/runtime artifacts rather than being"}
+{"type":"text","text":"left implicit in shader-only code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What does not survive directly"}
+{"type":"break"}
+{"type":"text","text":"WGSL subgroup semantics are not currently the direct abstraction boundary for"}
+{"type":"text","text":"CSL."}
+{"type":"break"}
+{"type":"text","text":"Recognized kernels can still be retargeted to spatial Cerebras programs, but"}
+{"type":"text","text":"that happens through pattern selection, not by treating subgroup operations as"}
+{"type":"text","text":"portable primitives that map one-for-one onto CSL."}
+{"type":"break"}
+{"type":"text","text":"Current behavior is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pattern-specific kernels can be rewritten into Cerebras collectives or PE-grid"}
+{"type":"text","text":"  programs"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"generic WGSL subgroup builtins are treated as unsupported for CSL emission"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"subgroup-tuned WGSL kernels may be recognized and remapped to a higher-level"}
+{"type":"text","text":"  CSL kernel family instead of preserving subgroup operations literally"}
+{"type":"break"}
+{"type":"text","text":"This means \"subgroups map to Cerebras spatial computing\" is only true at the"}
+{"type":"text","text":"pattern/template level in the current implementation, not as a general builtin"}
+{"type":"text","text":"lowering rule."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current scope"}
+{"type":"break"}
+{"type":"text","text":"The current repo contains two related CSL surfaces:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"A governed smoke/simulator path for checked artifacts and contract testing."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"A broader host/runtime scaffolding path that models WSE-3 deployment inputs"}
+{"type":"text","text":"   explicitly."}
+{"type":"break"}
+{"type":"text","text":"The smoke bundle path is documented as a governed preparation surface. It does"}
+{"type":"text","text":"not claim full model-runtime execution on its own."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"SDK version compatibility"}
+{"type":"break"}
+{"type":"text","text":"The CSL lane targets Cerebras SDK v2.10.0 as its compile/runtime floor. The"}
+{"type":"text","text":"SDK 1.4 receipts in existing artifacts are historical evidence only; new CSL"}
+{"type":"text","text":"bring-up work should use SDK 2.10 syntax and regenerate receipts on that"}
+{"type":"text","text":"toolchain."}
+{"type":"break"}
+{"type":"text","text":"The active emitter constraints are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"*Tasks must be activated, not called.* All task invocations in emitted CSL"}
+{"type":"text","text":"  use `@activate(task_id)` form."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"*Config-space pointer access is illegal; `@get_config` / `@set_config` are"}
+{"type":"text","text":"  required.* The emitters do not construct pointers into config space."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"*`comptime_struct` and `@concat_struct` / `@concat_structs` are removed.*"}
+{"type":"text","text":"  Generated memcpy and collectives params use the SDK 2.10 form"}
+{"type":"text","text":"  `param memcpy_params;` / `param c2d_params;`. New structured params must be"}
+{"type":"text","text":"  named struct types."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"*Fabric DSDs bind colors through queues.* Generated `fabin_dsd` and"}
+{"type":"text","text":"  `fabout_dsd` declarations use explicit input/output queues and omit"}
+{"type":"text","text":"  deprecated `fabric_color` DSD metadata; the queues are initialized with their"}
+{"type":"text","text":"  colors in the comptime block on WSE-3."}
+{"type":"break"}
+{"type":"text","text":"WSE-1 is no longer supported by the governed CSL lane. The HostPlan fabric/arch constraints"}
+{"type":"text","text":"should not assume WSE-1 as a deployment target."}
+{"type":"break"}
+{"type":"text","text":"Host preflight for the CSL lane still has to validate the configured `cslc`"}
+{"type":"text","text":"entrypoint and preserve the compiler stderr path. When the SDK installation"}
+{"type":"text","text":"uses a Singularity/Apptainer SIF runner, the runner dependency is part of the"}
+{"type":"text","text":"toolchain preflight rather than an implicit fallback."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"SdkLayout runtime contract"}
+{"type":"break"}
+{"type":"text","text":"The SDK 2.10 `SdkLayout` API changes the execution plan for model-scale"}
+{"type":"text","text":"streaming. `SdkLayout` is not just a future cleanup for the CSL path; it is the"}
+{"type":"text","text":"host-side contract for code regions, ports, automatic routing, direct-link"}
+{"type":"text","text":"streams, and asynchronous host I/O. The generated stream graph should lower to"}
+{"type":"text","text":"these API concepts directly:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"each compute or adaptor placement becomes a named code region"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"host-visible tensors bind to input or output ports on those regions"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"inter-region edges become explicit `connect` calls with route metadata"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"host I/O becomes declared input/output streams, then ordered"}
+{"type":"text","text":"  `SdkRuntime.send` / `SdkRuntime.receive` tasks"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"runner receipts record stream names, byte counts, task handles, ordering,"}
+{"type":"text","text":"  nonblocking/blocking mode, and whether `rt.stop()` was reached"}
+{"type":"break"}
+{"type":"text","text":"The `memcpy` HostPlan lane remains valid for per-kernel governed receipts,"}
+{"type":"text","text":"RPC launch fixtures, and checkerboard-style memcpy examples. The full"}
+{"type":"text","text":"streaming model lane should not invent a parallel host-I/O abstraction on top"}
+{"type":"text","text":"of memcpy when the SDK already exposes ports and streams through `SdkLayout`."}
+{"type":"break"}
+{"type":"text","text":"When compiling through `SdkLayout.compile`, Doe receipts should preserve the"}
+{"type":"field","key":"effective compiler options that change generated artifacts","space":" ","value":"target arch, extra"}
+{"type":"text","text":"compiler prefix, additional library search paths, selected 16-bit float type,"}
+{"type":"text","text":"and any saved port map. These knobs are runtime-visible and belong in schemas"}
+{"type":"text","text":"or receipts before they can be used for a claimable model run."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"WSC appliance contract"}
+{"type":"break"}
+{"type":"text","text":"Direct `cmaddr` remains the lowest-friction hardware path for a host that can"}
+{"type":"text","text":"reach a CS system directly. WSC appliance access is a distinct wrapper around"}
+{"type":"text","text":"the same host runner, not a different runtime target:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"compile with `cerebras.sdk.client.SdkCompiler`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"stage files and launch the existing `cs_python` host script with"}
+{"type":"text","text":"  `cerebras.sdk.client.SdkLauncher`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pass `%CMADDR%` in the launcher command so the appliance resolves the system"}
+{"type":"text","text":"  endpoint at run time"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"download only the redacted receipt/log/trace artifacts that the operator is"}
+{"type":"text","text":"  allowed to return"}
+{"type":"break"}
+{"type":"text","text":"The deprecated appliance `SdkRuntime` binding is not a Doe integration target."}
+{"type":"text","text":"Doe's appliance receipt records the compiler artifact path, launcher response,"}
+{"type":"text","text":"staged files, requested simulator/system mode, downloads, elapsed time, and"}
+{"type":"text","text":"redacted command shape. It must not persist credentials or raw endpoints."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Receipt discipline: three outcomes, no fourth path"}
+{"type":"break"}
+{"type":"text","text":"Every Doppler/WGSL operator routed toward the CSL lane terminates in exactly"}
+{"type":"text","text":"one of the outcomes declared for the `doe_csl` backend in"}
+{"type":"text","text":"`config/shader-error-taxonomy.json` under `laneContracts.doe_csl`:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Supported CSL pattern with emitted HostPlan and CSL artifacts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Explicit `csl_unsupported_*` receipt carrying a code from"}
+{"type":"text","text":"   `laneContracts.doe_csl.unsupportedCodes` (currently"}
+{"type":"text","text":"   `csl_unsupported_pattern`, `csl_unsupported_shader_stage`,"}
+{"type":"text","text":"   `csl_unsupported_builtin`, `csl_unrecognized_compute_pattern`)."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Hard compiler or runtime failure whose code matches one of the prefixes in"}
+{"type":"text","text":"   `laneContracts.doe_csl.failureCodePatterns` (`csl_compile_*`,"}
+{"type":"text","text":"   `csl_simulator_run_*` — populated after SDK diagnostics surface the"}
+{"type":"text","text":"   concrete failure shapes)."}
+{"type":"break"}
+{"type":"field","key":"No fourth path","space":" ","value":"no Cerebras-only fork of a Doppler operator, no silent"}
+{"type":"text","text":"fallback onto a non-governed backend, and no directional promotion of a CSL"}
+{"type":"text","text":"result that has not cleared the governed-lane gate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Scale-up direction: 31B first, E2B as control"}
+{"type":"break"}
+{"type":"text","text":"The primary hardware target is Gemma 4 31B dense. E2B and Gemma 3 control lanes"}
+{"type":"text","text":"remain important, but their job is to reproduce failures cheaply, validate"}
+{"type":"text","text":"bundle plumbing, and keep small bounded simfabric checks alive. They are not a"}
+{"type":"text","text":"required proof order before asking Cerebras to run the 31B bundle."}
+{"type":"break"}
+{"type":"text","text":"Dense 31B keeps the execution contract uniform while Doe proves the WSE path:"}
+{"type":"text","text":"every token uses the same attention, dense FFN, residual, norm, and logits"}
+{"type":"text","text":"stages. It is also the more compelling real-world inference target. That is the"}
+{"type":"text","text":"right shape for validating streamed weights, layout placement, stream ordering,"}
+{"type":"text","text":"full-grid compile behavior, and parity receipts without adding MoE routing"}
+{"type":"text","text":"variables."}
+{"type":"break"}
+{"type":"text","text":"Gemma 4 26B/A4B MoE is a later efficiency lane, not the bring-up lane. It needs"}
+{"type":"text","text":"additional contracts for router logits, top-k expert selection, token-to-expert"}
+{"type":"text","text":"dispatch, shared expert execution, expert output combine, and per-expert"}
+{"type":"text","text":"batching. Its lower active parameter count may reduce arithmetic per token, but"}
+{"type":"text","text":"that does not remove the need for WSE-specific receipts. In particular, a GPU"}
+{"type":"text","text":"MoE advantage that depends on touching fewer HBM-resident weights must be"}
+{"type":"text","text":"remeasured on the Doe CSL path rather than assumed."}
+{"type":"break"}
+{"type":"text","text":"Gemma 4 31B does not fit resident in WSE memory. The SDK runtime primitive that"}
+{"type":"text","text":"maps cleanly to streamed weights is `SdkRuntime.send` / `receive` over"}
+{"type":"text","text":"`SdkLayout` program input/output streams. The 31B memory-plan schema migration"}
+{"type":"text","text":"is therefore expected to add a"}
+{"type":"text","text":"`csl_weight_streaming_policy` contract so receipts can distinguish resident"}
+{"type":"text","text":"weights from streamed weights and bind port IDs / wavelet counts / chunks /"}
+{"type":"text","text":"trace paths into the governed artifact."}
+{"type":"break"}
+{"type":"text","text":"`SdkLayout` (rectangular code regions, color routing, auto-routing between"}
+{"type":"text","text":"regions, ports, and host streams) is now the streaming-executor integration"}
+{"type":"text","text":"seam. The existing HostPlan and memcpy driver contracts stay in place for"}
+{"type":"text","text":"per-kernel receipts and small resident smoke paths, but generated E2B"}
+{"type":"text","text":"layer-block execution and 31B-style streaming should advance on the SdkLayout"}
+{"type":"text","text":"lane. Any new SdkLayout field that changes runtime behavior still has to land"}
+{"type":"text","text":"in the host/runtime schemas and receipts in the same change."}
+{"type":"break"}
+{"type":"text","text":"For 31B-style streaming, `SdkLayout` is still the likely long-term contract"}
+{"type":"text","text":"shape. Multi-PE input/output streams imply fields that the current resident"}
+{"type":"text","text":"memory-plan fixtures do not yet model:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tensor sharding maps from logical dimensions to PE-grid width/height chunks"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"code-region graph, placement, ports, stream IDs, and route colors"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"demux/mux adaptor regions when host-visible streams enter or leave through"}
+{"type":"text","text":"  fewer PEs than the compute region uses"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"async `send` / `receive` ordering and dependency receipts"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"control wavelets or sentinel entrypoints used to advance switches or release"}
+{"type":"text","text":"  downstream computation"}
+{"type":"break"}
+{"type":"text","text":"Those fields belong in a future streaming memory-plan / runtime-config schema"}
+{"type":"text","text":"migration, not as hidden behavior in `csl_sdk_driver.py`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source of truth"}
+{"type":"break"}
+{"type":"text","text":"CSL-related sources of truth are layered by concern. Read the layer that"}
+{"type":"text","text":"matches the question, not a nearby one:"}
+{"type":"break"}
+{"type":"columns","cells":[" Concern "," Source of truth "," Notes "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Runtime/API/operational docs "," This repo under `docs/` "," Doe's canonical public documentation. Cross-project product framing is intentionally not kept here. "]}
+{"type":"row","cells":[" CSL abstraction and contract boundary "," This file (`docs/csl-architecture.md`) "," Architecture only; does not enumerate individual stages, pattern-family templates, or SDK flags. "]}
+{"type":"row","cells":[" Artifact contracts (host-plan, memory-plan, runtime-config, simulator-plan/result/trace, governed-lane report) "," `config/*.schema.json` registered in `config/schema-targets.json` "," Cross-validated by `python3 bench/gates/schema_gate.py`. Schema is authoritative even where prose disagrees. "]}
+{"type":"row","cells":[" CSL target constants, fabric limits, architecture enums "," `runtime/c/compiler/src/csl/csl_spec.c` "," The emitters must consume constants from here rather than redefining them. "]}
+{"type":"row","cells":[" Taxonomy: outcome codes + `laneContracts.doe_csl` "," `config/shader-error-taxonomy.schema.json` and `config/shader-error-taxonomy.json` "," Defines the three-outcomes contract below and the allow-list of failure-code prefixes. "]}
+{"type":"row","cells":[" CSL host operation graphs "," `config/csl-operation-graph.schema.json` and `examples/csl-operation-graph.*.json` "," Validated by `python3 bench/gates/csl_operation_graph_gate.py`; binds compile shape, exported symbols, ordered host operations, and SdkLayout references. "]}
+{"type":"row","cells":[" CSL WebGPU emulator input/result "," `config/csl-webgpu-emulator-input.schema.json`, `config/csl-webgpu-emulator-result.schema.json`, `bench/tools/build_csl_webgpu_emulator_input.py`, and `bench/tools/run_csl_webgpu_emulator.mjs` "," Binds `layout.csl`, `pe_program.csl`, HostPlan/runtime/simulator plans, operation graph, and optional Doppler RDRR or raw fixture source identity. The runner executes the restricted semantic subset (`gather`, `residual_add`, `elementwise_identity`, `gelu`, `rms_norm`, tiled SUMMA matmul, RoPE, tiled/decode attention, Q4K fused GEMV, KV write, sample, and no-op unblock) on the CPU semantic backend or generated WGSL/WebGPU when available, can write D2H byte artifacts, records source-defined internal state hashes, and emits a fail-closed receipt for unsupported CSL. "]}
+{"type":"row","cells":[" Classifier: which WGSL kernel patterns are recognized "," `runtime/c/compiler/src/csl/csl_classify.c` "," Pattern coverage changes here, not in prose. "]}
+{"type":"row","cells":[" Doppler `execution-v1` → CSL pattern mapping "," `runtime/c/compiler/src/csl/csl_exec_v1.c` "," "]}
+{"type":"row","cells":[" HostPlan emission "," `runtime/c/compiler/src/csl/csl_host_plan.c` "," Schema-backed; HostPlan is the contract boundary. "]}
+{"type":"row","cells":[" External SDK driver seam "," `bench/csl/tools/csl_sdk_driver.py` "," Fail-closed behavior; no fabricated traces. "]}
+{"type":"row","cells":[" Fixture canonicity "," `config/csl-fixture-mirrors.json` "," Validated by `python3 bench/gates/csl_fixture_mirror_gate.py`; canonical fixture copies remain under `examples/` and schema-registered in `config/schema-targets.json`. "]}
+{"type":"break"}
+{"type":"text","text":"Related pattern and surface modules (implementation SSoT for the specific"}
+{"type":"text","text":"family they cover):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/c/compiler/src/csl/csl_host.c` and `csl_host_runtime.c`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/c/compiler/src/csl/csl_maps.c`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtime/c/compiler/src/csl/csl_kernels_a.c` and `csl_kernels_b.c`"}
+{"type":"break"}
+{"type":"text","text":"Related user-facing entrypoints:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`bench/csl/examples/csl-runtime-smoke.json`](../bench/csl/examples/csl-runtime-smoke.json)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/tsir-contract.md`](./tsir-contract.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/status/cerebras-csl.md`](./status/cerebras-csl.md) — live"}
+{"type":"text","text":"  status for the CSL lane (INT4 PLE progress, active blockers,"}
+{"type":"text","text":"  landed infrastructure)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[`docs/status/tsir.md`](./status/tsir.md) — live status for the"}
+{"type":"text","text":"  TSIR generalization path described in §TSIR generalization path"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fixture mirrors: `examples/` vs `bench/csl/examples/`"}
+{"type":"break"}
+{"type":"text","text":"Some CSL fixture files appear at both `examples/<name>.json` and"}
+{"type":"text","text":"`bench/csl/examples/<name>.json`. The canonical copy is the one under"}
+{"type":"text","text":"`examples/` — that is the path registered in `config/schema-targets.json` and"}
+{"type":"text","text":"cross-validated by the schema hard gate. The `bench/csl/examples/` copy is"}
+{"type":"text","text":"a mirror beside the CSL tools, whose fixtures resolve paths relative to it."}
+{"type":"break"}
+{"type":"text","text":"Mirror pairs and intentional runtime-only fixtures are declared in"}
+{"type":"text","text":"`config/csl-fixture-mirrors.json` and checked by"}
+{"type":"text","text":"`python3 bench/gates/csl_fixture_mirror_gate.py`. Most mirrors are bytewise"}
+{"type":"text","text":"identical. A mirror may differ only when the registry declares a path-context"}
+{"type":"text","text":"JSON pointer; the Gemma 4 E2B simulator plan currently permits only"}
+{"type":"text","text":"`/driver/executablePath`, because that field is resolved relative to the"}
+{"type":"text","text":"simulator-plan file location."}
+{"type":"break"}
+{"type":"text","text":"Rules when modifying a mirrored fixture:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Edit `examples/<name>.json` first; re-run `python3 bench/gates/schema_gate.py`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Re-run `python3 bench/gates/csl_fixture_mirror_gate.py`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Update the `bench/csl/examples/<name>.json` mirror in the same change so"}
+{"type":"text","text":"  byte-identical pairs stay bytewise identical."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"For path-context mirrors, keep every field identical except the registry's"}
+{"type":"text","text":"  declared JSON pointers."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"An undeclared divergence between the two copies is a contract bug, not a"}
+{"type":"text","text":"  design choice. Treat it as a blocker on any change that touches either copy."}

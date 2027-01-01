@@ -1,0 +1,305 @@
+{"type":"document","version":1,"sha256":"2bc78df866aa8f31cc3a776936d36d9b460ddec9cfe377928c6e3a41539cadb5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Benchmark taxonomy"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Purpose"}
+{"type":"break"}
+{"type":"text","text":"This document defines the least-confusing benchmark model for Doe."}
+{"type":"break"}
+{"type":"text","text":"Use it when you need to answer:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"what is a workload?"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"what is a surface?"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"what is an executor?"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"how do isolated runs and compare reports relate?"}
+{"type":"break"}
+{"type":"text","text":"For the canonical axis language that powers promoted compare profiles, use"}
+{"type":"text","text":"this document and `config/compare-taxonomy.json`."}
+{"type":"break"}
+{"type":"text","text":"Implementation-family identities and native provider membership come from"}
+{"type":"text","text":"[`config/implementation-peers.json`](../config/implementation-peers.json),"}
+{"type":"text","text":"with a generated [implementation peers view](implementation-peers.md)."}
+{"type":"text","text":"Membership does not create runnable profiles or qualify comparisons."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Canonical source of truth"}
+{"type":"break"}
+{"type":"text","text":"The single source of truth for compare axis values is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/compare-taxonomy.json`"}
+{"type":"break"}
+{"type":"text","text":"The schema that validates that source of truth is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/compare-taxonomy.schema.json`"}
+{"type":"break"}
+{"type":"text","text":"The generated machine-readable expansion lives in:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/generated/compare-taxonomy-expanded.jsonl`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/compare-taxonomy-expanded-entry.schema.json`"}
+{"type":"break"}
+{"type":"text","text":"Those generated files are derived artifacts, not parallel taxonomy"}
+{"type":"text","text":"sources. The promoted catalog and governed benchmark catalog are"}
+{"type":"text","text":"downstream consumers, not independent definitions:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/promoted-compare-catalog.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/governed-lanes.json`"}
+{"type":"break"}
+{"type":"text","text":"If any of those disagree with `config/compare-taxonomy.json`, the"}
+{"type":"text","text":"taxonomy file is authoritative and the derived wiring must be updated"}
+{"type":"text","text":"to match it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"30-second mental model"}
+{"type":"break"}
+{"type":"text","text":"Doe benchmarking has two operations:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Run** one product on one workload with one executor."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Compare** two or more run artifacts for the same workload and surface."}
+{"type":"break"}
+{"type":"text","text":"The benchmark primitive is always the isolated run artifact. Comparison is"}
+{"type":"text","text":"post-hoc analysis over those artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Glossary"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Workload**"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"One benchmark definition."}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"Example: `compute_dispatch_grid` or"}
+{"type":"text","text":"    `inference_gemma3_270m_prefill_32tok`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Surface**"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"The execution boundary being tested."}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"Example: `backend`, `plan`, `package`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Executor**"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"The concrete runner for one product on one surface."}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"Example: `doe_c_direct_metal`, `dawn_c_direct_metal`,"}
+{"type":"text","text":"    `doe_node_webgpu`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Run artifact**"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"The output of one isolated run."}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"It records timing, trace metadata, workload identity, and executor identity."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Compare report**"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"The output of joining two or more run artifacts for the same workload."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Cohort**"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"A named subset of workloads such as `smoke`, `regression`, or `governed`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Canonical axes"}
+{"type":"break"}
+{"type":"columns","cells":[" # "," Axis "," Values "," What it names "]}
+{"type":"alignment","cells":["---","------","--------","---------------"]}
+{"type":"row","cells":[" 1 "," `platform` "," `apple-metal`, `amd-vulkan`, `local-d3d12` "," Hardware/driver target "]}
+{"type":"row","cells":[" 2 "," `surface` "," `backend`, `plan`, `package`, `dropin`, `browser`, `compiler` "," Execution boundary "]}
+{"type":"row","cells":[" 3 "," `product` "," `doe`, `dawn`, `tint`, `node_webgpu_package`, `bun_webgpu_package`, `deno_webgpu_package` "," Implementation under test "]}
+{"type":"row","cells":[" 4 "," `runtimeHost` "," `none`, `node`, `bun`, `deno`, `chromium` "," JS host runtime; `none` for backend/plan/dropin/browser/compiler surfaces "]}
+{"type":"row","cells":[" 5 "," `temperature` "," `default`, `cold`, `warm` "," Session warmth "]}
+{"type":"row","cells":[" +1 "," `targetKind` "," `preset`, `workload` "," Target selection mode "]}
+{"type":"break"}
+{"type":"text","text":"Key distinctions:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface` names the benchmark boundary, not the product."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`product` names what is being benchmarked."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`runtimeHost` names the JS host."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comparison is derived from choosing which products to compare over"}
+{"type":"text","text":"  the same axes. It is not an axis itself."}
+{"type":"break"}
+{"type":"text","text":"The taxonomy records alias maps for user-facing vocabularies:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface names used by `bench/cli.py compare`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"repo surface names used by governed benchmark subsets and workload registry"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"lower-level executor boundaries such as `backend_native`,"}
+{"type":"text","text":"  `direct_plan`, `package_surface`, and `abi_dropin`"}
+{"type":"break"}
+{"type":"text","text":"That mapping lives under `aliases` in `config/compare-taxonomy.json`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Terms to avoid in benchmark docs"}
+{"type":"break"}
+{"type":"text","text":"These terms are not banned from machine contracts, but they are not the"}
+{"type":"text","text":"canonical human model:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`row`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparison`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`lane`"}
+{"type":"break"}
+{"type":"text","text":"Use these instead:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`workload`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`surface`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`executor`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`run artifact`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`compare report`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`baseline/comparison` only when you specifically mean a compare report role"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core model"}
+{"type":"break"}
+{"type":"text","text":"Products are pluggable. Adding a new product means registering an executor,"}
+{"type":"text","text":"not writing a new pair-specific harness."}
+{"type":"break"}
+{"type":"text","text":"\"Compare Doe vs Dawn\" is never a special runner. It always means:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"run Doe"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"run Dawn"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"compare the resulting run artifacts"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Products"}
+{"type":"break"}
+{"type":"text","text":"A product is an independently runnable WebGPU implementation or toolchain:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`doe` — Doe backend runtime or package/runtime surface"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dawn` — Dawn delegate or standalone Dawn executor"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`tint` — Dawn WGSL compiler"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`node_webgpu_package` — `node-webgpu` package surface"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bun_webgpu_package` — Bun WebGPU binding"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`deno_webgpu_package` — Deno WebGPU binding"}
+{"type":"break"}
+{"type":"text","text":"Each product can have multiple executors, because the same product may run on"}
+{"type":"text","text":"multiple surfaces."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Surfaces"}
+{"type":"break"}
+{"type":"text","text":"A surface is the execution boundary being tested:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`backend` — Doe or Dawn running at the backend/runtime command level"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`plan` — Doe or Dawn running the normalized plan executor"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`package` — package-facing JS execution through Node, Bun, or Deno"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`dropin` — shared-library ABI surface"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`browser` — browser process execution"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`compiler` — WGSL compilation toolchain"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Example workflows"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"1. Doe-only backend benchmark"}
+{"type":"break"}
+{"type":"text","text":"You want to measure Doe Metal directly on `render_draw_throughput_200k`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload: `render_draw_throughput_200k`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface: `backend`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"executor: `doe_c_direct_metal`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"output: one Doe run artifact"}
+{"type":"break"}
+{"type":"text","text":"No comparison is involved."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"2. Doe vs Dawn backend benchmark"}
+{"type":"break"}
+{"type":"text","text":"You want an apples-to-apples backend compare for the same workload."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload: `render_draw_throughput_200k`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface: `backend`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe executor: `doe_c_direct_metal`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Dawn executor: `dawn_c_direct_metal`"}
+{"type":"break"}
+{"type":"text","text":"Run both products independently, then compare the two run artifacts."}
+{"type":"break"}
+{"type":"text","text":"On Vulkan, the same backend compare uses `doe_c_direct_vulkan`"}
+{"type":"text","text":"(product `doe-c`) against `dawn_direct_vulkan` (product `dawn-c`): one C"}
+{"type":"text","text":"runtime CLI linked once against the C library and once against Dawn"}
+{"type":"text","text":"(`runtime/c/runtime-cli`, `make bench-bin bench-bin-dawn`). Both compile the"}
+{"type":"text","text":"workload's WGSL, and strict comparison checks their equal shader source"}
+{"type":"text","text":"receipts. The plan surface pairs `doe_c_direct_plan_vulkan` with"}
+{"type":"text","text":"`dawn_direct_plan_vulkan` the same way."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"3. Plan-backed Gemma benchmark on plan executors"}
+{"type":"break"}
+{"type":"text","text":"You want to compare Gemma inference on Metal using the normalized plan surface."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload: `inference_gemma3_270m_prefill_32tok`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface: `plan`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe executor: `doe_c_direct_plan_metal`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparison executors:"}
+{"type":"item","indent":"  ","marker":"-","space":" ","text":"`dawn_c_direct_plan_metal`"}
+{"type":"break"}
+{"type":"text","text":"This workload is plan-backed because the benchmark contract exposes a"}
+{"type":"text","text":"`planPath`. The fair surface is the normalized plan on both sides."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"4. The same Gemma workload on the Node package surface"}
+{"type":"break"}
+{"type":"text","text":"You want the package-user view of the same benchmark."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload: `inference_gemma3_270m_prefill_32tok`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface: `package`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe executor: `doe_node_webgpu`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparison executor: `node_webgpu_package`"}
+{"type":"break"}
+{"type":"text","text":"The workload is the same. The surface is different."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"5. Prepared-session package benchmark"}
+{"type":"break"}
+{"type":"text","text":"You want the same Node package benchmark, but excluding initial session setup."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload: `inference_gemma3_270m_prefill_32tok`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"surface: `package`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe executor: `doe_node_webgpu_prepared`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"comparison executor: `node_webgpu_package_prepared`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"temperature: `warm`"}
+{"type":"break"}
+{"type":"text","text":"Again, the workload stays the same. The session temperature changes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Plan-backed workloads"}
+{"type":"break"}
+{"type":"text","text":"A workload is **plan-backed** when its benchmark contract exposes `planPath`."}
+{"type":"break"}
+{"type":"text","text":"That means:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the authored benchmark unit is the normalized plan"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the comparable execution boundary is the normalized plan"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"compatibility `commandsPath` artifacts may still exist for debugging or"}
+{"type":"text","text":"  legacy runtime tooling, but they are not the claim-oriented benchmark"}
+{"type":"text","text":"  boundary for that workload"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Comparison is post-hoc"}
+{"type":"break"}
+{"type":"text","text":"Comparison is never baked into a runner. The comparison framework:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"ingests independent run artifacts for the same workload and surface"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"enforces comparability and claimability contracts"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"produces one compare report"}
+{"type":"break"}
+{"type":"text","text":"Adding a third product never requires a new compare harness. It is just:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"run the third product"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"feed its run artifact into compare"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Correctness surfaces stay separate"}
+{"type":"break"}
+{"type":"text","text":"Correctness evidence is not performance evidence."}
+{"type":"break"}
+{"type":"text","text":"Examples:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"browser smoke"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ABI drop-in validation"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/native check`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`make -C runtime/c/compiler test`"}
+{"type":"break"}
+{"type":"text","text":"These produce correctness artifacts, not benchmark comparisons."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Practical decision rule"}
+{"type":"break"}
+{"type":"text","text":"When adding a benchmark-related feature:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Is this a new workload?"}
+{"type":"text","text":"   Add or update a workload contract."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Is this a new surface?"}
+{"type":"text","text":"   Define the run contract for that surface."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Is this a new product?"}
+{"type":"text","text":"   Register an executor."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Is this a new comparison?"}
+{"type":"text","text":"   Do not write a new pair-specific harness. Run both products and compare the"}
+{"type":"text","text":"   resulting artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Boundaries underneath surfaces"}
+{"type":"break"}
+{"type":"text","text":"Surface is the human-facing benchmark term."}
+{"type":"break"}
+{"type":"text","text":"Some tooling also carries a lower-level executor boundary field:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`backend` surface -> `backend_native` boundary"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`plan` surface -> `direct_plan` boundary"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`package` surface -> `package_surface` boundary"}
+{"type":"break"}
+{"type":"text","text":"That boundary field exists so executors and older artifacts can describe the"}
+{"type":"text","text":"exact runtime contract. It is not the primary vocabulary for benchmark docs or"}
+{"type":"text","text":"front doors."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Migration status"}
+{"type":"break"}
+{"type":"text","text":"The canonical benchmark flow already follows this model:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"isolated runs emit immutable run artifacts"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"compare joins those artifacts post-hoc into a compare report"}
+{"type":"break"}
+{"type":"text","text":"`bench/cli.py` is the only live benchmark front door. Release scripts and"}
+{"type":"text","text":"governed profiles resolve through `bench/cli.py compare`, but the execution"}
+{"type":"text","text":"model is still the same artifact-first run/compare flow."}

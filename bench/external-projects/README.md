@@ -10,7 +10,7 @@ A harness must pin the upstream repository, commit, and license; describe the
 smallest provider seam and patch set; require hardware execution; reject CPU,
 mock, software-renderer, and unknown-provider fallback; and bind immutable
 inputs to a reviewed output oracle. Declare the
-[comparison class](../../docs/performance-strategy.md#comparison-classes).
+[comparison class](../../docs/performance-strategy.doc.jsonl#comparison-classes).
 Application replacement preserves requested computation, numerical requirements,
 validation, visibility, lifetime and complete measurement boundaries. Internal
 allocations, copies, submissions and cache strategies may differ. Fixed-operation
@@ -38,7 +38,7 @@ A promotion candidate must also predeclare `runtimeOwnershipPlan`. The plan
 freezes the claimed DoeRuntime property, incumbent limitation, application
 consequence, material outcome, ownership costs, and the `I0`, `I1`, `W0`,
 `D0`, and conditional `P0` constructions from
-[`docs/runtime-ownership-decision.md`](../../docs/runtime-ownership-decision.md).
+[`docs/runtime-ownership-decision.doc.jsonl`](../../docs/runtime-ownership-decision.doc.jsonl).
 Reviewed reports record the terminal ownership assessment. Diagnostic runs may
 leave it `not-run`, but the release gate rejects promotion without passing,
 evidence-linked lane, material-outcome, and cost-acceptance decisions.
@@ -157,6 +157,6 @@ harness as a blocking release dependency.
 The August 2026 physical AMD Vulkan handoff has run. Its cpp-ml diagnostics are
 in [`reports/ecosystem/electronicarts-cpp-ml-intro/`](../../reports/ecosystem/electronicarts-cpp-ml-intro/)
 (`*-amd-vulkan-2026-08-*-diagnostic.json`).
-[`AMD_VULKAN_HANDOFF.md`](AMD_VULKAN_HANDOFF.md) keeps its commands for a cpp-ml
+[`AMD_VULKAN_HANDOFF.doc.jsonl`](AMD_VULKAN_HANDOFF.doc.jsonl) keeps its commands for a cpp-ml
 rerun; current AMD Vulkan reruns follow
-[`docs/amd-vulkan-rerun-runbook.md`](../../docs/amd-vulkan-rerun-runbook.md).
+[`docs/amd-vulkan-rerun-runbook.doc.jsonl`](../../docs/amd-vulkan-rerun-runbook.doc.jsonl).

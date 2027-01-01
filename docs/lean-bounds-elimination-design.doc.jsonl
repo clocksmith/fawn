@@ -1,0 +1,271 @@
+{"type":"document","version":1,"sha256":"7f399c63a78c6bb4ba8cb5dfcad2f46d3701e82e9b8218d05dd92fa37967a3af","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Lean-verified bounds check elimination"}
+{"type":"break"}
+{"type":"text","text":"*Design record. The retired Zig compiler implemented it. The C compiler clamps every"}
+{"type":"text","text":"access and removes no clamp on the strength of a proof; see"}
+{"type":"text","text":"[what the proofs cover](../pipeline/lean/README.md#what-the-proofs-cover).*"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"Design approved. Layer 1 (unconditional clamping) is implemented in"}
+{"type":"text","text":"`ir_transform_robustness.zig`. Layer 2 (Lean-verified elimination) has"}
+{"type":"text","text":"theorem proofs in `pipeline/lean/Doe/Shader/ComputeBounds.lean` and"}
+{"type":"text","text":"now covers both storage-buffer gid indexing and textureLoad/textureStore"}
+{"type":"text","text":"gid-coordinate guards, plus dispatch-fit texture extent proofs for 1D/2D/3D"}
+{"type":"text","text":"gid coordinates. The proof-backed pattern recognizers and IR metadata are"}
+{"type":"text","text":"implemented. Storage-buffer elimination is now active on native compute"}
+{"type":"text","text":"runtime translation with dispatch-time precondition enforcement, including"}
+{"type":"text","text":"the existing `flat_index_2d_inbounds` theorem for `gid.y * dispatch_width +"}
+{"type":"text","text":"gid.x`, the 3D flattened `gid.z * (dispatch_height * dispatch_width) +"}
+{"type":"text","text":"gid.y * dispatch_width + gid.x` family, the broader affine `gid + constant`,"}
+{"type":"text","text":"`gid * constant + offset`, canonical counted-loop `gid + i + constant`,"}
+{"type":"text","text":"`flat_index_2d + constant`, and 1D tiled"}
+{"type":"text","text":"`(gid / tile_width) * tile_stride + (gid % tile_width) + offset`"}
+{"type":"text","text":"families. Dispatch-fit texture"}
+{"type":"text","text":"precondition enforcement is now active on native compute runtime"}
+{"type":"text","text":"translation as well for direct gid, affine gid-derived, and tiled gid-derived"}
+{"type":"text","text":"texture coordinates, including constant non-zero mip accesses; `_doe_sizes` is"}
+{"type":"text","text":"only retained when a real runtime `arrayLength` query survives proof-backed"}
+{"type":"text","text":"clamp elimination."}
+{"type":"text","text":"Default/public WGSL translation still stays conservative for the"}
+{"type":"text","text":"dispatch-fit texture path; the remaining activation blocker is whether"}
+{"type":"text","text":"non-runtime/public consumers should opt into host-validated proof"}
+{"type":"text","text":"contracts at all."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Problem"}
+{"type":"break"}
+{"type":"text","text":"The WebGPU specification requires that all shader buffer/texture accesses"}
+{"type":"text","text":"are bounds-checked. `ir_transform_robustness.zig` injects `min(index,"}
+{"type":"text","text":"length-1)` for every indexing operation unconditionally. This is correct"}
+{"type":"text","text":"but costs one `min` instruction per array access — measurable in"}
+{"type":"text","text":"tight compute kernels."}
+{"type":"break"}
+{"type":"text","text":"Tint (Dawn's shader compiler) added heuristic integer range analysis"}
+{"type":"text","text":"(2024) to skip bounds checks when it can statically prove an access is"}
+{"type":"text","text":"safe. This is sound but not formally verified — the analysis could have"}
+{"type":"text","text":"bugs that silently remove necessary checks."}
+{"type":"break"}
+{"type":"text","text":"Doe's design property: Lean proofs that formally verify the conditions under"}
+{"type":"text","text":"which an index is guaranteed in-bounds, with the proofs consumed at compile"}
+{"type":"text","text":"time to elide clamps. Provably correct bounds elimination, not heuristic."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Architecture"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Two-layer robustness"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"Layer 1: Unconditional clamp (always present)"}
+{"type":"code","text":"  ir_transform_robustness.zig → min(index, length-1) for every index"}
+{"type":"code","text":""}
+{"type":"code","text":"Layer 2: Lean-verified elimination (opt-in, explicit transform config)"}
+{"type":"code","text":"  ComputeBounds.lean proves conditions → proven-conditions.json artifact"}
+{"type":"code","text":"  → ir_transform_robustness.zig pattern-matches and skips clamp when"}
+{"type":"code","text":"  proof conditions are met AND host-side dispatch enforces preconditions"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Layer 1 is the safety net — it is always correct. Layer 2 is a"}
+{"type":"text","text":"performance optimization that removes the clamp only when a formal proof"}
+{"type":"text","text":"guarantees the clamp is a no-op."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Core theorem"}
+{"type":"break"}
+{"type":"text","text":"The fundamental insight:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"global_invocation_id.x = workgroup_id.x * workgroup_size.x + local_invocation_id.x"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"GPU hardware guarantees:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`workgroup_id.x < num_workgroups.x`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`local_invocation_id.x < workgroup_size.x`"}
+{"type":"break"}
+{"type":"field","key":"Therefore","space":" ","value":"`global_invocation_id.x < workgroup_size.x * num_workgroups.x`"}
+{"type":"break"}
+{"type":"text","text":"If the host ensures `workgroup_size.x * num_workgroups.x ≤ array_length`"}
+{"type":"text","text":"at dispatch time, then `global_invocation_id.x < array_length` and the"}
+{"type":"text","text":"`min()` clamp is a no-op."}
+{"type":"break"}
+{"type":"text","text":"This is formalized as `gid_inbounds_when_dispatch_fits` in"}
+{"type":"text","text":"`Doe/Shader/ComputeBounds.lean`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Proof artifact integration"}
+{"type":"break"}
+{"type":"text","text":"The proof artifact (`proven-conditions.json`) schema version 1 includes a"}
+{"type":"text","text":"`boundsEliminations` array:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"json"}
+{"type":"code","text":"{"}
+{"type":"code","text":"  \"schemaVersion\": 1,"}
+{"type":"code","text":"  \"boundsEliminations\": ["}
+{"type":"code","text":"    {"}
+{"type":"code","text":"      \"theorem\": \"gid_inbounds_when_dispatch_fits\","}
+{"type":"code","text":"      \"pattern\": \"global_invocation_id.{component} indexes storage buffer\","}
+{"type":"code","text":"      \"precondition\": \"workgroup_size.{component} * num_workgroups.{component} <= buffer_element_count\","}
+{"type":"code","text":"      \"eliminates\": \"min(gid.{component}, arrayLength(&buf) - 1) → gid.{component}\","}
+{"type":"code","text":"      \"runtimePath\": \"runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig:clamp_runtime_sized\""}
+{"type":"code","text":"    },"}
+{"type":"code","text":"    {"}
+{"type":"code","text":"      \"theorem\": \"flat_index_2d_inbounds\","}
+{"type":"code","text":"      \"pattern\": \"gid.y * width + gid.x indexes storage buffer\","}
+{"type":"code","text":"      \"precondition\": \"ws.x * nwg.x <= width AND ws.y * nwg.y <= height AND width * height <= buffer_element_count\","}
+{"type":"code","text":"      \"eliminates\": \"min(flat_index, arrayLength(&buf) - 1) → flat_index\","}
+{"type":"code","text":"      \"runtimePath\": \"runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig:clamp_runtime_sized\""}
+{"type":"code","text":"    },"}
+{"type":"code","text":"    {"}
+{"type":"code","text":"      \"theorem\": \"guarded_gid_texture_coords_2d_inbounds\","}
+{"type":"code","text":"      \"pattern\": \"global_invocation_id.xy texture coords guarded by root early-return against textureDimensions(tex[,level]).xy\","}
+{"type":"code","text":"      \"precondition\": \"if gid.x >= textureDimensions(...).x || gid.y >= textureDimensions(...).y { return; }\","}
+{"type":"code","text":"      \"eliminates\": \"clamp(coords, vec(0), textureDimensions(tex[,level]) - 1) → coords\","}
+{"type":"code","text":"      \"runtimePath\": \"runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig:clamp_texture_coords\""}
+{"type":"code","text":"    }"}
+{"type":"code","text":"  ]"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Pipeline flow"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"1. Lean typecheck"}
+{"type":"code","text":"   pipeline/lean/Doe/Shader/ComputeBounds.lean is compiled."}
+{"type":"code","text":"   All theorems are verified by the Lean kernel."}
+{"type":"code","text":""}
+{"type":"code","text":"2. Artifact extraction"}
+{"type":"code","text":"   pipeline/lean/extract.sh runs Doe/Extract.lean."}
+{"type":"code","text":"   Emits proven-conditions.json with boundsEliminations section."}
+{"type":"code","text":""}
+{"type":"code","text":"3. Zig build"}
+{"type":"code","text":"   build.zig reads proven-conditions.json when -Dlean-verified=true."}
+{"type":"code","text":"   lean_proof.zig validates the artifact at comptime."}
+{"type":"code","text":"   Sets lean_proof.bounds_elimination_available = true."}
+{"type":"code","text":""}
+{"type":"code","text":"4. IR transform (compile time per shader)"}
+{"type":"code","text":"   ir_transform_robustness.zig checks lean_proof.bounds_elimination_available."}
+{"type":"code","text":"   For each index expression:"}
+{"type":"code","text":"   a. Pattern-match: is this gid.{x,y,z} indexing a storage buffer?"}
+{"type":"code","text":"   b. If matched AND the shader declares @workgroup_size, record the"}
+{"type":"code","text":"      binding + component + workgroup_size for host-side enforcement."}
+{"type":"code","text":"   c. Skip the min() clamp for this expression."}
+{"type":"code","text":"   d. Tag the shader module with a dispatch precondition table."}
+{"type":"code","text":""}
+{"type":"code","text":"5. Host dispatch (runtime per dispatch call)"}
+{"type":"code","text":"   doeNativeComputeDispatchFlush checks precondition table:"}
+{"type":"code","text":"   - For each entry: workgroup_size.{component} * num_workgroups.{component}"}
+{"type":"code","text":"     <= buffer_element_count"}
+{"type":"code","text":"   - If ANY precondition fails, the dispatch still executes (safety is"}
+{"type":"code","text":"     guaranteed by the proof — the condition failing means the shader"}
+{"type":"code","text":"     would access out-of-bounds, which is a user error regardless)."}
+{"type":"code","text":"   - Optional: emit a validation warning when precondition fails."}
+{"type":"code","text":""}
+{"type":"code","text":"Texture guard elimination follows a separate proof-backed path with no"}
+{"type":"code","text":"host-side table:"}
+{"type":"code","text":"- pattern-match root early-return guard against `textureDimensions(tex[,level])`"}
+{"type":"code","text":"- prove that surviving executions have componentwise in-bounds gid coords"}
+{"type":"code","text":"- skip the later `clamp(coords, 0, textureDimensions - 1)` insertion entirely"}
+{"type":"code","text":""}
+{"type":"code","text":"Texture dispatch-fit elimination uses the same theorem style as storage"}
+{"type":"code","text":"bounds elimination:"}
+{"type":"code","text":"- pattern-match `textureLoad` / `textureStore` coords built directly from"}
+{"type":"code","text":"  `global_invocation_id`"}
+{"type":"code","text":"- record a texture binding + gid-axis precondition table on the IR module"}
+{"type":"code","text":"- elide the later `clamp(coords, 0, textureDimensions - 1)` insertion when"}
+{"type":"code","text":"  `workgroup_size * num_workgroups <= textureDimensions(tex, 0)` is assumed"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Pattern recognizer (Zig-side, future implementation)"}
+{"type":"break"}
+{"type":"text","text":"The pattern recognizer in `ir_transform_robustness.zig` will match:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Direct gid access**: `buf[global_invocation_id.x]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Index expression is a member access `.x`/`.y`/`.z` on a builtin"}
+{"type":"text","text":"     `global_invocation_id` variable"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Base is a `global_ref` to a storage buffer"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Flat 2D access**: `buf[gid.y * width + gid.x]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Index expression is `binary(add, binary(mul, member(gid, y), const), member(gid, x))`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Both gid components have independent proofs; width is a pipeline constant"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Affine 1D strided access**: `buf[gid.x * stride + offset]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`stride` and `offset` must be positive/known compile-time constants"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Host-side precondition validates `ws.x * nwg.x * stride + offset <= buf.length`"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Affine flat 2D access**: `buf[gid.y * width + gid.x + offset]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Same width matching as flat 2D access"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Host-side precondition validates `width * height + offset <= buf.length`"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Loop-carried access**: `buf[gid.x + i]` where `i < stride`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Requires compound precondition: `ws.x * nwg.x + stride <= buf.length`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"Future extension, not in the current implementation"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Comparison with Tint"}
+{"type":"break"}
+{"type":"columns","cells":[" Property "," Tint "," Doe "]}
+{"type":"alignment","cells":["---","---","---"]}
+{"type":"row","cells":[" Method "," Heuristic integer range analysis "," Formal proof "]}
+{"type":"row","cells":[" Verifiability "," Test suite "," Lean kernel "]}
+{"type":"row","cells":[" False positives "," Possible (analysis bug removes needed check) "," Impossible (proof must be valid) "]}
+{"type":"row","cells":[" Coverage "," Broader patterns (arbitrary integer flow) "," Focused patterns (gid-based access) "]}
+{"type":"row","cells":[" Cost "," C++ analysis pass at compile time "," Zero runtime cost; one-time Lean build "]}
+{"type":"row","cells":[" Extensibility "," Modify C++ analyzer "," Add new Lean theorem "]}
+{"type":"row","cells":[" Auditability "," Read 150K LOC C++ "," Read 100-line Lean file "]}
+{"type":"break"}
+{"type":"text","text":"Doe's approach is narrower but provably correct. The common case (compute"}
+{"type":"text","text":"shader accessing `buf[gid.x]`) is covered by the core theorem. Tint's"}
+{"type":"text","text":"range analysis covers more exotic patterns but cannot guarantee"}
+{"type":"text","text":"correctness of the analysis itself."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Theorems"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Verified (ComputeBounds.lean)"}
+{"type":"break"}
+{"type":"columns","cells":[" Theorem "," Category "," What it proves "]}
+{"type":"alignment","cells":["---","---","---"]}
+{"type":"row","cells":[" `gid_component_lt_total` "," `lean_verified` "," Single-dimension gid < array_length when dispatch fits "]}
+{"type":"row","cells":[" `gid_inbounds_when_dispatch_fits` "," `lean_verified` "," 1D dispatch: gid.x < buf.length when ws.x * nwg.x ≤ buf.length "]}
+{"type":"row","cells":[" `gid_plus_offset_inbounds_when_dispatch_fits` "," `lean_verified` "," 1D affine dispatch: gid.x + offset < buf.length when ws.x * nwg.x + offset ≤ buf.length "]}
+{"type":"row","cells":[" `gid_times_stride_plus_offset_inbounds_when_dispatch_fits` "," `lean_verified` "," 1D strided affine dispatch: gid.x * stride + offset < buf.length when ws.x * nwg.x * stride + offset ≤ buf.length "]}
+{"type":"row","cells":[" `gid_plus_bounded_loop_index_inbounds_when_dispatch_fits` "," `lean_verified` "," Constant-bounded counted loops (`for`, `while`, and guarded `loop`, ascending or descending) give `gid.x + i + offset < buf.length` when ws.x * nwg.x + limit + offset fits "]}
+{"type":"row","cells":[" `gid_affine_plus_scaled_loop_index_inbounds_when_dispatch_fits` "," `lean_verified` "," Constant-bounded counted loops (including descending forms) give `gid.x * gid_stride + i * loop_stride + offset < buf.length` when the scaled dispatch and loop limits fit "]}
+{"type":"row","cells":[" `gid_tiled_index_plus_offset_inbounds_when_dispatch_fits` "," `lean_verified` "," `(gid.x / tile_width) * tile_stride + (gid.x % tile_width) + offset < buf.length` when host-validated tiled groups fit "]}
+{"type":"row","cells":[" `clamp_noop_when_inbounds` "," `lean_verified` "," min(gid, len-1) = gid when gid < len (connects proof to transform) "]}
+{"type":"row","cells":[" `gid_2d_inbounds` "," `lean_verified` "," Both components bounded independently for 2D dispatch "]}
+{"type":"row","cells":[" `flat_index_2d_inbounds` "," `lean_verified` "," gid.y * width + gid.x < width * height when components bounded "]}
+{"type":"row","cells":[" `flat_index_2d_plus_offset_inbounds` "," `lean_verified` "," gid.y * width + gid.x + offset < buf.length when width * height + offset fits "]}
+{"type":"row","cells":[" `flat_index_3d_inbounds` "," `lean_verified` "," gid.z * (width * height) + gid.y * width + gid.x < width * height * depth when components bounded "]}
+{"type":"row","cells":[" `flat_index_3d_plus_offset_inbounds` "," `lean_verified` "," 3D flat index plus constant offset stays in bounds when width * height * depth + offset fits "]}
+{"type":"row","cells":[" `gid_texture_coord_1d_inbounds_when_dispatch_fits` "," `lean_verified` "," Dispatch-fit precondition implies a 1D gid texture coord is in bounds "]}
+{"type":"row","cells":[" `gid_texture_coords_2d_inbounds_when_dispatch_fits` "," `lean_verified` "," Dispatch-fit precondition implies in-bounds 2D gid texture coords "]}
+{"type":"row","cells":[" `gid_texture_coord_1d_affine_inbounds_when_dispatch_fits` "," `lean_verified` "," 1D affine gid-derived texture coord stays in bounds when the validated extent fits "]}
+{"type":"row","cells":[" `gid_texture_coords_2d_affine_inbounds_when_dispatch_fits` "," `lean_verified` "," 2D affine gid-derived texture coords stay in bounds when per-axis validated extents fit "]}
+{"type":"row","cells":[" `gid_texture_coords_3d_affine_inbounds_when_dispatch_fits` "," `lean_verified` "," 3D affine gid-derived texture coords stay in bounds when per-axis validated extents fit "]}
+{"type":"row","cells":[" `gid_texture_coord_1d_tiled_inbounds_when_dispatch_fits` "," `lean_verified` "," 1D tiled gid-derived texture coord stays in bounds when tiled groups fit the validated extent "]}
+{"type":"row","cells":[" `gid_texture_coords_2d_tiled_inbounds_when_dispatch_fits` "," `lean_verified` "," 2D tiled gid-derived texture coords stay in bounds when per-axis tiled groups fit "]}
+{"type":"row","cells":[" `gid_texture_coords_3d_tiled_inbounds_when_dispatch_fits` "," `lean_verified` "," 3D tiled gid-derived texture coords stay in bounds when per-axis tiled groups fit "]}
+{"type":"row","cells":[" `guarded_gid_texture_coords_2d_inbounds` "," `lean_verified` "," Root early-return guard against `textureDimensions(...).xy` implies in-bounds 2D gid coords "]}
+{"type":"row","cells":[" `gid_texture_coords_3d_inbounds_when_dispatch_fits` "," `lean_verified` "," Dispatch-fit precondition implies in-bounds 3D gid texture coords "]}
+{"type":"row","cells":[" `guarded_gid_texture_coords_3d_inbounds` "," `lean_verified` "," Root early-return guard against `textureDimensions(...).xyz` implies in-bounds 3D gid coords "]}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Why `lean_verified`"}
+{"type":"break"}
+{"type":"text","text":"All theorems quantify over arbitrary `Nat` values (workgroup sizes,"}
+{"type":"text","text":"dispatch dimensions, array lengths). Zig `comptime` cannot enumerate"}
+{"type":"text","text":"these — the domains are unbounded. This is where Lean earns its keep,"}
+{"type":"text","text":"exactly matching the criterion established in `pipeline/lean/README.md`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Qualification boundary"}
+{"type":"break"}
+{"type":"text","text":"Broader guarded textures, mixed affine/tiled coordinates, public proof"}
+{"type":"text","text":"consumption, and non-counted/data-dependent loops require their own declared"}
+{"type":"text","text":"proof and dispatch preconditions. This design does not select those extensions."}
+{"type":"text","text":"[Compiler status](status/compiler-and-webgpu.md) owns unresolved implementation"}
+{"type":"text","text":"findings; the proof and runtime contract above remain unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"File map"}
+{"type":"break"}
+{"type":"columns","cells":[" File "," Role "]}
+{"type":"alignment","cells":["---","---"]}
+{"type":"row","cells":[" `pipeline/lean/Doe/Shader/ComputeBounds.lean` "," Formal proofs of compute bounds safety "]}
+{"type":"row","cells":[" `runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig` "," Layer 1 clamping + future Layer 2 pattern recognizer "]}
+{"type":"row","cells":[" `runtime/zig/src/verification/lean_proof.zig` "," Comptime proof artifact validator "]}
+{"type":"row","cells":[" `pipeline/lean/Doe/Extract.lean` "," Proof artifact extraction (emits proven-conditions.json) "]}
+{"type":"row","cells":[" `config/proof-artifact.schema.json` "," Schema for proven-conditions.json "]}
+{"type":"row","cells":[" `docs/lean-bounds-elimination-design.md` "," This document "]}

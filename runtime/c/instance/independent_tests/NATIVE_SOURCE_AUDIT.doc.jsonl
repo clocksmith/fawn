@@ -1,0 +1,60 @@
+{"type":"document","version":1,"sha256":"5261e52d72c80fb099e3b5979b036717e1d7acdb25daaaad35e2b905b0213ee1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fixed native source audit, before execution"}
+{"type":"break"}
+{"type":"text","text":"Source seal 51347ba22f88c12724af95a6d87d821615b86782855ca8b4fa1e892cbe584669,"}
+{"type":"text","text":"1,693 verified dependencies copied to private /tmp. Review found no native"}
+{"type":"text","text":"ownership defect in the changed source. This is source evidence, not execution"}
+{"type":"text","text":"acceptance. The heavy Zig build hold is still active."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Selected DoeInstance aliases the opaque imported C type. Native cast recognizes"}
+{"type":"text","text":"  its C prefix, AddRef delegates to its count, Release delegates to its guarded"}
+{"type":"text","text":"  finalizer. Attempting generic object_should_destroy on it is a compile error."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Native create installs copied real object/wait allocators and observation/label/"}
+{"type":"text","text":"  unchanged external-texture hooks. C queue layout verification runs before"}
+{"type":"text","text":"  native publication. No Zig instance allocation, shell, count or pending queue"}
+{"type":"text","text":"  is created on FCI. Old selections still use their original typed queue/count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Future Completion owns a copied optional QueueView. Registration stores the"}
+{"type":"text","text":"  value before real C registration. QueueView only contains the actual queue"}
+{"type":"text","text":"  pointer and optional lease. It owns neither queue nor reference."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Completion.markReady snapshots/acquires its lease and never dereferences self"}
+{"type":"text","text":"  after the real C readiness call. Trampoline loads late dispatch then does not"}
+{"type":"text","text":"  access the payload afterward. Direct view pump/wait snapshot their lease;"}
+{"type":"text","text":"  wait frees copied records before final lease release. C native wait/pump own"}
+{"type":"text","text":"  their own full-call protection."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C callback adapter obtains the actual selected queue/lease value and lets the"}
+{"type":"text","text":"  accepted C payload owner copy it. It introduces no second payload or scheduler."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both actual compute/render requests issue/register through instance_pending,"}
+{"type":"text","text":"  retain an independent request instance lease and install late dispatch at"}
+{"type":"text","text":"  settlement. Settlement snapshots the next request before publication. This"}
+{"type":"text","text":"  is host ownership review, not successful pipeline evidence."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual device-loss Event changes only its queue-reference argument. Its"}
+{"type":"text","text":"  instance retain, real pending registration, finish/deinit, event free and"}
+{"type":"text","text":"  pending instance release retain their ordering; null-device fixtures test the"}
+{"type":"text","text":"  actual owner without fabricating a device."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Both external-texture allocation rollback sites invoke nonfinal undo_retain."}
+{"type":"text","text":"  Registry lookup, positive-count guard and successful registration/cleanup"}
+{"type":"text","text":"  policy stay with the retained native owner. Real imported textures remain an"}
+{"type":"text","text":"  unexecuted physical gate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual surface create still allocates the real host surface before retaining"}
+{"type":"text","text":"  an instance. Bind failure releases the instance then destroys the surface."}
+{"type":"text","text":"  Final surface release drops its independent instance lease. The declared"}
+{"type":"text","text":"  allocator override is consulted only under builtin.is_test and used for both"}
+{"type":"text","text":"  cleanup sites. Production trace/allocation remains native_helpers.create."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Instance trace uses the original logical DoeInstance spelling explicitly and"}
+{"type":"text","text":"  the actual allocation extent for each owner. No object dereference occurs in"}
+{"type":"text","text":"  the preinitialization trace hook. This was an author-disclosed repair."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Future_ids and callback_delivery source bytes equal predecessor3582e864; exact"}
+{"type":"text","text":"  hashes are recorded. Original eleven selected future and five selected callback"}
+{"type":"text","text":"  tests remain. The new suite contains23 named tests: eleven adapted futures,"}
+{"type":"text","text":"  five adapted callbacks and seven additional instance obligations."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"build.zig sets all three owner flags on main/compute/full options, configures"}
+{"type":"text","text":"  each former futures root with the same explicit archive triple, rejects absent"}
+{"type":"text","text":"  dependencies, nonabsolute/missing archives and nonnative target; browser wasm"}
+{"type":"text","text":"  and incompatible generic/old focused suites fail explicitly. Default imports"}
+{"type":"text","text":"  remain compile-time unselected. Execution and symbols must still prove this."}
+{"type":"break"}
+{"type":"field","key":"Structural checks already passed from the fixed source copy","space":" ","value":"source layout, core"}
+{"type":"text","text":"import fence, generated test inventory and changed Zig formatting. CATSCAN/index"}
+{"type":"text","text":"passed29 charters against an independently bound supplemental structural tool/"}
+{"type":"text","text":"charter/index snapshot and repository link-existence checks. These are not GPU"}
+{"type":"text","text":"or semantic qualification. Receipts are in native-structural/."}

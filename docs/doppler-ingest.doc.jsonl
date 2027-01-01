@@ -1,0 +1,270 @@
+{"type":"document","version":1,"sha256":"dc04e0eda9dd38836688dfcb4423ec6c7cbaf6647cde4f5a44cbf8f11a264cc2","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doppler ingest"}
+{"type":"break"}
+{"type":"text","text":"This document defines the Doe-owned side of the Doppler portable-program"}
+{"type":"text","text":"boundary. Doppler owns the portable program export shape. Doe owns what it"}
+{"type":"text","text":"accepts from that export, how it captures supported WebGPU execution, and how"}
+{"type":"text","text":"it lowers supported WGSL into backend receipts."}
+{"type":"break"}
+{"type":"text","text":"The Doppler-owned export contract lives in"}
+{"type":"text","text":"[`../../doppler/docs/integration/program-bundle.md`](../../doppler/docs/integration/program-bundle.md)."}
+{"type":"text","text":"The wrapper-level narrative that composes the Doppler-Doe program boundary"}
+{"type":"text","text":"with broader cross-repo context is owned upstream, not in this repo. Doe"}
+{"type":"text","text":"docs intentionally describe only the Doe-local side of the boundary;"}
+{"type":"text","text":"motivation and composition context stay in the upstream planning repo."}
+{"type":"break"}
+{"type":"text","text":"Doe does not compile arbitrary Doppler JavaScript. Doe accepts a closed,"}
+{"type":"text","text":"versioned Doppler Program Bundle that declares its model identity, execution"}
+{"type":"text","text":"graph, deterministic WebGPU command-producing entrypoint, WGSL modules and"}
+{"type":"text","text":"digests, runtime profile, artifact identities, and reference transcript. Doe"}
+{"type":"text","text":"configs select an exported bundle and a backend target; they do not re-declare"}
+{"type":"text","text":"the kernels or execution behavior that Doppler already owns."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Artifact ownership"}
+{"type":"break"}
+{"type":"columns","cells":[" Artifact "," Owner "," Meaning "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Doppler Program Bundle "," Doppler "," Manifest and execution identity, packaged hash-bound WGSL and constrained host-JS bytes, runtime/capture profile, artifact IDs, and reference transcript. "]}
+{"type":"row","cells":[" WebGPU capture graph "," Doe "," Observed GPU command graph from running the declared program under a supported provider/capture profile. "]}
+{"type":"row","cells":[" TSIR semantic + realization "," Doe "," Two-level lowering contract between WGSL IR and backend emitters; semantic is target-independent, realization pins target + planner choices. Both are hashable; digests bind into `integrityExtensions.lowerings[]`. See `docs/tsir-contract.md` + `docs/status/tsir.md`. "]}
+{"type":"row","cells":[" HostPlan "," Doe "," Runtime orchestration contract for launches, tensors, scheduling, streams, and receipts derived from the declared/captured program surface. It is not the planned long-term place where kernel meaning, residency, or collective semantics are rediscovered. "]}
+{"type":"row","cells":[" CSL bundle and receipts "," Doe "," Backend output plus SDK compile, simfabric, parity, and hardware validation receipts. "]}
+{"type":"row","cells":[" Cross-repo CUJ narrative "," Ouroboros "," Milestone map and proof journey that links repo-local contracts without owning their fields. "]}
+{"type":"break"}
+{"type":"text","text":"Ouroboros integration docs may link these artifacts into the critical user"}
+{"type":"text","text":"journey, but the enforceable contract fields live with the owning repository."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Lowering architecture"}
+{"type":"break"}
+{"type":"text","text":"The Doe-owned lowering of a Doppler Program Bundle is not a single monolithic"}
+{"type":"text","text":"boundary. It splits into two concerns at different levels of the stack:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Kernel-level lowering — the TSIR contract.** `docs/tsir-contract.md`"}
+{"type":"text","text":"   defines the compiler architecture: a Tiled Spatial IR between"}
+{"type":"text","text":"   WGSL IR and backend emitters, with a parity oracle defined against TSIR"}
+{"type":"text","text":"   rather than against any backend. TSIR is where tiling, residency,"}
+{"type":"text","text":"   collectives, and numerical exactness become explicit once — instead of"}
+{"type":"text","text":"   being rediscovered per-kernel by classifier/template emitters. The"}
+{"type":"text","text":"   in-tree surface under `runtime/c/compiler/src/tsir/` is the Phase A compiler"}
+{"type":"text","text":"   surface for this plan (schema, digests, frontend, planner, reference"}
+{"type":"text","text":"   interpreter, collective-synthesis pass, and five backend emitters"}
+{"type":"text","text":"   whose realization-only entry points still serialize contract skeletons"}
+{"type":"text","text":"   while their semantic-aware entry points emit executable bodies for the"}
+{"type":"text","text":"   Phase A bootstrap families) — see `docs/status/tsir.md` for live"}
+{"type":"text","text":"   status. The live CSL lane still routes through the classifier/template"}
+{"type":"text","text":"   path, so the pipeline is not yet a completed replacement for that path."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Runtime orchestration — the HostPlan contract.** HostPlan is the"}
+{"type":"text","text":"   runtime-orchestration contract for launches, tensors, streams, and"}
+{"type":"text","text":"   receipts. It is NOT the place where kernel meaning, residency strategy,"}
+{"type":"text","text":"   or numerical semantics are rediscovered. Once TSIR is wired, HostPlan"}
+{"type":"text","text":"   sits downstream of TSIR realization and consumes its decisions. See"}
+{"type":"text","text":"   `docs/csl-architecture.md` for the CSL-specific HostPlan details."}
+{"type":"break"}
+{"type":"text","text":"For Doppler bundle ingest, this means lowering identity has two layers:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"semantic identity (what the kernel means, pinned by `tsir.semantic` and"}
+{"type":"text","text":"  `frontendVersion`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"realization identity (how it's lowered for a specific target, pinned by"}
+{"type":"text","text":"  `tsir.realization`, `targetDescriptorCorrectnessHash`, and `emitterDigest`)"}
+{"type":"break"}
+{"type":"text","text":"Both layers bind into the manifest under `integrityExtensions.lowerings[]`"}
+{"type":"text","text":"per the TSIR plan, alongside the existing Doppler-owned source-program"}
+{"type":"text","text":"identity. A bundle that crosses the CSL promotion boundary must present"}
+{"type":"text","text":"parity receipts tied to both layers; HostPlan receipts alone do not"}
+{"type":"text","text":"authenticate lowering choice once TSIR is live."}
+{"type":"break"}
+{"type":"text","text":"Until TSIR is wired end to end, the operative CSL lane still routes through"}
+{"type":"text","text":"the classifier/template path and the existing HostPlan receipts. That is the"}
+{"type":"text","text":"current truth, not the target truth. New CSL bring-up work should land with"}
+{"type":"field","key":"TSIR in mind","space":" ","value":"kernel-family choices that would be rediscovered per-emitter"}
+{"type":"text","text":"today should be expressible in TSIR tomorrow, and receipts should preserve"}
+{"type":"text","text":"enough semantic context to retrofit TSIR digests without re-running the"}
+{"type":"text","text":"source bundle."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reference implementation discipline"}
+{"type":"break"}
+{"type":"text","text":"Doe may use external reference implementations, including Cerebras Model Zoo,"}
+{"type":"text","text":"to inform architecture semantics, config interpretation, and checkpoint"}
+{"type":"text","text":"expectations for a Doppler bundle. Those references are inputs to analysis and"}
+{"type":"text","text":"parity work. They do not define Doe contracts."}
+{"type":"break"}
+{"type":"text","text":"The contract boundary is:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"external reference implementations may inform model semantics, config"}
+{"type":"text","text":"  interpretation, checkpoint expectations, and parity attribution;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"they must not define Doe runtime contracts, transcript schemas, HostPlan"}
+{"type":"text","text":"  shape, or CSL executor behavior."}
+{"type":"break"}
+{"type":"text","text":"Canonical truth for portability and parity comes from:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"exported weights and shard identities;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tokenizer behavior;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"model config and manifest state;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"measured Doppler reference transcripts;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"papers only when the bundle and measured artifacts are insufficient."}
+{"type":"break"}
+{"type":"text","text":"When Doe consults a reference implementation, the allowed extracted facts are"}
+{"type":"text","text":"architecture-facing only:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"block order;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"norm placement;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"attention type;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"KV/cache policy;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"MoE routing semantics;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tensor naming correspondences;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"expected config fields."}
+{"type":"break"}
+{"type":"text","text":"Those facts must be normalized into Doppler-owned or Doe-owned portable"}
+{"type":"text","text":"artifacts such as converter rules, normalized execution graphs, canonical"}
+{"type":"text","text":"operator identities, and manifest metadata. Doe must not import"}
+{"type":"text","text":"Cerebras-specific layer wrappers or execution assumptions as portable-program"}
+{"type":"text","text":"truth."}
+{"type":"break"}
+{"type":"text","text":"The runtime leakage ban is explicit. Doe must not treat any of the following as"}
+{"type":"text","text":"portable inputs merely because they appear in a reference implementation:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CSL-specific kernels;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SDK layout assumptions;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cerebras-only launch structure;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"device memory conventions;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"training-time fused shortcuts unless they are proven semantically identical"}
+{"type":"text","text":"  to the declared Doppler program."}
+{"type":"break"}
+{"type":"text","text":"Reference implementations are valid for parity attribution when divergence is"}
+{"type":"text","text":"reduced to architecture boundaries such as:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"embed;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`q_proj` / `k_proj` / `v_proj`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"attention score or value path;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"FFN up / gate / down;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"router logits;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"residual or norm boundaries."}
+{"type":"break"}
+{"type":"text","text":"Backends remain downstream of one declared program graph:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"Doppler semantics -> Doe normalized execution -> Doe WebGPU executor"}
+{"type":"code","text":"Doppler semantics -> Doe normalized execution -> HostPlan / CSL executor"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"That is the current operational path. The in-flight migration path adds a"}
+{"type":"text","text":"compiler-side lowering contract between WGSL IR and backend artifacts:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"Doppler semantics -> Doe normalized execution -> WGSL IR -> TSIR"}
+{"type":"code","text":"WGSL IR -> TSIR -> WebGPU/backend lowering artifacts"}
+{"type":"code","text":"WGSL IR -> TSIR -> HostPlan / CSL artifacts"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"In that target architecture, HostPlan remains the runtime orchestration"}
+{"type":"text","text":"boundary for the CSL lane, but TSIR owns kernel-level lowering decisions such"}
+{"type":"text","text":"as tiling, residency, collectives, and exactness. See"}
+{"type":"text","text":"`docs/tsir-contract.md` for the lowering architecture (Phase A compiler"}
+{"type":"text","text":"surface landed; `docs/status/tsir.md` has live status) and"}
+{"type":"text","text":"`docs/csl-architecture.md` for the current HostPlan/classifier path that this"}
+{"type":"text","text":"migrates from."}
+{"type":"break"}
+{"type":"text","text":"Reference-implementation agreement is not proof. Proof requires:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a Doe WebGPU transcript;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a CSL transcript;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a strict parity receipt;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hardware promotion only after simulator parity on the same bundle."}
+{"type":"break"}
+{"type":"text","text":"For every imported model family, Doe should keep drift tests that cover:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"config mapping;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"checkpoint and tensor-name correspondence;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"operator-boundary transcript checks;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"parity fixtures."}
+{"type":"break"}
+{"type":"text","text":"The hard review question for any such change is:"}
+{"type":"break"}
+{"type":"text","text":"> Did this make Doppler more faithful, or did it make Doe more"}
+{"type":"text","text":"> Cerebras-specific?"}
+{"type":"break"}
+{"type":"text","text":"If the answer is the second one, the change should be rejected or rewritten so"}
+{"type":"text","text":"the portable-program boundary stays intact."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Version gates"}
+{"type":"break"}
+{"type":"text","text":"Doe ingest must reject unsupported bundles early. A portable-program ingest"}
+{"type":"text","text":"receipt should bind these fields before lowering:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`schema` and `schemaVersion`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`package.schema` and `package.fileSetHash`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every `package.files[]` path, role, SHA-256, and byte size"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sources.executionGraph.hash`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`host.schema`, `host.jsSubset`, and packaged entrypoint source hashes"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"every reachable `wgslModules[]` source path, source hash, and exact entrypoint"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`captureProfile.captureHash`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`referenceTranscript.executionGraphHash`"}
+{"type":"break"}
+{"type":"text","text":"The contract is fail-closed. A bundle that requires undeclared imports,"}
+{"type":"text","text":"undeclared WGSL modules, hidden provider fallback, source paths outside the"}
+{"type":"text","text":"bundle root, or runtime behavior outside the selected subset is not eligible"}
+{"type":"text","text":"for CSL promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"JavaScript boundary"}
+{"type":"break"}
+{"type":"text","text":"The v1 JavaScript subset is deterministic WebGPU command production. Tokenizer"}
+{"type":"text","text":"loading, prompt formatting, sampling policy, stopping rules, filesystem"}
+{"type":"text","text":"loading, UI/browser concerns, and open-ended generation stay host-side unless a"}
+{"type":"text","text":"future program-contract version explicitly admits them."}
+{"type":"break"}
+{"type":"text","text":"The first CSL proof target consumes declared token IDs and bounded decode"}
+{"type":"text","text":"settings, then validates logits, selected token IDs, generated-token transcript,"}
+{"type":"text","text":"and KV/cache evidence through receipts. Tree shaking or bundling may reduce the"}
+{"type":"text","text":"program for execution, but it is an implementation detail, not the correctness"}
+{"type":"text","text":"contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ingest modes"}
+{"type":"break"}
+{"type":"text","text":"The declared Doppler execution graph is the source identity for v1 ingest. A"}
+{"type":"text","text":"Doe WebGPU capture graph is evidence that a specific provider run produced the"}
+{"type":"text","text":"expected command surface; it is not a replacement source of truth unless a"}
+{"type":"text","text":"future contract version explicitly promotes capture-first ingest."}
+{"type":"break"}
+{"type":"text","text":"Doe.js remains optional from Doppler's perspective. Browser and Node Doppler"}
+{"type":"text","text":"should remain WebGPU-first. Doe.js can act as an optional provider, capture, or"}
+{"type":"text","text":"lowering surface for bundles that select Doe-compatible profiles."}
+{"type":"break"}
+{"type":"text","text":"Future direct-source lanes do not change that rule. Doe must not admit raw"}
+{"type":"text","text":"`safetensors`, raw `gguf`, or any other raw source-format file as a CSL proof"}
+{"type":"text","text":"input by itself. A direct-source lane is admissible only when Doppler exports a"}
+{"type":"text","text":"closed Program Bundle over a materialized direct-source `manifest.json`."}
+{"type":"break"}
+{"type":"text","text":"For that future lane, Doe's ingest boundary stays normalized and bundle-first:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sources.manifest.hash` must bind the exact materialized manifest;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the manifest must carry stable `metadata.sourceRuntime` identity, including"}
+{"type":"text","text":"  `sourceKind`, `hashAlgorithm`, `pathSemantics`, source-file digests, and"}
+{"type":"text","text":"  auxiliary/tokenizer asset digests;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sources.executionGraph.hash`, `sources.weightSetHash`, and the reference"}
+{"type":"text","text":"  transcript remain the execution proof surface Doe binds into receipts."}
+{"type":"break"}
+{"type":"text","text":"Doe consumes the normalized portable-program facts exported by Doppler. Doe"}
+{"type":"text","text":"does not derive HostPlan or CSL behavior from raw source-format metadata that"}
+{"type":"text","text":"is not already represented in the bundle or its materialized manifest."}
+{"type":"break"}
+{"type":"text","text":"For portable ingest, `metadata.sourceRuntime.pathSemantics` must be"}
+{"type":"text","text":"`artifact-relative`. `runtime-local` paths or incomplete digests are local"}
+{"type":"text","text":"debugging aids only and are not eligible for CSL promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"CSL promotion boundary"}
+{"type":"break"}
+{"type":"text","text":"For a Doppler bundle to promote through Doe CSL, the receipts must show:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the same manifest, graph, weight, shard, input, and prompt identities as the"}
+{"type":"text","text":"  Doppler reference;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a HostPlan and runtime config derived from the selected bundle, not a"}
+{"type":"text","text":"  separate Doe-authored graph;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"SDK compile and simfabric execution from generated CSL/Python/SdkLayout"}
+{"type":"text","text":"  artifacts;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"bounded transcript output with matching decode count, stop reason, token IDs,"}
+{"type":"text","text":"  per-step logits tolerance, and generated-token sequence;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"observable KV/cache read/write and layer coverage evidence;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"no stub stages, synthetic inputs, synthetic weights, or hidden fallback path."}
+{"type":"break"}
+{"type":"text","text":"Hardware packaging starts only after the same bundle passes simfabric transcript"}
+{"type":"text","text":"parity."}

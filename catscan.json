@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "Doe",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "none"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Keep Fawn workspace, compiler, runtime, package, browser, and qualification components independently\nowned and accepted under the repository's goals and system invariants."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "- Owns component boundaries and acceptance routing.\n- Compiler owns shader meaning; runtime owns execution and lifetime;\n  qualification owns impartial evidence, not application execution policy.\n- Fawn workspace owns browser-work authority above Chromium; workflow adapters\n  own task logic. Shared GPU components exclude browser policy and model semantics.\n- Excludes external application planning, model selection, and external\n  hardware governance."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "- Includes this tree; child charters narrow authority."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Inputs:\n- Goals and exclusions: [GOALS.doc.jsonl](GOALS.doc.jsonl).\n- System invariants: [intent.json](intent.json).\n- Technical rationale and current proofs: [thesis](docs/thesis.doc.jsonl).\n- Stage and gate law: [process](docs/process.doc.jsonl).\nOutputs:\n- Workspace records, package, runtime, compiler, and qualification artifacts.\n- [Component authority index](docs/component-index.json)."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "- Every component inherits [system invariants](intent.json) and its parent charter.\n- Children cannot broaden authority, weaken invariants, or transfer evidence\n  between independently admitted surfaces.\n- Boundary changes require affected charters and acceptance evidence to change\n  together; existing code or failed receipts cannot redefine authority."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "- Charters and their generated index pass the blocking CATSCAN gate.\n- Evidence: [CATSCAN gate](bench/gates/catscan_gate.py).\n- Each component supplies behavioral evidence for its contracts under\n  [intent.json](intent.json); charter structure alone does not qualify behavior."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "- Product strategy, application ownership, or promotion outside declared boundaries."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Implementation freedom requires these boundaries and acceptance evidence."
+    }
+  ]
+}

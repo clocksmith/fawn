@@ -1,6 +1,6 @@
 # Registered evidence owner
 
-Follow [benchmark instructions](../AGENTS.md); [this charter](CATSCAN.md) is an
+Follow [benchmark instructions](../AGENTS.md); [this charter](catscan.json) is an
 ownership reference.
 
 - `builder.py`: orchestration, schema validation, output generation and freshness.

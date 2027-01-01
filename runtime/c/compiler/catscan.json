@@ -1,0 +1,51 @@
+{
+  "schema": "deco.catscan/v1",
+  "title": "C compiler",
+  "sections": [
+    {
+      "level": 2,
+      "heading": "Parent",
+      "body": "[C runtime](../catscan.json)"
+    },
+    {
+      "heading": "Target",
+      "level": 2,
+      "body": "Translate admitted WGSL into source-linked artifacts."
+    },
+    {
+      "heading": "Authority",
+      "level": 2,
+      "body": "Own parsing, validation, typed IR, buffer robustness, emission, reflection and diagnostics;\nexclude execution and application acceptance."
+    },
+    {
+      "heading": "Scope",
+      "level": 2,
+      "body": "Compiler and [historical coverage](MILESTONE_1.doc.jsonl)."
+    },
+    {
+      "heading": "Contracts",
+      "level": 2,
+      "body": "Versioned caller spans emit SPIR-V, MSL or HLSL via shared semantics.\nReflection carries bindings/requirements; diagnostics retain locations.\n[Specialization](SPECIALIZATION.doc.jsonl) separates symbolic modules from artifacts.\n[ABI19](include/doe_compiler_hlsl_profile.h) certifies HLSL profiles transactionally.\nBrowser/offline preserves validated WGSL; Wasm imports no host functions.\n[Prepared transactions](include/doe_compiler_prepared.h) retain one analysis in\ncaller workspace without layout growth; ABI18/20 retain pre-fatal notices (ABI1-17/19 unchanged).\n[Host companion](host/README.md) owns allocation and TSIR/DXC orchestration."
+    },
+    {
+      "heading": "Invariants",
+      "level": 2,
+      "body": "Unsupported syntax/types/targets reject without fallback. Failure publishes no code or metadata; ABI18/ABI20 retain pre-fatal source notices.\nSynchronous calls retain no pointers; prepared transactions borrow spans within\nexplicit lifetimes. Reflection/profiles derive from validated IR and complete\nemission; unknown features retain baseline.\nLimits reject without truncation; check arithmetic before narrowing/access.\nConst/override/runtime stages stay distinct; deferred facts stay non-executable.\nReplaced/unrequired initializers stay unevaluated."
+    },
+    {
+      "heading": "Acceptance",
+      "level": 2,
+      "body": "Frozen tests, independent execution, target validation, sanitizers and GCC pass. Migration requires support-matrix,\ntarget-interface and adopter gates. [MSL](targets/metal/README.md) and\n[HLSL](targets/hlsl/README.md) controls never establish independent semantics,\ndevice qualification or adoption.\n- Evidence: [numeric/vector owner](MILESTONE_12_RESULTS.doc.jsonl),\n[independent gate](independent_tests_m12/PORTABLE_USAGE.doc.jsonl), [tests](tests/)."
+    },
+    {
+      "heading": "Non-goals",
+      "level": 2,
+      "body": "Second interpreters, simulated qualification or universal frameworks."
+    },
+    {
+      "heading": "Freedom",
+      "level": 2,
+      "body": "Algorithms vary inside boundaries."
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 The sample predictor reduced mean squared error by 25% at 10 ms on development speech, with no advantage over silence at 100, 250 or 500 ms.
 
-The [spontaneous speech benchmark](MOONSHOT.md) measures median error reduction on unseen sentences, tests alternative predictors and checks when each forecast arrives over digital audio pipes.
+The [spontaneous speech benchmark](MOONSHOT.doc.jsonl) measures median error reduction on unseen sentences, tests alternative predictors and checks when each forecast arrives over digital audio pipes.
 
 Open **Fawn → Open Jinxycat Studio → Waveform Lab**. Tap **Record** and speak for up to 30 seconds, then tap **Stop** to see **What you said** above **What it predicted** on one shared timeline. Replay uses a single play button and a switch between the two tracks at the exact same moment, with no added delay or shift. **What it predicted** draws and plays the full raw 16 kHz forecast—including wrong parts—with only the initial warmup shaded as no prediction yet; the lead selector, error score, save buttons, and the muted version (**As Jinxycat would play it, muted when you pause**) live under **Details**.
 A 48 kHz context feeds a continuous 3:1 filter. The score always uses the raw 16 kHz forecast.
@@ -12,9 +12,9 @@ The Chrome build includes the sample predictor only. The spectral experiment sta
 
 ## Longer context
 
-The [new-onset screen](SCREEN.md) failed the [development gate](PLAN.md). The eight-second
+The [new-onset screen](SCREEN.doc.jsonl) failed the [development gate](PLAN.doc.jsonl). The eight-second
 candidate identified 44 of 512 new sounds at 100 ms. The training-frequency control got 45.
-Do not use the candidate for transmission. See [reproduction steps](SCREEN.md#reproduce-the-screen)
+Do not use the candidate for transmission. See [reproduction steps](SCREEN.doc.jsonl#reproduce-the-screen)
 for the offline training, PCM pipes and independent scoring workflow.
 
 ## What is predicted

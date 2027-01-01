@@ -1,0 +1,93 @@
+{"type":"document","version":1,"sha256":"0d1121f642842a78d31b91ed45ed05e495daa21e44d6c68ddf54d85ce859fec7","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"fawn_resource_scheduler Contract (Draft)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Define config-driven, deterministic resource pooling and submit-cadence behavior for Chromium lane modules running through Doe."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership Boundary"}
+{"type":"break"}
+{"type":"text","text":"Owns:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Buffer/texture pool policy for contract-covered modules."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Submit cadence policy selection from explicit config."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Resource pressure and eviction telemetry."}
+{"type":"break"}
+{"type":"text","text":"Does not own:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Cross-process browser scheduling policy."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Non-contract resource managers."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Hidden adaptive heuristics without config declaration."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`resourceRequest[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"type (`buffer|texture`)"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"size/format/usage"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`workloadContext`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"module id"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"operation class"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`schedulerPolicy`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"pool limits"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"submit cadence mode"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"eviction policy mode"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`profile`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"adapter/driver metadata"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`allocationResult[]`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"allocated/reused resource identifiers"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`poolStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"hit/miss/eviction counts"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"high-water marks"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`submitStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"submit count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"cadence mode used"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`fallbackStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"fallback count and reason codes"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`traceLink`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"module and hash anchors"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure/Fallback Taxonomy (Draft)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`pool_limit_exceeded`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`usage_mode_unsupported`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`profile_policy_missing`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`cadence_policy_invalid`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`determinism_guard_triggered`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Determinism Rules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Policy selection must come from config, not hidden branching."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Resource reuse/eviction order must be deterministic for fixed input sequence."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Fallback and pressure decisions must emit typed reason codes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gates"}
+{"type":"break"}
+{"type":"text","text":"Blocking:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Schema gate for scheduler artifacts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Correctness gate for policy application and deterministic outcomes."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace gate for resource event sequencing and hash continuity."}
+{"type":"break"}
+{"type":"text","text":"Advisory:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Performance gate for pool efficiency and cadence outcomes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"KPI Candidates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Pool hit-rate trend by workload class."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Eviction rate and high-water trends."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Submit cadence stability by profile."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Tail-latency trend under fixed policy settings."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Policy schema promoted to `config`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Determinism tests for allocation/eviction pass."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Fallback taxonomy and metrics included in run artifacts."}

@@ -1,0 +1,123 @@
+{"type":"document","version":1,"sha256":"5c55288fda16ac6553d2e876766c8b11db573e944e3f7dbd14ddb672edbd3ba1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent callback owner reproduction"}
+{"type":"break"}
+{"type":"text","text":"This package contains only independent test/driver/document sources and manifests."}
+{"type":"text","text":"It contains no candidate production sources, objects, archives, native binaries,"}
+{"type":"text","text":"cache, toolchain, credentials or GPU claims. The MIT license is retained."}
+{"type":"text","text":"Use a checkout matching NATIVE_SOURCE_INPUTS_V2.sha256, Linux x86-64, GCC/G++ 14.2,"}
+{"type":"text","text":"Python 3.12, Make and the already-approved Zig 0.15.2 plus existing Vulkan loader"}
+{"type":"text","text":"link prefix. Do not install tools to run this package implicitly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Verify identities"}
+{"type":"break"}
+{"type":"text","text":"From this package root, `sha256sum -c FIXTURES_SEAL_V3.sha256` verifies current"}
+{"type":"text","text":"fixtures. `sha256sum -c REQUIREMENTS_SEAL.sha256` verifies independent requirements"}
+{"type":"text","text":"and the frozen draft-input manifest. Earlier fixture seals and original changed"}
+{"type":"text","text":"files are retained for provenance; they do not validate the newer files at their"}
+{"type":"text","text":"old paths. See FIXTURE_REPAIRS.md. The native runner verifies the production"}
+{"type":"text","text":"source manifest against the supplied checkout before copying it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public C owner, from source and prebuilt"}
+{"type":"break"}
+{"type":"text","text":"Set absolute shell paths REPO, OUT, ZIG and LOADER to the checkout, a new disposable"}
+{"type":"text","text":"output parent, existing Zig executable and existing loader prefix, respectively."}
+{"type":"text","text":"Set PKG to this package root. All runner output leaf directories must be new."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"python3 \"$PKG/tests/run_public.py\" --repo \"$REPO\" --out \"$OUT/public\""}
+{"type":"code","text":"ASAN_OPTIONS=detect_leaks=0 python3 \"$PKG/tests/run_public.py\" --repo \"$REPO\" --out \"$OUT/asan\" --mode asan"}
+{"type":"code","text":"python3 \"$PKG/tests/run_public.py\" --repo \"$REPO\" --out \"$OUT/tsan\" --mode tsan"}
+{"type":"code","text":"python3 \"$PKG/tests/run_public.py\" --repo \"$REPO\" --out \"$OUT/prebuilt\" \\"}
+{"type":"code","text":"  --callback-archive /absolute/sealed/libdoe_callbacks.a \\"}
+{"type":"code","text":"  --futures-archive /absolute/sealed/libdoe_futures_zig.a"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Record hashes of explicitly supplied prebuilt archives and their source manifest;"}
+{"type":"text","text":"prebuilt consumption is separate from the source-build qualification. The C-only"}
+{"type":"text","text":"owner archive must be built by GCC, not Zig. The public C++17 copy hook legally"}
+{"type":"text","text":"placement-constructs the concrete Context in final untyped storage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native nine-case owner and fresh canonical selected DSO"}
+{"type":"break"}
+{"type":"text","text":"Build the unchanged accepted C bridge independently and append it to the same"}
+{"type":"text","text":"accepted future object set; never add a second queue implementation."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"gcc -std=c11 -O2 -g -fPIC -Wall -Wextra -Wpedantic -Werror -pthread \\"}
+{"type":"code","text":"  -I \"$REPO/runtime/c/futures/include\" -I \"$REPO/runtime/c/futures/integration\" \\"}
+{"type":"code","text":"  -c \"$REPO/runtime/c/futures/integration/doe_futures_zig_bridge.c\" \\"}
+{"type":"code","text":"  -o \"$OUT/public/bridge.o\""}
+{"type":"code","text":"ar rcs \"$OUT/public/libdoe_futures_zig.a\" \"$OUT/public/futures-futures.o\" \\"}
+{"type":"code","text":"  \"$OUT/public/futures-storage.o\" \"$OUT/public/bridge.o\""}
+{"type":"code","text":"python3 \"$PKG/tests/run_native.py\" --repo \"$REPO\" --out \"$OUT/native\" \\"}
+{"type":"code","text":"  --zig \"$ZIG\" --loader-prefix \"$LOADER\" \\"}
+{"type":"code","text":"  --source-manifest \"$PKG/NATIVE_SOURCE_INPUTS_V2.sha256\" \\"}
+{"type":"code","text":"  --callback-archive \"$OUT/public/libdoe_callbacks.a\" \\"}
+{"type":"code","text":"  --futures-archive \"$OUT/public/libdoe_futures_zig.a\" --build-shared"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"This validates nine retained native cases, independently builds the actual"}
+{"type":"text","text":"headless dropin DSO from copied/verified source, compiles strict C and C++ public"}
+{"type":"text","text":"consumers, and requires eighteen fatal mappings. Assertions remain active under"}
+{"type":"text","text":"ReleaseFast. Actual consumer processes set DOE_BACKEND=metal before loading the"}
+{"type":"text","text":"DSO and require real owned RequestAdapter status3, null adapter and exact"}
+{"type":"text","text":"`metal default device unavailable`. This is not simulated or successful GPU work."}
+{"type":"break"}
+{"type":"text","text":"The canonical callbacks+futures build uses both archive flags. To reproduce"}
+{"type":"text","text":"futures-only reversibility from the same copied source/runtime/zig directory"}
+{"type":"text","text":"or the authoritative checkout runtime/zig directory under source quiescence,"}
+{"type":"text","text":"verify all source-manifest entries before and after. Run the following in"}
+{"type":"text","text":"separate fresh named caches and installation prefix, then reuse"}
+{"type":"text","text":"the native-gcc and native-g++ consumers with that DSO path:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"\"$ZIG\" build dropin -Doptimize=ReleaseFast \\"}
+{"type":"code","text":"  -Dexperimental-c-futures-archive=\"$OUT/public/libdoe_futures_zig.a\" \\"}
+{"type":"code","text":"  --search-prefix \"$LOADER\" --cache-dir \"$OUT/futures-cache\" \\"}
+{"type":"code","text":"  --global-cache-dir \"$OUT/futures-global-cache\" --prefix \"$OUT/futures-install\""}
+{"type":"code","text":"\"$OUT/native/native-gcc\" \"$OUT/futures-install/lib/libwebgpu_doe.so\""}
+{"type":"code","text":"\"$OUT/native/native-g++\" \"$OUT/futures-install/lib/libwebgpu_doe.so\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Default reversibility omits both archive flags with new caches/prefix. Preserve"}
+{"type":"field","key":"generated options and inspect exports","space":" ","value":"default has zero callback/future C API"}
+{"type":"text","text":"symbols; futures-only has zero callback and fourteen future; selected has three"}
+{"type":"text","text":"callback and fourteen future. Headless execution does not qualify compute/full"}
+{"type":"text","text":"artifacts whose matching option wiring was source-audited only."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Sanitizer limits and first failures"}
+{"type":"break"}
+{"type":"text","text":"In this executor LeakSanitizer explicitly refused ptrace; initial failure is"}
+{"type":"text","text":"retained. detect_leaks=0 is a separately labelled ASan/UBSan recheck, not a leak"}
+{"type":"text","text":"qualification. Public TSan C/C++ tests and accepted queue suite passed here."}
+{"type":"text","text":"A different TSan runtime failure must remain a limitation, never be called a pass."}
+{"type":"break"}
+{"type":"text","text":"For native C-only ASan/UBSan evidence, build the bridge with the same flags used"}
+{"type":"text","text":"by run_public --mode asan, use the instrumented archives and run_native --mode"}
+{"type":"text","text":"asan without --build-shared. GCC instruments C owner/futures/bridge, NOT retained"}
+{"type":"text","text":"Zig. The first native executable launch here failed because libasan was not first"}
+{"type":"text","text":"in the library list. Preserve that receipt, then run the emitted native binary:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"ASAN_OPTIONS=detect_leaks=0 LD_PRELOAD=\"$(gcc -print-file-name=libasan.so)\" \\"}
+{"type":"code","text":"  \"$OUT/native-asan/independent_callbacks\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"All nine native cases passed with that explicit runtime-order correction. No"}
+{"type":"text","text":"native Zig TSan claim is made. Physical resource success, device loss, real GPU"}
+{"type":"text","text":"QueueWorkDone completion, backend equivalence, performance, other targets and"}
+{"type":"text","text":"release qualification remain unrun boundaries."}
+{"type":"break"}
+{"type":"text","text":"Do not overwrite failed receipts. Preserve source/test/options and retained"}
+{"type":"text","text":"binaries before deleting only confirmed-completed disposable caches; record full"}
+{"type":"text","text":"inventories, generated source and hashes. Serialize native builds on small disks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Observed final output-path control"}
+{"type":"break"}
+{"type":"text","text":"For the final current futures-only check, /tmp was a separate existing tmpfs with"}
+{"type":"text","text":"adequate capacity. A private mktemp directory held all new cache/install outputs;"}
+{"type":"text","text":"no source snapshot removal or new mount was needed. The primary checkout was"}
+{"type":"text","text":"read-only for this action and all 1294 source entries matched before and after."}
+{"type":"text","text":"This does not change candidate identity, options or source-build qualification."}
+{"type":"text","text":"The exact successful command and output identities are in REPORT.md and original"}
+{"type":"text","text":"current-futures-only-native receipts. No cached native binary was reused."}

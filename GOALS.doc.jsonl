@@ -1,0 +1,289 @@
+{"type":"document","version":1,"sha256":"7a7cb32e483ba2d4f9666e9f7720f34b36a9750a92133c508b43012938e600ba","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Fawn and Doe goals"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Mission and thesis"}
+{"type":"break"}
+{"type":"text","text":"**Fawn is the whole project and the brand of its Chromium fork. Doe is the WebGPU"}
+{"type":"text","text":"implementation that powers Fawn. Fawn tests which useful capabilities require"}
+{"type":"text","text":"control of both the browser and GPU execution, even against stock Chrome with"}
+{"type":"text","text":"extensions and native helpers. Doe aims to become Chromium's superior GPU"}
+{"type":"text","text":"execution foundation for compute and graphics. DoeLab tests improvements, and"}
+{"type":"text","text":"DoeProof records evidence.**"}
+{"type":"break"}
+{"type":"text","text":"Doe also runs outside the browser, through Node, Bun and Deno and through native"}
+{"type":"text","text":"embedding, with the independently usable WGSL compiler keeping GPU programs"}
+{"type":"text","text":"executable, inspectable and portable across hardware. Standalone Doe use does not"}
+{"type":"text","text":"require the Fawn browser. Gammatron is the companion workspace service for"}
+{"type":"text","text":"observation, authorized actions, workflow reuse and repair, recovery, and handoff. It runs on stock"}
+{"type":"text","text":"Chromium by default through narrow CDP/Playwright adapters. Its results can"}
+{"type":"text","text":"inform Fawn experiments, and the fork must demonstrate its own advantage."}
+{"type":"text","text":"This file owns the product goals, constraints, and exclusions. These are desired"}
+{"type":"text","text":"outcomes, not claims of qualified support or completed adoption."}
+{"type":"text","text":"[The thesis](docs/thesis.md) owns the technical rationale and the proofs that"}
+{"type":"text","text":"select current work; the commercial plan and ordered roadmap are maintained in"}
+{"type":"text","text":"the owner's private strategy repository."}
+{"type":"break"}
+{"type":"text","text":"**Final objective:** removing Doe or Fawn and returning to Dawn or stock Chromium"}
+{"type":"text","text":"makes the product measurably worse. Usefulness beside Dawn and Chromium does not"}
+{"type":"text","text":"meet this bar. Doe has promising execution evidence and Fawn has scoped workspace"}
+{"type":"text","text":"advantages; neither has achieved the objective. [Three proofs](docs/thesis.md#three-proofs)"}
+{"type":"text","text":"select the current work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Technical proof sequence"}
+{"type":"break"}
+{"type":"text","text":"Vulkan application win → frozen Vulkan checkpoint → separate Metal confirmation"}
+{"type":"text","text":"campaign → Doe-owned webpage execution in Fawn → durable integrated Fawn workflow"}
+{"type":"text","text":"→ external retention. Engineering simplification is a continuous constraint on"}
+{"type":"text","text":"every campaign, not a later phase. Doe must become easier to improve while"}
+{"type":"text","text":"simultaneously becoming harder to replace."}
+{"type":"break"}
+{"type":"text","text":"Fawn is the controlled Chromium proving environment; GPU ownership and useful"}
+{"type":"text","text":"durable work have distinct gates. Existing standalone workspace qualification"}
+{"type":"text","text":"remains valid in its recorded scope. It neither qualifies Doe's webpage execution"}
+{"type":"text","text":"nor skips the integrated sequence. External retention is the final adoption gate,"}
+{"type":"text","text":"not a prerequisite for technical qualification. This sequence does not relabel"}
+{"type":"text","text":"historical results or relax frozen campaign criteria."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Acceptance hierarchy"}
+{"type":"break"}
+{"type":"text","text":"<!-- goals: generated from the private Mesh registry -->"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Beat Dawn for unchanged WebGPU applications.** Qualify inference and"}
+{"type":"text","text":"   general compute, a Three.js scene, an image/filter pipeline, particles or"}
+{"type":"text","text":"   fluids, and texture upload through actual canvas presentation. Require"}
+{"type":"text","text":"   p50/p95 advantage, preparation, CPU, GPU memory, independent correctness and"}
+{"type":"text","text":"   no fallback under frozen workload contracts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Own page WebGPU inside Chromium.** Real webpage device creation through"}
+{"type":"text","text":"   destruction must be Doe-owned. Compare stock Chromium+Dawn with forced-Doe"}
+{"type":"text","text":"   Chromium using ordinary applications unchanged, including compute and"}
+{"type":"text","text":"   presentation, callbacks and futures, cancellation, device loss, resource"}
+{"type":"text","text":"   settlement, browser shutdown, and security behavior. Keep forced provider"}
+{"type":"text","text":"   selection observable, reject fallback, and demonstrate explicit rollback to"}
+{"type":"text","text":"   Dawn. Every object remains bound to its creating provider; existing Dawn"}
+{"type":"text","text":"   objects must never silently become Doe objects. Native benchmarks alone cannot"}
+{"type":"text","text":"   establish a dependable working browser replacement. Doe owns GPU execution"}
+{"type":"text","text":"   and diagnostics, not browser UI or agent policy."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Expand into Chromium's wider GPU paths.** Trace the real execution path"}
+{"type":"text","text":"   before selecting Graphite/Skia rasterization and compositing, CSS filters and"}
+{"type":"text","text":"   backdrop filters, Canvas 2D, SVG, scrolling or video overlays. Each integration"}
+{"type":"text","text":"   must prove its own benefit after the preceding WebGPU obligations."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Prove maintainability.** Require a narrow Chromium patch set, reproducible"}
+{"type":"text","text":"   builds, successful Chromium-version rebases, reduced duplicated backend code,"}
+{"type":"text","text":"   bounded build/test cost, and readable ownership and diagnostics. Collect this"}
+{"type":"text","text":"   evidence throughout integration; performance and correctness alone cannot"}
+{"type":"text","text":"   establish the final objective. The"}
+{"type":"text","text":"   [Chromium acceptance contract](browser/chromium/acceptance.md#maintainability-acceptance)"}
+{"type":"text","text":"   defines the required evidence and failure conditions."}
+{"type":"text","text":"<!-- end goals -->"}
+{"type":"break"}
+{"type":"text","text":"Node, Bun, Doppler and ONNX remain workload generators, integration surfaces and"}
+{"type":"text","text":"regressions. They do not define the product. Independent native/compiler use"}
+{"type":"text","text":"remains supported; it does not satisfy Chromium ownership or maintainability."}
+{"type":"text","text":"The existing three proofs are campaigns within this hierarchy, not substitutes"}
+{"type":"text","text":"for its acceptance. Fawn workspace acceptance remains separate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Desired outcomes"}
+{"type":"break"}
+{"type":"text","text":"The first browser-specific investigation is whether developers can rewind a"}
+{"type":"text","text":"failure from a running WebGPU app, identify its cause, and test a repair"}
+{"type":"text","text":"without altering the original tab. Human rehearsal from unsaved state remains"}
+{"type":"text","text":"an open research bet pending a user study. GPU-heavy tab parking is exploratory:"}
+{"type":"text","text":"an AI-specific prototype needs verified export and restore of live inference"}
+{"type":"text","text":"state, and transparent tab parking needs a coherent script and GPU checkpoint"}
+{"type":"text","text":"with the sandbox on. Selective checkpoints need verified write bounds on the"}
+{"type":"text","text":"target backend, including Metal."}
+{"type":"break"}
+{"type":"text","text":"Gammatron provides one reusable workspace contract spanning observation, action,"}
+{"type":"text","text":"ownership and recovery. The service persists ownership generations, rejects stale"}
+{"type":"text","text":"commands, and retains completed, failed, or unknown outcomes across restart."}
+{"type":"text","text":"Research, form-submission, and export workflow adapters share this machinery and"}
+{"type":"text","text":"must behave consistently. Durable authority and honest uncertainty precede"}
+{"type":"text","text":"product-value claims. Chromium hooks and browser-runtime integration are added"}
+{"type":"text","text":"only when measured benefits justify their compatibility and maintenance costs."}
+{"type":"text","text":"[The workspace contract](docs/fawn-workspace-contract.md) owns its"}
+{"type":"text","text":"requirements; `fawnWorkspace` in the [strategy contract](config/doe-product-strategy.json)"}
+{"type":"text","text":"binds its acceptance steps to admitted evidence. These are intended outcomes, not"}
+{"type":"text","text":"implemented service claims."}
+{"type":"break"}
+{"type":"text","text":"The workspace retains evidence, task context, permissions, actions, unresolved"}
+{"type":"text","text":"outcomes and handoffs. An investigation continues across sessions, crashes, days"}
+{"type":"field","key":"and changes of operator","space":" ","value":"a person can inspect or take over, and another agent can"}
+{"type":"text","text":"resume. When an action's outcome is uncertain, Fawn establishes what happened"}
+{"type":"text","text":"rather than blindly repeating it. Verified workflows and repairs are reusable,"}
+{"type":"text","text":"with evidence that reuse makes subsequent work better or faster. Synthetic"}
+{"type":"text","text":"workflow reuse does not establish multi-day recovery, real-world handoff, or a"}
+{"type":"text","text":"competitive win; those remain open."}
+{"type":"break"}
+{"type":"text","text":"After Doe-owned webpage execution passes its gate, the integrated product target"}
+{"type":"text","text":"is one useful durable workflow with ownership and task state preserved across"}
+{"type":"text","text":"interruption. Display uncertain and failed outcomes honestly. Require a material"}
+{"type":"text","text":"complete-task advantage over competent stock Chromium automation on a frozen user"}
+{"type":"text","text":"task, then establish an external user who keeps the replacement enabled. Fixture"}
+{"type":"text","text":"qualification and internal use do not establish retained external adoption."}
+{"type":"text","text":"This retained integration campaign measures a complete outcome against"}
+{"type":"text","text":"competent stock Chromium automation. A measured advantage belongs to the fork"}
+{"type":"text","text":"only when it depends on the fork's browser or GPU controls."}
+{"type":"break"}
+{"type":"text","text":"The independent compiler and runtime retain these outcomes:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Faster unchanged applications.** Replace a supported application's WebGPU"}
+{"type":"text","text":"   provider without changing its shaders, models, inputs, application logic, or"}
+{"type":"text","text":"   declared numerical requirements. Remove unnecessary preparation, transfers,"}
+{"type":"text","text":"   synchronization, and memory overhead; earn the result in complete operations."}
+{"type":"text","text":"   Finish one Vulkan application win against a source-matched Dawn control,"}
+{"type":"text","text":"   preserving the application, shaders, outputs, numerical requirements,"}
+{"type":"text","text":"   cancellation, and cleanup. Accept a material benefit in complete application"}
+{"type":"text","text":"   latency, memory use, CPU cost, or reliability; an internal counter improvement"}
+{"type":"text","text":"   alone is insufficient. Reverting the provider must make the unchanged"}
+{"type":"text","text":"   application materially worse. Freeze the accepted Vulkan checkpoint, then"}
+{"type":"text","text":"   conduct Metal confirmation as a separate campaign. The same optimization need"}
+{"type":"text","text":"   not win on both: shared compiler semantics transfer where valid, while backend"}
+{"type":"text","text":"   resource and synchronization improvements may differ. This first win does not"}
+{"type":"text","text":"   waive frozen comparison criteria or the broader acceptance hierarchy."}
+{"type":"text","text":"   WebGPU application graphics belongs in the required win set alongside"}
+{"type":"text","text":"   compute: scenes, games, CAD, maps, particles, fluids, image and video effects,"}
+{"type":"text","text":"   charts, simulations, canvas presentation, and GPU-driven interfaces when"}
+{"type":"text","text":"   their work executes through WebGPU. Qualify each selected workload; this is"}
+{"type":"text","text":"   an intended outcome, not a claim that every application is supported or faster."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Reusable GPU programs.** Describe repeated computation once and retain"}
+{"type":"text","text":"   compatible pipelines and resources. Keep descriptions, prepared resources,"}
+{"type":"text","text":"   and invocations distinct; failed replacement preserves the working program."}
+{"type":"text","text":"   Reuse is optional, with fixed-shape limits explicit."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**An independently useful compiler.** Make WGSL validation, diagnostics,"}
+{"type":"text","text":"   optimization, and target emission useful independently of runtime adoption."}
+{"type":"text","text":"   Measure compilation cost separately from execution and attribute compiler"}
+{"type":"text","text":"   and runtime improvements separately."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Prove away repeated checks.** Enforce preconditions and remove repeated"}
+{"type":"text","text":"   validation only when they remain established. Use structural checks"}
+{"type":"text","text":"   and selected proof obligations; retain validation when changed inputs or"}
+{"type":"text","text":"   resources invalidate assumptions."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Improvement that compounds.** Turn minimized reproductions into general"}
+{"type":"text","text":"   corrections, independent verification, and transferable regressions. Agents"}
+{"type":"text","text":"   propose changes offline; production runs selected versions. Keep promotion"}
+{"type":"text","text":"   reversible and retain rejected experiments."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**Safe, dependable execution.** Make budgets, initialization, ownership,"}
+{"type":"text","text":"   completion, ordering, and failure behavior explicit. Preserve device and"}
+{"type":"text","text":"   concurrent-work isolation. Cancellation is not completion, and unresolved"}
+{"type":"text","text":"   GPU work cannot authorize resource reuse or destruction."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"**Practical independent adoption.** Provide native and JavaScript integration,"}
+{"type":"text","text":"   predictable installation, and qualified support. Compiler and runtime adoption"}
+{"type":"text","text":"   are independent; neither Doppler nor Reploid is mandatory. Browser replacement"}
+{"type":"text","text":"   requires measured benefits, an explicitly selected integration, and its own"}
+{"type":"text","text":"   evidence."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"**Exceptional implementation quality.** Keep compiler, object, and backend"}
+{"type":"text","text":"   boundaries readable and independently testable. Consolidate duplicated code"}
+{"type":"text","text":"   and contradictory guidance, remove proven dead paths, and shorten targeted"}
+{"type":"text","text":"   verification without weakening safety coverage. Every campaign must improve"}
+{"type":"text","text":"   or preserve engineering friction under the"}
+{"type":"text","text":"   [evaluation rules](docs/process.md#language-and-cleanup-evaluation), including"}
+{"type":"text","text":"   owner discovery, decisive tests, clean/incremental builds, agent iteration,"}
+{"type":"text","text":"   inspection burden, rebasing, and regression escape rate. Keep one authoritative"}
+{"type":"text","text":"   rule source; test reduction must preserve semantic, ownership, callback,"}
+{"type":"text","text":"   recovery, and physical-execution defect detection."}
+{"type":"text","text":"   The maintainability acceptance above is mandatory for the Chromium foundation."}
+{"type":"text","text":"   The selected C migration must earn engineering and product gains; language"}
+{"type":"text","text":"   choice alone establishes neither."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Strategic constraints"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Backend focus: bounded correctness, quality and matched-performance qualification"}
+{"type":"text","text":"  across Vulkan, Metal and D3D12. Each physical backend keeps its own evidence;"}
+{"type":"text","text":"  shared source and cross-machine synchronization do not transfer qualification."}
+{"type":"text","text":"  The initial Vulkan application proof and integrated browser gates remain open."}
+{"type":"text","text":"  D3D12 is selected for qualification but not qualified: a Windows package"}
+{"type":"text","text":"  exists, which is a reason to test it, not evidence that it passes. It is not a"}
+{"type":"text","text":"  release gate until the shipped C build passes on physical Windows hardware."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Modern-stack scope is an explicit supported OS/GPU/driver/API envelope in the"}
+{"type":"text","text":"  [support matrix](docs/doe-support-matrix.md), not a promise to cover historical"}
+{"type":"text","text":"  platforms. Prefer simpler owners and fewer compatibility paths within that"}
+{"type":"text","text":"  envelope; preserve declared behavior, independent oracles and explicit rejection"}
+{"type":"text","text":"  outside it. Never narrow the envelope after seeing a failed comparison."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Chromium change tracking and bounded repair are core engineering capabilities"}
+{"type":"text","text":"  for Fawn's browser implementation and Doe's GPU integration. Their"}
+{"type":"text","text":"  [acceptance](browser/chromium/acceptance.md#upstream-tracking-and-repair)"}
+{"type":"text","text":"  requires unchanged qualification, rollback and measured repair reliability;"}
+{"type":"text","text":"  a generated proposal is not an accepted repair."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Initial deployment: hardware-first local execution on one frozen workstation"}
+{"type":"text","text":"  (AMD Ryzen AI Max+ 395, Radeon 8060S, RADV), labelled the"}
+{"type":"text","text":"  [initial qualification target](config/doe-product-strategy.json) until the"}
+{"type":"text","text":"  applicable acceptance passes. It is an engineering target, not a qualified"}
+{"type":"text","text":"  configuration, a mandatory dependency, or a universal performance claim."}
+{"type":"text","text":"  Fawn's goal stays durable browser workspaces; Doe enters only through explicit"}
+{"type":"text","text":"  integration with independent qualification."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Supported scope: qualify a bounded matrix of real workloads, runtimes,"}
+{"type":"text","text":"  platforms, adapters, drivers, and backends. Each additional tuple earns support"}
+{"type":"text","text":"  separately; iOS and Android require implemented paths and physical tests."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Semantics: preserve supported WebGPU/WGSL behavior and frozen, independently"}
+{"type":"text","text":"  evaluated numerical requirements. Exact outputs are required where justified;"}
+{"type":"text","text":"  universal bit identity is not a product promise."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Entry points: ordinary WebGPU through `doe-gpu` or native embedding remains"}
+{"type":"text","text":"  useful without reusable programs, DoeProof, development agents, detailed"}
+{"type":"text","text":"  tracing, or artifact publication. The optional fixed-shape interface and its"}
+{"type":"text","text":"  extension limits belong in [reusable compute programs](docs/reusable-compute-programs.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hardware and application impartiality: use the same compiler/runtime across"}
+{"type":"text","text":"  applications and vendors. Establish wins in both compute and WebGPU application"}
+{"type":"text","text":"  graphics before expanding into wider browser rendering. CSS, text, SVG,"}
+{"type":"text","text":"  Canvas 2D, WebGL-on-WebGPU, video composition, rasterization and page compositing"}
+{"type":"text","text":"  need separate integration and measured benefit on their actual execution paths. Replacing"}
+{"type":"text","text":"  page WebGPU does not establish those benefits. Collaborating products receive"}
+{"type":"text","text":"  no private provider preference."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Adoption: supporting-feature value, receipts, internal benchmarks, and sibling"}
+{"type":"text","text":"  integrations do not establish independent adoption or retained use."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Selected implementation direction: complete the incremental Doe-to-C migration"}
+{"type":"text","text":"  under the [recorded decision](README.md#selected-direction-a-better-doe-in-c)"}
+{"type":"text","text":"  and [owner gates](docs/c-migration/MIGRATION.md). C is selected, not awaiting a"}
+{"type":"text","text":"  further language contest. The package, compiler build, runtime CLI and Linux browser"}
+{"type":"text","text":"  launcher use C. The migration page says"}
+{"type":"text","text":"  [what was compared before Zig was removed](docs/c-migration/MIGRATION.md#what-was-compared-before-zig-was-removed)."}
+{"type":"text","text":"  Default selection does not establish complete parity or qualification: the"}
+{"type":"text","text":"  relevant behavior, lifetime, consumer and backend gates still apply. Preserve historical"}
+{"type":"text","text":"  findings, source licenses and tests; publication is not production promotion."}
+{"type":"text","text":"  The [50% source-reduction target](docs/c-migration/QUALITY_TARGET.md) includes"}
+{"type":"text","text":"  the complete delivery burden and never excuses feature or quality loss."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Separate dependency removal, engineering improvement and product improvement."}
+{"type":"text","text":"  Measure unfamiliar maintenance cost and actual integration/application gains;"}
+{"type":"text","text":"  neither a partial compiler, a cloud-only pass nor fewer lines completes the goal."}
+{"type":"text","text":"  The [prior language assessment](docs/implementation-language-assessment.md)"}
+{"type":"text","text":"  remains historical evidence, not current work selection. Python browser scripting"}
+{"type":"text","text":"  remains [documentation-only incubation](docs/python-browser-scripting-incubation.md);"}
+{"type":"text","text":"  wider rendering still requires the existing WebGPU acceptance gates."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Deployment: no mandatory browser or cloud service. Platform drivers and"}
+{"type":"text","text":"  frameworks remain dependencies; there is no universal zero-dependency or"}
+{"type":"text","text":"  zero-allocation promise. Provider substitution must permit safe reversion."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Diagnostics: report the best established source, validation, resource,"}
+{"type":"text","text":"  submission, or native failure location. Never invent a shader location for an"}
+{"type":"text","text":"  unattributed hardware fault."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Work selection: [the three proofs](docs/thesis.md#three-proofs) select current"}
+{"type":"text","text":"  technical work: current Doe against Dawn on the initial qualification target, a"}
+{"type":"text","text":"  current Metal confirmation, and integrated Fawn and Doe against stock Chromium"}
+{"type":"text","text":"  and Dawn. Behaviorally qualified, product-advantaged and release-qualified stay"}
+{"type":"text","text":"  distinct; [Fawn's status](docs/status/fawn-workspace.md) records which holds and"}
+{"type":"text","text":"  where. Provider attribution (Doppler+Doe versus Doppler+Dawn) and complete-system"}
+{"type":"text","text":"  alternatives (ordinary Chromium plus a native inference engine) are separate"}
+{"type":"text","text":"  comparisons. New compiler opportunities require explicit selection, closed"}
+{"type":"text","text":"  browser optimizer experiments remain closed, and selection never blocks"}
+{"type":"text","text":"  correctness repairs, independent installation, or technical release."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Explicit exclusions"}
+{"type":"break"}
+{"type":"field","key":"Fawn is a WebGPU-focused browser","space":" ","value":"ordinary browsing stays usable for GPU"}
+{"type":"text","text":"workflows. Daily-driver replacement, sync and general-purpose agent automation"}
+{"type":"text","text":"are outside scope. Agent branch lookahead was retired"}
+{"type":"text","text":"after an admission census predicted refusals on 24 of 30 benchmark pages."}
+{"type":"text","text":"Gammatron supports controlled workspace actions within its own contract. Shared"}
+{"type":"text","text":"workspace machinery excludes workflow-specific planning and model semantics."}
+{"type":"text","text":"The compiler and runtime exclude browser policy. Doe does not build Flutter engine"}
+{"type":"text","text":"replacements,"}
+{"type":"text","text":"peer-to-peer compute protocols, distributed cloud training or multi-node"}
+{"type":"text","text":"scheduling, or unrestricted application/agent orchestration outside the Fawn"}
+{"type":"text","text":"workspace contract. Universal"}
+{"type":"text","text":"WebGPU compatibility, universal Dawn replacement, and universal accelerator"}
+{"type":"text","text":"support are not promises; any expanded surface needs its own admission evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Policy owners"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[INTENT.md](INTENT.md): enforceable system invariants."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[CATSCAN.md](CATSCAN.md): component ownership and acceptance boundaries."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[docs/thesis.md](docs/thesis.md): technical rationale and the current proofs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[AGENTS.md](AGENTS.md): contributor instructions and canonical-policy discovery."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Documentation index](docs/INDEX.md): architecture, installation, contracts,"}
+{"type":"text","text":"  status, and retained evidence."}

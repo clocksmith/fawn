@@ -1,0 +1,131 @@
+{"type":"document","version":1,"sha256":"cac180a8b70660bd44621f743a256951b6f65602819ec943b3d47812ba4b1b26","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C or JavaScript: choosing the WebGPU runtime"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu` can run WebGPU in two ways. The same app runs on either one without a change, unless it uses"}
+{"type":"text","text":"something [JavaScript still lacks](#what-javascript-still-lacks)."}
+{"type":"break"}
+{"type":"columns","cells":[" "," C runtime "," JavaScript runtime "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Status "," The default "," Experimental "]}
+{"type":"row","cells":[" What does the work "," A native library in C "," JavaScript, with a thin native layer over the graphics API "]}
+{"type":"row","cells":[" Install "," Comes with `doe-gpu` on supported platforms "," From a source checkout, with one build command "]}
+{"type":"break"}
+{"type":"text","text":"Stay with C unless you want to try or change the JavaScript one."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Choose"}
+{"type":"break"}
+{"type":"text","text":"Set a variable:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"DOE_WEBGPU_RUNTIME=js node app.js"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"or say it in code, before the first device:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { create, providerInfo, setupGlobals } from 'doe-gpu';"}
+{"type":"code","text":""}
+{"type":"code","text":"const gpu = create({ runtime: 'js' });              // an object of your own"}
+{"type":"code","text":"setupGlobals(globalThis, { runtime: 'js' });        // or navigator.gpu and the GPU* globals"}
+{"type":"code","text":"console.log(providerInfo().runtime);                // \"js\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The option wins over the variable. Without either, C runs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"One process uses one runtime. Asking for the other one later is an error."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"An unknown name, or a runtime that cannot start, is an error that says what to do. Doe never switches to the other one."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The choice works the same through `doe-gpu`, `doe-gpu/native`, `doe-gpu/compute` and `doe-gpu/node-webgpu-loader`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"In a browser, `doe-gpu` always uses the browser's own WebGPU."}
+{"type":"break"}
+{"type":"text","text":"Deno has a WebGPU of its own. An app that chose a Doe runtime gets it. An app that chose nothing keeps Deno's, and one line on"}
+{"type":"text","text":"the console says so. `setupGlobals(globalThis, { globals: 'replace' })` takes Doe's default runtime instead, and"}
+{"type":"text","text":"`{ globals: 'install-missing' }` always keeps Deno's. `providerInfo().navigatorGpu` says whose `navigator.gpu` is: `\"doe\"`,"}
+{"type":"text","text":"`\"host\"` or `null`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Set up the JavaScript runtime"}
+{"type":"break"}
+{"type":"text","text":"It is not on npm yet, so it comes from a source checkout. To try it without a project of your own, build it there and run an"}
+{"type":"text","text":"example:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"git clone https://github.com/clocksmith/fawn"}
+{"type":"code","text":"cd fawn"}
+{"type":"code","text":"node runtime/js/build-host-library.js"}
+{"type":"code","text":"DOE_WEBGPU_RUNTIME=js node packages/doe-gpu/examples/node-first-kernel.mjs"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"For your own project, install both packages from the checkout, then build. `--install-links` copies them, so the project does not"}
+{"type":"text","text":"depend on the checkout afterwards:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"cd my-app"}
+{"type":"code","text":"npm install --install-links ../fawn/packages/doe-gpu ../fawn/runtime/js"}
+{"type":"code","text":"npx doe-js-build"}
+{"type":"code","text":"DOE_WEBGPU_RUNTIME=js node app.js"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"One build serves Node, Bun and Deno. It needs:"}
+{"type":"break"}
+{"type":"columns","cells":[" Platform "," To build "," To run "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" macOS "," Xcode command-line tools "," Metal "]}
+{"type":"row","cells":[" Linux "," A C and C++ compiler, the Vulkan headers and loader "," A Vulkan 1.3 driver "]}
+{"type":"row","cells":[" Windows "," A Visual Studio developer shell; `DOE_JS_NODE_SDK` set to a folder with `node_api.h` and `node.lib` of your Node version "," D3D12, and Microsoft's `dxcompiler.dll` and `dxil.dll` beside the built library or named by `DOE_JS_DXC_DLL` "]}
+{"type":"break"}
+{"type":"text","text":"It uses a hardware adapter. `DOE_JS_ADAPTER_TYPE=software` selects a CPU one, on Linux and Windows only."}
+{"type":"break"}
+{"type":"text","text":"Like C, it keeps compiled shaders on disk for the next start."}
+{"type":"text","text":"[Where, and how to switch it off](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/README.md#files-it-writes). Deno"}
+{"type":"text","text":"needs the permission to read and write that folder; without it there is no cache, and no question."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What works where"}
+{"type":"break"}
+{"type":"text","text":"The integration tests of this package run on both runtimes, and"}
+{"type":"text","text":"[their tables](https://github.com/clocksmith/fawn/tree/main/packages/doe-gpu/test/runtime-scoreboard) show every result with its"}
+{"type":"text","text":"reason. A test that cannot run on a machine is listed, not counted as passed."}
+{"type":"break"}
+{"type":"text","text":"For the JavaScript runtime:"}
+{"type":"break"}
+{"type":"columns","cells":[" "," Node "," Bun "," Deno "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "," --- "]}
+{"type":"row","cells":[" macOS, Metal, on an Apple M3 "," Every test that can run there passes "," Every test that can run there passes "," Every test that can run there passes "]}
+{"type":"row","cells":[" Linux, Vulkan, on a CPU device "," Every test that can run there passes "," Every test that can run there passes "," Not tested "]}
+{"type":"row","cells":[" Windows, D3D12, on an AMD GPU and a CPU device "," The driver's own tests pass; the integration tests were not run "," Not tested "," Refused with an error "]}
+{"type":"break"}
+{"type":"text","text":"\"Not tested\" means just that: it may work. Electron's main process is not tested with the present version."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What JavaScript still lacks"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Optional features on Metal and D3D12.** Eight that C can offer there, and JavaScript never does: `shader-f16`, `subgroups`,"}
+{"type":"text","text":"  `dual-source-blending`, `clip-distances`, `primitive-index`, `bgra8unorm-storage`, `texture-formats-tier1` and"}
+{"type":"text","text":"  `texture-formats-tier2`. On Vulkan, both offered the same features on the CPU device we compared."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Some limits are lower.** Storage buffer offsets must be multiples of 256 bytes on Metal and D3D12, for example, where C"}
+{"type":"text","text":"  allows 32. Read `adapter.limits` and request what you need, as in any WebGPU app."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Canvas output** with `createCanvasContext()`, and the other functions that reach into the C library, such as"}
+{"type":"text","text":"  `createNativeDirect()`. They throw `DOE_RUNTIME_UNSUPPORTED`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Doe's own additions to WebGPU objects**, apart from `adapter.destroy()`: `destroy()` on shader modules, command buffers and"}
+{"type":"text","text":"  render bundles, `writeTimestamp()`, `assertMappedPrefixF32()`, and `backendType` and `driverVersion` in the adapter info."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Mapped ranges under Bun.** Transferring one to a worker with `postMessage` should fail. Node refuses it; under Bun it goes"}
+{"type":"text","text":"  through, and what is written there never reaches the buffer. Copy the bytes first."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`gpu-recorded` compute programs outside Vulkan.** This is the same in C."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Speed of small readbacks on Metal.** This is the known slower case: a copy, map and read of 4 KiB takes about 0.18 ms, against"}
+{"type":"text","text":"  about 0.01 ms in C. Mapping a buffer to write 1 MiB takes two to three times as long as in C. Dispatches, draws and small"}
+{"type":"text","text":"  uploads are faster than in C."}
+{"type":"text","text":"  [Measurements](https://github.com/clocksmith/fawn/tree/main/packages/doe-gpu/bench/runtime-speed/results)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What can differ between the two"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Writing past the end of an array in a shader.** The write may land on another element of the same array or do nothing, and"}
+{"type":"text","text":"  this can differ by runtime. WGSL allows both. Check the index in the shader when it matters."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Error messages.** Both report the same kinds of error in the same places, with different words."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Compare them yourself"}
+{"type":"break"}
+{"type":"text","text":"The same tests and measurements run on both from a source checkout, once the JavaScript library above and the C runtime are built."}
+{"type":"text","text":"[Build the C library](https://github.com/clocksmith/fawn/blob/main/runtime/c/README.md), then in `packages/doe-gpu`:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"npm run build:addon"}
+{"type":"code","text":"export DOE_WEBGPU_LIB=/path/to/stage/lib/libwebgpu_doe_c.so      # .dylib on macOS"}
+{"type":"code","text":"npm run test:runtimes      # the integration tests on both, side by side"}
+{"type":"code","text":"npm run bench:runtimes     # the same measurements on both"}
+{"type":"endCode","marker":"```"}

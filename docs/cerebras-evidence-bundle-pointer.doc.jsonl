@@ -1,0 +1,52 @@
+{"type":"document","version":1,"sha256":"263ab773572e96b7ecae11f18ffa41d6c6ffb6db4e319f8d764a45f51316c534","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Cerebras evidence bundle — current pointer"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"text","text":"**Auto-generated** by"}
+{"type":"text","text":"`bench/tools/prepare_cerebras_validation_bundle.sh` on each clean"}
+{"type":"text","text":"run. Do not hand-edit; the prep script overwrites this file so it"}
+{"type":"text","text":"always reflects the last successful pack."}
+{"type":"break"}
+{"type":"text","text":"> **Freshness check.** This pointer is a snapshot of the *last successful"}
+{"type":"text","text":"> pack* — not a live status. Compare `regenerated at` against"}
+{"type":"text","text":"> `git log -1 --format=%cI HEAD` before circulating the archive"}
+{"type":"text","text":"> externally. Regenerate via the prep script if the repo has advanced"}
+{"type":"text","text":"> beyond the pinned `git commit` below."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Latest archive"}
+{"type":"break"}
+{"type":"columns","cells":[" Field "," Value "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" regenerated at "," `2026-05-06T17:18:26Z` "]}
+{"type":"row","cells":[" archive "," `bench/out/doe-cerebras-evidence-20260506-1318-2dd569878f30.tar.gz` "]}
+{"type":"row","cells":[" archive sha256 "," `aa3c5a07d2af552d1638f9844aa0821abd551c1ceaf962ac45463cd6053a462f` "]}
+{"type":"row","cells":[" MANIFEST.txt sha256 "," `ad1c9b08161782303133c0e4125cc65306a36064f15000cd7a9c2b6d292ecc78` "]}
+{"type":"row","cells":[" BUNDLE_META.json sha256 "," `ce902546df945233a9e7f82bd47ed872dc3b5fcc312aa8cd2a388ee7ec69dda2` "]}
+{"type":"row","cells":[" archive size (bytes) "," `1075127` "]}
+{"type":"row","cells":[" git commit "," `2dd569878f3009875186ff5a55c2b5352ab8a544` "]}
+{"type":"row","cells":[" git dirty "," `clean` "]}
+{"type":"row","cells":[" evidence bundle verdict "," `passed` (28/28 steps) "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Verify the bytes you received"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 bench/tools/verify_cerebras_validation_archive.py \\"}
+{"type":"code","text":"    --archive <path-to-received-archive>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"field","key":"Expected","space":" ","value":"`PASS ... manifest sha integrity OK, claim-role taxonomy"}
+{"type":"text","text":"clean, BUNDLE_META complete, claim-discipline scan clean`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Summarize without unpacking"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"bench/tools/summarize_cerebras_evidence_archive.sh <path-to-archive>"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproducibility note"}
+{"type":"break"}
+{"type":"text","text":"The prep script refuses to pack from a dirty tree. The archive's own"}
+{"type":"text","text":"`BUNDLE_META.json` is the authoritative source of truth for any bundle"}
+{"type":"text","text":"in hand; this file just mirrors the values"}
+{"type":"text","text":"from the last prep-script run on the repo."}

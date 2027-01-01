@@ -21,7 +21,7 @@
   },
   "rollback": {
     "dawnFallbackAvailable": true,
-    "rollbackProcedurePath": "browser/chromium/contracts/runtime-selector-and-fallback.contract.md",
+    "rollbackProcedurePath": "browser/chromium/contracts/runtime-selector-and-fallback.contract.doc.jsonl",
     "killSwitchPolicyPath": "config/browser-runtime-selector-policy.json"
   },
   "releaseArtifacts": {

@@ -6,6 +6,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from bench.lib.document_records import encode_document
 from pathlib import Path
 
 import jsonschema
@@ -47,7 +48,7 @@ class ImplementationPeersTests(unittest.TestCase):
         self.assertEqual(resolved[entry["id"]][-1], "changed-binding")
         self.assertIn("stale", peers.validate_peer_document(self.root)[0])
         (self.root / peers.DOC_PATH).write_text(
-            peers.render_peers(peers.load_peers(self.root)), encoding="utf-8",
+            encode_document(peers.render_peers(peers.load_peers(self.root))), encoding="utf-8",
         )
         self.assertEqual(peers.validate_peer_document(self.root), [])
 

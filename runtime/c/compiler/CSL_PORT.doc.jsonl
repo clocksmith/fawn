@@ -1,0 +1,57 @@
+{"type":"document","version":1,"sha256":"ce1da38ca6ea92f780eabfec9a5725be54a75a9b5f8075ff14d43cd4358c4042","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CSL C port, one-page summary"}
+{"type":"break"}
+{"type":"field","key":"Label","space":" ","value":"CSL C port, untested / not run, parity not verified. Pushed to clocksmith/fawn main at 5678df1ef9f12faa8c7895201f8718500f6f8122; this file was corrected in a follow-up commit after the push."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What was done"}
+{"type":"break"}
+{"type":"text","text":"Ported all 52 CSL Zig files (17,425 lines) from clocksmith/fawn main d25e075 to C,"}
+{"type":"text","text":"in ~/workspace/doe-c-work/csl-port/src/, as a single patch set, pushed to clocksmith/fawn main at 5678df1ef9f12faa8c7895201f8718500f6f8122. This reverses the earlier NO CSL exclusion for this patch only;"}
+{"type":"text","text":"it does not claim full Zig/C parity."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"emit/csl: 37 Zig files, 13,508 lines -> 49 C files, 2,830 lines. Done 7, partial 30, missing 0."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"spatial/csl: 8 Zig files, 2,525 lines -> 17 C files, 3,863 lines. Done 3, partial 5, missing 0."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR CSL-only: 7 Zig files, 1,392 lines -> 12 C files, 3,134 lines. Done 6, partial 1, missing 0."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Total: 78 C files, 9,827 lines, all under 999 lines per file, SPDX MIT, header guards."}
+{"type":"text","text":"  Plus 3 UNRUN test drivers (597 lines) and 6 worker mapping/test files (1,324 lines)."}
+{"type":"text","text":"  Coordinator files: parity-mapping.md, parity-test.md, gaps.md, test-results.md, this summary."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"How it was simplified"}
+{"type":"break"}
+{"type":"text","text":"Shared helpers, not mechanical transliteration: one emit-helper header, one JSON-string"}
+{"type":"text","text":"writer, one PE preamble, one layout skeleton for 13 patterns, one attention core,"}
+{"type":"text","text":"one contract/validate/exec table set, table-driven spatial bindings, merged identical"}
+{"type":"text","text":"tool parameter branches, shared TSIR compute tail/imports/headers, gated silu/sigmoid"}
+{"type":"text","text":"clamp-block collapse. Dead paths removed only where provably dead in the port"}
+{"type":"text","text":"(csl_desc_str, csl_classify_from_ir, unused typedefs/macros). Every simplification is"}
+{"type":"text","text":"listed in parity-mapping.md, with simplifications deliberately not taken also listed."}
+{"type":"text","text":"No simplification was allowed to silently change behavior or turn a missing case into"}
+{"type":"text","text":"a silent stub; missing cases return CSL_ERR_UNSUPPORTED visibly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is NOT parity-proven"}
+{"type":"break"}
+{"type":"text","text":"File-porting is now complete for CSL (and, with the earlier DXIL/TSIR non-CSL pushes,"}
+{"type":"text","text":"for all non-CSL files), but behavior parity is not proven for any of the 52 files."}
+{"type":"text","text":"Behavioral tests were not run, per user instruction. Only worker-reported gcc"}
+{"type":"text","text":"syntax/compile checks ran (parsing/compiling only, see test-results.md)."}
+{"type":"text","text":"Partial emitters are pattern templates or descriptor forms, not full Zig template text."}
+{"type":"field","key":"Key unported areas","space":" ","value":"full IR walk and IR classification, embedded WGSL fixtures,"}
+{"type":"text","text":"JSON manifest/execution parsing, Python runner full per-launch body, TSIR digest,"}
+{"type":"text","text":"KV full_per_pe, driver/cslc execution, GPU/Cerebras execution, and all cross-module"}
+{"type":"text","text":"integration (emit semantic ops with TSIR bodies, spatial tool/materialize with emit host-plan)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What still remains, beyond CSL"}
+{"type":"break"}
+{"type":"text","text":"DXIL bounded frontend/HLSL, Windows DXC runner unimplemented, production wiring"}
+{"type":"text","text":"(sources.txt, libdoe_compiler.so, strict-flag wiring), documented semantic differences"}
+{"type":"text","text":"(frontend depth limits, softmax failure, embedded-NUL names, shader admission),"}
+{"type":"text","text":"full cross-platform runtime parity not established, native API stubs and registry gaps"}
+{"type":"text","text":"not re-verified at d25e075, Fawn launcher gap if still present."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Confirmation"}
+{"type":"break"}
+{"type":"text","text":"Nothing was pushed to clocksmith/fawn, nothing was committed, nothing was written to"}
+{"type":"text","text":"~/workspace/fawn-tree (stale at 2fa21299) or to ~/workspace/fawn-current (read-only"}
+{"type":"text","text":"source at d25e075). Remote head read-back after this work still shows"}
+{"type":"text","text":"d25e075341219fc398dedb9286c2669a1b966221. The old ~/workspace/doe-c-work/csl/"}
+{"type":"text","text":"directory was not overwritten; this csl-port/ directory is the new deliverable."}

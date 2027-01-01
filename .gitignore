@@ -47,7 +47,7 @@ bench/out/**
 !bench/out/maintenance/20260914-zig-file-reviews/runtime-compile-entry/consumer/quoted-consumer/doe/compile-report.json
 !bench/out/maintenance/20260914-zig-file-reviews/runtime-compile-entry/consumer/quoted-consumer/doe/output.spv
 !bench/out/
-!bench/out/README.local.md
+!bench/out/README.local.doc.jsonl
 !bench/out/browser-promotion/
 bench/out/browser-promotion/*
 !bench/out/browser-promotion/20260724T204526Z/
@@ -250,3 +250,30 @@ reports/maintenance/*-fawn-*/
 
 # Isolated agent checkouts are local working state.
 .worktrees/
+
+# Frozen benchmark inputs. Only the source records are retained.
+!bench/out/compute-program/
+!bench/out/compute-program/20260907-command-storage-applications/
+!bench/out/compute-program/20260907-command-storage-applications/fixtures/
+!bench/out/compute-program/20260907-command-storage-applications/fixtures/holoscript_lif/
+!bench/out/compute-program/20260907-command-storage-applications/fixtures/holoscript_lif/contract/
+!bench/out/compute-program/20260907-command-storage-applications/fixtures/holoscript_lif/contract/lif-determinism.oracle.doc.jsonl
+!bench/out/compute-program/20260920-calibration-retry-04/
+!bench/out/compute-program/20260920-calibration-retry-04/replay-receipt.doc.jsonl
+!bench/out/maintenance/20260919-zig-batch32/
+!bench/out/maintenance/20260919-zig-batch32/file-reviews.doc.jsonl
+!bench/out/maintenance/20260919-zig-batch32/revalidation.doc.jsonl
+!bench/out/maintenance/20260920-metal-notification/
+!bench/out/maintenance/20260920-metal-notification/final-checkpoint.doc.jsonl
+!bench/out/maintenance/20260920-metal-program-contract/
+!bench/out/maintenance/20260920-metal-program-contract/acceptance.doc.jsonl
+!bench/out/maintenance/20260920-metal-program-contract/file-reviews.doc.jsonl
+!bench/out/maintenance/20260920-zig-metal-completion/
+!bench/out/maintenance/20260920-zig-metal-completion/file-reviews.doc.jsonl
+!bench/out/maintenance/20260920-zig-metal-ports-audit/
+!bench/out/maintenance/20260920-zig-metal-ports-audit/file-reviews.doc.jsonl
+!bench/out/maintenance/20260920-zig-metal-sampler-resource/
+!bench/out/maintenance/20260920-zig-metal-sampler-resource/file-reviews.doc.jsonl
+!bench/out/maintenance/20260920-zig-metal-sampler-resource/physical-validation.doc.jsonl
+!bench/out/maintenance/20260920-zig-metal-texture-safety/
+!bench/out/maintenance/20260920-zig-metal-texture-safety/file-reviews.doc.jsonl

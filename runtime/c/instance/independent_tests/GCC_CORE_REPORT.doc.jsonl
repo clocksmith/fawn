@@ -1,0 +1,80 @@
+{"type":"document","version":1,"sha256":"f7af9d2b1a2c8249dea5703ea3164ac0ad470b98657d23f2a57f9c0a21a0e6d7","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent GCC-only instance-core result"}
+{"type":"break"}
+{"type":"text","text":"PASS for the exercised standalone C core only. Native C-instance migration"}
+{"type":"text","text":"acceptance remains OPEN pending separate fixed source handoff, fresh four-provider"}
+{"type":"text","text":"native builds, actual retained consumers and native ownership/build audit."}
+{"type":"text","text":"No default, physical GPU, package/browser or complete-migration claim is made."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Bound sources and test independence"}
+{"type":"break"}
+{"type":"text","text":"GCC core handoff seal:70dc3a31e083b213fdecd27b3f81511e973fb2c341bd6c33edae7c7daa9d9472."}
+{"type":"text","text":"All supplied source/author-artifact manifests verified before copying. Source"}
+{"type":"text","text":"builds used the copied exact core, not moving native/M10 files. Every bound source"}
+{"type":"text","text":"still matches both copy and author tree after all tests; see GCC_CORE_RESULTS.json."}
+{"type":"text","text":"The frozen public header remains identical to the reviewed contract header."}
+{"type":"break"}
+{"type":"text","text":"Concrete cases predate implementation (CASES_SEAL.sha256). Executable fixture"}
+{"type":"text","text":"sealV5 predates core source handoff. Prior fixture versions, failed baseline"}
+{"type":"text","text":"expectations and documented repairs remain intact. Private count-field binding"}
+{"type":"text","text":"and extra status/active/ordering code were written after core inspection and are"}
+{"type":"text","text":"honestly labelled supplements implementing presealed expectations, not blind code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Passed independent evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Strict GCC-only C11 instance and accepted-future archives; strict C++17/no"}
+{"type":"text","text":"  exceptions/no RTTI standalone caller. One source-built copy of each owner."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Validation/version-before-nested-access, original allocator identity snapshot,"}
+{"type":"text","text":"  distinct object/wait state and vtable identities, exact pointer/extent/alignment"}
+{"type":"text","text":"  pairing, null-stateless allocators, real queried queue storage and4096 alignment."}
+{"type":"text","text":"-257 balanced lifetimes, non-owning copied queue lease, real final callback-driven"}
+{"type":"text","text":"  caller/event/payload destruction on joined publishers and actual wait/pump calls,"}
+{"type":"text","text":"  exact cleanup order and no post-free observer reference."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Guard floor1 versus nonfinal undo, zero/max guards under reduced-limit3 and"}
+{"type":"text","text":"  normal UINT32_MAX, eight threads with10,003 balanced retains/releases each."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Overflow/OOM leave original flags intact; invalid IDs preserve partial flag"}
+{"type":"text","text":"  reset [0,0,0x33]; duplicates deliver once; timeout preserves the obligation;"}
+{"type":"text","text":"  same-thread callback wait differs from a joined other-thread wait."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Real callbacks obey issuance/lowest-ID order, outer boundary deferral and fresh"}
+{"type":"text","text":"  recursive pump boundary. Wait input C,A,B still dispatches A,B,C."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Four platform setup failures fully roll back; all cleanup-required setup,"}
+{"type":"text","text":"  condition/mutex/unlock uncertainty, pending queue and actually-active queue"}
+{"type":"text","text":"  finalization terminate before forbidden label/free. Actual active fixture"}
+{"type":"text","text":"  retires its completion first, so BUSY is not merely a pending-node result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every accepted wait status0..13 maps to correct WGPU Success1/TimedOut2/Error3"}
+{"type":"text","text":"  while copying exact outputs from the real accepted queue. Unexpected requirements"}
+{"type":"text","text":"  and process statuses fail diagnostically rather than claim success."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Full GCC/C++ crossing layout outputs agree, with real C++ function/by-value"}
+{"type":"text","text":"  return calls. Frozen-header GCC/Zig cimport layout probes also agree."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ASan+UBSan and TSan public C/C++ runs pass with both instance and future C owners"}
+{"type":"text","text":"  instrumented. Leak detection is explicitly disabled due the known ptrace limit;"}
+{"type":"text","text":"  there is no LeakSanitizer result and no retained-Zig sanitizer qualification."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Explicit author-prebuilt archive consumption passes separately, never substituted"}
+{"type":"text","text":"  for independent source builds. Developer make-check reproduction passes as an"}
+{"type":"text","text":"  additional labelled result, not the oracle."}
+{"type":"break"}
+{"type":"text","text":"Normal public runner:37 commands; ASan18; TSan18; author-prebuilt30. Private count"}
+{"type":"text","text":"runner adds14 compile/control/fatal commands; status supplement adds6. Original"}
+{"type":"text","text":"future developer and independent53-command regression suites and callback developer"}
+{"type":"text","text":"checks also passed earlier. Exact outputs, compiler versions, commands, timings,"}
+{"type":"text","text":"archive identities and first failures remain in named JSON receipts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"C ownership audit"}
+{"type":"break"}
+{"type":"text","text":"The C struct has the magic prefix, one atomic reference count, a pointer to the"}
+{"type":"text","text":"single accepted queue, copied config and original extent/alignment. The owner"}
+{"type":"text","text":"queries queue storage requirements, checks arithmetic, allocates once, observes"}
+{"type":"text","text":"before initialization and publishes only after successful real queue init."}
+{"type":"text","text":"No guessed queue array, extra queue/count, Zig-owned shell or hidden scheduler."}
+{"type":"break"}
+{"type":"text","text":"Retain is relaxed CAS with zero/max guards; ordinary release uses acq_rel CAS"}
+{"type":"text","text":"with relaxed failure and existing guarded floor1; undo independently rejects<=1"}
+{"type":"text","text":"and ignores external count. Finalization snapshots config/size/alignment, requires"}
+{"type":"text","text":"successful queue teardown, removes label, invalidates magic and frees without"}
+{"type":"text","text":"rereading storage. Wait takes a full-call reference, copies typed records through"}
+{"type":"text","text":"the copied distinct wait allocator, returns all output flags, frees temporary"}
+{"type":"text","text":"storage before releasing the final call lease. Capability outputs remain empty."}
+{"type":"break"}
+{"type":"text","text":"No C-core implementation defect was observed. This does not substitute for the"}
+{"type":"text","text":"still-unreviewed native hook binding, copied QueueView adapter, loss/pipeline/"}
+{"type":"text","text":"surface consumers, trace identity, build closure or Z/F/FC/FCI regressions."}

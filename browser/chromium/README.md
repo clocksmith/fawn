@@ -7,7 +7,7 @@ It lives in [Fawn](https://github.com/clocksmith/fawn). Chromium accepts webpage
 WebGPU calls through Blink and the Dawn wire and validation path. The integration
 selects Doe as the native execution provider behind that path.
 
-[Gammatron](../../docs/fawn-workspace-contract.md) is the separate durable workspace
+[Gammatron](../../docs/fawn-workspace-contract.doc.jsonl) is the separate durable workspace
 service above stock Chrome/Chromium by default and does not require a Fawn build.
 This directory owns the separate, optional Chromium runtime-integration lane.
 Chromium hooks and browser-runtime integration are added only when measured
@@ -32,11 +32,11 @@ remain browser-owned.
 
 ## Source of truth
 
-- [Chromium acceptance criteria](acceptance.md)
+- [Chromium acceptance criteria](acceptance.doc.jsonl)
 - Milestones: [`bench/workflows/browser-milestones.json`](bench/workflows/browser-milestones.json)
 - Contracts: [`contracts/`](contracts/)
 - Live status:
-  [`../../docs/status/runtime-backends-and-bench.md`](../../docs/status/runtime-backends-and-bench.md)
+  [`../../docs/status/runtime-backends-and-bench.doc.jsonl`](../../docs/status/runtime-backends-and-bench.doc.jsonl)
 
 Do not add a parallel task list, strategy, or artifact inventory to this file.
 
@@ -144,7 +144,7 @@ compatibility, a promoted release, or a general performance claim.
 
 Archived Track B module designs remain historical references only. New work
 requires measured benefits that justify its compatibility and maintenance costs,
-plus explicit selection under GOALS.md and the milestone manifest.
+plus explicit selection under GOALS.doc.jsonl and the milestone manifest.
 
 ### Installed macOS runtime profiles
 

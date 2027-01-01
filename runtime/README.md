@@ -32,5 +32,5 @@ Treat `runtime/` as several surfaces:
 Cleanup rule: authored source should stay explicit where backend semantics
 diverge; share helpers only when behavior is already identical.
 
-The [migration gates](../docs/c-migration/MIGRATION.md) decide what is qualified on
+The [migration gates](../docs/c-migration/MIGRATION.doc.jsonl) decide what is qualified on
 each platform.

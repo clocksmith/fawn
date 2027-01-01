@@ -1,0 +1,169 @@
+{"type":"document","version":1,"sha256":"631ef7dfd2f35d7ff514d9693dc4c56c870ab7c6e9eb306ca5efb6c15d1d5f4d","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe Cerebras model ledgers"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work."}
+{"type":"break"}
+{"type":"text","text":"Model-specific inference acceptance for the Doppler -> Doe -> Cerebras lane."}
+{"type":"text","text":"This page defines requirements, not a work queue. [GOALS.md](../GOALS.md) selects"}
+{"type":"text","text":"work; generated snapshots and receipts own model-specific state."}
+{"type":"break"}
+{"type":"text","text":"Current counts and verdicts belong in receipts and generated snapshots, not in"}
+{"type":"text","text":"this prose file. Refresh the status snapshot from [`cerebras.md`](cerebras.md)"}
+{"type":"text","text":"when you need current pass/fail totals."}
+{"type":"break"}
+{"type":"text","text":"External packet and operators:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"lane front door: [`cerebras.md`](cerebras.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"hardware operator runbook and governance: [`cerebras-hardware-runbook.md`](cerebras-hardware-runbook.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"evidence bundle source: [`cerebras-evidence-bundle.md`](cerebras-evidence-bundle.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"generated bundle pointer: [`cerebras-evidence-bundle-pointer.md`](cerebras-evidence-bundle-pointer.md)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gemma 4 31B dense"}
+{"type":"break"}
+{"type":"text","text":"One Doppler-authored Gemma 4 31B model program, verifiable on browser WebGPU"}
+{"type":"text","text":"and Cerebras WSE with one source-identity chain."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Primary hardware target for the first dense full-prompt HostPlan receipt."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Dense model path, not the later Gemma 4 26B/A4B MoE efficiency lane."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hardware acceptance requires token/logit/KV transcript evidence bound to the"}
+{"type":"text","text":"  same Doppler reference export, manifest, execution graph, weights, and input"}
+{"type":"text","text":"  set."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Full-graph compile inventory is not token-output inference evidence unless"}
+{"type":"text","text":"  the inventory includes the post-layer logits path and sample consumes a typed"}
+{"type":"text","text":"  logits producer."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Current artifact fronts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Full-graph compile attempt: `bench/out/r3-1-31b-full-graph-compile-attempt/receipt.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Frozen Doppler TSIR boundary fixture: `bench/fixtures/r3-1-31b-doppler-frozen/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Frozen-reference validator: `bench/tools/validate_frozen_doppler_reference.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Final-norm plus selected-logit splice:"}
+{"type":"text","text":"  `bench/tools/run_gemma4_31b_af16_doppler_selected_logit_splice.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Real-weight pin + smoke-contract audit:"}
+{"type":"text","text":"  `bench/out/r3-1-31b-real-weight-smoke-extraction/{receipt,audit}.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Bounded multi-token decode chain:"}
+{"type":"text","text":"  `bench/out/r3-1-31b-multi-token-decode/receipt.json`"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Acceptance bar"}
+{"type":"break"}
+{"type":"text","text":"Load-bearing for the correctness claim:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"For one prompt, prefill and generated-token IDs match the frozen Doppler"}
+{"type":"text","text":"  reference at the scoped validation depth."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Per-step logits artifacts compare under the declared Doppler tolerance policy."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Manifest / HostPlan / CSL / reference-fixture hash chain is unbroken"}
+{"type":"text","text":"  end-to-end."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Returned hardware receipt either records the successful transcript or names a"}
+{"type":"text","text":"  fail-closed hardware blocker and the last phase reached."}
+{"type":"break"}
+{"type":"text","text":"Regression net, parallel and not a prerequisite:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Per-kernel manifest-shape dispatch receipts on simfabric or WSE."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Byte/digest stability for changed kernel families."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cross-backend bootstrap canary receipts."}
+{"type":"break"}
+{"type":"text","text":"Per-kernel manifest-shape dispatch catches kernel-in-isolation pathologies"}
+{"type":"text","text":"such as compiler rejection, fabric fit, dispatch timeout taxonomy, and"}
+{"type":"text","text":"byte/digest instability. The end-to-end receipt catches composition,"}
+{"type":"text","text":"phase-order, lm-head routing, graph completeness, and inter-kernel handoff"}
+{"type":"text","text":"bugs. Neither side subsumes the other."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Inference requirements"}
+{"type":"break"}
+{"type":"text","text":"These items gate any claim that Gemma 4 31B af16 runs real prefill/decode on"}
+{"type":"text","text":"the Cerebras simulator or hardware:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Manifest-driven lm-head resolver must reject Q4K lm-head selection unless an"}
+{"type":"text","text":"   explicit `lm_head.weight` exists, and accept tied dense F16/BF16/F32 only"}
+{"type":"text","text":"   through `embed_tokens.weight`."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Tied dense lm-head must route through the full-vocabulary `lm_head_prefill`"}
+{"type":"text","text":"   SUMMA target with one-row logits tiles and F16-to-F32 weight staging."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"The Gemma 4 31B execution-v1 smoke graph must carry explicit final-norm /"}
+{"type":"text","text":"   lm-head / sample tails for both prefill-generated and decode-generated"}
+{"type":"text","text":"   tokens."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"HostPlan lowering must reject `sample` unless the immediately preceding"}
+{"type":"text","text":"   same-phase step is a compatible logits producer."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Real session runtime must stage real weights, bind host I/O layout, launch"}
+{"type":"text","text":"   kernels, carry scheduler state, and produce generated-token/logit/KV"}
+{"type":"text","text":"   transcript evidence."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"Bounded-smoke and f16 dtype contracts must stay gate-covered until a complete"}
+{"type":"text","text":"   `realSessionRuntime.status=output_ready` transcript supersedes the narrower"}
+{"type":"text","text":"   per-kernel evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Qwen 3.6 27B hybrid"}
+{"type":"break"}
+{"type":"text","text":"One Doppler-authored Qwen 3.6 27B model program, verifiable on browser WebGPU"}
+{"type":"text","text":"and Cerebras WSE with the same source-identity chain discipline as Gemma."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Scope"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Companion hardware lane after Gemma 4 31B."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Hybrid full-attention + gated-DeltaNet SSM architecture."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Uses model-specific dimensions, layer-body differences, and Qwen-only ops"}
+{"type":"text","text":"  in HostPlan/runtime params while sharing Q4K -> f16 prefill GEMV patterning"}
+{"type":"text","text":"  and receipt semantics with Gemma."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WSE receipt remains hardware-gated."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Current artifact fronts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke-config and architecture declaration:"}
+{"type":"text","text":"  `bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compile-target inventory:"}
+{"type":"text","text":"  `bench/tools/synthesize_qwen_3_6_27b_full_graph_compile_attempt_receipt.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Per-kernel cells: `bench/runners/csl-runners/qwen-3-6-27b-cells/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Frozen Doppler reference validator:"}
+{"type":"text","text":"  `bench/tools/validate_qwen_3_6_27b_frozen_doppler_reference.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Final-norm plus selected-logit splice:"}
+{"type":"text","text":"  `bench/tools/run_qwen_3_6_27b_af16_doppler_selected_logit_splice.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Full-prompt hardware path:"}
+{"type":"text","text":"  `bench/tools/run_qwen3_6_27b_af16_hardware_path.sh`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Local simfabric ceiling probe:"}
+{"type":"text","text":"  `bench/tools/run_qwen3_6_27b_af16_local_simfabric_ceiling.py`"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Acceptance bar"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Manifest compile targets are cslc-clean in the receipt."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Per-kernel simfabric cells continue to carry bytes/digests for the"}
+{"type":"text","text":"  non-hardware execution surface."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"For one prompt on the full hybrid architecture, the scoped attention and SSM"}
+{"type":"text","text":"  boundary probes hash-match the Doppler reference."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Manifest / HostPlan / CSL / reference-fixture hash chain is unbroken"}
+{"type":"text","text":"  end-to-end."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Hardware acceptance"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Full-prompt HostPlan hardware receipt from"}
+{"type":"text","text":"  `run_qwen3_6_27b_af16_hardware_path.sh`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Manifest-shape hardware parity receipt for the hybrid prompt path on WSE,"}
+{"type":"text","text":"  bound to the Doppler reference fixture."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Speed measurement is a separate post-parity receipt and is not implied by"}
+{"type":"text","text":"  correctness evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shared integrity invariants"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every receipt cites the same manifest hash; mismatches are emit-time errors."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Compile artifacts are reused only by content hash, never filename."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Shape substitution is a separate receipt class."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reference fixtures are frozen; regeneration is a digest-changing event."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every kernel dispatches at manifest shape before any parity claim."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Per-class CSL kernel bytes must be model-depth invariant before a shallow run"}
+{"type":"text","text":"  can stand in for a deeper parity claim."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Materialized compile roots under"}
+{"type":"text","text":"  `bench/out/*manifest-fullgraph-compile-steps/` must be regenerated after"}
+{"type":"text","text":"  emitter changes before byte-identity or dispatch evidence is restated."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Graph-to-HostPlan inventory equality is required for inference claims;"}
+{"type":"text","text":"  dropping a source graph target must produce a typed unsupported result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`sample` is never valid as token-output evidence without a typed logits input"}
+{"type":"text","text":"  from the compatible lm-head launch."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence routing"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"TSIR-as-source-of-truth migrations: live status in [`status/tsir.md`](status/tsir.md)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"E2B control-lane diagnostics: evidence bundle and status shards carry the"}
+{"type":"text","text":"  current artifact map."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Performance baselines: require hardware receipt plus separate performance"}
+{"type":"text","text":"  receipt and claim-policy review."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Backend and model expansion require their own selected workload and acceptance;"}
+{"type":"text","text":"  a Cerebras receipt never promotes Metal or another model automatically."}

@@ -1,0 +1,30 @@
+{"type":"document","version":1,"sha256":"0293e2899c3734f061a80a073ddcd59418b497289fb6805d802a633de08278a9","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Pre-implementation contract review amendment"}
+{"type":"break"}
+{"type":"text","text":"Received before any candidate implementation existed or was read/executed."}
+{"type":"text","text":"Final contract SHA256 f78eaa3f8b1c0e3f906dfcf900a484df8202ad3cd5c2f9a85690f585f07e4395."}
+{"type":"text","text":"Final header SHA256 64df7b659fa61de34c3f26a8a8762c70a41d3f35d301a54ffe11877f43ca3404."}
+{"type":"break"}
+{"type":"text","text":"New DOE_FUTURE_CLEANUP_REQUIRED = 13 is an admitted explicit failure, not success."}
+{"type":"text","text":"If initialization rollback destruction fails, output is a cleanup-only handle,"}
+{"type":"text","text":"not NULL; storage cannot be reused/freed until exclusive deinit retry succeeds."}
+{"type":"text","text":"Only live initialized members can be destroyed. Each ownership flag clears only"}
+{"type":"text","text":"when that member's destroy succeeds; cleanup stops at first failure. Inject"}
+{"type":"text","text":"failure in attribute destruction during init and rollback, condition destruction,"}
+{"type":"text","text":"and mutex destruction; preserve exact attempted/successful destroy counts, then"}
+{"type":"text","text":"retry and verify normal initialization works only after successful cleanup."}
+{"type":"text","text":"Ordinary operations cannot treat cleanup-only handles as live queues. A failed"}
+{"type":"text","text":"normal deinit likewise leaves cleanup-only state until retry succeeds. This"}
+{"type":"text","text":"amends inventory 3, preserving ordinary setup-failure rollback/reuse expectations."}
+{"type":"break"}
+{"type":"text","text":"Manual/external callback extent after begin_delivery returns remains caller-owned;"}
+{"type":"text","text":"active-call BUSY guarantee is for library-dispatched callbacks. Deinit can wait to"}
+{"type":"text","text":"acquire its normal mutex but never waits for caller quiescence."}
+{"type":"break"}
+{"type":"field","key":"Agreed test-only endpoints","space":" ","value":"DOE_FUTURES_TESTING gates"}
+{"type":"text","text":"DOE_FUTURES_TEST_INSTANCE_LIMIT (last default 0x7fffffff),"}
+{"type":"text","text":"DOE_FUTURES_TEST_SEQUENCE_LIMIT (last default 0xfffffffe),"}
+{"type":"text","text":"DOE_FUTURES_TEST_LEGACY_LIMIT (last default UINT64_MAX-1)."}
+{"type":"text","text":"Use tiny 2, 3, 0x8000000000000002 endpoints to exercise production transitions;"}
+{"type":"text","text":"verify override without TESTING fails compilation. No exported mutation hook and"}
+{"type":"text","text":"no billions-of-calls claim. Library setup/clock/wait/destroy faults use --wrap."}

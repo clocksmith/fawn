@@ -1,0 +1,58 @@
+{"type":"document","version":1,"sha256":"0b05d7d390e28642e31675cd85285dac8193b543782743a05d39ac8b74fadbbb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser recovery parity contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Define Dawn-vs-Doe browser parity checks for crash, hang, device-loss,"}
+{"type":"text","text":"validation-error, and recovery behavior. The artifact records parity outcomes"}
+{"type":"text","text":"without allowing hidden fallback in forced-Doe mode."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The parity schema is"}
+{"type":"text","text":"[`config/browser-recovery-parity.schema.json`](../../../config/browser-recovery-parity.schema.json)."}
+{"type":"text","text":"Each artifact declares runtime selector identity, Dawn and Doe evidence paths,"}
+{"type":"text","text":"case rows, and fallback policy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_recovery_parity`. Artifacts remain diagnostic"}
+{"type":"text","text":"until generated from paired Dawn and forced-Doe browser runs. The smoke builder"}
+{"type":"text","text":"extracts validation-error capture, `device.lost` surface availability, and"}
+{"type":"text","text":"post-diagnostic compute recovery from paired smoke output; crash and hang rows"}
+{"type":"text","text":"remain diagnostic until a harness exercises those cases directly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"text","text":"The structural checker reports:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`hidden_fallback_allowed`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_artifact_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_case_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`parity_status_mismatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_reason_code`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Hidden fallback is never allowed. Diagnostic or mismatch parity rows must carry"}
+{"type":"text","text":"a reason code."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-recovery-parity.py --report <browser-smoke-both.json> --out <recovery-parity.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke runner hook:"}
+{"type":"text","text":"  `./browser/chromium/scripts/run-smoke.sh --mode both --recovery-parity-out <recovery-parity.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Structural check:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-recovery-parity.py --parity examples/browser-recovery-parity.sample.json`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires paired Dawn and forced-Doe artifacts covering crash, hang,"}
+{"type":"text","text":"device-loss, validation-error, and recovery cases, plus strict hidden-fallback"}
+{"type":"text","text":"checks for forced Doe."}

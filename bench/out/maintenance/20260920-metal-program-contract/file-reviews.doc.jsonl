@@ -1,0 +1,98 @@
+{"type":"document","version":1,"sha256":"79add26115dd2af3fb67ee8880c95ab945a9be32aff431929cf2b7bce5671040","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Metal owner continuations"}
+{"type":"break"}
+{"type":"text","text":"These are complete file examinations with unresolved findings, not directory or"}
+{"type":"text","text":"subsystem completion. Compiler, bridge, surface, cleanup and fixture edits are"}
+{"type":"text","text":"supporting changes and receive no automatic review credit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"`metal_completion.zig`"}
+{"type":"break"}
+{"type":"field","key":"Responsibility","space":" ","value":"allocator-backed ownership of submitted native references and the"}
+{"type":"text","text":"first native failure code. Reserve is fallible before commit; retain transfers a"}
+{"type":"text","text":"reference after commit. Retirement releases only terminal references and compacts"}
+{"type":"text","text":"unknown references in place. The owner disallows mutation through reentrant"}
+{"type":"text","text":"reserve/retire calls during native waiting. The bridge is the unsafe boundary;"}
+{"type":"text","text":"the owner does not reinterpret absence of error detail as successful execution."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"an unknown native status previously collapsed into terminal failure;"}
+{"type":"text","text":"it could therefore authorize resource destruction. Unknown now retains ownership"}
+{"type":"text","text":"and remains observable. Mixed outcomes preserve the first terminal failure while"}
+{"type":"text","text":"remaining unknown commands stay retained. Tests exercise those outcomes,"}
+{"type":"text","text":"allocation-before-transfer failure and reentrant waiting."}
+{"type":"break"}
+{"type":"field","key":"Open","space":" ","value":"`deinit` cannot return an error and waits until every reference is terminal."}
+{"type":"text","text":"There is no supported timeout/cancellation outcome that transfers still-live"}
+{"type":"text","text":"ownership. Permanent unknown status or reentrant destruction can block teardown."}
+{"type":"text","text":"Implement the wait/lifetime contract with the runtime owner; do not free live"}
+{"type":"text","text":"references to make destruction return. Ordinary-native callbacks are separate."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"`metal_runtime_resources.zig`"}
+{"type":"break"}
+{"type":"field","key":"Responsibility","space":" ","value":"acquire/cache command pipelines, compute buffers, render targets"}
+{"type":"text","text":"and indirect command buffers. Pipeline records own copied source bytes and native"}
+{"type":"text","text":"library/pipeline references; keys are separately allocator-owned. Returned info"}
+{"type":"text","text":"borrows native identity and copies interface metadata. The caller runtime owns"}
+{"type":"text","text":"maps, allocator, queue and eventual release. Allocation/acquisition failures use"}
+{"type":"text","text":"rollback; replacement waits for prior work before releasing the old owner."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"a normalized cache key previously bypassed source loading, preferred a"}
+{"type":"text","text":"different-language sibling and allowed another translator after failure. Source"}
+{"type":"text","text":"resolution, selected entrypoint, fixed compiler options and compiler identity now"}
+{"type":"text","text":"determine creation and cache reuse. Workgroup/binding metadata comes from the same"}
+{"type":"text","text":"analysis. Raw MSL cannot masquerade as a reflected command kernel. Existing buffer"}
+{"type":"text","text":"extent checks, publication rollback and render/ICB replacement ownership remain."}
+{"type":"break"}
+{"type":"field","key":"Open","space":" ","value":"the number/total bytes of retained kernel pipelines and compute buffers"}
+{"type":"text","text":"remain unbounded by an explicit capacity/full policy. Native library/pipeline"}
+{"type":"text","text":"failure returns its typed error but drops bridge diagnostic text. Archive"}
+{"type":"text","text":"compile-or-serve and telemetry need examination with `metal_pipeline_cache.zig`."}
+{"type":"text","text":"The helper's broad `anytype` runtime dependency remains; a named owner should"}
+{"type":"text","text":"replace it when extracting the actual acquisition/cache responsibility. Do not"}
+{"type":"text","text":"add allocation or forwarding layers solely to change the signature."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"`metal_kernel_dispatch.zig`"}
+{"type":"break"}
+{"type":"field","key":"Responsibility","space":" ","value":"validate a command kernel's reflected buffer interface, acquire"}
+{"type":"text","text":"buffer extents, encode warmup/timed/streaming work and report actual completion"}
+{"type":"text","text":"through the queue owner. Binding planning is pure and checks every input before"}
+{"type":"text","text":"buffer acquisition. Group-slot conversion is shared with the MSL emitter. Buffer"}
+{"type":"text","text":"offsets and visible sizes survive the bridge; alias allocation uses maximum"}
+{"type":"text","text":"extent. Timestamp resolution follows successful terminal completion."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"nonbuffer and out-of-range bindings were silently skipped; group,"}
+{"type":"text","text":"offset and reflected minimum extent were absent. Invalid layouts now fail before"}
+{"type":"text","text":"buffer acquisition/encoding. The checked encoder returns native rejection as an"}
+{"type":"text","text":"error. Command references reserve before submission and unknown completion never"}
+{"type":"text","text":"becomes valid timing output. Host tests cover rejection, alias order, ranges,"}
+{"type":"text","text":"reserved/duplicate slots, groups and missing bindings."}
+{"type":"break"}
+{"type":"field","key":"Open","space":" ","value":"Apple SDK compilation and physical readback of the new checked encoder are"}
+{"type":"text","text":"unavailable on this host. Pipeline acquisition still precedes complete command"}
+{"type":"text","text":"binding validation because cache info is the metadata provider; split analyzed"}
+{"type":"text","text":"program admission from native creation if this boundary must reject all invalid"}
+{"type":"text","text":"layouts before any GPU acquisition. Streaming rollover uses a local policy"}
+{"type":"text","text":"constant shared in meaning with other encoders; its policy owner still needs the"}
+{"type":"text","text":"existing queue review. The legacy direct/indirect dispatch path is a different"}
+{"type":"text","text":"consumer and is not qualified by this file's checked bridge."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"`metal_runtime_queue_ops.zig`"}
+{"type":"break"}
+{"type":"field","key":"Responsibility","space":" ","value":"finalize streaming encoders, commit reserved references, retire"}
+{"type":"text","text":"submitted work and then recycle uploads/deferred resources. Runtime maps and"}
+{"type":"text","text":"pools remain externally owned; this module determines when their retained data"}
+{"type":"text","text":"can be reused. Unknown retirement exits before any recycling. Terminal failure"}
+{"type":"text","text":"drains resources, then remains a returned error. Deferred barriers report"}
+{"type":"text","text":"submission acceptance without inventing completion."}
+{"type":"break"}
+{"type":"field","key":"Resolved","space":" ","value":"current command references are transferred into the completion owner"}
+{"type":"text","text":"before waiting and cleared from streaming state, so a failed/interrupted wait"}
+{"type":"text","text":"does not leave a second owner. Unknown completion does not reach pool recycling,"}
+{"type":"text","text":"deferred release, timestamp success or surface destruction. Prior failure stays"}
+{"type":"text","text":"observable across later submissions."}
+{"type":"break"}
+{"type":"field","key":"Open","space":" ","value":"`barrier` still ignores the requested wait mode, and checked native waiting"}
+{"type":"text","text":"has no bounded timeout policy. Unsupported wait choices must be rejected or"}
+{"type":"text","text":"implemented under the existing declared contract. Upload/deferred collections"}
+{"type":"text","text":"need an explicit aggregate retention budget. Broad structural runtime dependency"}
+{"type":"text","text":"remains until queue services have a named owner interface. Physical native failure"}
+{"type":"text","text":"and concurrent-device execution are not established by the host probes."}

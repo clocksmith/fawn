@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from bench.lib.document_records import encode_document
 from bench.lib.implementation_peers import (
     DOC_PATH, REPO_ROOT, load_peers, render_peers, validate_peer_document,
 )
@@ -20,7 +21,7 @@ def main() -> int:
             return 1
     else:
         (REPO_ROOT / DOC_PATH).write_text(
-            render_peers(load_peers()), encoding="utf-8",
+            encode_document(render_peers(load_peers())), encoding="utf-8",
         )
     print(f"PASS: {DOC_PATH}")
     return 0

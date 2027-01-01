@@ -1,0 +1,64 @@
+{"type":"document","version":1,"sha256":"4846580334f608031f11312e004cbeb93c582b0327967603c6d57cf0e47ab790","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"CSL quarantine boundary"}
+{"type":"break"}
+{"type":"text","text":"The Cerebras (CSL) lane is preserved but parked. No default build, package or"}
+{"type":"text","text":"native gate depends on it, and its state is no evidence about a native backend."}
+{"type":"text","text":"The [quarantine manifest](../config/csl-quarantine.json) names its sources and"}
+{"type":"text","text":"what was removed."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What runs today"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The C port of the CSL compiler and its tests: `make -C runtime/c/compiler test-csl`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The C generator of the TSIR manifest fixtures, for nine of the twelve. The three"}
+{"type":"text","text":"  for Cerebras (`wse3`) stay as the Zig compiler last wrote them."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The Python runners and drivers, on CSL that is already generated. Running them"}
+{"type":"text","text":"  needs the Cerebras SDK and access to it."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Backend-matrix generation includes CSL only with `--include-csl`; without it the"}
+{"type":"text","text":"  CSL column stays `not_wired`. Existing historical reports remain unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Removed tools"}
+{"type":"break"}
+{"type":"text","text":"Five command-line tools existed only as Zig builds. They were removed on"}
+{"type":"text","text":"2026-12-23 by owner decision. The last commit that has them is"}
+{"type":"text","text":"`7dafae9ecf0fadb2944b9ac964e33babf639e337`."}
+{"type":"break"}
+{"type":"columns","cells":[" Tool "," What stops without it "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `doe-csl-host-plan-tool` "," Lowering a model configuration to a HostPlan bundle: the E2B and 31B full-graph runners, the Qwen compile and byte-identity tools, the governed lane, the INT4 PLE transcript, and `--rebuild-hostplan` in the hardware scripts "]}
+{"type":"row","cells":[" `doe-csl-sim-runner` "," The governed lane "]}
+{"type":"row","cells":[" `doe-csl-bundle-emitter` "," Regenerating CSL from WGSL in the governed lane "]}
+{"type":"row","cells":[" `doe-emit-csl` "," Emitting CSL from one WGSL file; semantic-fixture capture with `--include-csl` for a commit after the removal "]}
+{"type":"row","cells":[" `doe-emit-tsir-attention-canary` "," Emitting the attention-canary CSL that the two TSIR attention runners compile "]}
+{"type":"break"}
+{"type":"text","text":"The C port has part of the library code of these tools"}
+{"type":"text","text":"([known gaps](../runtime/c/compiler/CSL_GAPS.md)) but no command-line tools. Its"}
+{"type":"text","text":"op table also differs from the one in `doe-csl-host-plan-tool`, so it does not"}
+{"type":"text","text":"replace that tool."}
+{"type":"break"}
+{"type":"text","text":"To build them, use Zig 0.15.2 in a separate worktree of that commit:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"git worktree add ../doe-csl-tools 7dafae9ecf0fadb2944b9ac964e33babf639e337"}
+{"type":"code","text":"cd ../doe-csl-tools/runtime/zig"}
+{"type":"code","text":"zig build csl -Denable-csl=true"}
+{"type":"code","text":"export DOE_CSL_TOOLS_DIR=\"$PWD/zig-out/bin\""}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Runners look only in `DOE_CSL_TOOLS_DIR` or at the path given on their command"}
+{"type":"text","text":"line, and stop with an error when the tool is in neither."}
+{"type":"break"}
+{"type":"text","text":"The [migration inventory](c-migration/zig-inventory.json) and sealed receipts"}
+{"type":"text","text":"still name the removed sources; they are history and stay unchanged."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Removed emitter"}
+{"type":"break"}
+{"type":"text","text":"The Zig TSIR compiler had a CSL emitter of its own. It was removed with the rest of"}
+{"type":"text","text":"the Zig runtime on 2026-12-24. The C port has the same emitter; that both write the"}
+{"type":"text","text":"same CSL has not been shown. The last commit with the Zig one is"}
+{"type":"text","text":"`0e33d39054b1e4a9bcb4c366bf0d4456948c62fc`. In `runtime/zig` of that commit,"}
+{"type":"text","text":"`zig build test-csl -Denable-csl=true` tests it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Re-entry"}
+{"type":"break"}
+{"type":"text","text":"Returning CSL to active work needs an explicit scope decision, matching source and"}
+{"type":"text","text":"fixture provenance, and the dedicated CSL acceptance gates."}

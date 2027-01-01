@@ -1,0 +1,97 @@
+{"type":"document","version":1,"sha256":"372795564b6f430ce5670579032ad5aa96eb46e65a6bc8d251cec4d799847fd1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Compute program measurement diagnosis"}
+{"type":"break"}
+{"type":"text","text":"This repository-only workflow investigates variation in the existing ordinary"}
+{"type":"text","text":"WebGPU application executor. It uses the accepted qualified package and frozen"}
+{"type":"text","text":"application semantics. A diagnostic result cannot accept a runtime candidate or"}
+{"type":"text","text":"replace the calibration and application gates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reproduce"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"python3 -m bench.runners.run_compute_program_resolution \\"}
+{"type":"code","text":"  --output bench/out/compute-program/<new-runtime-resolution-run>"}
+{"type":"code","text":"python3 -m bench.gates.compute_program_resolution_gate \\"}
+{"type":"code","text":"  --report bench/out/compute-program/<new-runtime-resolution-run>/report.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"[`compute-program-resolution.json`](../config/compute-program-resolution.json)"}
+{"type":"text","text":"selects the historical calibration, extended warmup, sample partition, and V8"}
+{"type":"text","text":"sampling interval. The calibration policy owns accepted package selection and"}
+{"type":"text","text":"free-space admission. The existing tail policy owns application selection,"}
+{"type":"text","text":"diagnostic process repetitions, timed invocations, and host-event capacity."}
+{"type":"text","text":"No acceptance threshold changes through this workflow."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Physical treatments"}
+{"type":"break"}
+{"type":"text","text":"The original and extended-warmup treatments use ordinary execution. Their order"}
+{"type":"text","text":"alternates across fresh processes. Only the declared warmup changes; inputs,"}
+{"type":"text","text":"shaders, dispatches, completion, readback, numerical acceptance, and timed sample"}
+{"type":"text","text":"counts remain identical. Warmup outputs are retained and checked. A resident"}
+{"type":"text","text":"fixture must have independent expected outputs for the entire sequence; the"}
+{"type":"text","text":"executor rejects insufficient coverage instead of resetting state."}
+{"type":"break"}
+{"type":"text","text":"Host API instrumentation and V8 profiling run as separate treatments after the"}
+{"type":"text","text":"ordinary cohort. Host instrumentation changes call overhead and can change JIT"}
+{"type":"text","text":"behavior. V8 profiles include startup, the application, numerical oracles, file"}
+{"type":"text","text":"writes, runtime calls, and idle observations. Neither treatment supplies ordinary"}
+{"type":"text","text":"performance confirmation. V8 self samples can locate a host/native boundary;"}
+{"type":"text","text":"they do not separate native CPU execution from blocking inside that call."}
+{"type":"break"}
+{"type":"text","text":"The current executor verifies every process before starting its successor."}
+{"type":"text","text":"Those checks and source hashing occur outside application timing but can affect"}
+{"type":"text","text":"the surrounding host state. Child identities and boundaries retain execution"}
+{"type":"text","text":"order. Host observations describe a shared machine, not exclusive hardware or"}
+{"type":"text","text":"fixed CPU/GPU clocks. Builds and other heavy verification must run outside the"}
+{"type":"text","text":"physical cohort."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Analysis contract"}
+{"type":"break"}
+{"type":"text","text":"`historical-blocks.tsv` and `blocks.tsv` preserve each process, application,"}
+{"type":"text","text":"treatment, metric, consecutive block, invocation range, sample count, and block"}
+{"type":"text","text":"median. Every timed invocation belongs to a block. `historical-summary.tsv` and"}
+{"type":"text","text":"`summary.tsv` weight processes equally and retain the first/last block medians,"}
+{"type":"text","text":"median within-process ratio, and direction counts. They are descriptive ordered"}
+{"type":"text","text":"observations, not confidence bounds or an automatic steady-state decision."}
+{"type":"break"}
+{"type":"columns","cells":[" Field "," Meaning "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `wallMs` "," The executor's complete application invocation interval "]}
+{"type":"row","cells":[" `cpuMs` "," Process CPU consumed during that interval "]}
+{"type":"row","cells":[" `upload`, `encode`, `submitWait`, `readback`, `total` "," Original application receipt scopes "]}
+{"type":"row","cells":[" `gpuMs` "," Observed compute-pass timestamp interval; unavailable when disabled "]}
+{"type":"row","cells":[" `outsideReceiptMs` "," Invocation wall minus the receipt's total interval "]}
+{"type":"row","cells":[" `unassignedReceiptMs` "," Receipt total minus its named host phases "]}
+{"type":"break"}
+{"type":"text","text":"GPU time overlaps host execution and waiting. It is never subtracted from the"}
+{"type":"text","text":"host phase decomposition. Timing differences preserve their signed value;"}
+{"type":"text","text":"negative values are not clamped into apparently valid zero cost."}
+{"type":"break"}
+{"type":"text","text":"The V8 projection retains function/source identity, self-sample count, original"}
+{"type":"text","text":"signed timestamp-delta sum, and negative-delta count. Negative profiler deltas"}
+{"type":"text","text":"remain visible in both the raw profile and projection. Delta sums are profiler"}
+{"type":"text","text":"observations, not independently measured CPU time. Host asynchronous settlement"}
+{"type":"text","text":"rows overlap synchronous method rows and must not be added to them as separate"}
+{"type":"text","text":"work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Identity and migration"}
+{"type":"break"}
+{"type":"text","text":"The additive policy and report schemas introduce a diagnostic artifact family."}
+{"type":"text","text":"Existing calibration, candidate, application, and runtime contracts keep their"}
+{"type":"text","text":"versions and verdicts. Reports bind the evaluator inputs, retained source bytes,"}
+{"type":"text","text":"exact qualified package, child reports, profiles, and numerical outputs. The"}
+{"type":"text","text":"review gate replays numerical/work checks and recomputes ordered projections;"}
+{"type":"text","text":"it rejects changed treatments, missing processes, reused executions, and dropped"}
+{"type":"text","text":"host events. Earlier failed diagnostic attempts remain separate evidence."}
+{"type":"break"}
+{"type":"text","text":"Historical replay must retain the evaluator bytes used by the physical cohort."}
+{"type":"text","text":"If the reviewer has subsequently gained stricter checks, retain that reviewer"}
+{"type":"text","text":"separately and mount the original inputs read-only for replay. Record both"}
+{"type":"text","text":"identities and the replay command. Restoring frozen inputs must not replace the"}
+{"type":"text","text":"new reviewer's checks or rewrite the original report. An interrupted physical"}
+{"type":"text","text":"attempt cannot supply missing processes to a completed cohort."}
+{"type":"break"}
+{"type":"text","text":"Warmup changes require a new versioned evaluation procedure and fresh accepted"}
+{"type":"text","text":"baseline calibration before candidate decisions. A smaller warmup effect alone"}
+{"type":"text","text":"does not establish sufficiently precise regression bands, an optimization, or"}
+{"type":"text","text":"an advantage over another provider."}

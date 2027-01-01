@@ -28,7 +28,7 @@
       "exitCriteria": "Validate the D3D12 Doe-vs-Dawn workload mapping against the governed D3D12 contract and record the mapping in a release-candidate report.",
       "evidencePaths": [
         "bench/workloads/workloads.local.d3d12.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -36,7 +36,7 @@
       "exitCriteria": "Publish a D3D12 claim report and add the corresponding entry to the public claim index when it is comparable and claimable.",
       "evidencePaths": [
         "reports/claim-index.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -44,7 +44,7 @@
       "exitCriteria": "Publish a Deno package compare and claim report with explicit host WebGPU comparator identity.",
       "evidencePaths": [
         "packages/doe-gpu/README.md",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -53,7 +53,7 @@
       "evidencePaths": [
         "reports/benchmarks/amd-vulkan/20260810T224707Z/gemma64.deno-package.warm.ir.compare.json",
         "reports/benchmarks/amd-vulkan/20260810T224707Z/gemma64.deno-package.warm.ir.claim.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -63,7 +63,7 @@
         "examples/browser-runtime-identity.selector.sample.json",
         "examples/browser-runtime-frontier-bundle.sample.json",
         "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -72,7 +72,7 @@
       "evidencePaths": [
         "examples/browser-runtime-frontier-bundle.sample.json",
         "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-        "docs/status/runtime-backends-and-bench.md"
+        "docs/status/runtime-backends-and-bench.doc.jsonl"
       ]
     },
     {
@@ -87,7 +87,7 @@
         "examples/browser-release-candidate-finalizer.sample.json",
         "examples/browser-release-candidate-finalizer-check.sample.json",
         "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -109,7 +109,7 @@
         "examples/tint-compiler-evidence.browser-corpus.spirv.sample.json",
         "examples/tint-compiler-evidence.benchmark-corpus.spirv.sample.json",
         "examples/tint-compiler-frontier-bundle.sample.json",
-        "docs/shader-compiler-architecture.md"
+        "docs/shader-compiler-architecture.doc.jsonl"
       ]
     },
     {
@@ -119,7 +119,7 @@
         "examples/wgsl-lowering-link-receipt.sample.json",
         "examples/wgsl-lowering-link-receipt.browser-corpus.spirv.sample.json",
         "examples/tint-compiler-frontier-bundle.sample.json",
-        "docs/shader-compiler-architecture.md"
+        "docs/shader-compiler-architecture.doc.jsonl"
       ]
     },
     {
@@ -129,7 +129,7 @@
         "config/shader-toolchain.json",
         "examples/tint-compiler-target-validation.sample.json",
         "examples/tint-compiler-target-validation.frontier.spirv.sample.json",
-        "docs/shader-compiler-architecture.md"
+        "docs/shader-compiler-architecture.doc.jsonl"
       ]
     },
     {
@@ -138,7 +138,7 @@
       "evidencePaths": [
         "config/webgpu-cts-evidence.json",
         "examples/webgpu-cts-subset-receipt.sample.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -155,7 +155,7 @@
       "exitCriteria": "Define the conformance claim policy that maps CTS evidence to allowed public language.",
       "evidencePaths": [
         "config/webgpu-cts-evidence.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ]
     },
     {
@@ -182,8 +182,8 @@
       ],
       "evidencePaths": [
         "reports/claim-index.json",
-        "docs/apple-metal-runtime-release.md",
-        "docs/status/runtime-backends-and-bench.md"
+        "docs/apple-metal-runtime-release.doc.jsonl",
+        "docs/status/runtime-backends-and-bench.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -202,8 +202,8 @@
           ],
           "evidencePaths": [
             "reports/claim-index.json",
-            "docs/apple-metal-runtime-release.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/apple-metal-runtime-release.doc.jsonl",
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [],
           "notes": "The native Apple Metal slice is claimable only through the strict and release claim-index entries."
@@ -228,8 +228,8 @@
     "reports/benchmarks/amd-vulkan/20260810T222323Z/dawn-vs-doe.amd.vulkan.release.claim.json",
     "reports/benchmarks/amd-vulkan/20260810T222323Z/dawn-vs-doe.amd.vulkan.release.compare.claim-rehearsal.manifest.json",
         "config/native-backend-coverage-matrix.json",
-        "bench/docs/vulkan-pipeline-cache-integration.md",
-        "docs/status/runtime-backends-and-bench.md"
+        "bench/docs/vulkan-pipeline-cache-integration.doc.jsonl",
+        "docs/status/runtime-backends-and-bench.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -251,8 +251,8 @@
         "reports/benchmarks/amd-vulkan/20260810T222323Z/dawn-vs-doe.amd.vulkan.release.claim.json",
         "reports/benchmarks/amd-vulkan/20260810T222323Z/dawn-vs-doe.amd.vulkan.release.compare.claim-rehearsal.manifest.json",
             "config/native-backend-coverage-matrix.json",
-            "bench/docs/vulkan-pipeline-cache-integration.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "bench/docs/vulkan-pipeline-cache-integration.doc.jsonl",
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [],
           "notes": "The native Linux AMD Vulkan slice is claimable only through the indexed strict release report and claim sidecar."
@@ -272,7 +272,7 @@
       "evidencePaths": [
         "config/native-backend-coverage-matrix.json",
         "bench/workloads/workloads.local.d3d12.json",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -289,7 +289,7 @@
           "evidencePaths": [
             "config/native-backend-coverage-matrix.json",
             "bench/workloads/workloads.local.d3d12.json",
-            "docs/doe-support-matrix.md"
+            "docs/doe-support-matrix.doc.jsonl"
           ],
           "blockers": [
             "fresh_windows_d3d12_runtime_artifact",
@@ -322,7 +322,7 @@
         "reports/benchmarks/amd-vulkan/20260810T223806Z/gemma64.node-package.warm.ir.compare.json",
         "reports/benchmarks/amd-vulkan/20260810T223806Z/gemma64.node-package.warm.ir.claim.json",
         "packages/doe-gpu/README.md",
-        "docs/status/runtime-backends-and-bench.md"
+        "docs/status/runtime-backends-and-bench.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -341,7 +341,7 @@
           "evidencePaths": [
             "reports/claim-index.json",
             "packages/doe-gpu/README.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [],
           "notes": "The Node package slice is claimable only for the indexed Apple Metal package receipt."
@@ -364,7 +364,7 @@
             "reports/benchmarks/amd-vulkan/20260810T223806Z/gemma64.node-package.warm.ir.compare.json",
             "reports/benchmarks/amd-vulkan/20260810T223806Z/gemma64.node-package.warm.ir.claim.json",
             "packages/doe-gpu/README.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [],
           "notes": "The Node package Linux AMD Vulkan slice is claimable only through the indexed warm application receipt with runtime-reported physical identity."
@@ -389,7 +389,7 @@
         "reports/benchmarks/amd-vulkan/20260810T162200Z/gemma64.bun-package.warm.ir.compare.json",
         "reports/benchmarks/amd-vulkan/20260810T162200Z/gemma64.bun-package.warm.ir.claim.json",
         "packages/doe-gpu/README.md",
-        "docs/status/runtime-backends-and-bench.md"
+        "docs/status/runtime-backends-and-bench.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -408,7 +408,7 @@
           "evidencePaths": [
             "reports/claim-index.json",
             "packages/doe-gpu/README.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [],
           "notes": "The Bun package slice is claimable only for the indexed Apple Metal package receipt."
@@ -431,7 +431,7 @@
             "reports/benchmarks/amd-vulkan/20260810T162200Z/gemma64.bun-package.warm.ir.compare.json",
             "reports/benchmarks/amd-vulkan/20260810T162200Z/gemma64.bun-package.warm.ir.claim.json",
             "packages/doe-gpu/README.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [],
           "notes": "The Bun package Linux AMD Vulkan slice is claimable only through the indexed warm application receipt."
@@ -456,7 +456,7 @@
         "reports/benchmarks/amd-vulkan/20260810T224707Z/gemma64.deno-package.warm.ir.compare.json",
         "reports/benchmarks/amd-vulkan/20260810T224707Z/gemma64.deno-package.warm.ir.claim.json",
         "packages/doe-gpu/README.md",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -478,7 +478,7 @@
             "reports/benchmarks/amd-vulkan/20260810T224707Z/gemma64.deno-package.warm.ir.compare.json",
             "reports/benchmarks/amd-vulkan/20260810T224707Z/gemma64.deno-package.warm.ir.claim.json",
             "packages/doe-gpu/README.md",
-            "docs/doe-support-matrix.md"
+            "docs/doe-support-matrix.doc.jsonl"
           ],
           "blockers": [
             "deno_package_compare_claim_report",
@@ -500,7 +500,7 @@
           "evidencePaths": [
             "config/tool-surfaces.json",
             "packages/doe-gpu/README.md",
-            "docs/doe-support-matrix.md"
+            "docs/doe-support-matrix.doc.jsonl"
           ],
           "blockers": [
             "deno_host_webgpu_comparability_audit"
@@ -534,8 +534,8 @@
         "examples/browser-release-candidate-finalizer.sample.json",
         "examples/browser-release-candidate-finalizer-check.sample.json",
         "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-        "docs/doe-support-matrix.md",
-        "docs/status/runtime-backends-and-bench.md"
+        "docs/doe-support-matrix.doc.jsonl",
+        "docs/status/runtime-backends-and-bench.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -561,8 +561,8 @@
             "examples/browser-release-candidate-finalizer.sample.json",
             "examples/browser-release-candidate-finalizer-check.sample.json",
             "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-            "docs/doe-support-matrix.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/doe-support-matrix.doc.jsonl",
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [
             "claim_grade_browser_runtime_identity",
@@ -594,8 +594,8 @@
             "examples/browser-release-candidate-finalizer.sample.json",
             "examples/browser-release-candidate-finalizer-check.sample.json",
             "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-            "docs/doe-support-matrix.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/doe-support-matrix.doc.jsonl",
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [
             "claim_grade_browser_runtime_identity",
@@ -627,8 +627,8 @@
             "examples/browser-release-candidate-finalizer.sample.json",
             "examples/browser-release-candidate-finalizer-check.sample.json",
             "browser/chromium_webgpu_lane/artifacts/20260301T022843Z/dawn-vs-doe.tracka.browser-layered.superset.summary.json",
-            "docs/doe-support-matrix.md",
-            "docs/status/runtime-backends-and-bench.md"
+            "docs/doe-support-matrix.doc.jsonl",
+            "docs/status/runtime-backends-and-bench.doc.jsonl"
           ],
           "blockers": [
             "claim_grade_browser_runtime_identity",
@@ -666,7 +666,7 @@
         "examples/tint-phase-benchmark-evidence.sample.json",
         "examples/tint-phase-benchmark-evidence.benchmark-corpus.spirv.sample.json",
         "examples/tint-compiler-frontier-bundle.sample.json",
-        "docs/shader-compiler-architecture.md"
+        "docs/shader-compiler-architecture.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -687,7 +687,7 @@
             "examples/wgsl-lowering-link-receipt.browser-corpus.spirv.sample.json",
             "examples/tint-compiler-target-validation.frontier.spirv.sample.json",
             "examples/tint-compiler-frontier-bundle.sample.json",
-            "docs/shader-compiler-architecture.md"
+            "docs/shader-compiler-architecture.doc.jsonl"
           ],
           "blockers": [
             "claimable_tint_compiler_evidence_report",
@@ -717,7 +717,7 @@
         "examples/webgpu-cts-subset-receipt.sample.json",
         "examples/webgpu-cts-backend-pass-ledger.sample.json",
         "config/webgpu-spec-index.jsonl",
-        "docs/doe-support-matrix.md"
+        "docs/doe-support-matrix.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -736,7 +736,7 @@
             "examples/webgpu-cts-subset-receipt.sample.json",
             "examples/webgpu-cts-backend-pass-ledger.sample.json",
             "config/webgpu-spec-index.jsonl",
-            "docs/doe-support-matrix.md"
+            "docs/doe-support-matrix.doc.jsonl"
           ],
           "blockers": [
             "published_cts_subset_receipt",
@@ -762,7 +762,7 @@
             "reports/benchmarks/amd-vulkan/20260810T222323Z/webgpu-cts-subset-receipt.json",
             "reports/benchmarks/amd-vulkan/20260810T222323Z/webgpu-cts-backend-pass-ledger.json",
             "config/webgpu-spec-index.jsonl",
-            "docs/doe-support-matrix.md"
+            "docs/doe-support-matrix.doc.jsonl"
           ],
           "blockers": [
             "cts_required_scope_completion"
@@ -785,7 +785,7 @@
             "examples/webgpu-cts-subset-receipt.sample.json",
             "examples/webgpu-cts-backend-pass-ledger.sample.json",
             "config/webgpu-spec-index.jsonl",
-            "docs/doe-support-matrix.md"
+            "docs/doe-support-matrix.doc.jsonl"
           ],
           "blockers": [
             "published_cts_subset_receipt",
@@ -815,7 +815,7 @@
       "evidencePaths": [
         "config/backend-cutover-policy.amd-vulkan.json",
         "config/dropin-cutover-rehearsal-receipt.schema.json",
-        "docs/doe-support-matrix.md",
+        "docs/doe-support-matrix.doc.jsonl",
         "reports/claim-index.json",
         "reports/benchmarks/amd-vulkan/20260810T221159Z/dropin/dropin-cutover-rehearsal-receipt.json",
         "reports/benchmarks/amd-vulkan/20260810T221159Z/dropin/dropin-cutover-rehearsal.claim.json",
@@ -839,7 +839,7 @@
           "evidencePaths": [
             "config/backend-cutover-policy.amd-vulkan.json",
             "config/dropin-cutover-rehearsal-receipt.schema.json",
-            "docs/doe-support-matrix.md",
+            "docs/doe-support-matrix.doc.jsonl",
             "reports/claim-index.json",
             "reports/benchmarks/amd-vulkan/20260810T221159Z/dropin/dropin-cutover-rehearsal-receipt.json",
             "reports/benchmarks/amd-vulkan/20260810T221159Z/dropin/dropin-cutover-rehearsal.claim.json",
@@ -864,7 +864,7 @@
       "evidencePaths": [
         "reports/claim-index.json",
         "config/claim-index.schema.json",
-        "docs/process.md"
+        "docs/process.doc.jsonl"
       ],
       "evidenceSlices": [
         {
@@ -881,7 +881,7 @@
           "evidencePaths": [
             "reports/claim-index.json",
             "config/claim-index.schema.json",
-            "docs/process.md"
+            "docs/process.doc.jsonl"
           ],
           "blockers": [
             "frontier_rows_not_all_claimable"

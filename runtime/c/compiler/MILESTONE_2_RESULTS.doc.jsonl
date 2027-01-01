@@ -1,0 +1,88 @@
+{"type":"document","version":1,"sha256":"1a565153a1a92c86b154fc571ca0189cf541d395716d6877c1af274297acc1a4","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Structured neighbor sum: accepted compiler increment"}
+{"type":"break"}
+{"type":"text","text":"Accepted on 2026-10-23 against [the frozen second contract](MILESTONE_2.md),"}
+{"type":"text","text":"committed before implementation at `2b999ca`. This extends private compiler"}
+{"type":"text","text":"control-flow/value ownership and its tests. The public version-1 header, API"}
+{"type":"text","text":"publication owner and CLI owner are unchanged. No production owner is replaced."}
+{"type":"break"}
+{"type":"text","text":"The exact unchanged `sample-prefix-sum.wgsl` source compiles. Its behavior is"}
+{"type":"text","text":"adjacent neighbor sums, not a prefix scan. Typed IR now expresses independent"}
+{"type":"text","text":"indices, unsigned comparisons, structured selections and return. Validation"}
+{"type":"text","text":"covers dead source; emission preserves source order, guards each access and"}
+{"type":"text","text":"propagates live-arm termination, including unreachable merges after both arms"}
+{"type":"text","text":"return. No source-template recognizer or runtime interpreter is introduced."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent acceptance"}
+{"type":"break"}
+{"type":"text","text":"The [self-contained source-only suite](independent_tests_m2/README.md) preserves"}
+{"type":"text","text":"the historical M1 suite and receipts. Its first black-box freeze retains all"}
+{"type":"text","text":"117 M1 positives and 169 still-invalid M1 cases, with five exact documented"}
+{"type":"text","text":"rejection lifts. With new cases, 164 admitted and 240 rejected fixtures were"}
+{"type":"text","text":"frozen before source inspection. The five additional access-trace cases in the"}
+{"type":"text","text":"second freeze were also added before source inspection."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Initial black-box API acceptance: 725/725 checks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Expanded capacity/concurrency API checks: 2,996/2,996; this includes the"}
+{"type":"text","text":"  earlier cases and is not an additional disjoint 2,996-case corpus."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI: 658/658 checks. All 328 admitted API/CLI modules pass external"}
+{"type":"text","text":"  SPIRV-Tools validation for Vulkan 1.1."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"API and CLI each pass 16,266 instruction-level invocation trials, for 32,532"}
+{"type":"text","text":"  total, using hand-authored buffer results and access traces. Untaken-arm"}
+{"type":"text","text":"  accesses and OOB pointer formation are checked, not merely final outputs."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Eleven retained and twelve new instruction-oracle controls pass, including"}
+{"type":"text","text":"  deliberate wrong branch/return/arithmetic/Phi/bounds behavior. Unknown"}
+{"type":"text","text":"  instructions remain oracle limitations, not candidate-invalid results."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Source-built C/C++ consumers, protected-page/byte-boundary probes, mixed"}
+{"type":"text","text":"  parallel valid/invalid calls, exports/dependencies and seven injected CLI"}
+{"type":"text","text":"  publication failures pass. No Zig dependency is used."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ASan/UBSan instrument the compiler and callers: 239,540 frozen-corpus calls"}
+{"type":"text","text":"  plus 100,000 deterministic malformed/mutated cases pass. Retained M1 native"}
+{"type":"text","text":"  checks also run. LeakSanitizer remains explicitly disabled."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"After black-box acceptance, an independently derived worst-capacity probe"}
+{"type":"text","text":"  exercises 209 typed instructions and passes 2,932 capacity/semantic checks."}
+{"type":"text","text":"  This post-review probe is separate from the pre-inspection fixture count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The portable runner passes all 39 stages from its committed location."}
+{"type":"break"}
+{"type":"text","text":"The developer gate separately retains earlier API/constant/parallel/native/CLI"}
+{"type":"text","text":"checks and adds eleven semantic test methods, 16/17-statement and 4/5-nesting"}
+{"type":"text","text":"boundaries, original unreachable diagnostics, guard pages, mutations and 1,024"}
+{"type":"text","text":"structured parallel calls. Its eleven new grammar examples all reject when"}
+{"type":"text","text":"replayed against the preserved M1 executable. Developer and independent case"}
+{"type":"text","text":"sets are separate; their rejection-lift counts need not match."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Artifact identities and measured costs"}
+{"type":"break"}
+{"type":"text","text":"Final Linux x86-64 GCC 14.2.0 artifacts:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CLI: `95e13cca631da7cfe047d084a18ea84fe68cec30883cb8eb954fb1271c923044`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Library: `38281d1e2c2842a925915ad6ab6dea7ddd332f86c381e43561b68b99080f63cc`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Real shader: `a8a642a54aaca908b707d20666566db8db62dbb5c9bfd518fbe98925da22c416`."}
+{"type":"break"}
+{"type":"text","text":"Both milestone contracts and the public header retain their frozen hashes."}
+{"type":"text","text":"Commands/flags are in the Makefile and portable runner; generated receipts bind"}
+{"type":"text","text":"their exact invocations and artifacts. Source notices/provenance remain intact."}
+{"type":"break"}
+{"type":"text","text":"GCC `-O2` reports an 88,672-byte static compile frame, versus 68,736 bytes at M1,"}
+{"type":"text","text":"an increase of 19,936 bytes. Callees and caller buffers are additional. The"}
+{"type":"text","text":"measured parser/lowering/emitter recursive frames are 64/368/160 bytes, bounded"}
+{"type":"text","text":"by four if levels. The private IR capacity is derived as one invocation plus"}
+{"type":"text","text":"sixteen statements at at most thirteen instructions each; value slots include"}
+{"type":"text","text":"the unused zero ID. A worst-shape developer probe emits 2,916 of 4,096 words."}
+{"type":"text","text":"This is a footprint increase, not a performance or productivity advantage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained first failures and limits"}
+{"type":"break"}
+{"type":"text","text":"The first strict build reported a maybe-uninitialized temporary in chained"}
+{"type":"text","text":"lowering; explicit initialization fixed it without disabling the warning."}
+{"type":"text","text":"No semantic repair was requested by independent acceptance. Its first new"}
+{"type":"text","text":"guard harness incorrectly expected every truncated prefix to reject: removing"}
+{"type":"text","text":"only the final newline leaves valid WGSL. That test expectation was corrected"}
+{"type":"text","text":"and its first failure retained; candidate hashes did not change."}
+{"type":"break"}
+{"type":"text","text":"This remains a bounded WGSL compiler subset and Linux x86-64 native boundary."}
+{"type":"text","text":"The existing browser corpus declares additional targets not supplied here."}
+{"type":"text","text":"No physical GPU, asynchronous runtime, barrier/uniformity, aliased-descriptor"}
+{"type":"text","text":"ordering, application adoption, full target parity or full migration is"}
+{"type":"text","text":"qualified. Production replacements remain zero. See the"}
+{"type":"text","text":"[complete migration gates](../../../docs/c-migration/MIGRATION.md)."}

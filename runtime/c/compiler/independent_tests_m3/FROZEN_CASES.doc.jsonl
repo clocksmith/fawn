@@ -1,0 +1,68 @@
+{"type":"document","version":1,"sha256":"f40686920d73ff672712726881632666ce4299d6f8040fdd511e0c840c1a6e03","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent M3 black-box case freeze"}
+{"type":"break"}
+{"type":"text","text":"Frozen 2026-10-23 before inspecting the changed CLI. Contract commit 9e93fa0."}
+{"type":"text","text":"Only CLI reflection omission changes admission. All M2 library semantics, API,"}
+{"type":"text","text":"header, source files and shared-library bytes must remain identical."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Artifact modes and real consumer"}
+{"type":"break"}
+{"type":"text","text":"Run on fresh GCC source-built CLI/library and separately copied prebuilt CLI,"}
+{"type":"text","text":"without rebuilding the latter. Snapshot before running. For unchanged residual"}
+{"type":"text","text":"inference source, residual compilation-corpus copy and real neighbor-sum fixture,"}
+{"type":"text","text":"call unchanged bench/gates/spirv_val_gate.py emit_spirv_for_wgsl directly. Check"}
+{"type":"text","text":"its boolean/message, exact input preservation, only one output, no sidecars or"}
+{"type":"text","text":"temporaries, byte identity to explicit-reflection CLI and library output, complete"}
+{"type":"text","text":"reflection, Vulkan 1.1 validation and M2 instruction oracle exact vectors."}
+{"type":"text","text":"Check the preserved M2 executable rejects this precise unchanged consumer call."}
+{"type":"text","text":"All 164 admitted and 240 rejected M2 fixtures are retained, including explicit"}
+{"type":"text","text":"reflection mode. Also exercise single-output mode on the full frozen corpus."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Argument cases in both modes"}
+{"type":"break"}
+{"type":"text","text":"Valid required options in either order, and all six option orders when explicit"}
+{"type":"text","text":"reflection is supplied. Fail no arguments, missing input, missing output,"}
+{"type":"text","text":"missing values on each present option, unknown option, positional argument,"}
+{"type":"text","text":"duplicate input/output/reflection (same or differing values), --help, -- delimiter,"}
+{"type":"text","text":"empty input/output; explicitly empty reflection fails and is NOT omission."}
+{"type":"text","text":"Trailing --reflection must fail, unlike an absent --reflection. Return code 2"}
+{"type":"text","text":"for malformed/missing/duplicate arguments; file/source failures must be nonzero."}
+{"type":"text","text":"Every failure preserves sources, outputs and symlink objects, and publishes none."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Source/path/no-clobber cases in both modes"}
+{"type":"break"}
+{"type":"text","text":"Missing input, input directory, empty input, embedded NUL, 65,537-byte input,"}
+{"type":"text","text":"unsupported WGSL, invalid source. Valid 65,536-byte input still succeeds."}
+{"type":"text","text":"Missing output directory, output directory, existing output, output equal input,"}
+{"type":"text","text":"output symlink to input, dangling output symlink, output hardlink to source,"}
+{"type":"text","text":"valid input through a symlink. Long paths/components reject safely; valid path"}
+{"type":"text","text":"with spaces/non-ASCII succeeds. Reflection mode additionally covers missing"}
+{"type":"text","text":"reflection directory, reflection directory/existing/dangling symlink/source"}
+{"type":"text","text":"symlink, reflection equal input, reflection equal output, and output/reflection"}
+{"type":"text","text":"lexically different paths that resolve to the same destination. New output must"}
+{"type":"text","text":"be rolled back on second publication failure, preserving old reflection."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fault injection and sanitizers"}
+{"type":"break"}
+{"type":"text","text":"Independent interposer injects write #1, close input #1, close output #2 and link"}
+{"type":"text","text":"#1 in single-output mode; explicit-reflection mode injects write #1/#2, close"}
+{"type":"text","text":"#1/#2/#3, link #1/#2. Inject short writes and EINTR retry in both modes. Assert"}
+{"type":"text","text":"nonzero failure, no temporary or partial outputs and unchanged input. Existing"}
+{"type":"text","text":"outputs and symlinks must remain intact under injection. Apply compiler CLI"}
+{"type":"text","text":"ASan/UBSan and instrumented linker-wrap helper faults, not just library harness."}
+{"type":"text","text":"Retain two-output second-link rollback. LeakSanitizer is disabled explicitly."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Retained acceptance and one gate observation"}
+{"type":"break"}
+{"type":"text","text":"Run unchanged self-contained M2 suite against candidate snapshot, classify any"}
+{"type":"text","text":"actual historical omitted-option check individually rather than masking failures."}
+{"type":"text","text":"Keep API/capacity/oracle controls, C/C++, guard boundaries, fuzz/mutated corpus,"}
+{"type":"text","text":"export/dependency checks. Bind 98 discovery WGSL sources and 36 prebuilt SPVs,"}
+{"type":"text","text":"plus duplicate basenames before one unchanged gate --discover-wgsl invocation."}
+{"type":"text","text":"No --compile route. All TMPDIR/log/report paths stay within evaluator. Keep full"}
+{"type":"text","text":"stdout/report/exit and audit independent fresh emissions with unique names and"}
+{"type":"text","text":"explicit Vulkan1.1 validation. Gate skips are not accepted sources, prebuilt"}
+{"type":"text","text":"validation is not fresh output, and process PASS is not full corpus acceptance."}
+{"type":"break"}
+{"type":"text","text":"Post-black-box review is limited to small CLI delta and ownership. No source"}
+{"type":"text","text":"edits, historical receipt edits, commits, installs, downloads, Zig, GPU or remote."}

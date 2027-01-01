@@ -1,0 +1,133 @@
+{"type":"document","version":1,"sha256":"e44969875299d51bbfdb33272312ce87a75dbe38c5db9966dc2a040af52399c0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser claim methodology contract"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Define the conditions required before Chromium WebGPU evidence can move from"}
+{"type":"text","text":"diagnostic Track A output to a claimable Dawn-vs-Doe browser claim lane."}
+{"type":"break"}
+{"type":"text","text":"This contract applies to browser artifacts produced by:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`browser/chromium/scripts/webgpu-playwright-smoke.mjs`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`browser/chromium/scripts/webgpu-playwright-layered-bench.mjs`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`bench/browser/browser_gate.py`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim boundary"}
+{"type":"break"}
+{"type":"text","text":"Browser claim language is allowed only when all required artifacts prove:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"the runtime mode is forced rather than auto-selected,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"hidden fallback is disabled,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"runtime identity is emitted for every mode,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"the Doe runtime artifact hash is present for Doe mode,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Dawn and Doe execute the same required browser rows,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"required browser rows have zero required failures,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"timing scope and comparability class are explicit,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"adapter identity is emitted for every mode with an available adapter,"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"shader compiler identity is emitted for every mode,"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"workload identity is emitted for every browser report,"}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"per-mode trace hash fields are emitted,"}
+{"type":"item","indent":"","marker":"12.","space":" ","text":"report, summary, check, and gate artifacts are hash-linked."}
+{"type":"break"}
+{"type":"text","text":"Until those conditions are true, browser output remains diagnostic."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required runtime-selection fields"}
+{"type":"break"}
+{"type":"text","text":"Every per-mode browser artifact must emit:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`selectionMode`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"expected values: `dawn` or `doe` for forced claim lanes."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`selectedRuntime`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"expected values: `dawn` or `doe`."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`forcedMode`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"must match the mode being tested."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`fallbackApplied`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"must be `false` for forced claim lanes."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`fallbackReasonCode`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"must be empty when `fallbackApplied=false`."}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`hiddenFallbackAllowed`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"must be `false` for claim lanes."}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"`selectorVersion`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"non-empty selector contract version."}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"`artifactIdentity`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`browserExecutablePath`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`browserExecutableSha256`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawnRuntimePath`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawnRuntimeSha256`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`doeLibPath` for Doe mode"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`doeLibSha256` for Doe mode"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"`launchArgsHash`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"hash of the launch arguments used for the mode."}
+{"type":"break"}
+{"type":"text","text":"The current selector contract source is"}
+{"type":"text","text":"[`runtime-selector-and-fallback.contract.md`](./runtime-selector-and-fallback.contract.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Forced-mode policy"}
+{"type":"break"}
+{"type":"text","text":"For claim lanes:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Dawn mode must launch with an explicit Dawn runtime selection."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Doe mode must launch with an explicit Doe runtime selection."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Forced Doe initialization failure is a failed Doe run, not a Dawn fallback."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Auto mode output can be diagnostic but cannot be claimable."}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"Fallback reasons must use the runtime-selector taxonomy when fallback is"}
+{"type":"text","text":"   allowed in diagnostic lanes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required artifacts"}
+{"type":"break"}
+{"type":"text","text":"A claim-candidate browser gate must produce:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"smoke report:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawn-vs-doe.browser.playwright-smoke.diagnostic.json`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"layered report:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawn-vs-doe.browser-layered.superset.diagnostic.json`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"layered check:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawn-vs-doe.browser-layered.superset.check.json`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"layered summary:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`dawn-vs-doe.browser-layered.superset.summary.json`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"browser gate report:"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"`bench/out/browser-promotion/<stamp>/browser_gate.json`"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"run manifest sidecar from `bench.lib.output_paths`"}
+{"type":"break"}
+{"type":"text","text":"The file names may continue to say `diagnostic` until a formal browser claim"}
+{"type":"text","text":"lane is added. The promotion gate decides whether those diagnostics satisfy a"}
+{"type":"text","text":"claim-candidate contract."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate requirements"}
+{"type":"break"}
+{"type":"text","text":"The promoted browser gate must fail when:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"any mode lacks a `runtimeSelection` object,"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"any mode lacks `dawnRuntimeSha256`,"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Doe mode lacks `doeLibSha256`,"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Dawn mode carries a Doe library identity,"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`fallbackApplied=true` in a forced claim-candidate run,"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`hiddenFallbackAllowed=true`,"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"launch argument hash is missing,"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"adapter identity is missing for an available adapter,"}
+{"type":"item","indent":"","marker":"9.","space":" ","text":"shader compiler identity is missing,"}
+{"type":"item","indent":"","marker":"10.","space":" ","text":"workload identity is missing,"}
+{"type":"item","indent":"","marker":"11.","space":" ","text":"per-mode trace hash fields are missing,"}
+{"type":"item","indent":"","marker":"12.","space":" ","text":"required smoke checks fail,"}
+{"type":"item","indent":"","marker":"13.","space":" ","text":"required layered rows fail,"}
+{"type":"item","indent":"","marker":"14.","space":" ","text":"promotion approvals are missing when required."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Non-claims"}
+{"type":"break"}
+{"type":"text","text":"This contract does not claim:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Doe has replaced Chromium WebGPU."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Doe is faster than Dawn globally."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"browser-wrapper execution proves Doe runtime execution."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"diagnostic browser-layered output is equivalent to strict L0 runtime"}
+{"type":"text","text":"   benchmark output."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion path"}
+{"type":"break"}
+{"type":"text","text":"The next promotion step is a formal browser claim lane that changes report"}
+{"type":"text","text":"classification only after this contract, the selector contract, and the"}
+{"type":"text","text":"benchmark-superset contract all pass under the promoted browser gate."}

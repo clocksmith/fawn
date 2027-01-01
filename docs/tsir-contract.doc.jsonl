@@ -1,0 +1,153 @@
+{"type":"document","version":1,"sha256":"9d19b0ca7c03dcb5858a0dd0b826c25a522b011dd6e5ccf80637cf51b819ce6c","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Tiled Spatial IR contract"}
+{"type":"break"}
+{"type":"text","text":"TSIR separates recovered WGSL meaning from a target-specific realization."}
+{"type":"text","text":"This page defines that boundary, not a kernel migration order or another"}
+{"type":"text","text":"implementation queue. [GOALS.md](../GOALS.md) selects work;"}
+{"type":"text","text":"[TSIR status](status/tsir.md) links current blockers and receipts."}
+{"type":"text","text":"The [original design and implementation history](https://github.com/doerun/doe/blob/82145070d5f51b0c887270fa9f907df2921cf354/docs/tsir-lowering-plan.md) preserves the former"}
+{"type":"text","text":"steps, scope decisions, and their evidence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"text"}
+{"type":"code","text":"Doppler program / WGSL -> Doe frontend -> semantic TSIR"}
+{"type":"code","text":"  -> target descriptor + planner -> realization TSIR -> backend emitter"}
+{"type":"code","text":"  -> HostPlan / native execution -> output and parity receipt"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Doppler owns model semantics, manifests, weights, tokenization, and reference"}
+{"type":"text","text":"exports. Doe's WGSL frontend owns shader semantic recovery. TSIR owns explicit"}
+{"type":"text","text":"kernel lowering identity. Backend emitters realize that identity; HostPlan owns"}
+{"type":"text","text":"launches, runtime I/O, and receipt orchestration. Neither replaces Doppler's"}
+{"type":"text","text":"program contract or Doe's existing WGSL IR."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Semantic and realization identity"}
+{"type":"break"}
+{"type":"text","text":"`tsir.semantic` describes backend-independent meaning:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"loop nests, iteration axes, and analyzable affine bounds;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"buffer bindings, logical shapes, and access summaries;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"reduction regions, explicit barriers, and collective nodes;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"numerical contract and source WGSL/IR identity;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"family hints that may guide analysis but never select a hidden emitter."}
+{"type":"break"}
+{"type":"text","text":"`tsir.realization` describes the selected target implementation:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"tile factors, PE-grid shape, and buffer residency;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"collective mappings, reduction trees, and emitter parameters;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"target descriptor, planner, and emitter identity."}
+{"type":"break"}
+{"type":"text","text":"Both are canonical, schema-backed and hashed. Semantic identity is scoped to a"}
+{"type":"text","text":"pinned frontend version; a frontend change that alters semantic TSIR is an"}
+{"type":"text","text":"explicit identity migration, not silent reuse. Realization changes invalidate"}
+{"type":"text","text":"its lowering identity without rewriting the source program."}
+{"type":"break"}
+{"type":"text","text":"Target descriptors separate correctness-affecting capabilities from planner"}
+{"type":"text","text":"hints. Supported dtypes, collectives, lane width, memory limits, and numerical"}
+{"type":"text","text":"properties enter realization identity. Latency, bandwidth, and cost hints guide"}
+{"type":"text","text":"search without pretending to change source meaning."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Frontend and planning"}
+{"type":"break"}
+{"type":"text","text":"The frontend recovers induction variables, normalized control flow, affine"}
+{"type":"text","text":"access/dependence information, reductions, bindings, and subgroup semantics."}
+{"type":"text","text":"Unsupported recovery rejects with a typed reason instead of substituting a"}
+{"type":"text","text":"classifier-selected template."}
+{"type":"break"}
+{"type":"text","text":"Planning explicitly assigns replicated, sliced, streamed, or recomputed"}
+{"type":"text","text":"residency. Allocation accounts for persistent buffers, temporaries, parameters,"}
+{"type":"text","text":"collective scratch, fabric resources, and reserved memory. Hardware limits are"}
+{"type":"text","text":"target data. Fit failure identifies the attempted realization and does not"}
+{"type":"text","text":"establish impossibility for every implementation on that hardware."}
+{"type":"break"}
+{"type":"text","text":"Barriers become explicit synchronization. Subgroup broadcasts, ballots,"}
+{"type":"text","text":"shuffles, reductions, and scans declare lane mapping and ordering. A collective"}
+{"type":"text","text":"that cannot preserve its contract on a target is rejected."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Numerical and oracle contract"}
+{"type":"break"}
+{"type":"text","text":"Freeze inputs, shapes, weights, source, reference, target, and exactness class"}
+{"type":"text","text":"before parity execution. The declared class controls acceptance:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`bit_exact_solo` requires the declared exact byte result."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`algorithm_exact` pins reduction order, tree shape, accumulation dtype, and"}
+{"type":"text","text":"  allowed grouping; operation-family agreement alone is insufficient."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`tolerance_bounded` names the metric and tolerance before evaluation."}
+{"type":"break"}
+{"type":"text","text":"Declare NaN/Inf propagation and transcendental policy. Pinned-libc bootstrap"}
+{"type":"text","text":"references and tolerance-bounded transcendental cases retain their original"}
+{"type":"text","text":"scope. Stronger arithmetic or a new reference receives a new receipt; it cannot"}
+{"type":"text","text":"retroactively promote an old result or promise universal cross-GPU bit identity."}
+{"type":"break"}
+{"type":"text","text":"The bootstrap scalar interpreter is an independent program for the declared"}
+{"type":"text","text":"`fused_gemv`, `rms_norm`, and `gather` catalog. Historical real-kernel CSL lanes"}
+{"type":"text","text":"compare against a frozen `doppler.reference-transcript/v1` on the same inputs."}
+{"type":"text","text":"That comparison establishes agreement with that reference, not independent"}
+{"type":"text","text":"source-model accuracy or general backend correctness. A workload requiring an"}
+{"type":"text","text":"independent mathematical/source reference must qualify it separately."}
+{"type":"text","text":"Backends do not validate themselves by agreeing with another unqualified path."}
+{"type":"break"}
+{"type":"text","text":"Scalar fold helpers admit only sum, product, min and max. Passing the compound"}
+{"type":"text","text":"`softmax_stable` operator to an otherwise matched simple-reduction path is an"}
+{"type":"text","text":"invalid reduction contract that returns `TSIR_ERR_INVALID`. It neither traps"}
+{"type":"text","text":"nor substitutes a scalar identity. This is"}
+{"type":"text","text":"distinct from `TSIR_ERR_UNSUPPORTED` for an unsupported oracle"}
+{"type":"text","text":"shape and does not claim a general softmax implementation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Emission"}
+{"type":"break"}
+{"type":"text","text":"Emitters consume the resolved realization and target descriptor. They emit"}
+{"type":"text","text":"residency declarations, tiled loops, PE scaffolding, collectives, and parameter"}
+{"type":"text","text":"blocks. They do not choose another algorithm, infer residency, or perform hidden"}
+{"type":"text","text":"semantic rescue. Necessary local conflict handling, including DSD layout,"}
+{"type":"text","text":"fabric color, or memory-bank rules, is explicit and hashed into emitter identity."}
+{"type":"break"}
+{"type":"text","text":"A migration shim remains separately identified until its replacement passes"}
+{"type":"text","text":"lowering, emission, parity, and manifest binding. Backend availability does not"}
+{"type":"text","text":"inherit body-level parity from scaffold or bootstrap coverage. CSL, WebGPU,"}
+{"type":"text","text":"MSL, DXIL, and SPIR-V retain separately qualified support."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Manifest and convert boundary"}
+{"type":"break"}
+{"type":"text","text":"`integrityExtensions.lowerings[]` binds each selected lowering to:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"kernel reference and backend;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"frontend version and target descriptor digest;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"semantic and realization digests;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"emitter/compiler identity and output digest;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"parity receipt, exactness class, and reference provenance."}
+{"type":"break"}
+{"type":"text","text":"Conversion may record this declared lowering through the public Program Bundle"}
+{"type":"text","text":"boundary. Doppler still owns model construction and approval. Unsupported"}
+{"type":"text","text":"kernels produce typed rejections; missing targets are not silently dropped."}
+{"type":"text","text":"Runtime consumes an already declared implementation rather than inventing a"}
+{"type":"text","text":"replacement. Source, target, policy, or emitter changes invalidate affected"}
+{"type":"text","text":"lowerings and require explicit reconstruction/requalification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Parity and promotion"}
+{"type":"break"}
+{"type":"text","text":"The manual parity CLI and its receipt schema own scoped parity admission."}
+{"type":"text","text":"Reference fixtures, shape contracts, and manifest bindings are frozen per run."}
+{"type":"text","text":"A candidate crosses the complete lowering/emission/parity/binding bar before"}
+{"type":"text","text":"its former path is retired. Partial compiler work stays partial."}
+{"type":"break"}
+{"type":"text","text":"A declared canary is advisory regression coverage. GPU parity is not made a"}
+{"type":"text","text":"new PR gate by this documentation change. Historical phase-review and kernel"}
+{"type":"text","text":"ordering rules remain attached to their original experiment contracts; they"}
+{"type":"text","text":"cannot start a new campaign. Retain rejected candidates, typed unsupported"}
+{"type":"text","text":"results, interference, and missing evidence."}
+{"type":"break"}
+{"type":"text","text":"The historical Gemma/Cerebras acceptance requires the selected real model's"}
+{"type":"text","text":"kernels to reach CSL parity against its frozen Doppler transcript, with the"}
+{"type":"text","text":"receipts bound into that manifest. Bootstrap bodies, compile success, simulator"}
+{"type":"text","text":"launches, and CPU reference transcripts do not establish full-model hardware"}
+{"type":"text","text":"inference or a performance advantage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Owners and evidence"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Shader compiler architecture](shader-compiler-architecture.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[CSL architecture](csl-architecture.md) and [Doppler ingest](doppler-ingest.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Schemas](../config/) and [TSIR source](../runtime/c/compiler/src/tsir/)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Parity CLI](../bench/tools/doe_parity.py) and `reports/parity/`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"[Current TSIR status](status/tsir.md) and [Cerebras acceptance](cerebras-model-ledgers.md)"}

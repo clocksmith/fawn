@@ -1,0 +1,165 @@
+{"type":"document","version":1,"sha256":"d65f52f5dee9147ab133f82b9b442ace2ec22da600871ce274a2a828f9e7e898","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe numeric stability"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Purpose"}
+{"type":"break"}
+{"type":"text","text":"This page owns numeric-stability route and claim requirements."}
+{"type":"text","text":"[GOALS.md](../GOALS.md) selects work; the configuration, schemas, and bound"}
+{"type":"text","text":"receipts linked below own executable policy and evidence."}
+{"type":"break"}
+{"type":"text","text":"The strategy boundary is narrow:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Doe can observe and receipt numeric fragility."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Doe becomes meaningfully differentiated only when that observation"}
+{"type":"text","text":"   governs live runtime execution through a versioned, proof-linked"}
+{"type":"text","text":"   contract."}
+{"type":"break"}
+{"type":"text","text":"The hunt for fragile prompts or operators can happen in Doe, Doppler,"}
+{"type":"text","text":"PyTorch, Triton, CUDA, or a research WebGPU harness. The runtime"}
+{"type":"text","text":"governance contract must belong to Doe."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current repo-true state"}
+{"type":"break"}
+{"type":"text","text":"Doe already has:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"a real numeric-fragility corpus"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"proof-linked route semantics"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"a bounded-slice runtime/package service"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"a native ordinary-execution path for annotated `matmul.logits`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"live `accept-fast`, `prefer-stable`, and `abstain` outcomes"}
+{"type":"break"}
+{"type":"text","text":"Doe does not yet have:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"automatic fragile-operator detection in ordinary execution"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"multiple live in-path operator families"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"a route that changes the committed downstream result of ordinary"}
+{"type":"text","text":"   execution"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"ordinary package execution that inherits native in-path behavior"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"browser-lane consumption of the same promoted runtime contract"}
+{"type":"break"}
+{"type":"text","text":"The current numeric-stability contract is real but narrow. It can be"}
+{"type":"text","text":"claimed as a governed runtime contract under construction, not as a"}
+{"type":"text","text":"general numerical-reliability product surface."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Claim boundary"}
+{"type":"break"}
+{"type":"text","text":"Safe current wording:"}
+{"type":"break"}
+{"type":"text","text":"> Doe has a proof-linked numeric-stability route contract and a live"}
+{"type":"text","text":"> bounded runtime/package path for selected fragile cases."}
+{"type":"break"}
+{"type":"text","text":"Safe next wording, after in-path governance affects committed execution:"}
+{"type":"break"}
+{"type":"text","text":"> Doe can detect a numerically fragile decision boundary during runtime"}
+{"type":"text","text":"> execution, rerun the fragile operator under a stronger declared policy,"}
+{"type":"text","text":"> and emit a receipt for the route it took."}
+{"type":"break"}
+{"type":"text","text":"Do not claim yet:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"automatic fragile-operator detection across ordinary execution"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"broad model quality improvement"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"browser-wide adoption"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"multi-operator governance"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"general robustness against hallucination, prompt ambiguity, or"}
+{"type":"text","text":"   semantic disagreement"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"performance neutrality without measured receipts"}
+{"type":"break"}
+{"type":"text","text":"The concise product thesis remains:"}
+{"type":"break"}
+{"type":"text","text":"> Doe is a WebGPU runtime that can detect numerically fragile decisions,"}
+{"type":"text","text":"> rerun only the fragile operator under a stronger declared policy, and"}
+{"type":"text","text":"> govern the live outcome with a receipted route decision."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Contract surface"}
+{"type":"break"}
+{"type":"text","text":"The live route outcomes are:"}
+{"type":"break"}
+{"type":"columns","cells":[" Route "," Meaning "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `accept-fast` "," Fast path and stable/reference evidence agree enough to commit the fast result. "]}
+{"type":"row","cells":[" `prefer-stable` "," Stable/reference evidence indicates the fast result sits on a fragile boundary; use the stable result when the caller has opted into route effect. "]}
+{"type":"row","cells":[" `abstain` "," The route is too ambiguous to choose safely; surface the receipt instead of silently promoting a result. "]}
+{"type":"break"}
+{"type":"text","text":"The source artifacts are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-policy.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-policy.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-auto-detection-plan.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-auto-detection-plan.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-decode-fragility-plan.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-decode-fragility-plan.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-decode-validation-plan.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-decode-validation-plan.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-semantic-envelope-plan.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-semantic-envelope-plan.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`config/numeric-stability-semantic-envelope.schema.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`examples/numeric-stability-semantic-envelope.sample.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`pipeline/lean/Doe/Core/NumericStabilityPolicy.lean`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion conditions"}
+{"type":"break"}
+{"type":"text","text":"These conditions bound a selected claim; they do not authorize expansion."}
+{"type":"break"}
+{"type":"columns","cells":[" ID "," Boundary "," Required evidence "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" N-1 "," Evidence freeze "," Config schemas validate, promoted cases replay, and policy route proofs still match the runtime route enum. "]}
+{"type":"row","cells":[" N-2 "," Runtime receipt "," A receipt from ordinary execution can be validated against schema and traced back to config + proof artifacts. "]}
+{"type":"row","cells":[" N-3 "," Auto-detection "," Ordinary execution emits a numeric-stability receipt without requiring an explicit capture override for the first operator family. "]}
+{"type":"row","cells":[" N-4 "," Route effect "," A runtime test proves the committed output differs when the route selects the stable path, and the receipt records that route effect. "]}
+{"type":"row","cells":[" N-5 "," Decode boundary "," Decode-boundary cases are promoted only when they change a meaningful token or short suffix, not just a junk tie. "]}
+{"type":"row","cells":[" N-6 "," Semantic envelope "," A `numeric-stability-semantic-envelope` artifact validates against schema and is attached to at least one promoted case. "]}
+{"type":"row","cells":[" N-7 "," Package surface "," `stableToken`, `stableChoice`, and `reviewedChoice` consume the same runtime receipt shape as native Doe. "]}
+{"type":"row","cells":[" N-8 "," Browser promotion "," Browser evidence uses the same config/proof/receipt identity chain, with no separate browser-only semantics. "]}
+{"type":"row","cells":[" N-9 "," Performance budget "," Receipts include cost fields, and promotion rules reject cases that exceed the configured overhead budget. "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Semantic envelope"}
+{"type":"break"}
+{"type":"text","text":"The semantic envelope is a receipt extension, not a replacement for"}
+{"type":"text","text":"numeric evidence. It should answer whether adjacent outputs are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"equivalent enough to treat as stable"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"different but still policy-acceptable"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"ambiguous enough to abstain"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"clearly divergent"}
+{"type":"break"}
+{"type":"text","text":"The first pass should stay small:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"use the existing envelope schema and sample"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"attach envelope state to selected promoted cases"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"avoid raw natural-language promises that are not reducible to a"}
+{"type":"text","text":"   bounded artifact"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"keep algorithmic experiments behind config and schema, not prose"}
+{"type":"break"}
+{"type":"text","text":"Recommended experiment order:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"pair-dominated strict baseline"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"outsider-dominated headline-safe boundary"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"semantic rewrite stability"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"live abstain envelope"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"privacy outsider family"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"operator bridge"}
+{"type":"item","indent":"","marker":"7.","space":" ","text":"prefix truncation stress"}
+{"type":"item","indent":"","marker":"8.","space":" ","text":"negative control"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Demo boundary"}
+{"type":"break"}
+{"type":"text","text":"The live demo should show three outcomes:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`prefer-stable`: a fragile boundary where a stronger policy changes"}
+{"type":"text","text":"   the committed result under opt-in route effect"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`accept-fast`: a control where fast and stable agree"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`abstain`: an ambiguous case where Doe refuses to over-claim"}
+{"type":"break"}
+{"type":"text","text":"Demo cases should be promoted only when the artifact shows the route,"}
+{"type":"text","text":"the affected operator family, the policy, the source identity, and the"}
+{"type":"text","text":"downstream consequence."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Reading order"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`docs/status.md` for current status"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`bench/README.md` for evidence and runner commands"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`config/numeric-stability-policy.json` for the live route policy"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`config/numeric-stability-decode-validation-plan.json` for decode"}
+{"type":"text","text":"   promotion rules"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`examples/numeric-stability-semantic-envelope.sample.json` for the"}
+{"type":"text","text":"   envelope artifact shape"}

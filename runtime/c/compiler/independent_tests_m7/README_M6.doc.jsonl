@@ -1,0 +1,60 @@
+{"type":"document","version":1,"sha256":"55e2b8e55a18a6d4b0faa125ef76195908b7f340ee4e149cbdf39a2b6ab796a9","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent M6 selected-source acceptance"}
+{"type":"break"}
+{"type":"text","text":"This is one compact source-only suite. It reuses selected MIT M4/M5 independent"}
+{"type":"text","text":"fixture/oracle/native owners once, with ordinary imports. Historical repository"}
+{"type":"text","text":"suites are unchanged. `SOURCE_FILES.json`, `SOURCE.sha256` and `IMPORTED_M5.json`"}
+{"type":"text","text":"identify the portable source set and retained sources. No baseline binary or"}
+{"type":"text","text":"private evidence directory is required. There are no installs or downloads."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Inputs and execution"}
+{"type":"break"}
+{"type":"text","text":"Provide a current Doe checkout, optional frozen compiler owner, already-installed"}
+{"type":"text","text":"GCC/G++ and the explicitly selected installed spirv-val path. Example:"}
+{"type":"break"}
+{"type":"text","text":"    python3 run_acceptance_m6.py --repo /path/to/doe --validator /path/to/spirv-val --evidence /fresh/output"}
+{"type":"break"}
+{"type":"field","key":"Optional flags","space":" ","value":"`--source-root /path/to/compiler-owner`, `--cc /path/to/gcc`,"}
+{"type":"text","text":"`--cxx /path/to/g++`, `--existing-build /path/to/build`, `--baseline-library` and"}
+{"type":"text","text":"`--baseline-cli`. Baseline arguments add cross-revision evidence only. Current"}
+{"type":"text","text":"ABI/CLI-mode equivalence remains required. All validations use Vulkan 1.1."}
+{"type":"break"}
+{"type":"text","text":"`--plan` prints exact commands without executing. `--import-check` checks ordinary"}
+{"type":"text","text":"imports without loading a candidate. `--smoke` exercises four decisive M6 cases"}
+{"type":"text","text":"only, explicitly not the complete campaign. Use the focused constituent stages"}
+{"type":"text","text":"once, then plan/import/smoke for packaging verification rather than repeating the"}
+{"type":"text","text":"entire campaign. Native and CLI checks are selectable via native_m6.py --stage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Independent boundaries"}
+{"type":"break"}
+{"type":"text","text":"compute_oracle_m6 executes actual emitted SPIR-V opcodes, resolves inputs only by"}
+{"type":"text","text":"BuiltIn decorations/types, resources by descriptor decorations and uniform member"}
+{"type":"text","text":"offsets, and Phis by actual predecessor labels. Expected buffers and reflection"}
+{"type":"text","text":"are independently authored in fixtures_m6, not derived from compiler reflection."}
+{"type":"text","text":"Nested OOB token loads become zero; subsequent valid loads/stores remain valid."}
+{"type":"text","text":"Index arithmetic wraps as u32 before per-resource bounds guards."}
+{"type":"break"}
+{"type":"text","text":"Whole-dispatch tests use coherent builtin tuples and race-free destination"}
+{"type":"text","text":"indices. Arbitrary UINT32 input injection is separately labelled synthetic"}
+{"type":"text","text":"single-invocation lowering evidence, never a GPU or invocation-order guarantee."}
+{"type":"text","text":"The raw coherent_dispatch_trials count denotes coherent invocation batches:"}
+{"type":"text","text":"one full workgroup at a nonzero group coordinate, 48 sampled gather batches"}
+{"type":"text","text":"covering valid/guarding lanes, and nine complete copy dispatches. The all-builtin"}
+{"type":"text","text":"shader is not qualified across its unexecuted groups, and neither that test nor"}
+{"type":"text","text":"gather claims complete-grid execution."}
+{"type":"text","text":"All six unchanged witnesses run through actual unchanged emitter-consumer calls"}
+{"type":"text","text":"and output opcode execution. Four witnesses are actual empty compute shaders,"}
+{"type":"text","text":"not texture or graphics evidence despite their filenames."}
+{"type":"break"}
+{"type":"text","text":"The retained stage keeps 648 historical cases, lifts only 34 exact old exclusions"}
+{"type":"text","text":"specified by M6, and preserves malformed/type/access/scope failures. The corpus"}
+{"type":"text","text":"stage uses the same 98 paths and records actual first compiler phase, emission,"}
+{"type":"text","text":"independent validation and opcode execution separately. It never runs gate main."}
+{"type":"text","text":"The sole dynamic import loads the explicit current-repository consumer requested"}
+{"type":"text","text":"by --repo; selected test/oracle modules use ordinary imports."}
+{"type":"break"}
+{"type":"text","text":"No physical execution, full compiler migration, production provider switch,"}
+{"type":"text","text":"application adoption, TranslationInfo/cache qualification, or combined stack"}
+{"type":"text","text":"high-water claim follows from these tests. See frozen M6 contract in the supplied"}
+{"type":"text","text":"repository for limits and unresolved gates. Native frame/recursion observations"}
+{"type":"text","text":"remain separate from workspace bytes; CLI caller-side frames are report-only."}

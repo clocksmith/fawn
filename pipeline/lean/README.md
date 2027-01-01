@@ -24,7 +24,7 @@ holds 144 theorems: 75 `lean_required`, 49 `lean_verified`, 10 `tautological`,
 
 The models were written against the Zig runtime. Comments that name `.zig` files
 say where a model came from; those files are in Git history
-([`docs/c-migration/MIGRATION.md`](../../docs/c-migration/MIGRATION.md)).
+([`docs/c-migration/MIGRATION.doc.jsonl`](../../docs/c-migration/MIGRATION.doc.jsonl)).
 
 ## Verification category classification
 

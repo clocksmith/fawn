@@ -1,0 +1,373 @@
+{"type":"document","version":1,"sha256":"1b5072f1841a05e8e6feb294ecc5bc7b4a91edc3e7d14d83217fec8ccf34f24a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"C compiler milestone 9: scalar functions and typed builtin calls"}
+{"type":"break"}
+{"type":"text","text":"Frozen after lead and independent review, 2026-10-23. Not implemented or accepted."}
+{"type":"text","text":"Implementation and test changes still require the lead's explicit authorization"}
+{"type":"text","text":"after independently established evaluation obligations. Baseline: accepted M8"}
+{"type":"text","text":"`4e03682849db8101cc8ed35a8243433c305852d5`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Responsibility and retained boundaries"}
+{"type":"break"}
+{"type":"text","text":"Own module-scope scalar function declarations, signatures, calls and returns,"}
+{"type":"text","text":"and one typed scalar builtin-call owner for min/max/clamp/exp/tanh/sqrt. Extend"}
+{"type":"text","text":"the shared C parser, semantics, typed IR and SPIR-V emitter, never a shader-name"}
+{"type":"text","text":"recognizer, host interpreter of runtime functions, or second fixed/job grammar."}
+{"type":"text","text":"The unchanged consumer remains compile_job -> C CLI ->"}
+{"type":"text","text":"`bench/gates/spirv_val_gate.py`. Production Zig selection and its public owners"}
+{"type":"text","text":"remain untouched. Experimental capacities are checked safety envelopes, not"}
+{"type":"text","text":"permanent language dialects or the final architecture of the full C migration."}
+{"type":"break"}
+{"type":"text","text":"Normative sources are the [WGSL CRD of 21 October 2026](https://www.w3.org/TR/2026/CRD-WGSL-20261021/)"}
+{"type":"text","text":"(scope, stage, overloads, behavior, function calls and selected math), the official"}
+{"type":"text","text":"[SPIR-V specification](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)"}
+{"type":"text","text":"and [GLSL.std.450 revision 17](https://registry.khronos.org/SPIR-V/specs/unified1/GLSL.std.450.html)."}
+{"type":"text","text":"Retained Zig frontend/signature/IR/function-emission seams are useful ownership"}
+{"type":"text","text":"references, not semantic or numerical oracles. In particular, do not copy loose"}
+{"type":"text","text":"builtin arity, spelling-based call resolution or absent cycle validation."}
+{"type":"break"}
+{"type":"text","text":"Keep exactly one compute entry, current input/resource/layout/reflection limits,"}
+{"type":"text","text":"u32/f32 storage and flat uniforms, existing language/control depth envelopes,"}
+{"type":"text","text":"SPIR-V 1.3 and explicit Vulkan 1.1 validation. Multiple-entry selection, arbitrary"}
+{"type":"text","text":"aggregate values/signatures, pointers, private/workgroup memory, collectives,"}
+{"type":"text","text":"textures, f16, other math, overrides, aliases, phony assignments, user const"}
+{"type":"text","text":"functions and other targets remain separate owners. None of these exclusions"}
+{"type":"text","text":"authorizes weakening their future migration obligations."}
+{"type":"break"}
+{"type":"text","text":"All three public headers, five exported functions, enum values, exact record"}
+{"type":"text","text":"layouts, CLI options/capacities and reflection JSON schemas remain unchanged."}
+{"type":"text","text":"The private workspace requirements increase as described below; callers must"}
+{"type":"text","text":"query the loaded library, as their existing API contract already requires."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Function language and meaning"}
+{"type":"break"}
+{"type":"text","text":"Admit any number of helpers that fit actual storage. A helper has zero or more"}
+{"type":"text","text":"immutable by-value bool/i32/u32/f32 formals, and either one such result or no"}
+{"type":"text","text":"result. Omitted return type means no result, not a fifth scalar type or a"}
+{"type":"text","text":"spelled `void` type. Trailing parameter/argument commas follow admitted WGSL"}
+{"type":"text","text":"grammar. There are no nested functions, prototypes, overloading or first-class"}
+{"type":"text","text":"function values. Entry parameters remain separate builtin inputs, not helper"}
+{"type":"text","text":"formals, and the existing five-input envelope does not cap helper arity."}
+{"type":"break"}
+{"type":"text","text":"Parse every declaration before semantic resolution. Module names are hoisted;"}
+{"type":"text","text":"signatures are available independently of source order. Reject duplicate module"}
+{"type":"text","text":"names, duplicate formals and illegal helper/parameter/result attributes. Scalar"}
+{"type":"text","text":"annotations use module lookup; formal names enter scope only in the body, not"}
+{"type":"text","text":"other signature annotations. In a body resolve nearest lexical bindings, then"}
+{"type":"text","text":"its own formals, then module declarations, then predeclared names. Root-body"}
+{"type":"text","text":"locals cannot redeclare a formal; nested scopes can shadow it. A shadowing local"}
+{"type":"text","text":"does not become callable merely because a module function or builtin has the"}
+{"type":"text","text":"same spelling. User functions may shadow builtin spellings and then receive"}
+{"type":"text","text":"ordinary user-function semantics. Types and constructors obey the same lookup."}
+{"type":"break"}
+{"type":"text","text":"Helpers use all admitted scalar statements, loops, short circuit and resource"}
+{"type":"text","text":"operations. They may read declared uniform/storage globals and write permitted"}
+{"type":"text","text":"storage globals. They do not capture an entry's locals, alias or builtin inputs,"}
+{"type":"text","text":"nor another helper's formals/locals. Scope state, loop targets and behavior state"}
+{"type":"text","text":"are reset for each body. Formals reject assignment, compound update and ++/--."}
+{"type":"break"}
+{"type":"text","text":"Arguments are type-checked/materialized to their individual formal types, without"}
+{"type":"text","text":"implicit concrete conversions or expected-type propagation through an abstract"}
+{"type":"text","text":"subtree. Evaluate once, left-to-right, retaining value snapshots before entry"}
+{"type":"text","text":"to the callee. Each invocation gets fresh function-local storage. Return resumes"}
+{"type":"text","text":"the caller; it does not terminate the shader entry. Repeated/nested/loop calls"}
+{"type":"text","text":"must preserve live caller locals and all argument/resource side effects. Do not"}
+{"type":"text","text":"reuse mutable resource loads across calls; conservatively treat every user call"}
+{"type":"text","text":"as potentially writing storage. No call purity optimization is required."}
+{"type":"break"}
+{"type":"text","text":"User calls are runtime-stage even for literal arguments. They cannot initialize"}
+{"type":"text","text":"module/local consts or constant attributes. A no-result call is permitted as a"}
+{"type":"text","text":"call statement, never as a scalar expression/argument/initializer/return value."}
+{"type":"text","text":"An ordinary returned-value helper may be called as a statement and discard its"}
+{"type":"text","text":"value. Admit `@must_use` only on a helper with a result; reject its whole-call"}
+{"type":"text","text":"statement use. All selected numeric builtins and existing constructors/bitcast"}
+{"type":"text","text":"are must-use. A local initialization can explicitly consume an unwanted result;"}
+{"type":"text","text":"phony assignment is not added here. Call statements are admitted at the ordinary"}
+{"type":"text","text":"statement and for-initializer/update positions allowed by WGSL, not general"}
+{"type":"text","text":"expression statements. Calls to the compute entry reject."}
+{"type":"break"}
+{"type":"text","text":"`return;` is valid only in a no-result function. `return expr;` requires a scalar"}
+{"type":"text","text":"result and exact matching type after permitted materialization. Validate every"}
+{"type":"text","text":"return, including dead returns. A returned-value body must have exactly Return"}
+{"type":"text","text":"behavior; a no-result body has a nonempty subset of Next/Return. Retain M7 loop,"}
+{"type":"text","text":"continuing, bypassed-declaration and empty-behavior rejection, not a last-token"}
+{"type":"text","text":"return heuristic. Dead statements still undergo name/type/stage/behavior checks."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dependencies and typed body representation"}
+{"type":"break"}
+{"type":"text","text":"One function record owns one syntax statement range, expression range, typed IR"}
+{"type":"text","text":"range and mutable-local range. No source-count-dependent inlining and no host"}
+{"type":"text","text":"execution of runtime helper source. Reserve all target function identities before"}
+{"type":"text","text":"emitting bodies; emit every validated function once, including unused helpers."}
+{"type":"text","text":"Each target signature/parameter/call/result/return is explicitly typed, using"}
+{"type":"text","text":"OpTypeFunction, OpFunction, OpFunctionParameter, OpFunctionCall, OpReturnValue"}
+{"type":"text","text":"or OpReturn as appropriate. Even no-result OpFunctionCall needs a target result"}
+{"type":"text","text":"identity; that identity is not a usable WGSL scalar value."}
+{"type":"break"}
+{"type":"text","text":"Signature validation precedes body validation. Body validation resolves each"}
+{"type":"text","text":"user-call expression into a checked per-expression callee map even when runtime"}
+{"type":"text","text":"emission is disabled by short circuit. Repeated semantic visits are idempotent;"}
+{"type":"text","text":"they do not append duplicate dependency storage. Iterative white/gray/black DFS"}
+{"type":"text","text":"scans each function's expression range and this map, using checked parent/cursor"}
+{"type":"text","text":"fields in function records. It checks all functions, not only entry-reachable"}
+{"type":"text","text":"ones. Direct, mutual, unused, after-return and short-circuited recursion reject."}
+{"type":"text","text":"A call graph taken only from live emitted IR would be insufficient."}
+{"type":"break"}
+{"type":"text","text":"Retain the iterative all-initializer constant dependency owner, including skipped"}
+{"type":"text","text":"references. In this scalar envelope, cross-kind cycles cannot become valid:"}
+{"type":"text","text":"constant/attribute references to user calls or runtime resources fail stage"}
+{"type":"text","text":"validation; type annotations resolving to values/functions fail type validation;"}
+{"type":"text","text":"flat scalar member types cannot recursively name structs. These checks apply to"}
+{"type":"text","text":"unused declarations. Thus constant edges and function-call edges are the only"}
+{"type":"text","text":"remaining potentially valid cyclic edges, and both are traversed iteratively."}
+{"type":"text","text":"No graph walk or compilation recursively visits a callee body on the C stack."}
+{"type":"break"}
+{"type":"text","text":"Semantic IDs and target IDs remain separate. Allocate formal semantic IDs in a"}
+{"type":"text","text":"checked range beyond instruction-result IDs, map them to parameter target IDs,"}
+{"type":"text","text":"and never index a semantic map with a target ID. Track the entry's legacy alias"}
+{"type":"text","text":"ID explicitly; it is not universally instruction 1 when helpers precede it."}
+{"type":"text","text":"Mutable local indices/ranges are function-owned even if global storage slices"}
+{"type":"text","text":"hold all records. Target Function variables belong in each function's entry"}
+{"type":"text","text":"block and receive source-point initialization on every executed iteration/call."}
+{"type":"break"}
+{"type":"text","text":"Reflection stays declaration-based, retaining every declared resource/struct in"}
+{"type":"text","text":"source order, including resources used only by unused helpers. It is not an"}
+{"type":"text","text":"entry-reachable-resource query and does not migrate Vulkan TranslationInfo or"}
+{"type":"text","text":"its clone/free/error/cache contracts. Only the single entry's declared inputs"}
+{"type":"text","text":"enter its interface; helper parameters do not become interface globals."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Selected scalar builtin owner"}
+{"type":"break"}
+{"type":"text","text":"Use one closed typed builtin identity/signature table shared by resolution,"}
+{"type":"text","text":"constant evaluation and IR lowering. Exact arities are two for min/max, three"}
+{"type":"text","text":"for clamp and one for exp/tanh/sqrt. min/max/clamp admit AbstractInt,"}
+{"type":"text","text":"AbstractFloat, i32, u32 and f32; exp/tanh/sqrt admit AbstractFloat and f32, with"}
+{"type":"text","text":"feasible abstract conversion/ranking. bool and mixed concrete scalar types"}
+{"type":"text","text":"reject. Runtime participation excludes abstract overloads. Constructor/bitcast"}
+{"type":"text","text":"semantics and their distinct conversion ranks remain those of M8."}
+{"type":"break"}
+{"type":"text","text":"For integer min/max/clamp use exact signed/unsigned ordering. For floats choose"}
+{"type":"text","text":"ordered comparison/select min/max with the right operand on equality, retaining"}
+{"type":"text","text":"the M8 max choice. Choose clamp as min(max(value, low), high), for all types."}
+{"type":"text","text":"Reject reversed const-expression bounds even if value is runtime or the call"}
+{"type":"text","text":"appears in a numerically skipped operand. Do not treat literal-initialized let"}
+{"type":"text","text":"reads as const bounds. Runtime reversed bounds are valid and yield the chosen"}
+{"type":"text","text":"composition, never GLSL.std.450 FClamp/UClamp/SClamp poison. Emit safe min/max"}
+{"type":"text","text":"composition, not a select over an already invalid Clamp instruction."}
+{"type":"break"}
+{"type":"text","text":"For runtime f32 exp/tanh/sqrt emit their typed GLSL.std.450 operations. No host"}
+{"type":"text","text":"math is used for runtime expressions. Domain/nonfinite runtime inputs follow"}
+{"type":"text","text":"the dated language guarantees and chosen target operations, not a new promise"}
+{"type":"text","text":"of portable GPU payload identity. The instruction model's deterministic choices"}
+{"type":"text","text":"are distinct from physical-device accuracy. Preserve M8 arithmetic boundaries,"}
+{"type":"text","text":"no reassociation/contraction and per-resource robust accesses around calls."}
+{"type":"break"}
+{"type":"text","text":"Constant math is fully admitted, not a runtime-only spelling gate. The selected"}
+{"type":"text","text":"compiler-host implementation is the existing Linux x86-64/GCC14.2 IEEE host with"}
+{"type":"text","text":"glibc2.41 libm, strict FP flags, nearest-even and gradual underflow. Use expf,"}
+{"type":"text","text":"tanhf, sqrtf for f32 and exp, tanh, sqrt for AbstractFloat; force the declared"}
+{"type":"text","text":"result width before further evaluation. Do not claim exp/tanh are correctly"}
+{"type":"text","text":"rounded. The chosen host acceptance policy is at most 2 ULP error versus an"}
+{"type":"text","text":"independently enclosed ideal result for finite exp/tanh outputs, and nearest-even"}
+{"type":"text","text":"sqrt; this is an implementation-quality policy, not an interpretation that WGSL"}
+{"type":"text","text":"requires binary64-correct transcendental functions. Pin actual host/library"}
+{"type":"text","text":"identity in receipts and check repeatability separately from accuracy intervals."}
+{"type":"break"}
+{"type":"text","text":"Reject evaluated constant sqrt of a negative nonzero input and every evaluated"}
+{"type":"text","text":"nonfinite constant intermediate/result. Accept zero, signed zero, subnormal"}
+{"type":"text","text":"and finite underflow results according to the selected host policy; errno ERANGE"}
+{"type":"text","text":"alone is not a shader error. exp overflow must fail atomically. Skipped numeric"}
+{"type":"text","text":"evaluation retains M8 rules; type/name/dependency and mandatory clamp-bound"}
+{"type":"text","text":"checks are not skipped. Independent acceptance distinguishes const errors,"}
+{"type":"text","text":"runtime stages, permitted numerical intervals and the chosen deterministic host"}
+{"type":"text","text":"results. It must not compare two calls through the same host libm and call that"}
+{"type":"text","text":"an independent oracle."}
+{"type":"break"}
+{"type":"text","text":"Preserve all caller FP state, including rounding, flags, enabled traps and SSE"}
+{"type":"text","text":"FTZ/DAZ. Also preserve caller errno on every public API exit, including preflight,"}
+{"type":"text","text":"save/normalize/restore failures and success. Save it before any potentially"}
+{"type":"text","text":"mutating host operation and restore after cleanup. Complete every fallible FP"}
+{"type":"text","text":"restore before word publication. Retain explicit restoration-failure status and"}
+{"type":"text","text":"bounded saved-state recovery without claiming restored state when not proven."}
+{"type":"text","text":"No process-global environment changes, hidden allocation or cross-thread state."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Caller storage and private record plan"}
+{"type":"break"}
+{"type":"text","text":"Let T/E/S/W be configured tokens/charged expressions/statements/staging words."}
+{"type":"text","text":"Keep old budgets and accounting exemptions unchanged. Required function braces"}
+{"type":"text","text":"and signatures do not consume S; a call expression consumes one E plus operand"}
+{"type":"text","text":"nodes, a call statement consumes one S, and return-with-value consumes one S"}
+{"type":"text","text":"plus its expression nodes. New syntax never steals the old leading-constant,"}
+{"type":"text","text":"leading-entry-alias, outer-if-comparison or bare-attribute exemptions."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"F=floor(T/6) function records, including the entry. A complete function requires"}
+{"type":"text","text":"  at least fn/name/( )/{ }, six distinct tokens, even with no formals/body nodes."}
+{"type":"text","text":"  Check capacity before every record access; malformed prefixes need not receive"}
+{"type":"text","text":"  storage for a complete function. A zero-F configuration fails without access."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"P=floor(T/4) helper formal records. Each formal consumes name/colon/type plus"}
+{"type":"text","text":"  its preceding opening parenthesis or comma; those four tokens are disjoint"}
+{"type":"text","text":"  across formals. Commit a formal only after parsing its type. Entry builtins"}
+{"type":"text","text":"  retain their separate fixed records. No arbitrary 16-formal limit is added."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"A=E syntax argument links and E typed argument values. Every argument has a"}
+{"type":"text","text":"  distinct charged root node; none of the historical exempt nodes is a call"}
+{"type":"text","text":"  operand. Include constructor/bitcast/builtin argument accounting if those"}
+{"type":"text","text":"  use this common storage. A nested argument root belongs to exactly one list."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"R=physical expression capacity resolved-callee slots: E+1 for jobs and"}
+{"type":"text","text":"  E+S+1 for fixed adapters. Each call contributes at most one graph edge, so"}
+{"type":"text","text":"  D<=E. The map uses R rather than assuming charged IDs are physical indices."}
+{"type":"text","text":"  Constant dependency scan/parent state remains inside its C=E+1 records."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep I=1+4E+8S job instructions, fixed I=385, and S+1 mutable-local and scope"}
+{"type":"text","text":"  records. Parameters live in P records and do not inflate/crowd out S storage."}
+{"type":"text","text":"  V=I+P+1 semantic-map entries cover instruction and formal identities."}
+{"type":"break"}
+{"type":"field","key":"Private declaration plan (not a new public header)","space":" ","value":"a function record is at"}
+{"type":"field","key":"most80 bytes/alignment4","space":" ","value":"name and result-annotation spans; start/count or start/end"}
+{"type":"text","text":"pairs for formals, statements, expressions, IR and mutable locals; result type,"}
+{"type":"text","text":"flags/behavior and formal-value base; and a12-byte union of DFS state"}
+{"type":"text","text":"(scan,parent,color) with target state (function,type,entry-label IDs). A formal"}
+{"type":"field","key":"record is16 bytes/alignment4","space":" ","value":"name span plus a union of annotation span with"}
+{"type":"text","text":"resolved type/source offset. Annotation bytes are reused only after every"}
+{"type":"text","text":"signature has been validated. Syntax argument links are8 bytes/alignment4"}
+{"type":"text","text":"(expression,next); typed arguments and callee-map elements are uint32_t."}
+{"type":"break"}
+{"type":"text","text":"Reserve a call's complete typed-argument segment only on its emission path,"}
+{"type":"text","text":"at most once per source-call lowering, before evaluating its arguments, then fill"}
+{"type":"text","text":"in order. Validation-only or repeated non-emitting visits reserve no typed"}
+{"type":"text","text":"arguments. Nested calls reserve disjoint later segments. Serialize from"}
+{"type":"text","text":"these spans directly, not a formal-count-sized stack array. Function signatures"}
+{"type":"text","text":"likewise stream checked formal types directly to the private word staging buffer."}
+{"type":"text","text":"Token storage dies before the existing token/lowered union is reused. Function,"}
+{"type":"text","text":"formal, syntax-argument and callee-map records remain live through semantics;"}
+{"type":"text","text":"typed arguments and expanded value maps join the lowered phase. Reuse DFS bytes"}
+{"type":"text","text":"as target IDs only after every cycle check completes. No library allocation,"}
+{"type":"text","text":"VLA, extra hidden workspace or input-sized automatic arrays."}
+{"type":"break"}
+{"type":"text","text":"Every product, sum, alignment, range endpoint, append and cast is checked before"}
+{"type":"text","text":"use. Zero E/S permits empty helpers and arbitrarily many formals within T, while"}
+{"type":"text","text":"zero-argument calls still consume E/S as stated. Layout query overflow leaves"}
+{"type":"text","text":"requirements untouched. Counts above UINT32/source-span limits reject explicitly."}
+{"type":"text","text":"Actual instruction/value/formal/argument/graph accesses check their own bounds."}
+{"type":"text","text":"Source length or extra physical bytes cannot override configured budgets."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Explicitly reviewed fixed-memory boundary change"}
+{"type":"break"}
+{"type":"text","text":"M8's76512-byte measured workspace cannot honestly absorb new token-derived"}
+{"type":"text","text":"metadata under its77760-byte ceiling. The reviewed new ceiling is122880 bytes"}
+{"type":"text","text":"(120KiB) and ABI1 GCC14.2 -O2 frame<=123136 bytes; every other library frame stays"}
+{"type":"text","text":"<=8192. Preserve the old source/token/E/S/depth/I/word limits, not the old private"}
+{"type":"text","text":"memory ceiling. ABI1 remains a measured transitional wrapper; caller-workspace"}
+{"type":"text","text":"APIs are the scalable path, not a permanent mandate that all Doe use this stack."}
+{"type":"break"}
+{"type":"text","text":"For fixed T2048/E320/S16, F341/P512/R337. The conservative incremental ledger is"}
+{"type":"text","text":"80F+16P+8E+4E+4P+4R+512=43220 bytes, allowing up to512 bytes of core pointers,"}
+{"type":"text","text":"counts, alignment and bookkeeping growth. Added to76512 this is119732 bytes,"}
+{"type":"text","text":"below122880. This is a record-design bound, NOT a measured candidate sizeof."}
+{"type":"text","text":"The lead explicitly approved this changed boundary before freeze. Acceptance requires actual"}
+{"type":"text","text":"record, whole-workspace, ABI1-frame and other-frame measurements. Do not raise"}
+{"type":"text","text":"the ceiling later merely to hide an implementation overshoot. Expression/control"}
+{"type":"text","text":"recursion remains18/4 fixed and64/32 job, with a new combined-stack calculation;"}
+{"type":"text","text":"function/call-graph count adds no C recursion depth."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Complete semantic/target/output ledger"}
+{"type":"break"}
+{"type":"text","text":"Function headers, parameters and implicit no-result termination are metadata,"}
+{"type":"text","text":"not fictitious E/S nodes or IR instructions. A user/builtin call adds at most"}
+{"type":"text","text":"one typed instruction; each argument's materialization belongs to its charged"}
+{"type":"text","text":"expression, including nested calls. A typed return adds one statement instruction."}
+{"type":"text","text":"Clamp is one IR operation expanded by the backend. Thus the retained four-IR-per-E"}
+{"type":"text","text":"and eight-IR-per-S proof remains sufficient; formal values are the explicit P"}
+{"type":"text","text":"addition to the semantic map, not uncharged instruction results."}
+{"type":"break"}
+{"type":"text","text":"Target reservation is B=256+32I+3F+P, checked before narrowing and including the"}
+{"type":"text","text":"final header bound. Its fixed declaration term covers existing resources,"}
+{"type":"text","text":"structs, inputs, scalar/pointer types, constants and one GLSL import. Each"}
+{"type":"text","text":"function adds at most one identity, one function-type identity and one entry"}
+{"type":"text","text":"label; every formal adds one identity. Locals remain covered by charged statement"}
+{"type":"text","text":"IR. Every actual reservation still checks, including no-result call result IDs."}
+{"type":"text","text":"The fixed case B=14111 fits. Unrepresentable configured derived bounds are"}
+{"type":"text","text":"INPUT_ERROR, not truncated IDs or a larger hidden map."}
+{"type":"break"}
+{"type":"text","text":"Per-new-operation target maxima are1 ID for user calls (including discarded or"}
+{"type":"text","text":"void),1 for scalar exp/tanh/sqrt,2 for comparison/select min/max,4 for clamp,"}
+{"type":"text","text":"and0 for return/return-value terminators. Existing guarded operations retain the"}
+{"type":"text","text":"M8<=32-ID ledger. No function-body or target-ID-indexed scratch array is needed."}
+{"type":"break"}
+{"type":"text","text":"A conservative whole-module word ledger is2048+256I+32F+4P+A. Fixed declarations,"}
+{"type":"text","text":"maximum-length resource/input/entry names and the GLSL import fit2048; each old"}
+{"type":"text","text":"IR expansion, including its local declaration/constant, fits256. Each function"}
+{"type":"text","text":"has at most18 debug-name words,3 fixed type words,5 function words,2 label words,"}
+{"type":"text","text":"2 terminal words and1 end word, fitting32. Each formal adds one signature word"}
+{"type":"text","text":"and three parameter words; do not emit formal-parameter OpName records in this"}
+{"type":"text","text":"owner (their names remain available for source diagnostics). Calls add four fixed words under the IR term plus"}
+{"type":"text","text":"one word per argument under A. min/max/clamp need at most11/11/22 words;"}
+{"type":"text","text":"scalar math needs6; return-value needs2. This is a linear upper ledger, not an"}
+{"type":"text","text":"allocation requirement or replacement for independently configured W. Every"}
+{"type":"text","text":"actual write checks W and caller capacity; no partial caller publication."}
+{"type":"break"}
+{"type":"text","text":"SPIR-V instruction word counts have a separate16-bit format bound. Check"}
+{"type":"text","text":"3+parameter_count for OpTypeFunction and4+argument_count for OpFunctionCall"}
+{"type":"text","text":"before serializing anything. A too-large instruction is UNSUPPORTED with a"}
+{"type":"text","text":"named SPIR-V instruction-word-count diagnostic at the relevant declaration/call,"}
+{"type":"text","text":"not truncation, a VLA, or a guessed small grammar cap. In particular65532 formal"}
+{"type":"text","text":"types can fit a type instruction, but65532 arguments cannot fit a call. Exercise"}
+{"type":"text","text":"both actual boundary cases through the direct job API with sufficient source,"}
+{"type":"text","text":"token, expression, statement and word budgets, not the smaller CLI envelope."}
+{"type":"text","text":"Distinguish an earlier legitimate budget error from reaching this format check."}
+{"type":"text","text":"No output-side"}
+{"type":"text","text":"guard is waived because token storage or target IDs happen to fit."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preservation and independent acceptance"}
+{"type":"break"}
+{"type":"text","text":"Retain ABI/null/exact-size/alignment/disjointness checks and statuses. Failures"}
+{"type":"text","text":"zero count/reflection and preserve all caller words; all fallible work precedes"}
+{"type":"text","text":"publication. Reuse after any result needs no reset; independent workspaces can"}
+{"type":"text","text":"run concurrently. Preserve no-allocation library behavior, CLI acquisition and"}
+{"type":"text","text":"no-clobber/rollback boundaries, source offsets and all historical seals/receipts."}
+{"type":"text","text":"Equivalent admitted syntax has identical current words across adapters where"}
+{"type":"text","text":"reflection permits; historical target-ID/binary identity is not promised."}
+{"type":"break"}
+{"type":"text","text":"Before implementation freeze independently specified cases and oracles for:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every helper scalar signature/result/no-result case; zero and >16 formals;"}
+{"type":"text","text":"  forward chains/diamonds/unused helpers; side effects, repeated calls and fresh"}
+{"type":"text","text":"  locals; early/nested/loop returns, bool returns and complete behavior negatives."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Name/type/formal shadowing, cross-scope noncapture, wrong arity/materialization,"}
+{"type":"text","text":"  immutable formals, entry calls, must-use/discarded values, const-stage user-call"}
+{"type":"text","text":"  rejection and recursion in live/dead/unused/short-circuited references."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Each builtin arity/type/stage row, abstract ranking, constant bound errors next"}
+{"type":"text","text":"  to runtime values, valid reversed-runtime clamp, signed/unsigned boundaries,"}
+{"type":"text","text":"  zeros/subnormals/extremes/domain/overflow and independent numerical enclosures."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Actual instruction execution of function/parameter/call/return frames and"}
+{"type":"text","text":"  ExtInsts, parameter/result typing, caller continuations, one-time ordered"}
+{"type":"text","text":"  argument snapshots, robust accesses and post-side-effect resource loads."}
+{"type":"text","text":"  Include valid emitted mutants, not only validator rejection or opcode text."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Empty-helper/formal pressure at zero E/S, token-derived metadata limits,"}
+{"type":"text","text":"  physical-versus-charged graph indices, long iterative graphs, exact argument"}
+{"type":"text","text":"  and instruction-format edges, checked size/alignment/ID/word overflow, redzones,"}
+{"type":"text","text":"  short buffers, failure/success/reuse/concurrency and all API/CLI paths."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"C/C++ archive/shared/prebuilt consumers, allocator exclusion, ASan/UBSan,"}
+{"type":"text","text":"  actual private/frame/combined-stack measures, all caller FP/errno states and"}
+{"type":"text","text":"  injected host failures before publication. Freeze independent high-precision"}
+{"type":"text","text":"  references without candidate inspection or a shared-libm self-comparison."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every immutable M1-M8 suite and accepted input, each intentionally lifted"}
+{"type":"text","text":"  rejection named explicitly; full98-path consumer discovery with separate"}
+{"type":"text","text":"  emission/validation/instruction/physical/adoption stages."}
+{"type":"break"}
+{"type":"text","text":"Ten unchanged potential-positive witnesses are stable_fluids_copy_scalar,"}
+{"type":"text","text":"moderate_gelu, gelu, gelu_gated, attention_slice_forward_f32,"}
+{"type":"text","text":"attention_slice_pairwise_f32, both attention_slice v2 variants, simple_silu and"}
+{"type":"text","text":"rmsnorm_serial_f32. All113 trace-file hashes and13 witness hashes matched the"}
+{"type":"text","text":"supplied source-bound trace while HEAD was the accepted M8 baseline; all ten positive sources were"}
+{"type":"text","text":"read in full. Their source-bound dependencies remain in the next-owner evidence."}
+{"type":"text","text":"They are NOT passing observations. Independent execution uses separately packed,"}
+{"type":"text","text":"independently sized resources and numerical requirements for each unchanged"}
+{"type":"text","text":"source, not mandatory equality between different attention summation orders."}
+{"type":"break"}
+{"type":"text","text":"complex_multi_entry additionally requires selected-entry policy;"}
+{"type":"text","text":"stable_fluids_pressure requires aggregates; shader_compile_pipeline_stress requires"}
+{"type":"text","text":"other math/phony disposition. None is a positive witness here. Retain every"}
+{"type":"field","key":"production/public compiler owner","space":" ","value":"source trace coverage of132 facade exports and"}
+{"type":"text","text":"57 direct consumer references is not complete transitive adoption evidence."}
+{"type":"break"}
+{"type":"text","text":"No CPU instruction oracle, target validator or host math test establishes"}
+{"type":"text","text":"physical Vulkan/Metal/D3D12 accuracy, runtime adoption, compilation/runtime"}
+{"type":"text","text":"performance parity, browser ownership or completion of the full Doe migration."}

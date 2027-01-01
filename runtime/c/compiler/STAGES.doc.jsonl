@@ -1,0 +1,82 @@
+{"type":"document","version":1,"sha256":"fd12098c85080349196c845d41145492fc393e3570dcdb354fda1ca59a0f47c0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Vertex and fragment interfaces, ABI7"}
+{"type":"break"}
+{"type":"text","text":"This increment admits general scalar/vector and flat-structure graphics IO in"}
+{"type":"text","text":"one shared parser, type checker, typed IR and SPIR-V1.3 emitter. It is a focused"}
+{"type":"text","text":"software checkpoint, not integrated graphics or physical GPU qualification."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public and semantic boundary"}
+{"type":"break"}
+{"type":"text","text":"[ABI7](include/doe_compiler_stages.h) adds exactly two operations and explicit"}
+{"type":"text","text":"attribute/interface capacities. It retains ABI6 resource metadata and ABI5 entry"}
+{"type":"text","text":"layouts, with vertex/fragment stage values2/3 and zero graphics workgroup fields."}
+{"type":"text","text":"Sparse interface records identify each entry, direction, explicit location or"}
+{"type":"text","text":"builtin, concrete scalar/width, interpolation, sampling, invariant and copied name."}
+{"type":"text","text":"All output selections perform complete validation and private target emission."}
+{"type":"text","text":"Failure publishes no words or metadata; exact counts, short/zero spans, reuse,"}
+{"type":"text","text":"record-size preflight, checked products and caller errno/FP state are exercised."}
+{"type":"break"}
+{"type":"text","text":"Supported builtins are position, vertex_index, instance_index, front_facing,"}
+{"type":"text","text":"frag_depth, sample_index and sample_mask. Location expressions use the existing"}
+{"type":"text","text":"constant/type/namespace owner. Every entry rejects duplicate locations/builtins,"}
+{"type":"text","text":"wrong type/stage/direction, nested IO structures and missing leaf attributes."}
+{"type":"text","text":"Integer vertex outputs and fragment inputs require explicit flat interpolation."}
+{"type":"text","text":"Vertex return paths must supply position. Dead/skipped helper references still"}
+{"type":"text","text":"reject workgroup storage/barriers or writable vertex resources; subgroup use in"}
+{"type":"text","text":"vertex call graphs rejects. Interstage pairing and device limits remain pipeline"}
+{"type":"text","text":"creation obligations, not inferred from a standalone module."}
+{"type":"break"}
+{"type":"text","text":"Graphics formals retain their full semantic scalar/vector/struct values. Target"}
+{"type":"text","text":"entry loading composes each formal once; IR_STAGE_INPUT identifies that formal,"}
+{"type":"text","text":"and ordinary IR_RETURN retains the whole result. Shared helper functions keep"}
+{"type":"text","text":"ordinary call signatures. Target interfaces alone are flattened. SampleMask uses"}
+{"type":"text","text":"an explicit array<u32,1> target representation, fragment depth declares"}
+{"type":"text","text":"DepthReplacing, and SampleID/sample interpolation declare SampleRateShading."}
+{"type":"text","text":"Unsupported device capabilities must reject at native admission. No feature is"}
+{"type":"text","text":"enabled by compiler validation. Extension builtins, discard, derivatives, implicit"}
+{"type":"text","text":"sampling and matrix/f16 families remain separate missing functionality."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Storage and target accounting"}
+{"type":"break"}
+{"type":"text","text":"CompilerWorkspace, every retained persistent record, fixed workspace146048 and"}
+{"type":"text","text":"ABI1–6 queried layouts are unchanged. ABI7 appends a Source-owned typed workspace:"}
+{"type":"text","text":"40 bytes plus32 per decorated owner,56 per flattened interface and16 per module"}
+{"type":"text","text":"entry, on the qualified x86-64 ABI. Layout products/additions are checked before"}
+{"type":"text","text":"binding; no dead pool is borrowed and no library allocation is introduced."}
+{"type":"break"}
+{"type":"text","text":"A graphics return may store more than64 leaves, so its new target-ID allowance"}
+{"type":"text","text":"charges up to2 IDs per interface per IR instruction, plus4 per interface for"}
+{"type":"text","text":"loading/variables. This explicit ABI7 allowance is added with uint64 arithmetic"}
+{"type":"text","text":"and saturates at the target's existing uint32 format limit. Existing compute"}
+{"type":"text","text":"allowances and depth/stack ceilings are not raised. An81-leaf fixture exercises"}
+{"type":"text","text":"actual expanded words and IDs rather than only querying a planning budget."}
+{"type":"break"}
+{"type":"text","text":"Complete normal/PIC GCC .su/.ci audits include245/241 frames. Semantic SCCs are"}
+{"type":"text","text":"1520/1536 bytes, within the unchanged1536 ceiling; maximum acyclic paths are"}
+{"type":"text","text":"2528/2512 bytes. Public C/C++, ASan/UBSan (leaks disabled), target validation and"}
+{"type":"text","text":"source regressions are distinct checks. The original CLI regression still expects"}
+{"type":"text","text":"four binary-only allocations; current CLI has three (workspace, words, bytes)."}
+{"type":"text","text":"Its retained failure is not hidden or edited. Eleven other CLI controls pass."}
+{"type":"break"}
+{"type":"text","text":"Binary-only CLI now uses explicit ABI7 capacities; legacy reflection CLI modes"}
+{"type":"text","text":"remain their existing projections. Both unchanged retained vertex witnesses"}
+{"type":"text","text":"(draw_call_proxy_vertex and trivial_passthrough_vertex) validate as actual SPIR-V."}
+{"type":"text","text":"The larger retained particles binary is backend provenance, not evidence that its"}
+{"type":"text","text":"unavailable original WGSL or matrix-bearing whole module compiles here."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Coordinate and integration boundary"}
+{"type":"break"}
+{"type":"text","text":"Typed positions and emitted vertex Position preserve source-semantic components."}
+{"type":"text","text":"The current native Vulkan backend accepts raw Vulkan positive-height viewports."}
+{"type":"text","text":"WebGPU NDC-to-framebuffer Y mapping therefore still needs an explicit native"}
+{"type":"text","text":"viewport/raster admission step, with an asymmetric top/bottom execution witness."}
+{"type":"text","text":"No silent compiler flip or backend behavior change is part of this checkpoint."}
+{"type":"text","text":"Full-screen validation does not prove orientation, front-face or raster parity."}
+{"type":"text","text":"The caller must also preserve the first-provoking-vertex requirement for flat"}
+{"type":"text","text":"sampling `first`; `either` permits either endpoint. Native sample-rate capability"}
+{"type":"text","text":"admission and actual cross-stage pipeline execution remain separate obligations."}
+{"type":"break"}
+{"type":"field","key":"Semantic references","space":" ","value":"[WGSL CRD2026-10-21](https://www.w3.org/TR/2026/CRD-WGSL-20261021/),"}
+{"type":"text","text":"sections11.4,12,13.3; [SPIR-V specification](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html);"}
+{"type":"text","text":"[WebGPU coordinates](https://gpuweb.github.io/gpuweb/#coordinate-systems), and"}
+{"type":"text","text":"[Vulkan viewport mapping](https://docs.vulkan.org/refpages/latest/refpages/source/VkViewport.html)."}

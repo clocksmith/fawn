@@ -1,0 +1,23 @@
+{"type":"document","version":1,"sha256":"4674d28d0e55fa566e62fb6d332f756e65a1512f765397ed44df4ed2edde8c05","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M7 amendment 2: shared empty-module grammar"}
+{"type":"break"}
+{"type":"text","text":"Appended on 2026-10-23. This supersedes only amendment1's restriction of empty"}
+{"type":"text","text":"module declarations to the job capability. Original contracts, seals, receipts"}
+{"type":"text","text":"and the first failed witness remain unchanged."}
+{"type":"break"}
+{"type":"text","text":"Generic empty module declarations are admitted by the one shared parser through"}
+{"type":"text","text":"ABI1, ABI2 and job API, and every CLI mode. There is no concrete caller dependency,"}
+{"type":"text","text":"public layout difference or capacity reason requiring old APIs to reject this"}
+{"type":"text","text":"valid WGSL syntax. Preserving an unpublished negative-test expectation alone is"}
+{"type":"text","text":"not a reason to create a permanent language dialect."}
+{"type":"break"}
+{"type":"text","text":"Every semicolon still consumes source/token budget and no body-statement/scalar"}
+{"type":"text","text":"node budget. Malformed interior semicolons and modules lacking the required entry"}
+{"type":"text","text":"still reject. No other language, resource/reflection, fixed-capacity, native ABI,"}
+{"type":"text","text":"job ownership or output-publication boundary changes in this amendment."}
+{"type":"break"}
+{"type":"text","text":"Record the old rejection and new independent expectation as a specifically"}
+{"type":"text","text":"named intentional admission across modes. Do not edit historical frozen cases or"}
+{"type":"text","text":"relax unrelated malformed/type-invalid cases. Fixed API resource limits and the"}
+{"type":"text","text":"remaining M7 control-family capability boundary remain explicit for this tested"}
+{"type":"text","text":"increment, not a permanent promise to reject valid WGSL in future versions."}

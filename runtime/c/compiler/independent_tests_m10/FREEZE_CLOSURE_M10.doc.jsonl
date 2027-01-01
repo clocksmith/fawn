@@ -1,0 +1,57 @@
+{"type":"document","version":1,"sha256":"81a8d8ed13eaaca90c37beee66f8bb3f5c040532e9a57cb9e04576d830b27ca5","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"M10 independent freeze-question closure"}
+{"type":"break"}
+{"type":"field","key":"2026-10-23. Outcome","space":" ","value":"all six questions closed for contract freeze. No remaining"}
+{"type":"text","text":"blocker from this scoped review. This is not implementation acceptance."}
+{"type":"break"}
+{"type":"field","key":"Exact reviewed design","space":" ","value":"DRAFT.md"}
+{"type":"text","text":"`d3e65bf7624b56716ee9f6805d900f19c119f267bfec6ffbd35b119060fb5c9b`;"}
+{"type":"text","text":"LEDGER.md `1554280166112044d815dc5bbd2660241298b28006bfab603b98a8351cf37fb7`;"}
+{"type":"text","text":"PLANNING.sha256 `62e5b69e1a02e7a2fb0ea3c1fade4340b9c700e203f5a5393dc26abfa560c079`."}
+{"type":"text","text":"Complete bundle seal and all 172 source entries verified. Accepted source HEAD"}
+{"type":"text","text":"remains `dee5f42acbb50e05d5690f1d2d13777c5c26d51d`."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"**Overloads: closed.** DRAFT section 2, Exact operator and constructor table,"}
+{"type":"text","text":"   lines 131-195, supplies shape/leaf domains, scalar/vector combinations,"}
+{"type":"text","text":"   abstract-stage rules, exact component partitions, inference and excluded copy"}
+{"type":"text","text":"   forms. Scalar control and increment/decrement remain explicit. Rechecked"}
+{"type":"text","text":"   the dated WGSL arithmetic and shift rows rather than relying on old recollection."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"**Update ordering: closed.** DRAFT section 3, lines 262-275, explicitly orders"}
+{"type":"text","text":"   reference evaluation, old-value snapshot, RHS, operation and write. It also"}
+{"type":"text","text":"   specifies OOB zero/discard and preservation of required later side effects."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"**Selected outputs: closed.** DRAFT section 5, lines 576-607, supplies all six"}
+{"type":"text","text":"   flag rows and zero/unselected module/count rules. Every mode private-emits with"}
+{"type":"text","text":"   identical actual scratch/word appends. Measure is exact for unchanged source,"}
+{"type":"text","text":"   options, capacities and loaded library, without a retained handle."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"**Preflight/alias/padding: closed.** DRAFT section 5, lines 609-683, defines"}
+{"type":"text","text":"   NULL and exact-size precedence before descriptor reads, ABI no-write behavior,"}
+{"type":"text","text":"   selected-span checks, full-capacity pairwise disjoint caller preconditions,"}
+{"type":"text","text":"   descriptor lifetime and record-padding initialization. Overlap is outside the"}
+{"type":"text","text":"   contract, not a promised checked error. E11's initial draft wording is updated"}
+{"type":"text","text":"   accordingly before tests or candidate inspection; no prior test is weakened."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"**Declaration/target boundary: closed.** DRAFT lines 601-607 and LEDGER's"}
+{"type":"text","text":"   target rows include every named struct/resource and its type dependencies"}
+{"type":"text","text":"   regardless of use; all modes enforce target layout/format limits. A large"}
+{"type":"text","text":"   fixed size alone is distinguished from an unencodable Offset/ArrayStride."}
+{"type":"text","text":"   Reflection-only cannot bypass these checks."}
+{"type":"break"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"**Ledgers/profiles/ceilings: closed for freeze, actual audit pending.** DRAFT"}
+{"type":"text","text":"   sections 6/8 and LEDGER provide exact private record/slice/lifetime declarations,"}
+{"type":"text","text":"   compact compatibility profiles, checked target operation rows and explicit"}
+{"type":"text","text":"   binary-only ABI4 CLI limits. JSON4 was not selected, so no new JSON schema is"}
+{"type":"text","text":"   needed; old sidecar schemas remain. The lead approves proposed ceilings subject"}
+{"type":"text","text":"   to actual implementation measurements. This closure does not certify future"}
+{"type":"text","text":"   compiler frames, complete capacity proofs, historical preservation or emitted"}
+{"type":"text","text":"   behavior; the independent obligations still require their evidence."}
+{"type":"break"}
+{"type":"text","text":"No candidate code was inspected or executed, no test/build was run, and no"}
+{"type":"text","text":"compiler/repository file was changed. No exact future fixture/oracle was created"}
+{"type":"text","text":"or disclosed. Only these independent evaluator documents are written."}
+{"type":"break"}
+{"type":"text","text":"High-level obligations are bound now. Concrete undisclosed sources may be"}
+{"type":"text","text":"authored after the repository contract freeze, in parallel with implementation,"}
+{"type":"text","text":"and must be sealed before candidate inspection/execution. No helper was spawned."}

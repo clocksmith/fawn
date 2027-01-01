@@ -1,9 +1,9 @@
 # Native WebGPU addon
 
-The N-API addon behind `packages/doe-gpu` ([charter](../../../packages/doe-gpu/CATSCAN.md),
-[JavaScript style](../../../packages/doe-gpu/STYLE.md)). It loads one provider
+The N-API addon behind `packages/doe-gpu` ([charter](../../../packages/doe-gpu/catscan.json),
+[JavaScript style](../../../packages/doe-gpu/STYLE.doc.jsonl)). It loads one provider
 library: the C runtime (`libwebgpu_doe_c.*`) or an older Zig drop-in
-(`libwebgpu_doe*`), which [nothing here builds any more](../../../docs/c-migration/MIGRATION.md#zig-is-retired). The C rules in [runtime/c/STYLE.md](../../c/STYLE.md)
+(`libwebgpu_doe*`), which [nothing here builds any more](../../../docs/c-migration/MIGRATION.doc.jsonl#zig-is-retired). The C rules in [runtime/c/STYLE.doc.jsonl](../../c/STYLE.doc.jsonl)
 apply to this C code; this file adds the addon's own invariants.
 
 ## Provider-neutral calls

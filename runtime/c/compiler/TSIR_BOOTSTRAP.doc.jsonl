@@ -1,0 +1,182 @@
+{"type":"document","version":1,"sha256":"a45dd37d59b95e92f79a5f4e8ace2c1b33ede112138907e2a3c7b6834876d4fe","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Non-CSL TSIR bootstrap tools"}
+{"type":"break"}
+{"type":"text","text":"These tools implement the remaining facade, manifest-input and oracle"}
+{"type":"text","text":"responsibilities for the non-CSL TSIR targets. Results below that name Zig were"}
+{"type":"text","text":"measured against the Zig runtime before it was retired; see"}
+{"type":"text","text":"[MIGRATION.md](../../../docs/c-migration/MIGRATION.md)."}
+{"type":"break"}
+{"type":"text","text":"From the repository root:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"sh"}
+{"type":"code","text":"make -C runtime/c/compiler tsir-bootstrap-tools -j2"}
+{"type":"code","text":"runtime/c/compiler/build/doe-tsir-bootstrap-manifest-inputs-c"}
+{"type":"code","text":"runtime/c/compiler/build/doe-tsir-bootstrap-oracle-c --kernel gather --inputs INPUT.json"}
+{"type":"code","text":"make -C runtime/c/compiler test-tsir"}
+{"type":"code","text":"make -C runtime/c/compiler test-tsir-bootstrap -j2"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The bootstrap target also checks pinned descriptor, emitter, source and text"}
+{"type":"text","text":"identities. They equalled the Zig implementation's when they were pinned."}
+{"type":"text","text":"Both tools consume `src/tsir/tsir.h`; behavior remains in the included owners."}
+{"type":"break"}
+{"type":"text","text":"The manifest reads the three actual WGSL fixtures, invokes the existing C"}
+{"type":"text","text":"parser and semantic validator, adapts typed syntax to the shared TSIR frontend,"}
+{"type":"text","text":"plans WebGPU/MSL/SPIR-V, then computes the actual digests. Kernel names select"}
+{"type":"text","text":"exactness metadata only. There is no source-pattern shader substitution."}
+{"type":"text","text":"The format's emitter identity hashes the files in"}
+{"type":"text","text":"[reference_emitters](src/tsir/reference_emitters/README.md);"}
+{"type":"text","text":"it identifies those reference inputs, rather than claiming identical C source."}
+{"type":"text","text":"The existing Python manifest-lowering schema consumer accepts all nine rows."}
+{"type":"break"}
+{"type":"text","text":"Output is staged until success. Array/number preflight, JSON escaping, first"}
+{"type":"text","text":"errors, partial acquisition cleanup and caller ownership are exercised. The"}
+{"type":"text","text":"oracle preserves CLI options, accepted-and-ignored provenance paths, exact"}
+{"type":"text","text":"status JSON, input limits, floating-point conversions and process failures."}
+{"type":"break"}
+{"type":"text","text":"Acceptance on Mars (macOS, Apple clang via `gcc`, Zig 0.15.2), based on"}
+{"type":"text","text":"`5dec3d50a85585b0822b6dd1d3b48bd7c740f61c`:"}
+{"type":"break"}
+{"type":"columns","cells":[" Check "," Result "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Six retained TSIR tests "," 388 checks passed "]}
+{"type":"row","cells":[" Source bridge "," 76 checks passed, including source release and invalid typed WGSL "]}
+{"type":"row","cells":[" Manifest API and writer/facade controls "," 9 API cases and JSON/error controls passed "]}
+{"type":"row","cells":[" Manifest differential/negative/schema tests "," 6 tests passed; all nine entries byte-identical to Zig; gather-axis mutation also identical "]}
+{"type":"row","cells":[" Oracle differential and independent hashes "," 67 checks passed, including failure boundaries and conversion/overflow cases "]}
+{"type":"row","cells":[" Target and emitter identities "," 43 C checks, 6 actual Zig identities and 6 source/I/O controls passed "]}
+{"type":"row","cells":[" Allocation acquisition/cleanup "," 388 manifest and 211 oracle injected failures passed with zero tracked leaks; UBSan also passed "]}
+{"type":"row","cells":[" Compiler owner `make all -j2` "," Passed, including existing CLI/shared compiler and new tools "]}
+{"type":"row","cells":[" Cross-owner `make -C runtime/c check -j2` "," Attempted; existing label archive guard requires GCC x86_64-linux-gnu, unavailable on this macOS host "]}
+{"type":"break"}
+{"type":"text","text":"The cross-owner attempt passed style, 35 tool tests and host primitive checks"}
+{"type":"text","text":"before the label-owner guard. ASan binaries stalled before main on this host;"}
+{"type":"text","text":"the task's attempts were stopped, so ASan verification remains open."}
+{"type":"break"}
+{"type":"field","key":"Measured local observations","space":" ","value":"the integrated build/differential target took"}
+{"type":"text","text":"23.22 seconds, the six retained tests 4.23 seconds, and the subsequent compiler"}
+{"type":"text","text":"owner build 5.03 seconds (one observation each; mixed existing build state)."}
+{"type":"text","text":"No clean-build, runtime-speed, memory-advantage or maintenance improvement is"}
+{"type":"text","text":"inferred. This adds a typed adapter and tool orchestration while reusing the"}
+{"type":"text","text":"compiler, TSIR, planner, reference, JSON and digest owners; it removes the"}
+{"type":"text","text":"previous manifest writer's malformed trailing quote and hardens publication."}
+{"type":"break"}
+{"type":"text","text":"The source adapter has a 1 MiB cap, explicit compiler pools and bounded walks."}
+{"type":"text","text":"Constants, aliases, overrides and private/workgroup roots use existing compiler"}
+{"type":"text","text":"owners. Switch/continuing, break-if and phony assignments now preserve the"}
+{"type":"text","text":"retained TSIR projection. Packed-integer builtin expansion and ldexp argument"}
+{"type":"text","text":"materialization now have matching tested semantic projections; unsupported immediate roots"}
+{"type":"text","text":"reject explicitly. Broader WGSL equivalence, unrelated interpreter/emitter corners,"}
+{"type":"text","text":"GPU execution and browser/release qualification"}
+{"type":"text","text":"remain separate gates. This inventory does not establish universal runtime"}
+{"type":"text","text":"parity or an advantage over Dawn."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dot Linux follow-up"}
+{"type":"break"}
+{"type":"text","text":"The same base plus the follow-up code passes the retained checks on GCC 14.2"}
+{"type":"text","text":"and actual Zig 0.15.2. Five additional mutated sources exercise module constants,"}
+{"type":"text","text":"aliases, private roots, workgroup arrays and overrides with byte-identical"}
+{"type":"text","text":"manifests. The manifest suite now has seven passing tests. Another 23 control"}
+{"type":"text","text":"and 18 expression adapter checks cover continuing/switch, phony assignment,"}
+{"type":"text","text":"reference categories, constructors, swizzles and binary64 literal payloads."}
+{"type":"text","text":"The retained 388 checks, 76 source checks, 599 injected allocation failures,"}
+{"type":"text","text":"67 oracle comparisons and target identity checks continue to pass."}
+{"type":"break"}
+{"type":"text","text":"Linux allocator-test builds select POSIX declarations before the injected"}
+{"type":"text","text":"allocator header, and initial source-workspace allocation failure preserves"}
+{"type":"text","text":"errno with a regression. Cross-owner style and 35 tool tests pass; the aggregate"}
+{"type":"text","text":"build reaches runtime-cli then stops because this host lacks `xcb/xcb.h`."}
+{"type":"text","text":"No full aggregate/global pass is claimed. The earlier dot manifest ASan/UBSan"}
+{"type":"text","text":"harness passed with leak detection disabled; LeakSanitizer fails under ptrace."}
+{"type":"text","text":"That earlier sanitizer receipt does not qualify this subsequent source batch."}
+{"type":"break"}
+{"type":"field","key":"Production integration is not a source-list-only change","space":" ","value":"the compiler's public"}
+{"type":"text","text":"core ABI forbids allocator dependencies. The current"}
+{"type":"text","text":"[host companion](host/README.md) exposes allocating TSIR and explicit-DXC paths"}
+{"type":"text","text":"without changing that core contract. External C/C++ consumers, installed-layout"}
+{"type":"text","text":"and owned-buffer checks are distinct from physical GPU qualification. The"}
+{"type":"text","text":"benchmark generator writes the nine native pairs from the C tool."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dot v3 bounded parity batch"}
+{"type":"break"}
+{"type":"text","text":"All standalone TSIR and DXIL sources now compile with the production strict"}
+{"type":"text","text":"warning flags, including exhaustive enum diagnostics; no warning suppression."}
+{"type":"text","text":"DXIL diagnostic context now retains its full 96-byte limit without truncation;"}
+{"type":"text","text":"979 DXIL controls pass. The six retained TSIR tests now pass 397 checks."}
+{"type":"text","text":"Twenty-one actual Zig/C semantic digests cover controls, packed builtins and"}
+{"type":"text","text":"opaque types. At that historical checkpoint two admission differences remained"}
+{"type":"text","text":"explicitly reported, not passes; the current correction is described below."}
+{"type":"text","text":"Shared binary64 formatting passes 4,152 exact Zig cases through identity and"}
+{"type":"text","text":"four epsilon emitters. Pinned f32 math and NaN min/max fixes pass 3,354 exact"}
+{"type":"text","text":"comparisons plus eight qualified numeric-zero ties; see gaps.md. These are"}
+{"type":"text","text":"bounded differential receipts, not universal or production-runtime parity."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Darwin/AArch64 integration"}
+{"type":"break"}
+{"type":"text","text":"Retained Zig `@exp` uses Darwin `expf`, whose finite rounding and signaling-NaN"}
+{"type":"text","text":"handling differ from the portable compiler_rt implementation. The C helper uses"}
+{"type":"text","text":"the same native entrypoint on Darwin. AArch64 min/max uses native minimum/maximum-"}
+{"type":"text","text":"number semantics, including signaling-NaN quieting and FE_INVALID; the x86-64"}
+{"type":"text","text":"path preserves its separately tested reference behavior. The unchanged exact-bit"}
+{"type":"text","text":"comparisons, extended with negative signaling NaNs, exercise both value and operand"}
+{"type":"text","text":"pair paths. These host-specific corrections do not claim universal GPU semantics."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Complete descriptor, graph and byte-span contracts"}
+{"type":"break"}
+{"type":"text","text":"The low-level planner now takes the complete retained target descriptor and"}
+{"type":"text","text":"computes correctness identity itself. Old manually created reduced descriptors"}
+{"type":"text","text":"must populate the added fields (or copy `tsir_target_descriptor`); source"}
+{"type":"text","text":"compatibility with an incomplete descriptor is not claimed. Invalid descriptors"}
+{"type":"text","text":"leave empty plans. Identity-only changes alter the stored hash and mismatched"}
+{"type":"text","text":"emitters reject. Three descriptors plus all four non-CSL emitter source digests"}
+{"type":"text","text":"match seven actual Zig identities, including DXIL outside the bootstrap registry."}
+{"type":"break"}
+{"type":"text","text":"The family-hint owner uses an explicit memoized graph work stack rather than"}
+{"type":"text","text":"silently stopping after 512 levels. A 4,096-level shared DAG, invalid edges,"}
+{"type":"text","text":"cycles and both sides of the retained eight-local alias limit are checked."}
+{"type":"text","text":"The six retained C suites pass 428 checks for this descriptor/depth batch."}
+{"type":"break"}
+{"type":"field","key":"Text fields accept optional exact byte lengths","space":" ","value":"positive lengths preserve"}
+{"type":"text","text":"embedded NUL and nonterminated spans; zero keeps legacy C strings, with `\"\"`"}
+{"type":"text","text":"representing empty. Callers own input span storage and bounds for the synchronous"}
+{"type":"text","text":"call; frontend/planner outputs duplicate and own the full bytes. New span entry"}
+{"type":"text","text":"points cover opaque versions and emitter names. Internal bound helpers now"}
+{"type":"text","text":"return lengths alongside owned bytes. C/C++ consumers must rebuild for appended"}
+{"type":"text","text":"record fields; this is not binary compatibility with the former layout."}
+{"type":"text","text":"`test-tsir-text` passes 33 controls and six pinned embedded-NUL semantic,"}
+{"type":"text","text":"realization, emitter-version, manifest, target and skeleton identities. WGSL"}
+{"type":"text","text":"identifier syntax remains separate from arbitrary opaque TSIR schema text."}
+{"type":"break"}
+{"type":"text","text":"These tests do not enumerate every native/browser registry row or qualify any"}
+{"type":"text","text":"physical adapter. Historical host receipts above remain historical, not claims"}
+{"type":"text","text":"that every current source change ran on those machines."}
+{"type":"break"}
+{"type":"text","text":"The retained reference now preserves abstract local-const/inferred-vector types"}
+{"type":"text","text":"and lexical constant bindings; the two former source-admission differences pass"}
+{"type":"text","text":"the actual canonical source differential. Pre-change rejection receipts"}
+{"type":"text","text":"remain separate evidence. The shared invalid scalar-softmax contract is now an"}
+{"type":"text","text":"explicit error (Zig `InvalidReductionOp`, C `TSIR_ERR_INVALID`), replacing Zig's"}
+{"type":"text","text":"old trap without introducing a fake scalar result. Reference source changes are"}
+{"type":"text","text":"identified rather than presented as unchanged-oracle proof."}
+{"type":"break"}
+{"type":"text","text":"WGSL-input and source-identity file reading share the private `tsir_file.c`"}
+{"type":"field","key":"owner","space":" ","value":"POSIX and UTF-8-to-UTF-16 Windows handle adapters, regular-file checks,"}
+{"type":"text","text":"first-error preservation and explicit stream ownership. The Windows branch"}
+{"type":"text","text":"cross-compiles with pinned Zig's `x86_64-windows-gnu` C target and strict"}
+{"type":"text","text":"diagnostics; this is not an MSVC, Windows filesystem-runtime, SDK or DXC receipt."}
+{"type":"text","text":"The manifest regression passes a non-ASCII absolute repository path through the"}
+{"type":"text","text":"real API, rather than merely changing the working directory."}
+{"type":"break"}
+{"type":"text","text":"Typed access projection derives intermediate member/index identities from the"}
+{"type":"text","text":"canonical aggregate metadata even when an intermediate AST node has no cached"}
+{"type":"text","text":"`resolved_type`. Multi-component swizzles are values with value-loaded bases;"}
+{"type":"text","text":"single-component and struct accesses retain reference categories. Direct"}
+{"type":"text","text":"struct/vector/matrix/array tests complement actual nested-source differentials;"}
+{"type":"text","text":"this is not a general WGSL-IR structural-equivalence certificate."}
+{"type":"break"}
+{"type":"text","text":"Focused completion checks are `make -C runtime/c/compiler test-tsir-bootstrap`, which includes the"}
+{"type":"text","text":"allocation-failure binaries. They exercise"}
+{"type":"text","text":"source lowering, control/expression projection, manifest API publication,"}
+{"type":"text","text":"oracle behavior, exact byte spans, target/emitter identities, owned-name"}
+{"type":"text","text":"cleanup, and rejected-plan cleanup. Byte-span controls also pass UBSan. Cross-owner"}
+{"type":"text","text":"clean integration and physical-platform receipts remain separate."}

@@ -1,0 +1,12 @@
+{"type":"document","version":1,"sha256":"cca71e94587061239c4b7bce23e3e82b3efcd4e9a8b37b0e08287684cbb8500f","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Retained ABI supplement"}
+{"type":"break"}
+{"type":"field","key":"Post-handoff realization of sealed P06/B01","space":" ","value":"compare all fields, scalar widths,"}
+{"type":"text","text":"alignments, offsets, record sizes of the actual retained base/callback/upstream"}
+{"type":"text","text":"Future and WaitInfo types, capability feature/limit records and scalar aliases"}
+{"type":"text","text":"against the pinned C header. Invoke actual C capability by-value returns through"}
+{"type":"text","text":"the retained adapter, and exact GCC future completion/queue layout probe."}
+{"type":"text","text":"The original complete frozen-header C/C++ and Zig ABI probes remain unchanged."}
+{"type":"text","text":"`instance_extent.c` additionally observes actual normal C allocation extent"}
+{"type":"text","text":"through its public allocation hook; no private C object overlay or hard-coded"}
+{"type":"text","text":"allocation size is used to create an instance. Its observed extent is264bytes."}

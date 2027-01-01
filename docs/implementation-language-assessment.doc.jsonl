@@ -1,0 +1,200 @@
+{"type":"document","version":1,"sha256":"1162edda48d7898fe41b4e246f14b723a3246d25828eb2e135fb49ef8ecc4d4a","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe: choosing the implementation languages"}
+{"type":"break"}
+{"type":"text","text":"Zig, C, C++, Rust, Python, JavaScript, TypeScript, Dart, Java, and Kotlin."}
+{"type":"break"}
+{"type":"text","text":"Decision report · 17 October 2026 · Prepared for Anthony Robledo."}
+{"type":"break"}
+{"type":"text","text":"*Dated report. Doe has since moved to C; see the [decision](../README.md#selected-direction-a-better-doe-in-c).*"}
+{"type":"break"}
+{"type":"text","text":"**Assessment, not a migration decision.** Zig has a defensible role in Doe;"}
+{"type":"text","text":"this report does not establish a universally best language. The engineering"}
+{"type":"text","text":"judgment is that Rust is the strongest safety-oriented native challenger and"}
+{"type":"text","text":"C++ has the closest existing Chromium/Dawn fit. High-level languages deserve"}
+{"type":"text","text":"genuine compiler, preparation, and orchestration measurements."}
+{"type":"break"}
+{"type":"text","text":"This report separates language capabilities, repository evidence, and engineering"}
+{"type":"text","text":"judgment. It contains no controlled implementation-language benchmark, upstream"}
+{"type":"text","text":"acceptance commitment, or authorization to rewrite Doe. The current native core"}
+{"type":"text","text":"remains Zig. [Architecture](architecture.md#implementation-language-and-native-boundary)"}
+{"type":"text","text":"owns implementation boundaries; [GOALS.md](../GOALS.md) owns priorities;"}
+{"type":"text","text":"[process law](process.md#language-and-cleanup-evaluation) owns evaluation rules."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"The current job"}
+{"type":"break"}
+{"type":"text","text":"Doe documents a native WebGPU runtime and independently usable WGSL compiler in"}
+{"type":"text","text":"`runtime/zig`, with JavaScript integration in"}
+{"type":"text","text":"[`packages/doe-gpu`](../packages/doe-gpu/README.md). Fawn is a distinct durable"}
+{"type":"text","text":"browser-workspace service. The browser wrapper uses the browser's provider;"}
+{"type":"text","text":"it does not install Doe beneath Chromium. [Current evidence routing](status.md)"}
+{"type":"text","text":"and [runtime status](status/runtime-backends-and-bench.md) distinguish scoped"}
+{"type":"text","text":"correctness and historical timings from an accepted current application win."}
+{"type":"text","text":"This review supplies no new performance evidence."}
+{"type":"break"}
+{"type":"text","text":"The goals remain unchanged-application wins, page WebGPU ownership inside"}
+{"type":"text","text":"Chromium, separately qualified wider GPU paths, and maintainability throughout."}
+{"type":"text","text":"A language must improve those outcomes, not merely simplify a parser demo."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Shortlist by responsibility"}
+{"type":"break"}
+{"type":"text","text":"These are candidates to investigate, not measured rankings or a selection of"}
+{"type":"text","text":"every candidate for immediate implementation."}
+{"type":"break"}
+{"type":"columns","cells":[" Responsibility "," Serious first candidates "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Native GPU objects, queues, lifetimes "," Retained Zig; challengers Rust and disciplined C++ "]}
+{"type":"row","cells":[" WGSL parsing, validation, IR "," Rust, Zig, C++; high-level alternatives require compiler measurements "]}
+{"type":"row","cells":[" Offline planning, conversion, experimentation "," Python or TypeScript; Dart, Java, and Kotlin remain eligible "]}
+{"type":"row","cells":[" Chromium-facing integration "," C++ bridge; evaluate supported Rust integration "]}
+{"type":"row","cells":[" Browser tools, bindings, Fawn workflow code "," TypeScript/JavaScript with explicit native boundaries "]}
+{"type":"row","cells":[" Portable interoperation contract "," Versioned C ABI or validated data format, regardless of implementation "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Native candidates"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Zig: explicit native control, with programmer-owned safety"}
+{"type":"break"}
+{"type":"text","text":"Explicit allocation, compact data layouts, error unions, `defer`/`errdefer`,"}
+{"type":"text","text":"compile-time specialization, and C interoperability fit native handles, compiler"}
+{"type":"text","text":"IR, buffer pools, and an embeddable shared library without a managed interpreter."}
+{"type":"text","text":"A small implementation can make allocation and failure paths inspectable."}
+{"type":"text","text":"These are language capabilities; simplicity and performance remain hypotheses."}
+{"type":"text","text":"[Zig language reference](https://ziglang.org/documentation/master/)."}
+{"type":"break"}
+{"type":"text","text":"Pointer ownership and lifetime correctness remain the programmer's responsibility."}
+{"type":"text","text":"Safety checks do not make Zig memory-safe, and their availability depends on build"}
+{"type":"text","text":"configuration. C interoperability is not arbitrary C++ class compatibility."}
+{"type":"text","text":"Measure toolchain pinning, upgrades, debugging, and upstream build integration."}
+{"type":"text","text":"Existing working code reduces migration cost; it does not prove intrinsic"}
+{"type":"text","text":"superiority. Doe's restricted implementation style"}
+{"type":"text","text":"remains the baseline."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Rust: the strongest safety-oriented challenger — engineering judgment"}
+{"type":"break"}
+{"type":"text","text":"Ownership, borrowing, exhaustive enums, and strong types are attractive for"}
+{"type":"text","text":"hostile-input parsing and typed IR. Compiler checks catch classes of lifetime"}
+{"type":"text","text":"and concurrency mistakes before tests. [Rust ownership](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html)"}
+{"type":"text","text":"and [FFI](https://doc.rust-lang.org/nomicon/ffi.html) support native code and a C ABI"}
+{"type":"text","text":"without a garbage-collected runtime. [wgpu and Naga](https://github.com/gfx-rs/wgpu)"}
+{"type":"text","text":"provide concrete evidence of Rust implementing native WebGPU and shader translation."}
+{"type":"break"}
+{"type":"text","text":"Mutable graphs and cross-language callbacks may require arenas, handles, and"}
+{"type":"text","text":"careful ownership design. Unsafe code and FFI retain proof obligations; borrowing"}
+{"type":"text","text":"does not establish GPU command completion. [Chromium supports Rust](https://chromium.googlesource.com/chromium/src/+/main/docs/rust/README.md)"}
+{"type":"text","text":"through its GN/toolchain conventions and interop machinery, so Rust is not"}
+{"type":"text","text":"categorically excluded. Mixed builds, review cost, and acceptance of a particular"}
+{"type":"text","text":"integration still need qualification."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"C++: the closest existing browser fit — engineering judgment"}
+{"type":"break"}
+{"type":"text","text":"[Dawn/Tint](https://dawn.googlesource.com/dawn) and Chromium are the relevant"}
+{"type":"text","text":"ecosystem. Compare explicit arenas, RAII, handles, data-oriented IR, and restrained"}
+{"type":"text","text":"templates against Zig, not deliberately complicated inheritance. Existing"}
+{"type":"text","text":"libraries, debuggers, and [Metal-cpp](https://developer.apple.com/metal/cpp/)"}
+{"type":"text","text":"offer integration mechanisms; any reduction in Doe's friction must be measured."}
+{"type":"break"}
+{"type":"text","text":"Risks include lifetime and aliasing errors, undefined behavior, complex interfaces,"}
+{"type":"text","text":"and expensive builds. RAII closes host scopes; asynchronous GPU destruction still"}
+{"type":"text","text":"needs completion-aware retention. A narrow Chromium bridge or reuse of compiler"}
+{"type":"text","text":"infrastructure may benefit from C++; a whole-repository rewrite needs a separate"}
+{"type":"text","text":"benefit case. Use Doe's [native adapter subset](../runtime/c/STYLE.md#native-adapter-subset)"}
+{"type":"text","text":"for the existing bridge boundary."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"C: a strong boundary, not necessarily the full compiler"}
+{"type":"break"}
+{"type":"text","text":"C offers direct layouts, mature native integration, and a broadly consumable"}
+{"type":"text","text":"interface. The shared [WebGPU C headers](https://github.com/webgpu-native/webgpu-headers)"}
+{"type":"text","text":"make this a natural boundary; implementing behind it does not require C."}
+{"type":"text","text":"Versions and implementation extensions must still match."}
+{"type":"break"}
+{"type":"text","text":"A full compiler is possible in C, but typed ASTs, containers, cleanup, ownership,"}
+{"type":"text","text":"and error propagation require more handwritten discipline. The judgment here is"}
+{"type":"text","text":"to compare Rust, Zig, and disciplined C++ first for a large compiler; keep C"}
+{"type":"text","text":"eligible for the bounded lifecycle, ABI definitions, and small adapters."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Dynamic languages: more than wrappers"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Python: credible compiler and orchestration machinery"}
+{"type":"break"}
+{"type":"text","text":"Python can implement parsing, graph transformations, optimization, code generation,"}
+{"type":"text","text":"and substantial runtime orchestration. tinygrad's [compiler layout](https://docs.tinygrad.org/developer/layout/)"}
+{"type":"text","text":"and [runtime architecture](https://docs.tinygrad.org/developer/runtime/) are a"}
+{"type":"text","text":"counterexample to restricting Python to thin wrappers. Precompiled plans and"}
+{"type":"text","text":"cached submissions can move preparation out of repeated execution; Doe must"}
+{"type":"text","text":"measure the resulting design rather than inherit tinygrad's claims."}
+{"type":"break"}
+{"type":"text","text":"Costs include object-heavy IR, dynamic dispatch, interpreter startup, packaging,"}
+{"type":"text","text":"and fine-grained FFI. The [C API](https://docs.python.org/3/c-api/index.html),"}
+{"type":"text","text":"[buffer protocol](https://docs.python.org/3/c-api/buffer.html), and"}
+{"type":"text","text":"[`ctypes`](https://docs.python.org/3/library/ctypes.html) provide integration,"}
+{"type":"text","text":"not automatic elimination of copying, conversions, or callback lifetime problems."}
+{"type":"text","text":"[Free-threaded CPython](https://docs.python.org/3/howto/free-threading-python.html)"}
+{"type":"text","text":"changes concurrency options, not the cost of every operation; extension"}
+{"type":"text","text":"compatibility matters."}
+{"type":"break"}
+{"type":"text","text":"[Cython's typed memoryviews](https://docs.cython.org/en/latest/src/userguide/memoryviews.html)"}
+{"type":"text","text":"and compiled hot paths are a separate configuration to measure."}
+{"type":"text","text":"[Nuitka](https://nuitka.net/user-documentation/user-manual.html) changes compilation"}
+{"type":"text","text":"and deployment while retaining substantial CPython semantics. Neither warrants"}
+{"type":"text","text":"assuming equivalence to handwritten C. The first roles to evaluate are offline"}
+{"type":"text","text":"analysis/planning and an inspectable reference compiler pass. Python remains"}
+{"type":"text","text":"useful for browser orchestration, evidence analysis, and experimental tooling;"}
+{"type":"text","text":"it is not selected to replace the native execution core."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"JavaScript: a fit for the surrounding application stack"}
+{"type":"break"}
+{"type":"text","text":"JavaScript can implement parsers, planners, and optimizers. Sharing a language"}
+{"type":"text","text":"with Doppler and browser tooling could simplify fixtures, debugging, tracing, and"}
+{"type":"text","text":"contribution. Typed arrays and batched APIs can keep data paths compact."}
+{"type":"text","text":"[Node-API](https://nodejs.org/api/n-api.html) provides a native-addon boundary"}
+{"type":"text","text":"with lifecycle and cleanup facilities."}
+{"type":"break"}
+{"type":"text","text":"Measure JIT warmup, allocation/GC, startup, native crossings, and copies on the"}
+{"type":"text","text":"intended host. Browser JavaScript's WebGPU calls still use its native provider;"}
+{"type":"text","text":"replacing that provider requires the [Chromium integration](../browser/chromium/acceptance.md)."}
+{"type":"text","text":"Embedding another JavaScript runtime in a GPU process is a separate decision."}
+{"type":"text","text":"Chromium containing V8 does not make every process or subsystem a free JavaScript"}
+{"type":"text","text":"execution environment."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"TypeScript: engineering checks over JavaScript execution"}
+{"type":"break"}
+{"type":"text","text":"TypeScript is a distinct source-language choice, usually not a separate runtime"}
+{"type":"field","key":"candidate","space":" ","value":"its [type annotations are erased](https://www.typescriptlang.org/docs/handbook/2/basic-types.html#erased-types)."}
+{"type":"text","text":"It may make IR structures, manifests, commands, and bindings easier to inspect"}
+{"type":"text","text":"and refactor. It does not automatically reduce equivalent JavaScript runtime"}
+{"type":"text","text":"work or provide Rust-style ownership. External data and native boundaries still"}
+{"type":"text","text":"need runtime validation."}
+{"type":"break"}
+{"type":"text","text":"TypeScript is a serious Fawn/tooling candidate if its build and type-check setup"}
+{"type":"text","text":"stays simple. A native GPU backend inherits JavaScript deployment questions unless"}
+{"type":"text","text":"a different compiler is explicitly selected. Neither TypeScript types nor"}
+{"type":"text","text":"JavaScript GC guarantees safe GPU buffer reuse."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Dart, Java, and Kotlin: eligible, not ranked by this report"}
+{"type":"break"}
+{"type":"text","text":"Keep these candidates eligible for offline planning, conversion, or experimental"}
+{"type":"text","text":"compiler work. No controlled comparison here selects their runtime, deployment"}
+{"type":"text","text":"mode, or native GPU integration. Their inclusion in the shortlist does not"}
+{"type":"text","text":"authorize three more implementations or establish parity with the native candidates."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"The preparation/execution hypothesis"}
+{"type":"break"}
+{"type":"text","text":"Let Python or TypeScript express expensive preparation and produce a validated,"}
+{"type":"text","text":"versioned plan. A small native core instantiates device objects, submits prepared"}
+{"type":"text","text":"work, and enforces completion and lifetime rules. This could improve iteration"}
+{"type":"text","text":"without dynamic-language decisions on every dispatch. It could also add another"}
+{"type":"text","text":"schema, bridge, and debugging layer. Measure total complexity, including validation,"}
+{"type":"text","text":"serialization, ownership, deployment, and invalidation."}
+{"type":"break"}
+{"type":"text","text":"The application language, the compiler/runtime implementation language, and WGSL"}
+{"type":"text","text":"or emitted GPU code are separate identities. Matching application and implementation"}
+{"type":"text","text":"languages does not move arbitrary Python/JavaScript work onto the GPU. A Python"}
+{"type":"text","text":"WGSL compiler is not self-hosting merely because it is written in Python."}
+{"type":"break"}
+{"type":"text","text":"Use the existing [bounded experiment](architecture.md#language-evaluation-by-layer--proposed-investigation):"}
+{"type":"text","text":"one compiler pass and one asynchronous native lifecycle, not a repository rewrite"}
+{"type":"text","text":"or a ten-language benchmark campaign. A high-level compiler/preparation reference"}
+{"type":"text","text":"uses the same pass and native core. Preserve shaders, independent correctness,"}
+{"type":"text","text":"failure behavior, and resource completion. Measure agent implementation time,"}
+{"type":"text","text":"build latency, debugging, clarity, integration, binary size, and runtime using the"}
+{"type":"text","text":"existing process rules. A migration requires measured gains large enough to repay"}
+{"type":"text","text":"migration risk. Until then, this remains a documented assessment and hypothesis."}

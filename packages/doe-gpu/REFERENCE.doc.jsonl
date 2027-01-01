@@ -1,0 +1,791 @@
+{"type":"document","version":1,"sha256":"ba867343286798711cc6869146feb9dae967d9c659f4052a1531a7224ef3ac68","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"doe-gpu reference"}
+{"type":"break"}
+{"type":"text","text":"The complete package reference. [README.md](README.md) is the short overview."}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu` provides JavaScript access to Doe's native WebGPU implementation."}
+{"type":"text","text":"Doe is the compiler/runtime component within"}
+{"type":"text","text":"[Fawn](https://github.com/clocksmith/fawn); there is no separate current Doe"}
+{"type":"text","text":"repository. The package can be used independently of Fawn's browser workspace."}
+{"type":"break"}
+{"type":"text","text":"That implementation includes a WGSL compiler and runtime machinery. The compiler"}
+{"type":"text","text":"translates shader programs; the runtime manages GPU objects, pipelines, commands,"}
+{"type":"text","text":"synchronization, and cleanup. These are cooperating subsystems of Doe, not two"}
+{"type":"text","text":"providers that applications must install separately."}
+{"type":"break"}
+{"type":"text","text":"The compiler can also be used independently through its documented integrations."}
+{"type":"text","text":"This package's available interfaces are listed under [Entry points](#entry-points)."}
+{"type":"break"}
+{"type":"text","text":"Support is limited to the runtime, operating system, architecture, backend, and"}
+{"type":"text","text":"workload combinations declared in the"}
+{"type":"text","text":"[Doe support matrix](https://github.com/clocksmith/fawn/blob/main/docs/doe-support-matrix.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Install and verify"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"npm install doe-gpu"}
+{"type":"code","text":"node node_modules/doe-gpu/examples/node-first-kernel.mjs"}
+{"type":"code","text":"node node_modules/doe-gpu/examples/node-governed-first-kernel.mjs"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"On a supported tuple, the first-kernel example loads the packaged native"}
+{"type":"text","text":"runtime, executes WGSL, validates output, and emits runtime identity and a"}
+{"type":"text","text":"receipt. Unsupported tuples must fail with an actionable cause; they must not"}
+{"type":"text","text":"select another GPU or CPU provider silently."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Basic use"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { gpu, requestAdapter } from \"doe-gpu/native\";"}
+{"type":"code","text":""}
+{"type":"code","text":"const adapter = await requestAdapter();"}
+{"type":"code","text":"if (!adapter) throw new Error(\"Doe native provider returned no adapter\");"}
+{"type":"code","text":"let device;"}
+{"type":"code","text":"try {"}
+{"type":"code","text":"  device = await adapter.requestDevice();"}
+{"type":"code","text":"  const output = await gpu.bind(device).compute({"}
+{"type":"code","text":"    code: `@group(0) @binding(0) var<storage, read> input: array<f32>;"}
+{"type":"code","text":"           @group(0) @binding(1) var<storage, read_write> output: array<f32>;"}
+{"type":"code","text":"           @compute @workgroup_size(4)"}
+{"type":"code","text":"           fn main(@builtin(global_invocation_id) id: vec3u) {"}
+{"type":"code","text":"             if (id.x < 4u) { output[id.x] = input[id.x] * 2.0; }"}
+{"type":"code","text":"           }`,"}
+{"type":"code","text":"    inputs: [new Float32Array([1, 2, 3, 4])],"}
+{"type":"code","text":"    output: { type: Float32Array, size: 16 },"}
+{"type":"code","text":"    workgroups: 1,"}
+{"type":"code","text":"  });"}
+{"type":"code","text":"  console.log(output); // Float32Array [2, 4, 6, 8]"}
+{"type":"code","text":"} finally {"}
+{"type":"code","text":"  device?.destroy();"}
+{"type":"code","text":"  adapter.destroy?.();"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The one-shot `gpu.bind(device).compute()` helper releases its temporary buffers,"}
+{"type":"text","text":"shader, pipeline, bindings, and commands after completion or failure. Buffers"}
+{"type":"text","text":"supplied by the caller remain caller-owned. Concurrent one-shot calls retain"}
+{"type":"text","text":"their own temporary commands and resources."}
+{"type":"break"}
+{"type":"text","text":"A synchronous creation that fails validation does not throw. As WebGPU"}
+{"type":"text","text":"specifies, it reports one `GPUValidationError` and returns an invalid object."}
+{"type":"text","text":"Every later use of that object is a validation error; an encoder that used one"}
+{"type":"text","text":"reports at `finish()` and returns an invalid command buffer. Catch these errors"}
+{"type":"text","text":"in one of two ways:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"device.pushErrorScope('validation');"}
+{"type":"code","text":"const pipeline = device.createComputePipeline(descriptor);"}
+{"type":"code","text":"const error = await device.popErrorScope(); // null, or what was wrong"}
+{"type":"code","text":""}
+{"type":"code","text":"device.addEventListener('uncapturederror', (event) => {"}
+{"type":"code","text":"  report(event.error); // every error that no scope caught"}
+{"type":"code","text":"  event.preventDefault(); // keep it off the console"}
+{"type":"code","text":"});"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"An error that no scope catches is also written to the console as"}
+{"type":"text","text":"`WebGPU uncaptured validation error: <message>`, unless a listener calls"}
+{"type":"text","text":"`preventDefault()`. Earlier versions threw the error from the call when there was"}
+{"type":"field","key":"neither a scope nor a listener","space":" ","value":"code that relied on `try`/`catch` needs one of the"}
+{"type":"text","text":"two forms above."}
+{"type":"break"}
+{"type":"field","key":"These still throw or reject","space":" ","value":"a missing descriptor or an argument of the wrong"}
+{"type":"text","text":"type throws `TypeError`; `createComputePipelineAsync` and"}
+{"type":"text","text":"`createRenderPipelineAsync` reject with `GPUPipelineError` and report nothing;"}
+{"type":"text","text":"and Doe's own helpers that return a promise, such as `gpu.bind(device).compute()`,"}
+{"type":"text","text":"`kernel.run()` and `buffer.read()`, reject with the first validation error of"}
+{"type":"text","text":"their work."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Repeated computation"}
+{"type":"break"}
+{"type":"text","text":"For explicitly declared repeated buffer compute, import"}
+{"type":"text","text":"`prepareComputeProgram` from `doe-gpu/compute-program`. Supply a device, the"}
+{"type":"text","text":"shipped `assets/compute-program.schema.json` declaration, and an explicit"}
+{"type":"text","text":"execution mode (`gpu-recorded`, `native-recorded`, or `webgpu`). The program"}
+{"type":"text","text":"retains private buffers, shaders, pipelines, and bindings. By default, each run"}
+{"type":"text","text":"uploads exact-size input snapshots and clears scratch/output buffers. Descriptor"}
+{"type":"text","text":"version 2 can declare `lifetime: 'program'` to retain buffer contents between"}
+{"type":"text","text":"runs; resident inputs may be omitted after initialization. Use `readback: 'none'`"}
+{"type":"text","text":"to keep output on the GPU and `program.output()` to pass an opaque, generation-checked"}
+{"type":"text","text":"reference to another program on the same device. A cancelled submitted run"}
+{"type":"text","text":"invalidates a program with resident buffers. `update()` reuses identical resources"}
+{"type":"text","text":"and invalidates the prior recording only after replacement preparation succeeds."}
+{"type":"text","text":"Always `await program.close()` before releasing its device."}
+{"type":"break"}
+{"type":"text","text":"Descriptor version 3 requires `stateFormat` on every program-lifetime buffer."}
+{"type":"text","text":"The application owns that format's meaning. A changed format, even at the same"}
+{"type":"text","text":"byte size, requires an explicit reset. `program.assessUpdate(next)` lists"}
+{"type":"text","text":"retained, replaced, discarded, and newly created state without changing it."}
+{"type":"text","text":"Approve a particular reset with"}
+{"type":"text","text":"`program.update(next, { assessment, reset: 'approve' })`. The assessment expires"}
+{"type":"text","text":"when the program runs again; copied assessments and approvals for other edits"}
+{"type":"text","text":"are rejected. Declined resets and failed preparation preserve the old program."}
+{"type":"text","text":"Versions 1 and 2 retain their existing update behavior. Shader edits that keep"}
+{"type":"text","text":"the declared state format promise compatible interpretation; Doe cannot infer"}
+{"type":"text","text":"the scientific meaning of bytes from WGSL."}
+{"type":"break"}
+{"type":"text","text":"The recorded modes use the Node addon provider exported by `doe-gpu/native`,"}
+{"type":"text","text":"including Bun's Node addon support. `gpu-recorded` retains compiled Vulkan"}
+{"type":"text","text":"commands and their native pipeline/descriptor ownership. `native-recorded`"}
+{"type":"text","text":"replays host commands through the selected native provider (`runtime/c` by"}
+{"type":"text","text":"default). Unsupported GPU recording fails explicitly. The JavaScript runtime has"}
+{"type":"text","text":"the same three modes; `gpu-recorded` needs Vulkan there too."}
+{"type":"text","text":"The standard WebGPU mode"}
+{"type":"text","text":"is an explicit persistent-resource control. See `examples/compute-program.js`"}
+{"type":"text","text":"and `examples/compute-programs.js` for grayscale image processing and heat"}
+{"type":"text","text":"diffusion. This additive API does not establish an application speed claim."}
+{"type":"break"}
+{"type":"text","text":"The Node terminal example `examples/live-simulation.js` keeps a heat field"}
+{"type":"text","text":"resident while checking edited shaders in a separate process. Generate a shader"}
+{"type":"text","text":"with `node examples/live-simulation.js --write-shader heat.wgsl`, then start with"}
+{"type":"text","text":"`node examples/live-simulation.js --backend vulkan --execution gpu-recorded`."}
+{"type":"text","text":"Enter `view` for a heat-field snapshot of the checked GPU output (with its"}
+{"type":"text","text":"relative intensity scale), `edit heat.wgsl` after editing, or `rate 0.1` to change"}
+{"type":"text","text":"parameters. `close` releases the worker; `reopen` explicitly initializes fresh"}
+{"type":"text","text":"state with the last accepted shader, format, and rate. It does not resume GPU"}
+{"type":"text","text":"state or recover a failed computation. `quit` closes the terminal and its worker."}
+{"type":"text","text":"`format new-format` proposes a state reset requiring `approve id` or"}
+{"type":"text","text":"`decline id`. Candidate tests and every active frame use an independent CPU"}
+{"type":"text","text":"reference. Initial and replacement preparation durations are visible. Activation"}
+{"type":"text","text":"pauses at an iteration boundary and reports that pause;"}
+{"type":"text","text":"candidate process cancellation does not preempt a GPU kernel. This application"}
+{"type":"text","text":"example is qualified separately from provider support on other hosts."}
+{"type":"break"}
+{"type":"text","text":"Pass `gpuTiming: 'timestamp-query'` to opt into compute-pass GPU timing on a"}
+{"type":"text","text":"device with `timestamp-query` enabled. Current Doe calibration supports Vulkan"}
+{"type":"text","text":"with a matching addon and runtime. Vulkan query results are normalized on the"}
+{"type":"text","text":"GPU to nanoseconds. Receipts identify resolved units and compute-pass duration separately from complete invocation"}
+{"type":"text","text":"latency. Timing is off by default; enabled timing adds retained query resources"}
+{"type":"text","text":"and readback work. Requested allocation accounting includes public timing buffers;"}
+{"type":"text","text":"it does not measure internal scratch or peak GPU memory."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Provider sessions and evaluation"}
+{"type":"break"}
+{"type":"text","text":"`providerInfo()` reports the selected library path and flavor separately from"}
+{"type":"text","text":"build metadata. Node and Bun read legacy drop-in build/proof sidecars only for"}
+{"type":"text","text":"the selected drop-in library, using its adjacent or workspace metadata (or an"}
+{"type":"text","text":"explicit `DOE_BUILD_METADATA` sidecar). An external override never inherits the"}
+{"type":"text","text":"package's prebuild metadata."}
+{"type":"break"}
+{"type":"text","text":"The C runtime (`libraryFlavor: \"doe-c\"`) reads only its package-stage manifest"}
+{"type":"text","text":"(`runtime/c/tools/build-native-package.py`), never drop-in metadata or"}
+{"type":"text","text":"`DOE_BUILD_METADATA`:"}
+{"type":"break"}
+{"type":"columns","cells":[" Library layout "," Manifest read "," `buildMetadataSource` "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Platform package (`bin/libwebgpu_doe_c.*`) "," `bin/doe-c-manifest.json` "," `c-package` "]}
+{"type":"row","cells":[" runtime/c stage (`<stage>/lib/libwebgpu_doe_c.*`) "," `<stage>/MANIFEST.json` "," `c-stage` "]}
+{"type":"break"}
+{"type":"text","text":"A manifest counts only when its `artifacts[\"lib/<library name>\"]` digest equals"}
+{"type":"text","text":"the selected library's sha256; otherwise the fields stay unknown (`none`). It"}
+{"type":"text","text":"maps to `buildIdentity` (`sourceCommit` from `source_commit`, `sourceTree` from"}
+{"type":"text","text":"`source_tree`, `artifactSha256` as verified, `qualification`). `leanVerifiedBuild`"}
+{"type":"text","text":"and `proofArtifactSha256` come from the manifest's `lean_proof` record, which the"}
+{"type":"field","key":"packaging tool writes","space":" ","value":"today `false` and `null`, because no C build step embeds or"}
+{"type":"text","text":"validates the proof artifact. A manifest without that record leaves both `null`. `buildIdentity` is"}
+{"type":"text","text":"`null` for every other library. Delegated libraries have no sidecar contract."}
+{"type":"break"}
+{"type":"text","text":"Use the strict provider-v1 API when the application owns provider selection and"}
+{"type":"text","text":"global installation:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { openNodeWebGPU } from \"doe-gpu/node-webgpu\";"}
+{"type":"code","text":""}
+{"type":"code","text":"const session = await openNodeWebGPU({ providers, globals: { mode: \"replace\" } });"}
+{"type":"code","text":"try {"}
+{"type":"code","text":"  const device = await session.adapter.requestDevice();"}
+{"type":"code","text":"  // Run the application workload."}
+{"type":"code","text":"} finally {"}
+{"type":"code","text":"  await session.close();"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Every provider attempt appears in the session receipt. Sessions sharing globals"}
+{"type":"text","text":"can close in either order. Each property retains the newest active session’s"}
+{"type":"text","text":"value until the last owner closes and restores the original descriptor."}
+{"type":"break"}
+{"type":"text","text":"For a provider-neutral DoeProof execution, bind the workload implementation,"}
+{"type":"text","text":"input, and expected exact output before running either an incumbent or Doe:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import {"}
+{"type":"code","text":"  runGovernedNodeWebGPU,"}
+{"type":"code","text":"  validateGovernedNodeWebGPUReceipt,"}
+{"type":"code","text":"} from \"doe-gpu/node-webgpu\";"}
+{"type":"code","text":""}
+{"type":"code","text":"const result = await runGovernedNodeWebGPU({"}
+{"type":"code","text":"  provider: { providers, adapterOptions: null, globals: { mode: \"replace\" } },"}
+{"type":"code","text":"  workload: {"}
+{"type":"code","text":"    id: \"my-kernel\","}
+{"type":"code","text":"    version: \"1\","}
+{"type":"code","text":"    implementationSha256,"}
+{"type":"code","text":"    input,"}
+{"type":"code","text":"    expectedOutputSha256,"}
+{"type":"code","text":"  },"}
+{"type":"code","text":"  observeProgram: { metadata: { application: \"my-kernel\" } },"}
+{"type":"code","text":"  execute: async ({ adapter, input }) => runApplication(adapter, input),"}
+{"type":"code","text":"  checkpoint: persistReceipt,"}
+{"type":"code","text":"});"}
+{"type":"code","text":""}
+{"type":"code","text":"const validation = validateGovernedNodeWebGPUReceipt(result.receipt);"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The exact-output oracle fails closed. The checkpoint receives an"}
+{"type":"text","text":"`inference-complete-release-pending` receipt before teardown and a final"}
+{"type":"text","text":"`release-complete` receipt afterward. Stable workload and execution hashes let"}
+{"type":"text","text":"the same contract compare a governed incumbent (`W0`) with Doe (`D0`) without"}
+{"type":"text","text":"assigning runtime credit to evidence supplied by the wrapper."}
+{"type":"text","text":"Validation recomputes both replay identities and rejects incoherent oracle,"}
+{"type":"text","text":"provider, adapter-observation, error, or lifecycle state."}
+{"type":"break"}
+{"type":"text","text":"`observeProgram` is opt-in. When enabled, the terminal receipt embeds a"}
+{"type":"text","text":"hash-bound `doe.transparent-webgpu-observation/v1` artifact containing attempted"}
+{"type":"text","text":"WGSL, returned `getCompilationInfo()` messages bound to their shader modules,"}
+{"type":"text","text":"pipeline and resource descriptors, writes, encoded command kinds, dispatches,"}
+{"type":"text","text":"draws, submissions, synchronization, and mapped-readback digests."}
+{"type":"text","text":"The same provider-neutral observer is available directly from"}
+{"type":"text","text":"`doe-gpu/observe`; its schema is exported as"}
+{"type":"text","text":"`doe-gpu/transparent-webgpu-observation.schema.json`. A synchronous checkpoint"}
+{"type":"text","text":"can persist an observation when compilation information returns or throws and"}
+{"type":"text","text":"when a mapped readback completes. The governed unchanged-process path also"}
+{"type":"text","text":"retains a final snapshot before normal exit or an uncaught exception. This"}
+{"type":"text","text":"observes the public JavaScript WebGPU surface, not native-driver calls,"}
+{"type":"text","text":"filesystem access, network activity, or operating-system dependency closure."}
+{"type":"break"}
+{"type":"text","text":"An unchanged Node application that imports the exact `webgpu` specifier can use"}
+{"type":"text","text":"the public fail-closed loader:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"DOE_NODE_WEBGPU_PROVIDER_ID=pinned-incumbent \\"}
+{"type":"code","text":"DOE_NODE_WEBGPU_PROVIDER_MODULE=/absolute/path/to/provider/index.js \\"}
+{"type":"code","text":"node --experimental-loader doe-gpu/node-webgpu-loader application.mjs"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The loader redirects only `webgpu`, exposes `__doeProofProviderIdentity`, and"}
+{"type":"text","text":"fails when either declaration is missing or the selected module does not export"}
+{"type":"text","text":"`create()` and `globals`. It does not select a fallback provider."}
+{"type":"break"}
+{"type":"text","text":"Use the governed process entrypoint when the unchanged application must also"}
+{"type":"text","text":"produce durable parent-side execution evidence:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import {"}
+{"type":"code","text":"  runGovernedNodeWebGPUProcess,"}
+{"type":"code","text":"  validateGovernedNodeWebGPUProcessReceipt,"}
+{"type":"code","text":"} from \"doe-gpu/node-webgpu-process\";"}
+{"type":"code","text":""}
+{"type":"code","text":"const run = await runGovernedNodeWebGPUProcess({"}
+{"type":"code","text":"  provider: { id: \"pinned-incumbent\", module: providerModule },"}
+{"type":"code","text":"  workload: { id, version, implementationSha256, input, expectedOutputSha256 },"}
+{"type":"code","text":"  observeProgram: { metadata: { application: \"unchanged-app\" } },"}
+{"type":"code","text":"  process: {"}
+{"type":"code","text":"    entrypoint: applicationPath,"}
+{"type":"code","text":"    environment: { mode: \"sealed\", values: applicationEnvironment },"}
+{"type":"code","text":"    filesystem: {"}
+{"type":"code","text":"      mode: \"node-permission-read-only\","}
+{"type":"code","text":"      readPaths: declaredRuntimePaths,"}
+{"type":"code","text":"    },"}
+{"type":"code","text":"    timeoutMs,"}
+{"type":"code","text":"    maxOutputBytes,"}
+{"type":"code","text":"  },"}
+{"type":"code","text":"  evaluate: parseApplicationOutput,"}
+{"type":"code","text":"  signal: abortController.signal,"}
+{"type":"code","text":"});"}
+{"type":"code","text":""}
+{"type":"code","text":"const validation = validateGovernedNodeWebGPUProcessReceipt(run.receipt);"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The evaluator must return the exact output bytes, the loader-exported effective"}
+{"type":"text","text":"provider identity, and optional application evidence. The runner invokes Node"}
+{"type":"text","text":"without a shell, bounds execution and captured output, applies the frozen"}
+{"type":"text","text":"SHA-256 oracle, and records hashes of the effective environment without"}
+{"type":"text","text":"publishing its values. The application contract still owns the independence of"}
+{"type":"text","text":"the oracle and the meaning of the evidence. Pre-aborted signals prevent spawn."}
+{"type":"text","text":"An active abort, timeout, or output-limit violation terminates the governed"}
+{"type":"text","text":"process group on POSIX and the direct child on Windows; the receipt records the"}
+{"type":"text","text":"actual termination scope. Callers must not infer Windows descendant cleanup"}
+{"type":"text","text":"from a child-process receipt."}
+{"type":"break"}
+{"type":"text","text":"When `observeProgram` is requested, the fail-closed loader wraps the declared"}
+{"type":"text","text":"provider and sends validated observation checkpoints to the parent over the"}
+{"type":"text","text":"governed IPC channel. The parent binds the final observation and checkpoint"}
+{"type":"text","text":"count into `programEvidence`; a clean execution that produces no observation"}
+{"type":"text","text":"fails. This path works with the Node permission profile without granting a"}
+{"type":"text","text":"filesystem write. Direct loader use cannot request program observation because"}
+{"type":"text","text":"it lacks that governed parent channel."}
+{"type":"break"}
+{"type":"text","text":"`node-permission-read-only` needs a Node version that knows"}
+{"type":"text","text":"`--permission`: 22.13 or newer, and in the 23 line 23.5 or newer. It enables Node's permission model, removes"}
+{"type":"text","text":"`NODE_OPTIONS`, denies Node filesystem writes and child-process creation, and"}
+{"type":"text","text":"allows reads only for the loader, application entrypoint, provider entrypoint,"}
+{"type":"text","text":"the observer's own files when program observation is on, and declared `readPaths`. Node implements a custom ESM loader with an internal"}
+{"type":"text","text":"worker, so the runner necessarily enables workers and records"}
+{"type":"text","text":"`workerThreads: \"allowed-for-loader\"`. WebGPU providers require native addons,"}
+{"type":"text","text":"so addon loading is also enabled and recorded as"}
+{"type":"text","text":"`nativeAddons: \"allowed-for-provider\"`. This is a Node API filesystem boundary,"}
+{"type":"field","key":"not an operating-system sandbox","space":" ","value":"addon syscalls, network access, and other host"}
+{"type":"text","text":"interfaces require separate isolation. An executable without compatible Node"}
+{"type":"text","text":"permission flags fails closed as a process error."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"DoeProof CLI and CI"}
+{"type":"break"}
+{"type":"text","text":"The package installs `doe-proof-node` for declarative unchanged-process runs:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"doe-proof-node run doe-proof.contract.json --out run.json"}
+{"type":"code","text":"doe-proof-node verify run.json"}
+{"type":"code","text":"doe-proof-node inspect run.json"}
+{"type":"code","text":"doe-proof-node replay run.json --out replay.json"}
+{"type":"code","text":"doe-proof-node compare run.json replay.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The JSON contract schema is exported as"}
+{"type":"text","text":"`doe-gpu/governed-node-webgpu-process-contract.schema.json`. A contract"}
+{"type":"text","text":"binds the provider entrypoint, workload entrypoint, input, evaluator module,"}
+{"type":"text","text":"expected output, environment policy, timeout, and output limit. Every referenced"}
+{"type":"text","text":"file has an exact SHA-256. Optional `runtimeFiles` entries bind additional"}
+{"type":"text","text":"runtime data, libraries, manifests, or generated artifacts by unique ID, path,"}
+{"type":"text","text":"and digest. Optional `observeProgram` enables the same loader-to-parent program"}
+{"type":"text","text":"evidence path and may bind JSON metadata. The evaluator exports"}
+{"type":"text","text":"`evaluate(processResult, context)` and returns"}
+{"type":"text","text":"the same `{ output, providerIdentity, evidence }` object as the JavaScript"}
+{"type":"text","text":"process API."}
+{"type":"break"}
+{"type":"text","text":"The provider and application entrypoint digests cover those files, not their"}
+{"type":"text","text":"entire transitive dependency closures. `workload.implementationSha256` is the"}
+{"type":"text","text":"caller-declared aggregate identity for that larger closure and must be produced"}
+{"type":"text","text":"by the application’s own build or manifest contract; Doe does not invent it by"}
+{"type":"text","text":"hashing one entry file. `runtimeFiles` makes a declared set verifiable, but it"}
+{"type":"text","text":"does not prove the set is complete or that the process accessed no other files."}
+{"type":"text","text":"Those stronger claims require a separately enforced filesystem contract."}
+{"type":"text","text":"When the contract selects `node-permission-read-only`, the CLI automatically"}
+{"type":"text","text":"adds the input and every `runtimeFiles` path to the read allowlist. Provider,"}
+{"type":"text","text":"application, and loader entrypoints are added by the process runner."}
+{"type":"break"}
+{"type":"text","text":"The matching receipt and CLI-artifact schemas are exported as"}
+{"type":"text","text":"`doe-gpu/governed-node-webgpu-process-receipt.schema.json` and"}
+{"type":"text","text":"`doe-gpu/governed-node-webgpu-process-artifact.schema.json`. JSON Schema checks"}
+{"type":"text","text":"prove portable shape and types; `verify` remains authoritative for contract"}
+{"type":"text","text":"hashes, dependency rehashing, provider coherence, oracle equality, and replay"}
+{"type":"text","text":"hashes."}
+{"type":"break"}
+{"type":"text","text":"`verify` hashes the contract and dependencies and validates the nested process"}
+{"type":"text","text":"receipt without importing or executing the evaluator. `replay` executes the"}
+{"type":"text","text":"bound contract again and requires both semantic workload and provider-specific"}
+{"type":"text","text":"execution identities to match. `compare` requires two independently valid,"}
+{"type":"text","text":"oracle-passing artifacts with the same workload and output. It explicitly emits"}
+{"type":"text","text":"`performanceInterpretable: false` and `runtimeOwnershipCredit: false`; those"}
+{"type":"text","text":"claims require the separate application gate. `inspect` and `verify` expose the"}
+{"type":"text","text":"bound dependency identities and effective filesystem declaration so CI does not"}
+{"type":"text","text":"need to parse implementation-private state."}
+{"type":"break"}
+{"type":"text","text":"On `SIGINT` or `SIGTERM`, the CLI requests cancellation and writes a terminal"}
+{"type":"text","text":"failed-but-valid evidence artifact when `--out` is present. Verifying that"}
+{"type":"text","text":"artifact succeeds because verification establishes receipt integrity, not a"}
+{"type":"text","text":"passing workload outcome."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Entry points"}
+{"type":"break"}
+{"type":"text","text":"`packages/doe-gpu/package.json` is the authoritative export list."}
+{"type":"break"}
+{"type":"columns","cells":[" Entry point "," Purpose "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `doe-gpu` "," Host-aware public runtime surface "]}
+{"type":"row","cells":[" `doe-gpu/api` "," Provider-neutral helpers and types "]}
+{"type":"row","cells":[" `doe-gpu/native` "," Explicit native provider "]}
+{"type":"row","cells":[" `doe-gpu/node-webgpu` "," Strict provider acquisition, governed exact-output execution, and lifecycle "]}
+{"type":"row","cells":[" `doe-gpu/node-webgpu-loader` "," Fail-closed substitution for unchanged Node `webgpu` imports "]}
+{"type":"row","cells":[" `doe-gpu/node-webgpu-process` "," Governed unchanged-process execution, exact oracle, and replay receipt "]}
+{"type":"row","cells":[" `doe-gpu/program-bundle` "," Closed Program Bundle validation and execution "]}
+{"type":"row","cells":[" `doe-gpu/plan` "," Execution-plan contracts "]}
+{"type":"row","cells":[" `doe-gpu/capture` "," Record-only WebGPU capture "]}
+{"type":"row","cells":[" `doe-gpu/compute` "," Compute-oriented helper surface "]}
+{"type":"row","cells":[" `doe-gpu/browser` "," Browser compatibility wrapper "]}
+{"type":"row","cells":[" `doe-gpu/browser-compiler` "," Experimental Worker compiler and explicitly injected shader adapter "]}
+{"type":"row","cells":[" `doe-gpu/hybrid` "," Legacy local/cloud integration helper "]}
+{"type":"break"}
+{"type":"text","text":"The public `doe-proof-node` executable is the CLI/CI front door for the"}
+{"type":"text","text":"governed process contract. It is not a benchmark or release-promotion command."}
+{"type":"break"}
+{"type":"text","text":"The hybrid helper has an explicit fallback-oriented contract and is not the"}
+{"type":"text","text":"strict native-runtime path. New runtime integrations should use an explicit"}
+{"type":"text","text":"provider list and consume its receipt."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Runtime resolution"}
+{"type":"break"}
+{"type":"text","text":"`DOE_WEBGPU_RUNTIME=c|js` or the `runtime` option of `create()` and"}
+{"type":"text","text":"`setupGlobals()` chooses the WebGPU runtime; the option wins, and C is the"}
+{"type":"text","text":"default. The choice is final once a runtime has started. `providerInfo()`"}
+{"type":"text","text":"reports `runtime` and `runtimeSelectionReason`. With `js`, `create()` also takes"}
+{"type":"text","text":"`backend`, `adapterType` and `abiPath`, whose variables are `DOE_JS_BACKEND`,"}
+{"type":"text","text":"`DOE_JS_ADAPTER_TYPE` and one library path per backend, such as"}
+{"type":"text","text":"`DOE_JS_METAL_NODE_ABI`. Functions about the C provider's own internals return"}
+{"type":"text","text":"`null` there, and actions on it, such as `createNativeDirect()`, throw"}
+{"type":"text","text":"`DOE_RUNTIME_UNSUPPORTED`."}
+{"type":"break"}
+{"type":"text","text":"`setupGlobals()` on a host that already has WebGPU, such as Deno:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"An app that chose a runtime, by option or variable, gets it: Doe replaces"}
+{"type":"text","text":"  `navigator.gpu` and the `GPU*` globals it provides. When the host does not"}
+{"type":"text","text":"  allow that, the call throws `DOE_GLOBAL_CONFLICT` and changes nothing."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"An app that chose nothing keeps the host's WebGPU, and one line on the console"}
+{"type":"text","text":"  says so. Pass `{ globals: 'replace' }` to use Doe's default runtime instead."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`{ globals: 'install-missing' }` keeps the host's in every case."}
+{"type":"break"}
+{"type":"text","text":"`providerInfo().navigatorGpu` says whose WebGPU `navigator.gpu` is: `\"doe\"`,"}
+{"type":"text","text":"`\"host\"`, or `null` without one. In a browser, `doe-gpu` always runs on the"}
+{"type":"text","text":"browser's own WebGPU, so none of this applies there."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Other environment variables"}
+{"type":"break"}
+{"type":"text","text":"The sections above and below name the variables they need. These are the rest:"}
+{"type":"break"}
+{"type":"columns","cells":[" Variable "," Effect "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" `DOE_JS_VULKAN_NODE_ABI`, `DOE_JS_D3D12_NODE_ABI` "," Absolute path of the JavaScript runtime's host library for that backend, when `abiPath` is not given "]}
+{"type":"row","cells":[" `DOE_JS_WEBGPU_HOST_SOCK` "," Unix socket of the JavaScript host that `runtime/js/native-abi.c` connects to "]}
+{"type":"row","cells":[" `DOE_TIMEOUT_MS` "," Deadline in milliseconds for native waits, as `setNativeTimeoutMs()` sets. Without it, adapter and device requests wait two seconds, and queue completion and buffer reads have no deadline. `0`, or anything but a whole number, counts as unset "]}
+{"type":"row","cells":[" `DOE_NODE_WEBGPU_MODULE` "," The only module that `bootstrapNodeWebGPU()` tries "]}
+{"type":"row","cells":[" `DOE_NODE_WEBGPU_OBSERVE_PROGRAM` "," `1` makes the Node loader record the program it runs; `0` is the default and any other value is an error "]}
+{"type":"row","cells":[" `DOE_NODE_WEBGPU_OBSERVE_METADATA` "," A JSON object stored with that recording "]}
+{"type":"row","cells":[" `DOE_WEBGPU_SUBMIT_BREAKDOWN` "," `1`, `true`, `yes` or `on` times each stage of queue submission and buffer reads. The timing itself costs time "]}
+{"type":"row","cells":[" `FAWN_DOE_BIN` "," Older name for `DOE_BIN`, which wins when both are set "]}
+{"type":"row","cells":[" `DOE_SHARED_UPLOAD_LIST` "," A file of SHA-256 hashes in hex, one per line. Large queue writes with those contents share one read-only allocation (Metal only) "]}
+{"type":"row","cells":[" `DOE_SHARED_UPLOAD_TRACE` "," Any value logs the size and hash of each large queue write to standard error (Metal only) "]}
+{"type":"break"}
+{"type":"text","text":"Two are for building packages. `DOE_NAPI_ADDON` names a native addon built on"}
+{"type":"text","text":"another host, for staging that host's package. `DOE_SKIP_NATIVE_REBUILD=1` skips"}
+{"type":"text","text":"the C build; never set it when publishing."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"The C runtime"}
+{"type":"break"}
+{"type":"text","text":"The package may resolve a matching optional platform package, a workspace"}
+{"type":"text","text":"build, or an explicitly configured native library path. The selected binary"}
+{"type":"text","text":"and provider must appear in diagnostics. A supported installation must not"}
+{"type":"text","text":"require a local native build."}
+{"type":"break"}
+{"type":"field","key":"Platform packages are named per tuple","space":" ","value":"`doe-gpu-darwin-arm64`,"}
+{"type":"text","text":"`doe-gpu-linux-x64` and, on Windows x64, `@clocksmith/doe-gpu-win32-x64`."}
+{"type":"text","text":"npm's spam filter refuses the unscoped Windows name, so the Windows package"}
+{"type":"text","text":"ships under the owner's scope. On Windows the loader tries"}
+{"type":"text","text":"`@clocksmith/doe-gpu-win32-x64` first and then the unscoped"}
+{"type":"text","text":"`doe-gpu-win32-x64`, should that name ever be published; when neither is"}
+{"type":"text","text":"installed it reports no platform package, as for any other missing tuple."}
+{"type":"text","text":"The wrapper pins each platform package to an exact version in"}
+{"type":"text","text":"`optionalDependencies`; a wrapper-only release (0.5.1) keeps pinning the"}
+{"type":"text","text":"already published 0.5.0 platform packages."}
+{"type":"break"}
+{"type":"text","text":"The wrapper and the native addon also carry an interface number. The wrapper refuses an"}
+{"type":"text","text":"addon with another number, or none, and the error names the file. So when that number"}
+{"type":"text","text":"was raised, new platform packages have to be published and pinned with the wrapper."}
+{"type":"break"}
+{"type":"text","text":"For a workspace addon build, run `npm run build:addon`. POSIX uses `CC` or `cc`;"}
+{"type":"text","text":"`CC` may carry arguments (`zig cc -target x86_64-linux-gnu.2.34`), split on spaces."}
+{"type":"text","text":"Windows uses LLVM's `clang` driver (`CC` may name its full executable path) in an"}
+{"type":"text","text":"actual Visual Studio/Windows SDK developer environment, with an explicit MSVC"}
+{"type":"text","text":"target and DLL CRT. It does not invoke Zig. Supply `NODE_INCLUDE_DIR` with the"}
+{"type":"text","text":"matching official Node headers and `NODE_LIB` with that release/architecture's"}
+{"type":"text","text":"`node.lib`, or use the existing node-gyp header/import-library cache. The build"}
+{"type":"text","text":"retains the `binding.gyp` source inventory and executes the real ABI mirror checks"}
+{"type":"text","text":"against the pinned WebGPU header before linking. Compiler availability alone does"}
+{"type":"text","text":"not establish Windows provider execution or installation support. The separate"}
+{"type":"text","text":"[Windows C-provider receipt](../../runtime/c/native/DEVELOPER_RECEIPT_NODE_WINDOWS.json)"}
+{"type":"text","text":"binds one actual LLVM addon build and unchanged public first kernel to WARP and"}
+{"type":"text","text":"an AMD GPU in an isolated developer installation; broader package support"}
+{"type":"text","text":"retains its own gates."}
+{"type":"break"}
+{"type":"text","text":"The provider loader rejects embedded NULs and truncated path copies. On Windows"}
+{"type":"text","text":"it converts UTF-8 strictly, resolves a relative path once, and uses explicit"}
+{"type":"text","text":"DLL-directory plus System32 dependency search. Keep the C compiler, DXC runtime"}
+{"type":"text","text":"and FXC (`d3dcompiler_47.dll`) DLLs beside the selected provider; no PATH or working-directory change is needed."}
+{"type":"text","text":"`scripts/check-provider-loader.js` runs the separate CPU-only loader controls:"}
+{"type":"text","text":"Windows builds a real sibling-import fixture with Unicode/relative paths and an"}
+{"type":"text","text":"ambient-directory rejection case; POSIX checks two explicitly supplied"}
+{"type":"text","text":"provider libraries without invoking a device. Its output directory must be new."}
+{"type":"break"}
+{"type":"text","text":"The explicit developer control"}
+{"type":"text","text":"`node test/integration/test-c-provider-warp.js` requires actual Windows and an"}
+{"type":"text","text":"absolute `DOE_WEBGPU_LIB` naming the selected C DLL. It requests the CPU fallback"}
+{"type":"text","text":"adapter, checks the actual Microsoft WARP adapter name and fallback flag, validates"}
+{"type":"text","text":"the unchanged first-kernel output, and records the selected DLL path/hash/flavor"}
+{"type":"text","text":"after cleanup. The current JS adapter info omits the numeric native backend enum;"}
+{"type":"text","text":"bind the matching native C WARP control separately. This is CPU developer evidence,"}
+{"type":"text","text":"not a physical-device, performance or full-migration qualification. The control"}
+{"type":"text","text":"fails instead of skipping when its declared inputs or adapter are unavailable."}
+{"type":"break"}
+{"type":"text","text":"Release staging must run the native clean-install gate after the platform"}
+{"type":"text","text":"payload is staged:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"npm run test:integration:native-clean-install"}
+{"type":"code","text":"npm run test:integration:native-clean-install:bun"}
+{"type":"code","text":"DOE_ELECTRON_EXECUTABLE=/absolute/path/to/electron \\"}
+{"type":"code","text":"  npm run test:integration:native-clean-install:electron"}
+{"type":"code","text":"npm run test:integration:native-reliability"}
+{"type":"code","text":"npm run test:integration:native-reliability:bun"}
+{"type":"code","text":"DOE_ELECTRON_EXECUTABLE=/absolute/path/to/electron \\"}
+{"type":"code","text":"  npm run test:integration:native-reliability:electron"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The gate packs the wrapper and matching platform package (or installs exact"}
+{"type":"text","text":"retained tarballs given with `--wrapper-tarball` and `--platform-tarball`),"}
+{"type":"text","text":"requires the wrapper's `optionalDependencies` to pin that platform package"}
+{"type":"text","text":"version, installs both into a fresh project with lifecycle scripts disabled, executes the runtime-specific"}
+{"type":"text","text":"shipped first kernel, and rejects workspace-library resolution. Each receipt"}
+{"type":"text","text":"binds the selected runtime executable and version. The ordinary integration"}
+{"type":"text","text":"suite skips the Node physical package check when no staged platform payload"}
+{"type":"text","text":"exists; either explicit release command fails instead."}
+{"type":"break"}
+{"type":"text","text":"Electron is an explicit main-process, Node-side tuple. Its gate requires an"}
+{"type":"text","text":"absolute `DOE_ELECTRON_EXECUTABLE`, creates no renderer, and launches with the"}
+{"type":"text","text":"frozen headless arguments recorded in the receipt. It grants no Chromium,"}
+{"type":"text","text":"renderer-WebGPU, or browser lifecycle credit."}
+{"type":"break"}
+{"type":"text","text":"The separate reliability commands reuse one clean installation across repeated"}
+{"type":"text","text":"fresh processes and overlapping runtime instances, then execute 12 exact"}
+{"type":"text","text":"create/compute/destroy cycles inside one additional process. They require exact"}
+{"type":"text","text":"output, bounded child execution, stderr-free teardown, platform-package"}
+{"type":"text","text":"resolution, and a reported post-warmup RSS span below the frozen diagnostic"}
+{"type":"text","text":"ceiling. Every same-process cycle also registers `GPUDevice.lost` before"}
+{"type":"text","text":"deliberate destruction, requires the `destroyed` reason, and verifies that"}
+{"type":"text","text":"subsequent device use fails closed. This is not a long-soak leak certificate or"}
+{"type":"text","text":"an unexpected hardware-loss recovery test. The commands do not establish"}
+{"type":"text","text":"performance, application promotion, or release readiness."}
+{"type":"break"}
+{"type":"text","text":"A native package release candidate is stricter than either diagnostic command."}
+{"type":"text","text":"From the repository root, run all three hosts from one checkout with no tracked"}
+{"type":"text","text":"or untracked source changes outside the evidence-bundle directory, and on one"}
+{"type":"text","text":"physical tuple:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"candidate_root=reports/benchmarks/<backend>/<run-id>"}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-native-clean-install.js \\"}
+{"type":"code","text":"  --required --release-candidate --runtime node \\"}
+{"type":"code","text":"  --out \"$candidate_root/doe-gpu-node-native-release-candidate.json\""}
+{"type":"code","text":"node packages/doe-gpu/test/integration/test-integration-native-clean-install.js \\"}
+{"type":"code","text":"  --required --release-candidate --runtime bun \\"}
+{"type":"code","text":"  --out \"$candidate_root/doe-gpu-bun-native-release-candidate.json\""}
+{"type":"code","text":"DOE_ELECTRON_EXECUTABLE=/absolute/path/to/electron \\"}
+{"type":"code","text":"  node packages/doe-gpu/test/integration/test-integration-native-clean-install.js \\"}
+{"type":"code","text":"  --required --release-candidate --runtime electron \\"}
+{"type":"code","text":"  --out \"$candidate_root/doe-gpu-electron-native-release-candidate.json\""}
+{"type":"code","text":"python3 bench/gates/doe_gpu_native_release_candidate_gate.py \\"}
+{"type":"code","text":"  --expected-platform <linux-darwin-or-win32> \\"}
+{"type":"code","text":"  --expected-arch <x64-or-arm64> \\"}
+{"type":"code","text":"  --runtimes node,bun,electron \\"}
+{"type":"code","text":"  \"$candidate_root\"/doe-gpu-*-native-release-candidate.json"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Accepted tuples are `linux-x64`, `darwin-arm64` and `win32-x64`. Windows"}
+{"type":"text","text":"packages carry only the C runtime, so a Windows candidate must load"}
+{"type":"text","text":"`webgpu_doe_c.dll`."}
+{"type":"break"}
+{"type":"text","text":"To pair a new wrapper with an already published platform package, pass the"}
+{"type":"text","text":"published tarball with `--platform-tarball <path>`; its staged-payload hashes"}
+{"type":"text","text":"are read from the tarball, and the gate accepts the pair only when the packed"}
+{"type":"text","text":"wrapper pins that exact platform version. `--wrapper-tarball <path>` installs"}
+{"type":"text","text":"one exact wrapper tarball on every host."}
+{"type":"break"}
+{"type":"text","text":"Schema version 2 retains the exact tested tarballs under"}
+{"type":"text","text":"`$candidate_root/packages/`; those bytes and all reliability reports are part"}
+{"type":"text","text":"of the evidence bundle and must stay together. The runner rejects source"}
+{"type":"text","text":"changes outside that bundle, conflicting retained package bytes, evidence paths"}
+{"type":"text","text":"outside the bundle, and partial runtime sets. Version-1 reports remain readable"}
+{"type":"text","text":"diagnostics but cannot satisfy the retained-package candidate gate."}
+{"type":"break"}
+{"type":"text","text":"Node 18 or newer is required for the default entrypoint. Bun and Deno use their"}
+{"type":"text","text":"declared package export conditions. Under Bun the package uses its FFI backend with an older Zig-built"}
+{"type":"text","text":"library and the Node addon (N-API) with other providers such as the C runtime,"}
+{"type":"text","text":"because webgpu.h passes callback structs by value, which Bun FFI cannot. An explicit"}
+{"type":"text","text":"`DOE_BUN_WEBGPU_BACKEND=ffi` with such a provider is refused with that reason rather"}
+{"type":"text","text":"than silently replaced. `DOE_WEBGPU_LIB` (or `DOE_LIB`) selects exactly one provider:"}
+{"type":"text","text":"when it names a missing file nothing loads, and the package never falls back to"}
+{"type":"text","text":"another library. Electron uses the default Node-compatible entrypoint in its main"}
+{"type":"text","text":"process. Actual platform support remains limited to"}
+{"type":"text","text":"the tuples in [`docs/doe-support-matrix.md`](../../docs/doe-support-matrix.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence"}
+{"type":"break"}
+{"type":"text","text":"Current package and runtime evidence lives in"}
+{"type":"text","text":"[`reports/claim-index.json`](../../reports/claim-index.json):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`claim-indexed` means a named row has current report and claim sidecars;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`diagnostic` means the artifact is useful for engineering but cannot support"}
+{"type":"text","text":"  promoted performance wording."}
+{"type":"break"}
+{"type":"text","text":"Do not infer broad compatibility or speed from one indexed row. Read the"}
+{"type":"text","text":"workload, hardware, timing, oracle, and claim state in the referenced artifacts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Browser boundary"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/browser` forwards to the browser's existing WebGPU implementation."}
+{"type":"text","text":"Importing it does not install Doe's native runtime or replace `navigator.gpu`."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"WebGPU command recording and replay"}
+{"type":"break"}
+{"type":"text","text":"Use `createBrowserRuntime({ commandRecording: true })` for a browser wrapper"}
+{"type":"text","text":"that captures command and render bundle encoders. For an existing Doe WebGPU"}
+{"type":"text","text":"device in Node or Bun, call `enableWebGpuCommandRecording(device)` before"}
+{"type":"text","text":"creating the encoder. The encoder still makes its normal provider calls at"}
+{"type":"text","text":"the normal time, including validation under active error scopes."}
+{"type":"break"}
+{"type":"text","text":"`capturedWebGpuCommands(finished)` returns the sealed recording, including"}
+{"type":"text","text":"pass order, descriptor values, and resource references. It returns"}
+{"type":"text","text":"`undefined` for an uncaptured or invalid encoder. Byte-addressed immediates"}
+{"type":"text","text":"and descriptors with accessors stay on the regular encoding path. Submitting"}
+{"type":"text","text":"the original command buffer still consumes it once."}
+{"type":"break"}
+{"type":"text","text":"`replayWebGpuCommandRecording(device, recording)` materializes a fresh"}
+{"type":"text","text":"command buffer or render bundle. Use the same wrapped device to retain its"}
+{"type":"text","text":"resource bindings, or supply a third argument that resolves each referenced"}
+{"type":"text","text":"resource on the destination device. Queue uploads and submission order remain"}
+{"type":"text","text":"the caller's responsibility. A recording holds references to resources but"}
+{"type":"text","text":"does not extend their usable lifetime after explicit destruction."}
+{"type":"break"}
+{"type":"text","text":"`createBrowserCommandFrontend(device, { route })` records commands entirely in"}
+{"type":"text","text":"JavaScript over existing resources. It does not create a native encoder while"}
+{"type":"text","text":"recording or replace the browser's WebGPU provider. Finish returns a reusable"}
+{"type":"text","text":"recording, not a `GPUCommandBuffer`; submit it only through its original frontend."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { createBrowserCommandFrontend } from 'doe-gpu/browser';"}
+{"type":"code","text":""}
+{"type":"code","text":"const frontend = createBrowserCommandFrontend(device);"}
+{"type":"code","text":"const encoder = frontend.createCommandEncoder();"}
+{"type":"code","text":"encoder.copyBufferToBuffer(source, 0, readback, 0, size);"}
+{"type":"code","text":"const recording = encoder.finish();"}
+{"type":"code","text":"await frontend.submit(recording); // Ordinary WebGPU."}
+{"type":"code","text":"frontend.setRoute('fawn-batch'); // Requires the explicitly enabled Fawn queue feature."}
+{"type":"code","text":"await frontend.submit(recording); // Same device, buffers and queue."}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"`setRoute` changes subsequent submissions only. Both routes enqueue immediately"}
+{"type":"text","text":"and return completion promises. An unsupported route throws without changing"}
+{"type":"text","text":"the current route; a submission failure is not retried or rerouted. The supported"}
+{"type":"text","text":"commands are the package's recording subset (compute, render, copies and queries);"}
+{"type":"text","text":"Fawn additionally enforces its advertised packet version. Resource creation,"}
+{"type":"text","text":"shader compilation, error scopes and device ownership remain native."}
+{"type":"text","text":"This is an opt-in command frontend, not a replacement for `navigator.gpu`."}
+{"type":"break"}
+{"type":"text","text":"`createFawnCommandBackend(device, bridge)` is the opt-in transport for a"}
+{"type":"text","text":"native bridge that advertises a supported batch version. Version 1 accepts"}
+{"type":"text","text":"compute passes, buffer copies, and buffer clears. Version 2 adds texture"}
+{"type":"text","text":"copies, compute-pass timestamps, query resolves, and render passes with"}
+{"type":"text","text":"color and depth/stencil attachments, draw and indexed draw, and indirect draws."}
+{"type":"text","text":"Both use device-scoped IDs assigned by the bridge and reject unsupported"}
+{"type":"text","text":"commands before submission. The bridge"}
+{"type":"text","text":"must synchronously enqueue the packet on the supplied device and return its"}
+{"type":"text","text":"completion promise. On a Fawn device with the compiled experimental queue"}
+{"type":"text","text":"binding, omit the bridge argument to use that binding. It receives a typed"}
+{"type":"text","text":"resource list for each packet and validates device ownership in the GPU"}
+{"type":"text","text":"process. The ordinary WebGPU replay path is also available explicitly."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Compute programs in browsers"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/compute-program/browser` uses the fixed-shape buffer descriptor and"}
+{"type":"text","text":"ordered plan from `doe-gpu/compute-program`. Its `planComputeProgram(descriptor)`"}
+{"type":"text","text":"returns an immutable plan and conservative storage-buffer dependencies. Plan"}
+{"type":"text","text":"order is the declared step order. Binding a storage buffer can read or write"}
+{"type":"text","text":"its contents, so the planner makes no assumptions about shader access from"}
+{"type":"text","text":"buffer roles. Both entries consume the same shipped JSON schema."}
+{"type":"break"}
+{"type":"text","text":"`prepareComputeProgramCommands(device, descriptor, buffers)` prepares that plan"}
+{"type":"text","text":"over a map of distinct, caller-owned WebGPU buffers. `encode()` creates a new"}
+{"type":"text","text":"command buffer using the supplied device. The caller owns uploads, submission,"}
+{"type":"text","text":"completion, output reads, and buffer lifetimes. Each declared invocation scratch"}
+{"type":"text","text":"or output is cleared before compute."}
+{"type":"break"}
+{"type":"text","text":"Use `prepareComputeProgram(device, descriptor, options?)` when the browser"}
+{"type":"text","text":"program should own those resources. The browser and Node entry points share"}
+{"type":"text","text":"the same program session, including resident buffers, GPU output references,"}
+{"type":"text","text":"receipts, and transactional updates. The browser uses standard WebGPU and"}
+{"type":"text","text":"Web Crypto in a secure context. It defaults to output readback, and"}
+{"type":"text","text":"`{ readback: 'none' }` leaves the output on the device. Request"}
+{"type":"text","text":"`{ gpuTiming: 'timestamp-query' }` only on a device with that feature enabled."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"js"}
+{"type":"code","text":"import { prepareComputeProgram } from 'doe-gpu/compute-program/browser';"}
+{"type":"code","text":""}
+{"type":"code","text":"let program = await prepareComputeProgram(device, descriptor);"}
+{"type":"code","text":"try {"}
+{"type":"code","text":"  const { output, receipt } = await program.run(inputs);"}
+{"type":"code","text":"  const assessment = await program.assessUpdate(nextDescriptor);"}
+{"type":"code","text":"  if (!assessment.requiresReset) {"}
+{"type":"code","text":"    program = await program.update(nextDescriptor, { assessment });"}
+{"type":"code","text":"  }"}
+{"type":"code","text":"} finally {"}
+{"type":"code","text":"  await program.close();"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"Browser assessments are asynchronous because Web Crypto hashes the descriptor."}
+{"type":"text","text":"Both entry points use the same canonical descriptor bytes and SHA-256 identity."}
+{"type":"text","text":"A failed update leaves the previous program ready unless its device was lost."}
+{"type":"text","text":"Native recording is available through the Node entry on a supported Doe device."}
+{"type":"break"}
+{"type":"text","text":"Native execution through Doe requires an explicitly supported native integration."}
+{"type":"text","text":"Browser runtime replacement is a separate experimental integration, not a"}
+{"type":"text","text":"capability supplied by an ordinary webpage import."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Doe-assisted WebGPU"}
+{"type":"break"}
+{"type":"text","text":"`doe-gpu/browser-compiler` is an experimental, independently usable compiler"}
+{"type":"text","text":"integration. It runs a compiler in a Worker, returns WGSL and diagnostics, and"}
+{"type":"text","text":"can prepare shader modules through an explicitly injected adapter."}
+{"type":"break"}
+{"type":"text","text":"The resulting shaders execute through the browser's existing WebGPU provider."}
+{"type":"text","text":"This uses Doe's compiler without using Doe's native runtime. It does not"}
+{"type":"text","text":"implement a complete browser WebGPU provider."}
+{"type":"break"}
+{"type":"text","text":"See the [browser compiler example](examples/browser-compiler/README.md) for"}
+{"type":"text","text":"setup, trusted artifact metadata, cleanup, and the comparison workflow."}
+{"type":"text","text":"The retained experiments do not establish a material application-performance"}
+{"type":"text","text":"advantage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Release boundary"}
+{"type":"break"}
+{"type":"text","text":"Platform packages publish before the wrapper version that references them."}
+{"type":"text","text":"Publication requires package-readiness checks and the complete package test"}
+{"type":"text","text":"suite. An npm package release does not promote native, browser, or hardware"}
+{"type":"text","text":"claims that lack their own evidence."}
+{"type":"break"}
+{"type":"text","text":"The `doe-gpu-linux-x64` payload is built at the glibc 2.34 floor with the zig"}
+{"type":"text","text":"pinned in `config/toolchains.json` as the C compiler, at the release commit:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"bash"}
+{"type":"code","text":"T=x86_64-linux-gnu.2.34"}
+{"type":"code","text":"nice -n 19 make -C runtime/c package REVISION=HEAD GLIBC_FLOOR=2.34 \\"}
+{"type":"code","text":"  CC=\"zig cc -target $T\" CXX=\"zig c++ -target $T\" BUILD=/tmp/doe-c-build-unique \\"}
+{"type":"code","text":"  STAGE=\"$PWD/.cache/doe-c-packages/$(git rev-parse HEAD)\""}
+{"type":"code","text":"(cd packages/doe-gpu && CC=\"zig cc -target $T\" node scripts/build-addon.js)"}
+{"type":"code","text":"(cd packages/doe-gpu-linux-x64 && node ../doe-gpu/scripts/stage-platform-package.js)"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"The C package tool and platform staging both refuse a `.so` or `.node` needing a"}
+{"type":"text","text":"GLIBC symbol version above the floor; the"}
+{"type":"text","text":"[Linux release build](../../runtime/c/README.md#linux-release-build-at-the-glibc-234-floor)"}
+{"type":"text","text":"section explains the link recipe. Then run the native release-candidate gate"}
+{"type":"text","text":"from [Runtime resolution](#runtime-resolution)."}
+{"type":"break"}
+{"type":"text","text":"Legacy `@simulatte/webgpu` and `@simulatte/webgpu-doe` names are migration"}
+{"type":"text","text":"history. The package is licensed under Apache-2.0."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Native source staging"}
+{"type":"break"}
+{"type":"text","text":"Native rebuild/staging scripts default to the committed C package built by"}
+{"type":"text","text":"`runtime/c/tools/build-native-package.py`. The default stage is"}
+{"type":"text","text":"`.cache/doe-c-packages/<HEAD>`; `DOE_C_STAGE` selects another completed stage."}
+{"type":"text","text":"The builder requires a fresh destination and uses C/C++ tools (Windows additionally"}
+{"type":"text","text":"requires `DXC_ROOT` and optionally `CLANG_CL`). Commit source changes before"}
+{"type":"field","key":"rebuilding","space":" ","value":"staging checks the canonical manifest's source inventory and file"}
+{"type":"text","text":"hashes plus both runtime/compiler artifact digests."}
+{"type":"text","text":"C libraries retain their `_c` identity and travel with their compiler sibling and"}
+{"type":"text","text":"`doe-c-manifest.json`. `DOE_WEBGPU_LIB` may still name an older Zig-built"}
+{"type":"text","text":"library; nothing selects one automatically. These are staging defaults, not"}
+{"type":"text","text":"new platform, browser or physical-GPU qualification claims."}
+{"type":"break"}
+{"type":"text","text":"`npm run build:browser-compiler` and `scripts/stage-platform-package.js` also"}
+{"type":"text","text":"build and stage exclusively from the C compiler and C native package stage;"}
+{"type":"text","text":"retired `--provider=zig` staging flags are rejected. Browser acceptance uses"}
+{"type":"text","text":"`runtime/c/compiler/build/doe-emit-wgsl-c` (build it with"}
+{"type":"text","text":"`make -C runtime/c/compiler test-browser`), or `DOE_WGSL_EMITTER` explicitly."}

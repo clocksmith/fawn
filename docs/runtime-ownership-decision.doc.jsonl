@@ -1,0 +1,412 @@
+{"type":"document","version":1,"sha256":"5e3f96c92756d95d12f273a58e8584dd0aeb2bde2fe54d4230ecaed381cf40f7","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Runtime ownership decision contract"}
+{"type":"break"}
+{"type":"text","text":"This document defines how Doe decides whether an application needs the owned"}
+{"type":"text","text":"Doe runtime. It is an implementation and promotion contract under the rationale"}
+{"type":"text","text":"in [`thesis.md`](thesis.md), not a product strategy."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Governing hypothesis"}
+{"type":"break"}
+{"type":"text","text":"Runtime ownership is a hypothesis to prove, not a default source of product"}
+{"type":"text","text":"credit."}
+{"type":"break"}
+{"type":"text","text":"DoeRuntime is an independently adoptable primary surface and DoeProof is a"}
+{"type":"text","text":"supporting feature. Independent compiler adoption has separate acceptance under"}
+{"type":"text","text":"the [strategy contract](product-strategy-contract.md); it does not require or"}
+{"type":"text","text":"establish the runtime ownership decision here. Their contributions remain"}
+{"type":"text","text":"experimentally separable:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**DoeProof**: the evidence record — workload identity, execution policy,"}
+{"type":"text","text":"  independent oracles, receipts, replay, comparison, and release admission;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**DoeRuntime**: the owned compiler, runtime, backend, lifecycle, scheduling,"}
+{"type":"text","text":"  memory, cache, synchronization, and readback implementation."}
+{"type":"break"}
+{"type":"text","text":"An application should use DoeRuntime only when a controlled comparison proves"}
+{"type":"text","text":"that owning execution supplies durable application value unavailable from a"}
+{"type":"text","text":"pinned incumbent, DoeProof around that incumbent, or a bounded incumbent patch."}
+{"type":"text","text":"If DoeProof supplies the value without DoeRuntime, retain that useful feature"}
+{"type":"text","text":"result and reject runtime ownership for that application. It does not satisfy"}
+{"type":"text","text":"the primary DoeRuntime adoption objective."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What a governed incumbent can already provide"}
+{"type":"break"}
+{"type":"text","text":"A fair control must give the incumbent every capability that can be implemented"}
+{"type":"text","text":"above its public runtime boundary:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"requested-provider and effective-provider identity where exposed;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"pinned workload, input, program, package, and binary hashes;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"independent output validation;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"process, operation, timing, and memory observations;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"explicit fallback reporting where observable;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"application-level replay;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"dependency and artifact provenance;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"release policy and receipt generation."}
+{"type":"break"}
+{"type":"text","text":"These properties alone do not justify DoeRuntime."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Runtime-ownership properties"}
+{"type":"break"}
+{"type":"text","text":"Every promoted application must name at least one property that it claims"}
+{"type":"text","text":"requires DoeRuntime:"}
+{"type":"break"}
+{"type":"columns","cells":[" Property "," Required owned-runtime evidence "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Enforcement "," Doe rejects prohibited fallback, backend substitution, or unsupported execution before work begins when the governed incumbent cannot enforce the same policy. "]}
+{"type":"row","cells":[" Failure localization "," Doe identifies a lowering, pipeline, command, synchronization, completion, or readback boundary that remains opaque through the incumbent contract. "]}
+{"type":"row","cells":[" Lifecycle control "," Doe measurably improves queue ordering, teardown, device loss, resource ownership, cancellation, concurrency, or process cleanup. "]}
+{"type":"row","cells":[" Program-identity preservation "," Doe binds source through normalized IR, lowering policy, backend artifact, command graph, and executed output where the incumbent cannot expose an equivalent chain. "]}
+{"type":"row","cells":[" Independent correction "," Doe fixes a release-relevant compiler or runtime defect more effectively than waiting for upstream or carrying a bounded incumbent patch. "]}
+{"type":"row","cells":[" Persistent performance control "," Doe improves a user-visible operation through scheduling, cache, memory, synchronization, or lowering control unavailable above the incumbent boundary. "]}
+{"type":"row","cells":[" Reproducible runtime identity "," Doe supplies an exact provider binary and execution contract that a pinned incumbent distribution cannot match. "]}
+{"type":"break"}
+{"type":"text","text":"“More inspectable” is not a sufficient ownership property. The contract must"}
+{"type":"text","text":"name the incumbent limitation, the application consequence, and the receipt"}
+{"type":"text","text":"field or measurement that adjudicates it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Required comparison lanes"}
+{"type":"break"}
+{"type":"text","text":"The optional reusable-program interface is a separate declared application"}
+{"type":"text","text":"treatment. Freeze its shaders, inputs, outputs, and integration diff before"}
+{"type":"text","text":"comparison and give controls persistent pipelines, bindings, batching, and"}
+{"type":"text","text":"caches. A program integration does not establish unchanged-provider substitution;"}
+{"type":"text","text":"an internal mechanism demonstration does not establish voluntary adoption."}
+{"type":"text","text":"The same ownership lanes below apply to the frozen treatment."}
+{"type":"break"}
+{"type":"text","text":"Every ownership candidate uses the same versioned workload, inputs, semantic"}
+{"type":"text","text":"oracle, hardware tuple, process policy, synchronization/readback semantics,"}
+{"type":"text","text":"application-level cache/preparation conditions, sample policy, and user-visible"}
+{"type":"text","text":"timing scope across four required lanes. The prospective"}
+{"type":"text","text":"[comparison classes](performance-strategy.md#comparison-classes) permit verified"}
+{"type":"text","text":"elimination of internal work under an unchanged-application contract; fixed-operation"}
+{"type":"text","text":"experiments retain the declared controls. Existing frozen decisions stay unchanged:"}
+{"type":"break"}
+{"type":"columns","cells":[" Lane "," Construction "," Question "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" `I0` "," Unmodified ambient incumbent "," What does the application receive from its ordinary environment? "]}
+{"type":"row","cells":[" `I1` "," Exact pinned and packaged incumbent binary "," Does distribution control remove ambient-version and dependency uncertainty? "]}
+{"type":"row","cells":[" `W0` "," `I1` plus DoeProof policy, oracle, receipt, replay, and release machinery "," Is the evidence/control layer sufficient without owning execution? "]}
+{"type":"row","cells":[" `D0` "," DoeRuntime plus the same DoeProof machinery "," What application value is uniquely created by the owned runtime? "]}
+{"type":"break"}
+{"type":"text","text":"When the claimed advantage is independent correction, add one conditional"}
+{"type":"text","text":"control:"}
+{"type":"break"}
+{"type":"columns","cells":[" Lane "," Construction "," Question "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" `P0` "," `W0` plus the smallest reviewable incumbent patch that corrects the defect "," Is a bounded upstream/fork patch cheaper and equally effective? "]}
+{"type":"break"}
+{"type":"text","text":"The incumbent lanes must not be deliberately weakened. If an identity,"}
+{"type":"text","text":"fallback, lifecycle, trace, or packaging property is available through a"}
+{"type":"text","text":"documented incumbent interface, the governed control must use it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Predeclared adjudication"}
+{"type":"break"}
+{"type":"text","text":"Before execution, the application contract must freeze:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the ownership-required property;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the exact incumbent limitation;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"workload, source, inputs, and oracle identity;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"supported operating system, architecture, adapter, driver, and backend;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"process, cache, synchronization, completion, and readback policy;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"correctness or numerical-tolerance rule;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"reliability trials and failure injections;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"selected user-visible operation and statistical decision rule;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the material advantage required from `D0` over `W0` and, when used, `P0`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"additional source, packaging, compatibility, security, and maintenance cost;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the evidence paths and release consequence."}
+{"type":"break"}
+{"type":"text","text":"A post-run choice of a favorable metric is not admissible. Internal phase"}
+{"type":"text","text":"timing may explain a result but cannot replace the frozen user-visible outcome."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Operational trust contract"}
+{"type":"break"}
+{"type":"text","text":"Doe does not claim abstract or universal trust. A receipt is evidence for"}
+{"type":"text","text":"specific properties; it is not itself trust."}
+{"type":"break"}
+{"type":"columns","cells":[" Property "," Required evidence "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Provider identity "," Requested and effective provider, backend, adapter, driver, and binary identities agree with policy. "]}
+{"type":"row","cells":[" No hidden fallback "," Every attempted and selected path is recorded; prohibited fallback fails with its original typed cause. "]}
+{"type":"row","cells":[" Correct output "," An independent semantic oracle passes exactly or under a predeclared numerical tolerance. "]}
+{"type":"row","cells":[" Reproducibility "," Clean-process replay reproduces the declared semantic result and required deterministic artifacts. "]}
+{"type":"row","cells":[" Reliability "," Crash, hang, timeout, cancellation, teardown, concurrency, memory-growth, and device-loss gates pass. "]}
+{"type":"row","cells":[" Dependency closure "," Required binaries, libraries, drivers, data, commands, and runtime artifacts are identified. "]}
+{"type":"row","cells":[" Supply-chain integrity "," Packages are hash-bound, provenance is retained, signatures are verified where required, and packaging is reproducible under its declared contract. "]}
+{"type":"row","cells":[" Upgrade predictability "," Compatibility policy, pinned downstream gates, and typed migrations cover promoted consumers. "]}
+{"type":"row","cells":[" API compatibility "," The exercised WebGPU surface and applicable conformance scope are declared; unsupported behavior fails explicitly. "]}
+{"type":"row","cells":[" Security "," The threat model, native boundary, dependency policy, isolation assumptions, and vulnerability-response ownership are declared. "]}
+{"type":"break"}
+{"type":"text","text":"Exact byte identity and tolerance-bounded semantic equivalence are different"}
+{"type":"text","text":"oracle classes. The workload contract must select one before execution; provider"}
+{"type":"text","text":"agreement alone is not an independent oracle."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership cost ledger"}
+{"type":"break"}
+{"type":"text","text":"A runtime win is not automatically a product win. Every promotion decision must"}
+{"type":"text","text":"record the additional obligations created by DoeRuntime:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"owned source and backend surface;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WebGPU compatibility and conformance debt;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"platform, adapter, and driver coverage;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"native security and supply-chain exposure;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"release, packaging, and clean-install work;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"upstream behavior and specification ingestion;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"application-specific exceptions;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"ongoing regression and support obligations."}
+{"type":"break"}
+{"type":"text","text":"The ownership decision compares the material application advantage with these"}
+{"type":"text","text":"obligations. A narrow incumbent patch or governed wrapper wins when it produces"}
+{"type":"text","text":"the same application outcome with a smaller durable obligation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Decision branches"}
+{"type":"break"}
+{"type":"text","text":"The terminal decision is mechanical:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Promote DoeRuntime** when `D0` passes correctness and reliability, beats"}
+{"type":"text","text":"  `W0` and any required `P0` on the predeclared material outcome, and its"}
+{"type":"text","text":"  ownership cost is accepted."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Promote DoeProof with the incumbent** when `W0` closes the application gap."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Carry or upstream a bounded patch** when `P0` closes the gap with less"}
+{"type":"text","text":"  durable cost than DoeRuntime."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Retain diagnostic evidence** when the result explains a failure but does"}
+{"type":"text","text":"  not satisfy promotion."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Retire the application lane** when none of the governed constructions"}
+{"type":"text","text":"  creates material application value."}
+{"type":"break"}
+{"type":"text","text":"Gains from DoeProof and DoeRuntime must remain attributable. A `D0` receipt may"}
+{"type":"text","text":"not assign runtime credit to a property already supplied by `W0`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Release portfolio tiers"}
+{"type":"break"}
+{"type":"text","text":"Applications have four non-interchangeable roles:"}
+{"type":"break"}
+{"type":"columns","cells":[" Tier "," Release consequence "]}
+{"type":"alignment","cells":[" --- "," --- "]}
+{"type":"row","cells":[" Core blocker "," A very small, stable application set required by every release on its declared primary tuples. "]}
+{"type":"row","cells":[" Platform blocker "," Required only when a release affects its backend, operating system, architecture, or package tuple. "]}
+{"type":"row","cells":[" Diagnostic application "," Executed regularly and retained as evidence, but cannot block or promote a release. "]}
+{"type":"row","cells":[" Experimental probe "," Discovers compatibility gaps without creating a support commitment. "]}
+{"type":"break"}
+{"type":"text","text":"Promotion into a blocking tier requires the complete installation, oracle,"}
+{"type":"text","text":"replay, lifecycle, resource, support-target, and ownership-attribution contract."}
+{"type":"text","text":"The number of benchmark rows does not determine the tier."}
+{"type":"break"}
+{"type":"text","text":"The first three completed application decisions are terminal for their frozen"}
+{"type":"text","text":"workloads:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"HoloScript's exact-output matrix does not distinguish `D0` from passing"}
+{"type":"text","text":"  `W0`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`wgsl-fns` exposes an incumbent failure, but bounded `P0` closes it and"}
+{"type":"text","text":"  matches `D0`;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"vGPU does not distinguish `D0` from `W0` on the governed lifecycle outcome."}
+{"type":"break"}
+{"type":"text","text":"All three remain diagnostic regression assets and provide no runtime-ownership"}
+{"type":"text","text":"credit. Select a new ownership candidate only from a measured property that a"}
+{"type":"text","text":"governed incumbent wrapper cannot reproduce; do not weaken or reinterpret a"}
+{"type":"text","text":"completed gate."}
+{"type":"break"}
+{"type":"text","text":"HoloScript's separate LIF determinism gate reaches the same terminal ownership"}
+{"type":"text","text":"decision. The reviewed artifact at"}
+{"type":"text","text":"[`../reports/ecosystem/holoscript-snn-webgpu/holoscript-lif-determinism-2026-08-15-diagnostic.json`](../reports/ecosystem/holoscript-snn-webgpu/holoscript-lif-determinism-2026-08-15-diagnostic.json)"}
+{"type":"text","text":"shows exact `W0` and `D0` replay plus byte-identical GPU membrane and spike"}
+{"type":"text","text":"outputs across the governed incumbent and Doe for all frozen cases. It remains"}
+{"type":"text","text":"a valuable cross-provider correctness regression, but it supplies no outcome"}
+{"type":"text","text":"that justifies runtime ownership."}
+{"type":"break"}
+{"type":"text","text":"The Electron main-process successor for HoloScript is a distinct runtime-host"}
+{"type":"text","text":"diagnostic and does not reopen the terminal Node decision. The current-runtime"}
+{"type":"text","text":"replay at"}
+{"type":"text","text":"[`../reports/ecosystem/holoscript-snn-webgpu/holoscript-electron-main-process-p0-current-runtime-2026-08-16-diagnostic.json`](../reports/ecosystem/holoscript-snn-webgpu/holoscript-electron-main-process-p0-current-runtime-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"freshly reconstructs the bounded control and reaches the same terminal result:"}
+{"type":"text","text":"the unchanged application passes the exact oracle in all three `D0` processes"}
+{"type":"text","text":"and replay, while `I0`, `I1`, and `W0` fail at Electron's prohibition on"}
+{"type":"text","text":"external ArrayBuffers. A bounded application upload workaround reaches a native"}
+{"type":"text","text":"abort, but a source-built `webgpu@0.3.10` `P0` with a two-file mapped-buffer"}
+{"type":"text","text":"ownership correction passes three processes and exact replay. The incumbent"}
+{"type":"text","text":"patch therefore closes the application gap and rejects DoeRuntime ownership for"}
+{"type":"text","text":"this tuple. The result remains a diagnostic regression and grants no ownership,"}
+{"type":"text","text":"application-promotion, performance, release, renderer, Chromium, or browser"}
+{"type":"text","text":"credit."}
+{"type":"break"}
+{"type":"text","text":"The Gigi generated-WebGPU suite is also terminal for its frozen"}
+{"type":"text","text":"independent-correction hypothesis. The reviewed artifact at"}
+{"type":"text","text":"[`../reports/ecosystem/electronicarts-gigi/gigi-runtime-ownership-2026-08-16-diagnostic.json`](../reports/ecosystem/electronicarts-gigi/gigi-runtime-ownership-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"binds the ambient incumbent, pinned incumbent, governed incumbent, and Doe"}
+{"type":"text","text":"lanes plus semantic replay for both governed providers. Every lane retains the"}
+{"type":"text","text":"same application outcome, so the incumbent requires no bounded correction and"}
+{"type":"text","text":"DoeRuntime receives no ownership credit. The suite remains a diagnostic"}
+{"type":"text","text":"compiler/runtime regression asset; its shared oracle failures prevent"}
+{"type":"text","text":"promotion or performance interpretation."}
+{"type":"break"}
+{"type":"text","text":"The World Labs consumer-execution suite is likewise terminal for its frozen"}
+{"type":"text","text":"independent-correction hypothesis. The reviewed artifact at"}
+{"type":"text","text":"[`../reports/ecosystem/world-lab-runtime-webgpu/world-lab-runtime-ownership-amd-vulkan-2026-08-16-diagnostic.json`](../reports/ecosystem/world-lab-runtime-webgpu/world-lab-runtime-ownership-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"binds I0, I1, W0, and D0 across three clean processes per lane. The identical"}
+{"type":"text","text":"transparent evidence layer records all dynamic shader attempts, dispatches,"}
+{"type":"text","text":"draws, submissions, and exact mapped readbacks. W0 and D0 reproduce one shared"}
+{"type":"text","text":"shape, semantic-evidence, and output identity. Because the pinned incumbent"}
+{"type":"text","text":"passes directly and under governance, P0 is not authorized and DoeRuntime"}
+{"type":"text","text":"receives no ownership credit. The three Doe compiler/runtime repairs remain"}
+{"type":"text","text":"valuable permanent regressions; they do not justify owning execution for this"}
+{"type":"text","text":"application outcome."}
+{"type":"break"}
+{"type":"text","text":"The cpp-ml MNIST graph is terminal for the same frozen independent-correction"}
+{"type":"text","text":"hypothesis. The reviewed artifact at"}
+{"type":"text","text":"[`../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-runtime-ownership-amd-vulkan-2026-08-16-diagnostic.json`](../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-runtime-ownership-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"binds `I0`, `I1`, `W0`, and `D0` plus semantic replay for both governed"}
+{"type":"text","text":"providers. All 18 source and replay processes pass the staged independent"}
+{"type":"text","text":"oracle with one shared output identity. Because `W0` exposes no defect, `P0`"}
+{"type":"text","text":"is not authorized; because `D0` does not exceed `W0`, the result grants no"}
+{"type":"text","text":"runtime-ownership credit. The application remains a valuable exact"}
+{"type":"text","text":"cross-provider regression."}
+{"type":"break"}
+{"type":"text","text":"The separate `persistent-performance-control` hypothesis is terminal through"}
+{"type":"text","text":"[`../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-persistent-performance-control-amd-vulkan-2026-08-16-diagnostic.json`](../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-persistent-performance-control-amd-vulkan-2026-08-16-diagnostic.json)."}
+{"type":"text","text":"Both providers pass 30 cold processes, five warm-up suites, and 100 warm suites"}
+{"type":"text","text":"with exact cross-provider semantic identity. Doe is slower at cold and warm"}
+{"type":"text","text":"p50, p95, and p99, exceeding the frozen 1.05x maximum-regression boundary at"}
+{"type":"text","text":"every percentile. No clean-install performance successor, promotion-scale"}
+{"type":"text","text":"stress population, or runtime-ownership claim is authorized for cpp-ml."}
+{"type":"break"}
+{"type":"text","text":"The later"}
+{"type":"text","text":"[`doe-proof-node` filesystem diagnostic](../reports/ecosystem/electronicarts-cpp-ml-intro/cpp-ml-mnist-doeproof-cli-filesystem-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"authorizes the public CLI boundary after correcting native compute-binding"}
+{"type":"text","text":"truncation. That product-boundary pass is deliberately orthogonal to ownership:"}
+{"type":"text","text":"it records `runtimeOwnershipCredit: false` and leaves this terminal decision"}
+{"type":"text","text":"unchanged."}
+{"type":"break"}
+{"type":"text","text":"The UMAP SGD selected-operation experiment is terminal for its frozen"}
+{"type":"text","text":"`persistent-performance-control` hypothesis. The reviewed artifact at"}
+{"type":"text","text":"[`../reports/ecosystem/umap-gpu/umap-sgd-governed-benchmark-amd-vulkan-2026-08-16-diagnostic.json`](../reports/ecosystem/umap-gpu/umap-sgd-governed-benchmark-amd-vulkan-2026-08-16-diagnostic.json)"}
+{"type":"text","text":"binds deterministic input, exact 192-byte output identities, complete dispatch"}
+{"type":"text","text":"shape, physical provider identity, selected-operation timing, and W0/D0"}
+{"type":"text","text":"semantic replay. All four lanes pass. Doe improves p95 but records a 0.9705x"}
+{"type":"text","text":"W0/D0 speedup at p50, so it misses the predeclared 1.10x requirement at both"}
+{"type":"text","text":"percentiles. Cross-provider embedding bytes differ while both remain exact"}
+{"type":"text","text":"within provider and pass the semantic oracle. The result is a permanent"}
+{"type":"text","text":"floating-output and performance regression; it grants no runtime-ownership,"}
+{"type":"text","text":"performance, promotion, or release credit and cannot be rescued by tuning."}
+{"type":"break"}
+{"type":"text","text":"The Doppler local-AI package experiment was admitted only for"}
+{"type":"text","text":"`persistent-performance-control`. The admission receipt at"}
+{"type":"text","text":"[`../reports/benchmarks/amd-vulkan/20260815T171507Z/gemma64-no-dispatch-prewarm-attribution.json`](../reports/benchmarks/amd-vulkan/20260815T171507Z/gemma64-no-dispatch-prewarm-attribution.json)"}
+{"type":"text","text":"records a comparable 16-sample AMD Vulkan control in which Doe retains an"}
+{"type":"text","text":"11.81% p50 and 16.30% p95 workload-wall advantage over prepared Node WebGPU"}
+{"type":"text","text":"after Doe's native dispatch-binding prewarm is explicitly disabled."}
+{"type":"break"}
+{"type":"text","text":"The application result at"}
+{"type":"text","text":"[`../reports/benchmarks/amd-vulkan/20260815T182649Z/doppler-provider-runtime-ownership-diagnostic.json`](../reports/benchmarks/amd-vulkan/20260815T182649Z/doppler-provider-runtime-ownership-diagnostic.json)"}
+{"type":"text","text":"is terminal for that frozen hypothesis. Doe runs the unchanged Doppler workload"}
+{"type":"text","text":"correctly and releases its provider cleanly, but it is materially slower than"}
+{"type":"text","text":"the governed incumbent on the selected user-visible operation. The synthetic"}
+{"type":"text","text":"antecedent therefore does not transfer and supplies no runtime-ownership"}
+{"type":"text","text":"credit. The incumbent teardown abort is retained as lifecycle evidence only;"}
+{"type":"text","text":"it cannot be repurposed into a lifecycle-control win without a separately"}
+{"type":"text","text":"frozen hypothesis, bounded-patch control, and lifecycle acceptance rule."}
+{"type":"break"}
+{"type":"text","text":"A later bounded diagnostic found that the package provider was clamping native"}
+{"type":"text","text":"Radeon limits to Doe's conservative fallback table. The corrected provider"}
+{"type":"text","text":"binds limits and features to the selected physical-device identity and publishes"}
+{"type":"text","text":"the queried limits without that ceiling. On the exact bounded one-token case,"}
+{"type":"text","text":"the corrected path preserves output identity and reduces prefill from"}
+{"type":"text","text":"14,676.65 ms to 175.99 ms while increasing model-load time from 22,180.23 ms to"}
+{"type":"text","text":"41,618.68 ms. The receipt is"}
+{"type":"text","text":"[`../reports/benchmarks/amd-vulkan/20260815T190434Z/doppler-provider-capability-publication-diagnostic.json`](../reports/benchmarks/amd-vulkan/20260815T190434Z/doppler-provider-capability-publication-diagnostic.json)."}
+{"type":"text","text":"This mechanism result does not reopen or reinterpret the prior gate. It may"}
+{"type":"text","text":"admit only a new, versioned W0/D0 comparison whose frozen user-visible operation"}
+{"type":"text","text":"includes model load, repeated inference, exact output, and teardown."}
+{"type":"break"}
+{"type":"text","text":"That new comparison is terminal at"}
+{"type":"text","text":"[`../reports/benchmarks/amd-vulkan/20260815T190434Z/doppler-provider-corrected-runtime-result.json`](../reports/benchmarks/amd-vulkan/20260815T190434Z/doppler-provider-corrected-runtime-result.json)."}
+{"type":"text","text":"W0 and D0 produce identical output, and Doe releases cleanly. Doe nevertheless"}
+{"type":"text","text":"takes 67,683.30 ms versus W0's 50,481.15 ms on the complete session and"}
+{"type":"text","text":"5,535.60 ms versus 1,334.69 ms on median timed inference. It misses both frozen"}
+{"type":"text","text":"5% requirements, so the corrected Doppler performance family is retired without"}
+{"type":"text","text":"tuning. W0's post-release native abort remains lifecycle evidence only."}
+{"type":"break"}
+{"type":"text","text":"The separately frozen lifecycle hypothesis is now terminal through"}
+{"type":"text","text":"[`../reports/benchmarks/amd-vulkan/20260816T074546Z/doppler-provider-lifecycle-control-diagnostic.json`](../reports/benchmarks/amd-vulkan/20260816T074546Z/doppler-provider-lifecycle-control-diagnostic.json)."}
+{"type":"text","text":"Three clean W0 processes complete exact inference and governed release, then"}
+{"type":"text","text":"terminate natively through one SIGABRT and two SIGSEGV outcomes. The exact same"}
+{"type":"text","text":"pinned incumbent behind the bounded P0 wrapper waits on and destroys four"}
+{"type":"text","text":"tracked devices, preserves the W0 output identity, and exits zero in all three"}
+{"type":"text","text":"processes. The governed wrapper therefore closes the measured lifecycle gap;"}
+{"type":"text","text":"DoeRuntime receives no ownership credit and no larger Doppler lifecycle gate is"}
+{"type":"text","text":"authorized. D0 also exits cleanly three times, but its deterministic one-token"}
+{"type":"text","text":"output differs from W0/P0 and remains a separate unassigned correctness finding."}
+{"type":"text","text":"The bounded transcript successor at"}
+{"type":"text","text":"[`../reports/benchmarks/amd-vulkan/20260816T080140Z/doppler-provider-logit-divergence-diagnostic.json`](../reports/benchmarks/amd-vulkan/20260816T080140Z/doppler-provider-logit-divergence-diagnostic.json)"}
+{"type":"text","text":"places that difference in finalized model logits, before sampling. It remains a"}
+{"type":"text","text":"correctness-localization task and cannot reopen Doppler runtime ownership."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Expansion admission"}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Chromium hooks and browser-runtime integration"}
+{"type":"break"}
+{"type":"text","text":"Fawn's durable browser workspaces above stock Chromium are selected independently"}
+{"type":"text","text":"under the [workspace contract](fawn-workspace-contract.md) and are not governed"}
+{"type":"text","text":"here. This section covers Chromium hooks and Doe beneath `navigator.gpu`: an"}
+{"type":"text","text":"optional, deferred route added only when measured benefits justify its"}
+{"type":"text","text":"compatibility and maintenance costs. It proceeds from diagnostic integration to"}
+{"type":"text","text":"product promotion only when:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an explicit prioritization decision selects browser integration;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a named application or adopter requires a browser provider rather than the"}
+{"type":"text","text":"  package surface;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the package surface cannot serve the workload;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an installable, hash-bound Chromium-family release candidate exists;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"forced Doe identity and prohibited-fallback rejection pass;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an unchanged browser application passes its independent oracle and lifecycle"}
+{"type":"text","text":"  gates;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"matched A/B/C/D evidence isolates the legacy Fawn shell build, DoeRuntime, and"}
+{"type":"text","text":"  Direct Protocol contributions under the same browser evidence contract;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"the measured benefit exceeds the declared compatibility and maintenance costs."}
+{"type":"break"}
+{"type":"text","text":"Browser launch by itself is integration evidence, not application value. A"}
+{"type":"text","text":"passing B-versus-A decision may credit the legacy shell build while rejecting"}
+{"type":"text","text":"DoeRuntime browser ownership. C-versus-B owns that runtime decision, and"}
+{"type":"text","text":"D-versus-C separately owns the Direct Protocol decision."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Lean"}
+{"type":"break"}
+{"type":"text","text":"Lean work proceeds when it removes a runtime branch, discharges a blocking"}
+{"type":"text","text":"artifact contract, or eliminates a release-relevant dynamic check. A theorem"}
+{"type":"text","text":"without a named runtime, compiler, artifact, or release consumer remains proof"}
+{"type":"text","text":"research and does not promote a product surface."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Cerebras and accelerator retargeting"}
+{"type":"break"}
+{"type":"text","text":"Cerebras work proceeds when it unlocks a named workload or proves a reusable"}
+{"type":"text","text":"lowering, provider, parity, or execution contract. Simulator, smoke, and"}
+{"type":"text","text":"hardware evidence retain their separate claim classes. Work without a named"}
+{"type":"text","text":"consumer and next admission gate remains quarantined research."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Product validation boundary"}
+{"type":"break"}
+{"type":"text","text":"DoeRuntime's current work is [proofs 1 and 2](thesis.md#three-proofs), under"}
+{"type":"text","text":"the [backend focus](../GOALS.md#strategic-constraints). That campaign is a"}
+{"type":"text","text":"separately frozen hypothesis; the earlier Doppler package verdicts above keep"}
+{"type":"text","text":"their terminal meaning. Doppler results are engineering evidence, not adoption:"}
+{"type":"text","text":"runtime adoption requires an unchanged external non-Doppler application."}
+{"type":"text","text":"Existing regression checks do not open parallel optimization campaigns, and a"}
+{"type":"text","text":"consumer request cannot silently change this boundary. Each lane needs clean installation,"}
+{"type":"text","text":"effective provider identity, independent output validation, lifecycle coverage,"}
+{"type":"text","text":"the required comparison lanes, and a material DoeRuntime advantage over W0"}
+{"type":"text","text":"and credible eligible P0, followed by voluntary adoption and repeat retention."}
+{"type":"break"}
+{"type":"text","text":"Internal promotion proves a supported integration. External product validation"}
+{"type":"text","text":"requires at least one application owner to depend on the contract and treat its"}
+{"type":"text","text":"gate as release-relevant. A repository-owned harness alone does not prove"}
+{"type":"text","text":"adoption."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Evidence ownership"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Workload and oracle law: [`workload-system.md`](workload-system.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comparison and timing law: [`performance-strategy.md`](performance-strategy.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Initial package wedge: [`node-bun-developer-wedge.md`](node-bun-developer-wedge.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Application registry and promotion state: [`ecosystem.md`](ecosystem.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Support boundary: [`doe-support-matrix.md`](doe-support-matrix.md)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Public claim state: `reports/claim-index.json`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Current runtime status: [`status/runtime-backends-and-bench.md`](status/runtime-backends-and-bench.md)"}
+{"type":"break"}
+{"type":"text","text":"Mutable results belong in receipts, reports, and machine-owned registries. This"}
+{"type":"text","text":"document owns the decision law and must not copy changing benchmark values."}

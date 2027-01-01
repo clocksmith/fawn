@@ -1,0 +1,94 @@
+{"type":"document","version":1,"sha256":"66eb2be839067bf0b4bdd73b40cff93fc2e591b1c899810523697bec3b779f76","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"fawn_compute_services Contract (Draft)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Status"}
+{"type":"break"}
+{"type":"text","text":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Goal"}
+{"type":"break"}
+{"type":"text","text":"Define a deterministic contract for selected Chromium-internal compute workloads running through Doe/WebGPU."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Ownership Boundary"}
+{"type":"break"}
+{"type":"text","text":"Owns:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Execution of contract-listed compute kernels/services."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Kernel parameter validation and taxonomy errors."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace and timing artifact emission for compute services."}
+{"type":"break"}
+{"type":"text","text":"Does not own:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Non-contract workload orchestration."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Codec/decode pipeline ownership."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"OS presentation paths."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`serviceId`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"typed compute service identifier"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`kernelId`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"kernel identifier/version"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`inputs`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"typed buffers/textures with format metadata"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`dispatch`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"workgroup dimensions"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"repeat/normalization controls"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`policy`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"safety class"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"verification mode"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output Contract (Candidate)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`serviceResult`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"success/failure status"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`executionStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"dispatch count"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"bytes moved"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`timingStats`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"setup/encode/submit/dispatch spans"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`failureDetails`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"explicit taxonomy code and context"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`traceLink`"}
+{"type":"item","indent":"   ","marker":"-","space":" ","text":"module and hash anchors"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure Taxonomy (Draft)"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"`service_id_unknown`"}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"`kernel_id_unknown`"}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"`input_contract_invalid`"}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"`dispatch_contract_invalid`"}
+{"type":"item","indent":"","marker":"5.","space":" ","text":"`required_capability_missing`"}
+{"type":"item","indent":"","marker":"6.","space":" ","text":"`execution_failure`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Determinism Rules"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Identical service request + config -> stable decision envelope."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Validation failures are fail-fast and reason-coded."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"No implicit kernel substitution on unsupported paths."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gates"}
+{"type":"break"}
+{"type":"text","text":"Blocking:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Schema gate for request/result artifacts."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Correctness gate on canonical service vectors."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"Trace gate for deterministic execution envelopes."}
+{"type":"break"}
+{"type":"text","text":"Advisory:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Performance gate by service workload."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Verification advisory except explicit policy overrides."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"KPI Candidates"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Correctness pass rate by service class."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Unsupported/failure taxonomy distribution."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"p50/p95 latency by serviceId."}
+{"type":"item","indent":"","marker":"4.","space":" ","text":"Determinism pass rate under replay."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"1.","space":" ","text":"Service registry is explicit and versioned."}
+{"type":"item","indent":"","marker":"2.","space":" ","text":"Request/response schemas promoted to config."}
+{"type":"item","indent":"","marker":"3.","space":" ","text":"CI coverage includes canonical service vectors."}

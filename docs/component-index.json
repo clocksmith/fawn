@@ -1,0 +1,233 @@
+{
+  "schema": "fawn.component-index/v1",
+  "components": [
+    {
+      "component": "Browser benchmark execution",
+      "path": "bench/browser/catscan.json",
+      "parent": "bench/catscan.json",
+      "target": "Measure browser application work with observable provider identity and completed output."
+    },
+    {
+      "component": "Benchmark and evidence system",
+      "path": "bench/catscan.json",
+      "parent": "catscan.json",
+      "target": "Convert governed correctness, reliability, comparability, and performance observations into typed evidence."
+    },
+    {
+      "component": "External application portfolio",
+      "path": "bench/external-projects/catscan.json",
+      "parent": "bench/catscan.json",
+      "target": "Turn pinned real applications into governed compatibility evidence, minimized failures, and eligible release dependencies."
+    },
+    {
+      "component": "Registered benchmark inventory",
+      "path": "bench/inventory/catscan.json",
+      "parent": "bench/catscan.json",
+      "target": "Make recorded measurements discoverable by workload, execution, machine and measured artifact."
+    },
+    {
+      "component": "Browser",
+      "path": "browser/catscan.json",
+      "parent": "catscan.json",
+      "target": "Govern Fawn durable browser workspaces and Doe's Chromium GPU execution integration as separately admitted surfaces independent of package and native claims."
+    },
+    {
+      "component": "Chromium runtime integration",
+      "path": "browser/chromium/catscan.json",
+      "parent": "browser/catscan.json",
+      "target": "Own Fawn page WebGPU; require correctness, benefit and maintainability."
+    },
+    {
+      "component": "Doe",
+      "path": "catscan.json",
+      "parent": null,
+      "target": "Keep Fawn workspace, compiler, runtime, package, browser, and qualification components independently owned and accepted under the repository's goals and system invariants."
+    },
+    {
+      "component": "Configuration and schemas",
+      "path": "config/catscan.json",
+      "parent": "catscan.json",
+      "target": "Make Doe policy, schemas, support boundaries, and machine-owned registries explicit and deterministically validatable."
+    },
+    {
+      "component": "Nursery archive",
+      "path": "docs/archive/nursery/catscan.json",
+      "parent": "docs/catscan.json",
+      "target": "Retain navigation from historical nursery paths to their current owners without implying product maturity from the directory name."
+    },
+    {
+      "component": "Documentation",
+      "path": "docs/catscan.json",
+      "parent": "catscan.json",
+      "target": "Keep human-facing strategy, contracts, navigation, and status boundaries discoverable without replacing machine-owned evidence."
+    },
+    {
+      "component": "Status",
+      "path": "docs/status/catscan.json",
+      "parent": "docs/catscan.json",
+      "target": "Route readers to the current promoted boundary, active blockers, and machine-owned ground truth for each Doe domain."
+    },
+    {
+      "component": "Packages",
+      "path": "packages/catscan.json",
+      "parent": "catscan.json",
+      "target": "Ship installable public packages and platform binaries whose exports, dependencies, provenance, and support tuples are explicit."
+    },
+    {
+      "component": "doe-gpu",
+      "path": "packages/doe-gpu/catscan.json",
+      "parent": "packages/catscan.json",
+      "target": "Let applications use ordinary WebGPU and optionally adopt fixed-shape reusable compute through the same runtime, with attributable results."
+    },
+    {
+      "component": "Upstream quirk agent",
+      "path": "pipeline/agent/catscan.json",
+      "parent": "pipeline/catscan.json",
+      "target": "Mine upstream changes into normalized, reviewable candidate quirks without silently changing Doe behavior."
+    },
+    {
+      "component": "Pipeline",
+      "path": "pipeline/catscan.json",
+      "parent": "catscan.json",
+      "target": "Normalize upstream intelligence, traces, and proofs into deterministic inputs and evidence consumed by Doe components."
+    },
+    {
+      "component": "Dawn research",
+      "path": "pipeline/dawn-research/catscan.json",
+      "parent": "pipeline/catscan.json",
+      "target": "Convert pinned upstream Dawn changes into reviewable patterns and candidates for Doe's governed failure-and-fix loop."
+    },
+    {
+      "component": "Lean verification",
+      "path": "pipeline/lean/catscan.json",
+      "parent": "pipeline/catscan.json",
+      "target": "Reference evidence: prove properties of the Doe models and of the comparability tooling. Never gates the shipped C build."
+    },
+    {
+      "component": "Trace and replay",
+      "path": "pipeline/trace/catscan.json",
+      "parent": "pipeline/catscan.json",
+      "target": "Preserve execution identity and first-failure evidence in deterministic traces that can be compared and replayed."
+    },
+    {
+      "component": "Published reports",
+      "path": "reports/catscan.json",
+      "parent": "catscan.json",
+      "target": "Publish stable, reviewable evidence summaries whose claims remain bound to governed raw artifacts."
+    },
+    {
+      "component": "Dawn proc-table adapter",
+      "path": "runtime/bridge/dawn-proc-table/catscan.json",
+      "parent": "runtime/catscan.json",
+      "target": "Adapt one pinned Dawn C proc-table ABI to Doe's independently owned native WebGPU entrypoints for external consumer integration."
+    },
+    {
+      "component": "C D3D12 backend",
+      "path": "runtime/c/backends/d3d12/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "D3D12 compute/offscreen-graphics/transfers/timestamps preserve resource/completion obligations."
+    },
+    {
+      "component": "C Metal backend",
+      "path": "runtime/c/backends/metal/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Execute Metal with resource/completion obligations."
+    },
+    {
+      "component": "C Vulkan backend",
+      "path": "runtime/c/backends/vulkan/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Execute admitted Vulkan independently in C under resource/completion obligations."
+    },
+    {
+      "component": "C callback payloads",
+      "path": "runtime/c/callbacks/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Own native callback payload allocation, publication and retirement with explicit event and full-call instance lifetime."
+    },
+    {
+      "component": "C compiler and runtime",
+      "path": "runtime/c/catscan.json",
+      "parent": "runtime/catscan.json",
+      "target": "Own the C compiler and runtime, with independent consumer/backend qualification."
+    },
+    {
+      "component": "C compiler",
+      "path": "runtime/c/compiler/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Translate admitted WGSL into source-linked artifacts."
+    },
+    {
+      "component": "C drop-in policy",
+      "path": "runtime/c/dropin-policy/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Own embedded-configuration interpretation and process-once native route decisions in independently usable C."
+    },
+    {
+      "component": "C error scopes",
+      "path": "runtime/c/error-scopes/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Provide independently usable C error-scope capture and synchronous diagnostic delivery."
+    },
+    {
+      "component": "C futures",
+      "path": "runtime/c/futures/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Provide independent C instance future identities and completion queues."
+    },
+    {
+      "component": "C native instance",
+      "path": "runtime/c/instance/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Own instance allocation, identity, references, completion queue lifetime and cleanup."
+    },
+    {
+      "component": "C labels",
+      "path": "runtime/c/labels/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Own copied native debug-label bytes through a reusable C store and reversible retained-consumer seam."
+    },
+    {
+      "component": "C host modules",
+      "path": "runtime/c/modules/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Run retained module requests through independently compiled C and preserve their attributable result contracts."
+    },
+    {
+      "component": "C native frontend",
+      "path": "runtime/c/native/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Expose WebGPU entrypoints."
+    },
+    {
+      "component": "C host primitives",
+      "path": "runtime/c/platform/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Provide private, typed CPU synchronization, thread-handle and monotonic-time primitives for the existing C runtime owners on POSIX and Win32."
+    },
+    {
+      "component": "C resources and recorded commands",
+      "path": "runtime/c/resources/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Own canonical resource admission, retained object identities and immutable command records consumed by the native frontend and backend lifetime clients."
+    },
+    {
+      "component": "C runtime CLI",
+      "path": "runtime/c/runtime-cli/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Replay traces/commands through C in doe-zig-runtime's artifact format."
+    },
+    {
+      "component": "Owned C shader artifacts",
+      "path": "runtime/c/shader/catscan.json",
+      "parent": "runtime/c/catscan.json",
+      "target": "Own immutable compiler-derived modules and executable artifacts."
+    },
+    {
+      "component": "Runtime",
+      "path": "runtime/catscan.json",
+      "parent": "catscan.json",
+      "target": "Own native execution and integration surfaces that implement Doe's explicit provider, lifecycle, and backend contracts."
+    }
+  ]
+}

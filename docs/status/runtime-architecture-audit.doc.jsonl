@@ -1,0 +1,85 @@
+{"type":"document","version":1,"sha256":"629c09e6654ba7cb1a3e4e287876a3435615a3c7b0de94fb245acb972e30c2ed","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Runtime architecture audit"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Current boundary"}
+{"type":"break"}
+{"type":"text","text":"The default C runtime follows the [C work guide](../../runtime/c/AGENTS.md) and"}
+{"type":"text","text":"[migration gates](../c-migration/MIGRATION.md). The [component map](../component-index.md)"}
+{"type":"text","text":"identifies the compiler, frontend and backend owners. The runtime findings below"}
+{"type":"text","text":"were made in the Zig implementation, which has been"}
+{"type":"text","text":"[removed](../c-migration/MIGRATION.md#zig-is-retired). Check each one against its C"}
+{"type":"text","text":"owner before acting on it."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Earlier checkpoints"}
+{"type":"break"}
+{"type":"text","text":"The [Vulkan surface dependency checkpoint](../../reports/maintenance/20260928-surface-dependencies/README.md)"}
+{"type":"text","text":"covers the exercised registry, submission and windowed presentation path."}
+{"type":"text","text":"Other window systems, alternate view formats, HDR, frame pacing and wider"}
+{"type":"text","text":"surface admission remain open. Command-oriented attachment admission and"}
+{"type":"text","text":"ordinary native bundle execution also require separate evidence."}
+{"type":"text","text":"The [attachment](../../reports/maintenance/20260928-attachment-admission/README.md)"}
+{"type":"text","text":"and [bundle](../../reports/maintenance/20260928-render-rejection/README.md)"}
+{"type":"text","text":"checkpoints describe their exercised consumers."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Open obligations and evidence owners"}
+{"type":"break"}
+{"type":"text","text":"These findings remain obligations until an explicit disposition supersedes them."}
+{"type":"text","text":"They do not independently schedule another batch. Reconfirm older findings against"}
+{"type":"text","text":"current source before implementing a correction."}
+{"type":"break"}
+{"type":"columns","cells":[" Area "," Remaining obligation "," Retained owner or evidence "]}
+{"type":"alignment","cells":[" --- "," --- "," --- "]}
+{"type":"row","cells":[" Vulkan resources and completion "," Review upload completion/retry, aggregate retention, sampler/presentation semantics, capability admission, error taxonomy, receipt accounting, and broad resource dependencies alongside the render findings above. "," [Upload audit](../../bench/out/maintenance/20260923-vulkan-upload-audit/README.md), [Vulkan file conclusions](../../bench/out/maintenance/20260923-vulkan-audit/file-reviews.json), [port examination](../../bench/out/maintenance/20260920-vulkan-review/file-reviews.json) "]}
+{"type":"row","cells":[" Metal lifecycle and resources "," Reentrant teardown, void encoder error boundaries, aggregate retention, binding/copy/query/render semantics, cache identity and native callback qualification need their own dispositions and physical acceptance. Host checks do not qualify Apple execution. "," Wait contract, [notification checkpoint](../../bench/out/maintenance/20260920-metal-notification/README.md), [resource findings](../../bench/out/maintenance/20260920-zig-metal-sampler-resource/README.md), [port findings](../../bench/out/maintenance/20260920-zig-metal-ports-audit/README.md) "]}
+{"type":"row","cells":[" D3D12 and common backend paths "," Native binding/copy/query/presentation and completion findings require current review; cross-compilation does not establish Windows execution or timestamp accuracy. "," [Backend findings](../../bench/out/maintenance/20260919-zig-batch32/README.md), [timestamps](../../bench/out/maintenance/20260919-zig-d3d12-timestamps/README.md), [common backend](../../bench/out/maintenance/20260919-zig-common-audit/README.md) "]}
+{"type":"row","cells":[" Review completeness "," Complete file, directory, relationship, and execution-path passes independently. Supporting caller edits, structural gates, and naming cleanup confer no automatic review credit. "," Review ledger "]}
+{"type":"row","cells":[" Build measurements "," The stock leaf-backend recipe targets the current format owner. Keep the earlier failed recipe and scoped compiler replacement separate from the complete profile rerun; timing remains diagnostic. "," [Recipe and full-profile evidence](../../reports/maintenance/20260928-render-rejection/README.md), build measurement config `config/zig-build-measurements.json` (now only in Git history) "]}
+{"type":"row","cells":[" Recomposition and ABI "," Symbol-scoped approval and source digests remain required. Physical AMD Vulkan, Windows D3D12, and browser promotion require receipts bound to the frozen release candidate. "," ABI approval, [backend status](runtime-backends-and-bench.md) "]}
+{"type":"row","cells":[" Further consolidation "," Consumer-aware review remains for test-only compatibility aggregators, TSIR emitter identity/selection, backend artifact/timing, and module request parsing. Preserve platform-specific mechanics and require semantic tests before merging owners. "," Architecture reports, source layout "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Python sharding advisories"}
+{"type":"break"}
+{"type":"text","text":"`scripts/check-health.mjs` reports new Python files above 1,200 lines. An earlier gate"}
+{"type":"text","text":"that also listed smaller ones left with the Zig source layout."}
+{"type":"break"}
+{"type":"text","text":"The current advisory owners and next semantic split targets are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Browser-release evidence owner: receipt validation now belongs to"}
+{"type":"text","text":"  `bench/browser/release/`, shared by claim admission and readiness reporting."}
+{"type":"text","text":"  Execution, comparison, proof-page, gallery, and artifact checks have narrow"}
+{"type":"text","text":"  owners; the existing command and receipt contracts remain unchanged."}
+{"type":"text","text":"  Next split targets are claim admission, proof-surface inspection,"}
+{"type":"text","text":"  runtime-frontier bundle validation, and their fixture-heavy tests. This covers"}
+{"type":"text","text":"  `bench/gates/claim_index_browser_release.py`,"}
+{"type":"text","text":"  `bench/gates/claim_index_browser_release_proof.py`,"}
+{"type":"text","text":"  `bench/tools/check_browser_published_proof_surface.py`,"}
+{"type":"text","text":"  `bench/tools/check_browser_release_artifact_bundle.py`, and the matching"}
+{"type":"text","text":"  browser release/frontier tests."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Replacement-readiness owner: split readiness report construction and tests"}
+{"type":"text","text":"  into backend, package, browser, CTS, ecosystem, and claim-summary sections."}
+{"type":"text","text":"  This covers `bench/tools/build_dawn_replacement_readiness_report.py` and"}
+{"type":"text","text":"  `bench/tests/test_dawn_replacement_readiness_report.py`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Benchmark orchestration owner: separate argument families from profile and"}
+{"type":"text","text":"  gate assembly in `bench/runners/blocking_gates_args.py`; separate Tint"}
+{"type":"text","text":"  compilation setup, execution, comparison, and receipt emission in"}
+{"type":"text","text":"  `bench/native-compare/compare_doe_vs_tint_compilation.py` and"}
+{"type":"text","text":"  `bench/tools/check_tint_compiler_frontier_bundle.py`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Benchmark comparability owner: extract package mode, plan identity, and"}
+{"type":"text","text":"  readback-scope assessment from `bench/native_compare_modules/compare_assessment.py`"}
+{"type":"text","text":"  into a focused package-assessment module. Preserve obligation IDs and strict"}
+{"type":"text","text":"  failure behavior; the corresponding regression fixtures own acceptance."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Ecosystem and Node evidence owner: split registry parsing, contract"}
+{"type":"text","text":"  validation, and receipt projection in `bench/lib/ecosystem_registry.py`;"}
+{"type":"text","text":"  split the Node executor tests by adapter identity, package execution,"}
+{"type":"text","text":"  readback, and failure taxonomy."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Cerebras runner owner: continue the already tracked splits of manifest"}
+{"type":"text","text":"  probing, dense-tile materialization, transcript execution, layer-block"}
+{"type":"text","text":"  smoke, scheduler readiness, and their fixture-heavy tests by launch,"}
+{"type":"text","text":"  artifact, receipt, and timeout responsibility."}
+{"type":"break"}
+{"type":"text","text":"A follow-up closes only when the named responsibility has moved to a focused module;"}
+{"type":"text","text":"line-only sharding is not sufficient."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"History"}
+{"type":"break"}
+{"type":"text","text":"[Previous detailed architecture status, checkpoints and evidence pointers](https://github.com/clocksmith/fawn/blob/b9bbddf2810bd56c34dfafd4bf45d93442559d51/docs/status/runtime-architecture-audit.md)."}

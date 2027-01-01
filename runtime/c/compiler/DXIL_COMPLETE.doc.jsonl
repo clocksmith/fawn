@@ -1,0 +1,93 @@
+{"type":"document","version":1,"sha256":"45ec1643e88816056c24cff03d26208e273321f7de831910de3122428c1873b1","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"DXIL C parity: complete for the DXIL directory, with subset limits listed"}
+{"type":"break"}
+{"type":"text","text":"This commit completes the DXIL directory in"}
+{"type":"text","text":"`runtime/c/compiler/src/dxil/`. It follows the PARTIAL DXIL and TSIR"}
+{"type":"text","text":"commit (c7e96c08) and the TSIR non-CSL commit (2fa21299). TSIR is"}
+{"type":"text","text":"not changed by this commit, except that the Makefile test list is"}
+{"type":"text","text":"unchanged for TSIR."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is complete"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"All 9 Zig DXIL files: `runtime/zig/src/compiler/wgsl/emit/dxil/`"}
+{"type":"text","text":"  (8 files, 2,765 lines) plus"}
+{"type":"text","text":"  `runtime/zig/src/compiler/wgsl/pipeline/translate_dxil.zig`"}
+{"type":"text","text":"  (74 lines), total 2,839 lines."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Prerequisites built for this directory: C Doe IR"}
+{"type":"text","text":"  (`dxil_ir.c/h`, `dxil_ir_query.c`), WGSL analyzer subset"}
+{"type":"text","text":"  (`dxil_analyze.c/h`, `dxil_analyze_types.c`,"}
+{"type":"text","text":"  `dxil_analyze_decl.c`, `dxil_analyze_stmt.c`,"}
+{"type":"text","text":"  `dxil_analyze_expr.c`, `dxil_analyze_internal.h`), and HLSL"}
+{"type":"text","text":"  emitter (`dxil_hlsl.c/h`, `dxil_hlsl_expr.c`,"}
+{"type":"text","text":"  `dxil_hlsl_stmt.c`, `dxil_hlsl_internal.h`), plus diagnostic"}
+{"type":"text","text":"  (`dxil_diagnostic.c/h`), native IR walk and full-module assembly"}
+{"type":"text","text":"  (`dxil_native.c/h`, `dxil_native_walk.c`,"}
+{"type":"text","text":"  `dxil_native_internal.h`), primary emit path with HLSL/DXC"}
+{"type":"text","text":"  fallback (`dxil_emit.c/h`), and all four translate entry points"}
+{"type":"text","text":"  (`dxil_translate.c/h`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Tests, Linux GCC 13.3.0, standalone flags, plus UBSan and ASan"}
+{"type":"text","text":"  runs from the worker: md5 7, bitcode 64, container 55, validate"}
+{"type":"text","text":"  53, builder_serialize 336, mapping_toolchain 230, ir_native 123,"}
+{"type":"text","text":"  hlsl 13, emit 29, analyze_translate 45, total 955 checks,"}
+{"type":"text","text":"  0 failures. Combined with TSIR in this tree: 955 DXIL plus"}
+{"type":"text","text":"  388 TSIR, total 1343 checks, 0 failures. Run with:"}
+{"type":"text","text":"  `make -C runtime/c/compiler test-dxil-tsir-partial` and"}
+{"type":"text","text":"  `test-dxil-tsir-sanitize`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Key assertions from the worker: canonical compute WGSL"}
+{"type":"text","text":"  translates to a 632-byte container validating with kind COMPUTE,"}
+{"type":"text","text":"  4 parts, and a test-side bitcode scan showing exactly 1 function"}
+{"type":"text","text":"  block with 3 CALL ops and a trailing RET; storage/barrier/"}
+{"type":"text","text":"  arithmetic and vertex sources validate; exact HLSL text for"}
+{"type":"text","text":"  canonical and storage modules; fake-DXC toolchain translate"}
+{"type":"text","text":"  returns byte-identical output; empty/missing DXC executables"}
+{"type":"text","text":"  yield ShaderToolchainUnavailable."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is still subset-limited, not hidden"}
+{"type":"break"}
+{"type":"text","text":"See `src/dxil/gaps.md` items 9-16 and the worker gaps, including:"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Analyzer subset: struct types must be declared before use (no"}
+{"type":"text","text":"  forward struct references); `for` loops fail UnsupportedConstruct;"}
+{"type":"text","text":"  global initializers accept scalar literals only; matrix indexing"}
+{"type":"text","text":"  falls back to the base type; `@id` values are validated but not"}
+{"type":"text","text":"  stored (no IR field); no full sema type checking, no binding"}
+{"type":"text","text":"  validation beyond group/binding presence, no `ir_validate`,"}
+{"type":"text","text":"  robustness transform, or opt rewrite. Blocker for full frontend"}
+{"type":"text","text":"  parity: porting the complete Zig frontend, which is larger than"}
+{"type":"text","text":"  this directory's scope."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"HLSL subset: no helper prologue (atomic/pack/unpack fail"}
+{"type":"text","text":"  UnsupportedBuiltin); vertex/fragment stage wrappers fail"}
+{"type":"text","text":"  UnsupportedConstruct; ref-typed locals fail InvalidIr;"}
+{"type":"text","text":"  runtime-array write guard not emitted."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fixed capacities (types 128, structs 32, functions 16, exprs"}
+{"type":"text","text":"  512, etc., else OutputTooLarge); walk recursion cap 64 and"}
+{"type":"text","text":"  parser recursion cap 256; query cycle guard (one pass, then"}
+{"type":"text","text":"  null/false, instead of Zig looping); no thread-local diagnostic"}
+{"type":"text","text":"  (explicit diagnostic pointer, NULL drops the message);"}
+{"type":"text","text":"  arena-versus-allocator lifetime collapse (no heap allocation,"}
+{"type":"text","text":"  caller-owned output, no leak in either variant); temp-file nonce"}
+{"type":"text","text":"  is process id plus counter with O_EXCL instead of Zig's"}
+{"type":"text","text":"  nanosecond timestamp; DXC read errors use strerror text;"}
+{"type":"text","text":"  dispatch cbuffer laid out across lines instead of Zig's"}
+{"type":"text","text":"  single-line form (whitespace only); float formatting may differ"}
+{"type":"text","text":"  in the last digit for exotic doubles; emit-path diagnostic kind"}
+{"type":"text","text":"  is always InvalidIr (Zig behavior, preserved); translate"}
+{"type":"text","text":"  double-prefix diagnostic shape (Zig behavior, preserved);"}
+{"type":"text","text":"  placeholder semantics preserved exactly (constant-0 refs/"}
+{"type":"text","text":"  constructs, assign no-store, both `if_` branches,"}
+{"type":"text","text":"  `address_of`/`deref` fail)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Windows DXC runner still returns ShaderToolchainUnavailable"}
+{"type":"text","text":"  (pre-existing gap, unchanged)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No output was diffed against Zig-generated bytes: no Zig"}
+{"type":"text","text":"  toolchain exists on this VM, so expectations were hand-derived"}
+{"type":"text","text":"  from Zig semantics plus oracle tests (Python-hashlib MD5, fake"}
+{"type":"text","text":"  shell-script DXC executables only). No real DXC, no GPU, no"}
+{"type":"text","text":"  macOS, no Windows runs; no release, full-browser, or"}
+{"type":"text","text":"  Doe-versus-Dawn claims."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Sources are still NOT in `src/sources.txt` and NOT linked into"}
+{"type":"text","text":"  `libdoe_compiler.so`, for the same strict-flag reason as in"}
+{"type":"text","text":"  PARTIAL_DXIL_TSIR.md. That wiring, with strict-flag fixes, is"}
+{"type":"text","text":"  remaining work, not claimed here."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CSL excluded entirely, as before: 45 files, 16,033 lines, plus"}
+{"type":"text","text":"  the 7 CSL-only TSIR files, quarantined, mapped not built."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Fawn launcher gap untouched by this commit, and remains last,"}
+{"type":"text","text":"  as its own small commit, if still present."}

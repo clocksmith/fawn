@@ -1,0 +1,74 @@
+{"type":"document","version":1,"sha256":"a031e4dc8ac0c750b68c07d9274536232a556cbd0d95c5640ce42d2d32535aa4","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Browser shader links contract"}
+{"type":"break"}
+{"type":"field","key":"Status","space":" ","value":"`draft`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Objective"}
+{"type":"break"}
+{"type":"text","text":"Expose developer-visible shader provenance from page source to Doe IR to backend"}
+{"type":"text","text":"output without claiming browser runtime replacement from the package shim."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Input shape"}
+{"type":"break"}
+{"type":"text","text":"The builder consumes a `browser_gpu_flight_recorder` artifact. Each shader link"}
+{"type":"text","text":"requires:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"shader ID"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"source language"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"source path and hash"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Doe IR path and hash"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"WGSL lowering receipt path and row ID"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"backend target"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"backend output path and hash"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Output artifacts"}
+{"type":"break"}
+{"type":"text","text":"The artifact kind is `browser_shader_links`, validated by"}
+{"type":"text","text":"[`config/browser-shader-links.schema.json`](../../../config/browser-shader-links.schema.json)."}
+{"type":"text","text":"The Playwright smoke runner can materialize this artifact directly after a"}
+{"type":"text","text":"flight recorder by passing `--shader-links-out`."}
+{"type":"text","text":"The checker can resolve `sourceFlightRecorderPath` with"}
+{"type":"text","text":"`--verify-flight-recorder-root` and reject missing, duplicate, extra, or drifted"}
+{"type":"text","text":"shader-link rows before checking lowering receipts."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Failure taxonomy"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_schema_version`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_artifact_kind`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_flight_recorder`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_shader_anchor`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`empty_shader_links`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_flight_recorder_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`unsafe_flight_recorder_path`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_flight_recorder`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`flight_recorder_capture_mismatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`flight_recorder_runtime_mismatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_shader_link`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`duplicate_shader_link`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`extra_shader_link`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`flight_recorder_shader_mismatch`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`missing_lowering_receipt`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`invalid_lowering_receipt`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`lowering_receipt_row_missing`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`lowering_receipt_hash_mismatch`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Fallback policy"}
+{"type":"break"}
+{"type":"text","text":"Shader links are diagnostic metadata. Missing links do not change runtime"}
+{"type":"text","text":"selection, but they block developer-visible shader-link promotion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Gate coverage"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Schema validation: `python3 bench/gates/schema_gate.py`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Builder:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/build-browser-shader-links.py --flight-recorder <flight-recorder.json> --out <shader-links.json>`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Checker:"}
+{"type":"text","text":"  `python3 browser/chromium/scripts/check-browser-shader-links.py --links examples/browser-shader-links.sample.json --verify-flight-recorder-root . --verify-lowering-root .`"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Smoke hook:"}
+{"type":"text","text":"  `node browser/chromium/scripts/webgpu-playwright-smoke.mjs --flight-recorder-components <component-manifest.json> --flight-recorder-out <flight-recorder.json> --shader-links-out <shader-links.json>`"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Promotion criteria"}
+{"type":"break"}
+{"type":"text","text":"Promotion requires generated browser flight-recorder artifacts whose shader rows"}
+{"type":"text","text":"carry source, IR, backend, and WGSL lowering-receipt anchors. A row with only"}
+{"type":"text","text":"browser timing data is not enough."}

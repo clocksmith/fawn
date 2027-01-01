@@ -9,7 +9,7 @@ own implemented symbols; unknown names return NULL from `wgpuGetProcAddress`.
 Start with the [execution and ownership map](#actual-ownership-and-execution-path),
 [build and developer checks](#reproduce-from-a-coherent-checkout), or
 [resource/command owner](../resources/README.md#owner-and-use).
-[Contributor invariants](AGENTS.md) and the [component charter](CATSCAN.md)
+[Contributor invariants](AGENTS.md) and the [component charter](catscan.json)
 govern changes; source-bound receipts below retain their recorded scope.
 The shared command/surface/async retirement record lives in [pending.h](src/pending.h);
 [surface.h](src/surface.h) owns presentation state and its retirement operations.
@@ -315,7 +315,7 @@ and exact exports; absent platform loaders remain explicitly unavailable.
   depth LOD is integer; explicit comparison uses mip zero. Fragment textureSample
   and textureSampleCompare derive their LOD under the compiler's transitive stage
   and uniform-control rules; see the
-  [compiler texture contract](../compiler/TEXTURES.md#implicit-fragment-sampling).
+  [compiler texture contract](../compiler/TEXTURES.doc.jsonl#implicit-fragment-sampling).
   Depth24Plus readback values come from its D32 backing.
   Plus formats use D32/D32S8 backing, not an implied optional public feature;
   depth32float-stencil8 maps to D32S8 only on a device that enabled it.
@@ -888,7 +888,7 @@ category rather than being relabeled as validation errors.
 Descriptor labels and SetLabel use the existing label owner, including exact
 length-delimited bytes and resource-finalizer cleanup. Failed WGSL modules retain
 real compiler diagnostics for GetCompilationInfo. Successful modules also retain
-warning/info notices from [global diagnostic controls](../compiler/DIAGNOSTICS.md).
+warning/info notices from [global diagnostic controls](../compiler/DIAGNOSTICS.doc.jsonl).
 The native message projection owns its ABI array and borrows immutable module
 text; the existing shader lease pins both through deferred callbacks and early
 public release. Projection allocation failure reports OutOfMemory before resource
@@ -1745,7 +1745,7 @@ controls and strict host builds.
 
 ### Retained legacy ABI boundary
 
-The [shared Metal memory/fence boundary](SHARED_MEMORY.md) documents native-handle
+The [shared Metal memory/fence boundary](SHARED_MEMORY.doc.jsonl) documents native-handle
 ownership, producer synchronization and retained initialization-policy limits.
 
 `include/doe_native_legacy.h` and `LEGACY_SYMBOLS.txt` describe additive retained

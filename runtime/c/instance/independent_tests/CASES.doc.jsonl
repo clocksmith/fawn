@@ -1,0 +1,282 @@
+{"type":"document","version":1,"sha256":"c7977a5212b0fdd23bc59f30ec83550edcf1c8f62f7c7c12ab36b2cf225534ea","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Independent Instance 1 decisive cases, seal 1"}
+{"type":"break"}
+{"type":"text","text":"Written 2026-10-23 before any Instance 1 candidate source was read or executed."}
+{"type":"text","text":"This is an executable-specification inventory, not a claim that test code or an"}
+{"type":"text","text":"implementation already exists. The evaluator has read the exact frozen public"}
+{"type":"text","text":"header/contract and author requirements, plus accepted predecessor consumers."}
+{"type":"text","text":"Expected observations below were independently chosen against those contracts."}
+{"type":"text","text":"Candidate implementation remains unread until this file and baseline receipt"}
+{"type":"text","text":"are hashed. Later test code realizing these cases will have its own seal before"}
+{"type":"text","text":"candidate reads/runs. Any new assertion learned from candidate review must be"}
+{"type":"text","text":"labelled a supplement, never retrospectively called blind coverage."}
+{"type":"break"}
+{"type":"field","key":"Inputs","space":" ","value":"accepted predecessor 3582e86472db945cc441eedb3796ec7f1b13d179; contract"}
+{"type":"text","text":"manifest SHA256 f224ddda8da7c7c0cea8b7dc2bbe4f5ad3771dce01fd6a65130d905037281919."}
+{"type":"text","text":"No compiler/M10 working-tree change is an input. No implementation edits, commit,"}
+{"type":"text","text":"push, installs, downloads, hardware calls, private traces, or artifact deletion."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Observation apparatus fixed before implementation"}
+{"type":"break"}
+{"type":"text","text":"Object and wait allocators have distinct state addresses and vtable sentinels;"}
+{"type":"text","text":"allocate/free log pointer, size, alignment, state and vtable to externally owned"}
+{"type":"text","text":"records. Allocated, external-count and remove-label hooks log only, acquire no"}
+{"type":"text","text":"references, and never reenter unpublished/dying objects. A queue-wrapper log"}
+{"type":"text","text":"records real accepted calls and returns, not replacement queue behavior."}
+{"type":"text","text":"Test-only linker wrappers may fail the named pthread/allocation/status boundary."}
+{"type":"text","text":"Completed flags begin as 0x11, 0x22, 0x33, 0x44 to distinguish untouched, cleared"}
+{"type":"text","text":"and completed slots. Assertions remain active in optimized builds."}
+{"type":"text","text":"Final-free observations are outside the object; never dereference freed memory"}
+{"type":"text","text":"or hold a spare observer reference. Fatal subprocess logs are pipe-backed so"}
+{"type":"text","text":"termination preserves whether forbidden label/free actions occurred."}
+{"type":"break"}
+{"type":"text","text":"C = standalone GCC owner + exactly one source-built accepted futures archive."}
+{"type":"text","text":"N = real retained Zig/native host fixture; P = public C/C++ loaded DSO consumer."}
+{"type":"text","text":"Four separately source-built controls use identical current frozen runtime"}
+{"type":"field","key":"sources","space":" ","value":"Z (no C), F (future), FC (future+callback), FCI (future+callback+instance)."}
+{"type":"text","text":"Historical and author-prebuilt consumption are separately labelled, never used"}
+{"type":"text","text":"instead of an independent source build. C++ uses C++17, no exceptions or RTTI."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Public owner cases (C)"}
+{"type":"break"}
+{"type":"field","key":"C01 Validation precedence","space":" ","value":"create(NULL,NULL) and create(valid-config,NULL) return"}
+{"type":"text","text":"INVALID_ARGUMENT; create(NULL,&out) overwrites nonnull sentinel out with NULL."}
+{"type":"text","text":"A config whose first readable uint32 is version 0 or 2 and whose later bytes are"}
+{"type":"text","text":"in a protected page returns UNSUPPORTED_VERSION and out NULL without touching"}
+{"type":"text","text":"later bytes. Test each of four mandatory allocator function members missing;"}
+{"type":"text","text":"expect INVALID_ARGUMENT, out NULL, and zero allocation/hook calls. Null state"}
+{"type":"text","text":"and vtable with stateless functions are legal and later free sees null tokens."}
+{"type":"break"}
+{"type":"field","key":"C02 Allocator snapshot","space":" ","value":"create with object state A/vtable VA and wait B/VB; then"}
+{"type":"text","text":"replace every field of caller config with poison alternatives. Borrow twice and"}
+{"type":"text","text":"copy the first lease through an overwritten local variable. Both queue pointers"}
+{"type":"text","text":"and instance userdata match; copying/borrowing makes no allocation or reference"}
+{"type":"text","text":"side effect. An empty issued-ID wait exercises B/VB and final release uses A/VA."}
+{"type":"text","text":"One object allocation/free only, same exact pointer/extent/alignment. Queue lies"}
+{"type":"text","text":"inside that allocation at a correctly aligned nonoverlapping trailing address."}
+{"type":"text","text":"Observer sees exactly that extent/alignment before real queue-init wrapper entry;"}
+{"type":"text","text":"remove-label occurs only after successful queue-deinit return, before object free."}
+{"type":"break"}
+{"type":"field","key":"C03 Lifetime count","space":" ","value":"create, retain twice, release twice: zero final frees. Final"}
+{"type":"text","text":"release yields exactly one queue-deinit, label removal, and free, in that order."}
+{"type":"text","text":"Run 257 independent lifetimes and require net balance zero. NULL retain/release/"}
+{"type":"text","text":"undo and process_events do nothing. from_handle(NULL) and aligned 64-byte live"}
+{"type":"text","text":"storage with marker 0xDEADC0DE return NULL; authentic live instance returns same"}
+{"type":"text","text":"pointer. No forged matching prefix or arbitrary/stale-pointer test is admitted."}
+{"type":"break"}
+{"type":"field","key":"C04 External guard versus undo","space":" ","value":"set external count=7; create; release preserves"}
+{"type":"text","text":"allocation. Retain twice, release twice, release again still preserves one."}
+{"type":"text","text":"Clear guard, release finalizes once. Separately create with positive guard,"}
+{"type":"text","text":"retain once, undo once: undo must not call external-count hook or finalize;"}
+{"type":"text","text":"ordinary release at floor does call hook and preserves object. Clear guard and"}
+{"type":"text","text":"release finalizes. Check hook key is original instance on every ordinary release."}
+{"type":"text","text":"All this is controlled C-hook evidence, not real texture success evidence."}
+{"type":"break"}
+{"type":"field","key":"C05 Object OOM","space":" ","value":"allocator fails exactly its first object request; expect"}
+{"type":"text","text":"OUT_OF_MEMORY and out NULL, allocated/queue-init/label/free counts all zero."}
+{"type":"text","text":"Next fresh creation succeeds; OOM consumes no queue identity (compare first IDs"}
+{"type":"text","text":"with a control fresh process when needed). Wait allocator is never used by create."}
+{"type":"break"}
+{"type":"field","key":"C06 Queue setup rollback","space":" ","value":"inject one failure at mutex_init, condattr_init,"}
+{"type":"text","text":"condattr_setclock, cond_init, condattr_destroy, separately. Expected ordinary"}
+{"type":"text","text":"queue setup error is QUEUE_INITIALIZATION/NULL; allocated fires once before init,"}
+{"type":"text","text":"real accepted rollback completes before exactly one matching object free, no"}
+{"type":"text","text":"label hook. A subsequent fault-disabled create/release succeeds in same process."}
+{"type":"text","text":"If the accepted queue reports CLEANUP_REQUIRED under a particular combined"}
+{"type":"text","text":"rollback fault, C07 applies instead; do not relabel it ordinary rollback."}
+{"type":"break"}
+{"type":"field","key":"C07 Terminal setup/cleanup","space":" ","value":"cause cond-init failure plus mutex-destroy failure;"}
+{"type":"text","text":"require diagnostic termination for cleanup-required initialization, no label/free"}
+{"type":"text","text":"and no published handle. Separately queue a real registered unready completion"}
+{"type":"text","text":"without an event lease, release sole instance: require pending/BUSY diagnostic"}
+{"type":"text","text":"before label/free. Additional isolated wraps return BUSY, CLEANUP_REQUIRED and"}
+{"type":"text","text":"SYSTEM_ERROR from actual final deinit boundary, and inject mutex/condition"}
+{"type":"field","key":"destroy or unlock uncertainty","space":" ","value":"require operation+status diagnostics and no unsafe"}
+{"type":"text","text":"free. Tests intentionally terminate, never pretend failure is recoverable."}
+{"type":"break"}
+{"type":"field","key":"C08 Count boundary private unit","space":" ","value":"under a private reduced maximum of 3, create,"}
+{"type":"text","text":"retain twice, next retain terminates instead of wrapping; live private zero-count"}
+{"type":"text","text":"fixture must reject retain/release; undo at 1 terminates without finalization."}
+{"type":"text","text":"Use test-only compile boundary or private C fixture, never a public mutation API,"}
+{"type":"text","text":"old Zig layout overlay or stale native handle. Record exact instrumented source."}
+{"type":"break"}
+{"type":"field","key":"C09 Wait zero/invalid/overflow","space":" ","value":"count=0 with NULL instance+NULL infos returns"}
+{"type":"text","text":"Success1 at timeout 0, 17 and UINT64_MAX, with zero allocation. Nonzero NULL"}
+{"type":"text","text":"instance returns Error3 without changing sentinel flags. For live instance,"}
+{"type":"text","text":"count=SIZE_MAX/sizeof(doe_future_wait_info)+1 and readable one-record pointer"}
+{"type":"text","text":"returns Error3 before any record access, allocation, or flag mutation. A protected"}
+{"type":"text","text":"record address is allowed only on paths contractually forbidden to dereference it."}
+{"type":"break"}
+{"type":"field","key":"C10 Wait OOM","space":" ","value":"create two valid issued IDs; initialize flags 0x11/0x22; fail wait"}
+{"type":"text","text":"allocation, expect Error3, unchanged IDs/flags, no queue wait call. Restore allocator"}
+{"type":"text","text":"and wait again successfully; original object remains live, no object allocator"}
+{"type":"text","text":"used for temporary wait storage. On ordinary waits, free B/VB before final lease"}
+{"type":"text","text":"release can trigger object free."}
+{"type":"break"}
+{"type":"field","key":"C11 Exact error copyback","space":" ","value":"on one instance issue A/B/C. Wait [A,0,B] with flags"}
+{"type":"text","text":"[0x11,0x22,0x33], timeout0 -> Error3 and [0,0,0x33]. Repeat with second-instance"}
+{"type":"text","text":"ID or legacy ID in slot1 -> same partial reset. [0,A] -> [0,0x22]. A plain issued"}
+{"type":"text","text":"but unregistered valid ID -> Success1/completed1. Completed ID never re-registers."}
+{"type":"text","text":"No expectation that all error outputs are cleared or left unchanged."}
+{"type":"break"}
+{"type":"field","key":"C12 Deferred duplicates and timeout","space":" ","value":"register mode1 completion A not ready;"}
+{"type":"text","text":"wait [A,A] timeout0 -> TimedOut2/[0,0], callback count0 and obligation retained."}
+{"type":"text","text":"A joined publisher marks ready, wait [A,A] UINT64_MAX -> Success1/[1,1], exactly"}
+{"type":"text","text":"one callback and completion retirement/free. Second wait succeeds without another"}
+{"type":"text","text":"callback. Repeat with mode2 and pump; modes0/3 deliver during readiness call."}
+{"type":"text","text":"No callback may occur under queue mutex (callback itself issues/waits/pumps)."}
+{"type":"break"}
+{"type":"field","key":"C13 Ordering","space":" ","value":"register A,B,C in issuance order but publish C,A,B. Pump mode2"}
+{"type":"text","text":"callbacks in A,B,C order. A callback issues D mode2: first outer pump delivers"}
+{"type":"text","text":"A,B,C and leaves D; second pump delivers D. Separate variant has A explicitly"}
+{"type":"field","key":"recurse into process_events after issuing D","space":" ","value":"inner fresh boundary may deliver"}
+{"type":"text","text":"B,C,D before A callback exits, trace A-enter,B,C,D,A-exit. Do not demand universal"}
+{"type":"text","text":"next-pump deferral. Wait order [C,A,B] still delivers lowest eligible IDs first."}
+{"type":"break"}
+{"type":"field","key":"C14 Final-caller destruction","space":" ","value":"payload owns one real instance lease; caller owns"}
+{"type":"text","text":"one. Callback drops caller, finishes/deinits/frees itself, releases event lease."}
+{"type":"text","text":"For readiness, wait and pump entrypoints separately, instance remains allocated"}
+{"type":"text","text":"through real accepted queue return then finalizes once before outer C return."}
+{"type":"text","text":"Wait temporary free precedes instance free. Store future ID outside payload."}
+{"type":"text","text":"Repeat on actual pthread publisher; no source/payload read after callback free."}
+{"type":"break"}
+{"type":"field","key":"C15 Self/other-thread","space":" ","value":"within blocked active callback, wait on its own ID on"}
+{"type":"text","text":"same thread -> Success1/completed1. A second thread waiting same ID timeout0"}
+{"type":"text","text":"while callback blocked -> TimedOut2/completed0. Release callback barrier, join,"}
+{"type":"text","text":"then second wait -> Success1/completed1. External owner leases cover both threads."}
+{"type":"text","text":"No sleeps used as sole ordering proof; mutex/condition barriers establish phases."}
+{"type":"break"}
+{"type":"field","key":"C16 Contention","space":" ","value":"hold original owner while 8 pthreads each do 10,003 balanced"}
+{"type":"text","text":"retain/release pairs, then join and release original. Exactly one finalizer and"}
+{"type":"text","text":"zero live allocations. Separate event worker readiness uses real accepted queue"}
+{"type":"text","text":"concurrency. ASan+UBSan instrument instance+future objects; TSan likewise. Runtime"}
+{"type":"text","text":"startup failure is explicitly unexecuted, not successful race qualification."}
+{"type":"break"}
+{"type":"field","key":"C17 Layout boundary injection","space":" ","value":"wrap requirements to report alignment4096 and"}
+{"type":"text","text":"size sufficient for real queue (accepted init still runs); observe 4096-aligned"}
+{"type":"text","text":"queue and matching total object allocation/free. Requirements alignment3, zero,"}
+{"type":"text","text":"or checked-addition/roundup-overflow must return LAYOUT_OVERFLOW/NULL before"}
+{"type":"text","text":"allocation. No guessed private queue sizes. Unexpected requirements error must"}
+{"type":"text","text":"be fail-closed; record exact mapping allowed by frozen contract, no fake success."}
+{"type":"break"}
+{"type":"field","key":"C18 Capability ABI","space":" ","value":"features count0/pointerNULL; has_feature false for 0,1,2,3,"}
+{"type":"text","text":"0x7fffffff,0xffffffff; limits nextInChainNULL/max0. FreeMembers accepts a record"}
+{"type":"text","text":"without dereferencing/freeing its borrowed feature pointer. C++ calls every"}
+{"type":"text","text":"public owner function needed for lifecycle/borrow/wait/capability, validates"}
+{"type":"text","text":"C-link names and struct-by-value returns rather than only compiling header."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Actual public/native consumer cases (P/N)"}
+{"type":"break"}
+{"type":"field","key":"P01 Fresh Z/F/FC/FCI DSOs","space":" ","value":"each process sets DOE_BACKEND=metal before dlopen and"}
+{"type":"text","text":"first request. Resolve wgpuCreateInstance/AddRef/Release/WaitAny/ProcessEvents,"}
+{"type":"text","text":"RequestAdapter/CreateSurface and capability/free functions directly and through"}
+{"type":"text","text":"wgpuGetProcAddress for explicit byte length and SIZE_MAX sentinel. Compare local"}
+{"type":"text","text":"function identity against actual manifest target, including native bridge aliases."}
+{"type":"text","text":"Resolve doeNative counterparts. No fallback/provider switching is permitted for"}
+{"type":"text","text":"authentic selected instance. Retain original instance_feature_lookup.c unchanged."}
+{"type":"break"}
+{"type":"field","key":"P02 Four callback modes","space":" ","value":"create real instance with zero descriptor, request real"}
+{"type":"text","text":"adapter with modes0/1/2/3. Exact callback status3, null adapter, bytes"}
+{"type":"text","text":"\"metal default device unavailable\" (32 bytes), correct userdata1/2. 0/3 run before"}
+{"type":"text","text":"request returns; 1 stays pending after pump and delivers in wait; 2 delivers in"}
+{"type":"text","text":"pump or wait. In callback release last caller reference. Future identity must be"}
+{"type":"text","text":"saved safely after synchronous payload free. Run both C and C++ consumers, each"}
+{"type":"text","text":"DSO, direct and actual proc requests. No dummy adapter/device/backend object."}
+{"type":"break"}
+{"type":"field","key":"P03 Native no-op/error","space":" ","value":"NULL and readable nonmatching marker AddRef/Release do"}
+{"type":"text","text":"nothing; nonzero WaitAny Error3; zero count Success1 at 0/17/UINT64_MAX. Use actual"}
+{"type":"text","text":"live unconfigured surface as wrong-kind handle and preserve its surface lease."}
+{"type":"text","text":"Invalid ProcessEvents must drain a real registered ownerless work-done obligation"}
+{"type":"text","text":"via original global registry; empty no-op alone does not satisfy this case."}
+{"type":"text","text":"Native historical CreateSurface(NULL/invalid-instance,valid-desc,NULL) may create"}
+{"type":"text","text":"an ownerless real host surface on Linux, which is then released. Do not impose"}
+{"type":"text","text":"standard foreign-provider routing policy on this separate native entrypoint."}
+{"type":"break"}
+{"type":"field","key":"P04 Actual surface retain","space":" ","value":"standard surface create with zero readable descriptor"}
+{"type":"text","text":"and real instance yields actual unconfigured Linux DoeSurface. Release caller"}
+{"type":"text","text":"instance, observe no finalization; borrowed raw instance remains usable solely"}
+{"type":"text","text":"under surface lease. Request mode2 real unavailable adapter, pump to retire its"}
+{"type":"text","text":"request, then release surface (public path, separate native-release variant)."}
+{"type":"text","text":"Exactly one instance final free and no live surface/payload; no VkDevice, physical"}
+{"type":"text","text":"VkSurface or presentation. Inject native host surface allocation failure before"}
+{"type":"field","key":"retain","space":" ","value":"NULL, no extra instance lease; separate invalid nonnull readable device"}
+{"type":"field","key":"bind failure after retain","space":" ","value":"NULL, surface freed and instance lease restored."}
+{"type":"break"}
+{"type":"field","key":"P05 Reentry/follower/free","space":" ","value":"request A/B mode2, callback A queues C mode2. First"}
+{"type":"text","text":"pump trace A,B and C pending, second C. Recursive variant inner pump trace"}
+{"type":"text","text":"A-enter,B,C,A-exit. Duplicate waiting entries deliver once. Callback self-waits"}
+{"type":"text","text":"successfully. Null foreign callback still retires payload. All last-caller release"}
+{"type":"text","text":"traces verified using test-only observation without spare references, then normal"}
+{"type":"text","text":"unmodified DSO functional path rerun separately."}
+{"type":"break"}
+{"type":"field","key":"P06 Capabilities/ABI","space":" ","value":"direct/proc enumerate yields empty, all known/unknown feature"}
+{"type":"text","text":"queries false; GetInstanceLimits Success1/NULL/max0 even after successful finite"}
+{"type":"text","text":"wait; FreeMembers no-op. WGSL-language exports remain same as Z baseline. Verify"}
+{"type":"text","text":"all imported WGPU/allocator/lease/feature/limit field offsets, sizeof/alignment,"}
+{"type":"text","text":"scalar widths, enums, function signatures and by-value return ABI using GCC and"}
+{"type":"text","text":"Zig probes, not sizeof alone or unrelated-pointer overlays."}
+{"type":"break"}
+{"type":"field","key":"N01 Short-lived view","space":" ","value":"actual real C instance, actual selected Completion inside"}
+{"type":"text","text":"heap payload, acquire event lease, issue/register against copied QueueView inside"}
+{"type":"text","text":"a short stack scope, overwrite that view, publish from joined worker. Callback"}
+{"type":"text","text":"finishes/frees payload and caller+event references; only full-call lease survives"}
+{"type":"text","text":"until readiness returns. No stored view address, extra queue or implicit copy lease."}
+{"type":"break"}
+{"type":"field","key":"N02 Late dispatch and preparation","space":" ","value":"actual Completion register with dispatch NULL;"}
+{"type":"text","text":"install dispatch only after registration, publish and require one successful"}
+{"type":"text","text":"callback/finish/free. Also finish never-initialized Completion, ownerless prepared"}
+{"type":"text","text":"completion, unregistered finish/deinit. Compile actual compute/render registration"}
+{"type":"text","text":"and cleanup callers, trace their same identity and instance_pending route. This"}
+{"type":"text","text":"is host completion evidence, never a successful pipeline qualification."}
+{"type":"break"}
+{"type":"field","key":"N03 Actual loss Event","space":" ","value":"Event.create with real C instance, null device, original"}
+{"type":"text","text":"References and mode2; lose(.destroyed,\"instance-evaluator-loss\"), then duplicate"}
+{"type":"text","text":"lose(.failedCreation,\"ignored\"). Release event creation reference before pump;"}
+{"type":"text","text":"callback sees null device and first reason/message exactly once, releases caller"}
+{"type":"text","text":"instance; actual event retires/frees then pending lease releases. Separate failing"}
+{"type":"text","text":"allocator at Event allocation -> no instance retain and no ID issuance; compare"}
+{"type":"text","text":"next identity sequence against before/after allocation failure, not global fixed ID."}
+{"type":"break"}
+{"type":"field","key":"N04 Task pool","space":" ","value":"reuse preserved accepted callback obligations with actual submit,"}
+{"type":"text","text":"worker publication, submission-failure immediate fallback and shutdown join. Stack"}
+{"type":"text","text":"message/context bytes are overwritten after enqueue; deferred callback still sees"}
+{"type":"text","text":"copied original bytes. No foreign C allocation policy or fake worker substitution."}
+{"type":"break"}
+{"type":"field","key":"N05 External guard route and original tests","space":" ","value":"source/compile audit both actual"}
+{"type":"text","text":"texture speculative rollback sites call instance_undo_retain, successful registration"}
+{"type":"text","text":"and final Release keep old ordering/key. Original future_ids/callback_delivery"}
+{"type":"text","text":"source hashes equal accepted predecessor. Execute six original future tests, two"}
+{"type":"text","text":"original callback tests, all eleven accepted selected future obligations in F/FC,"}
+{"type":"text","text":"five selected callback obligations in FC, and named FCI adaptations preserving"}
+{"type":"text","text":"all assertions. Default loss/lease/pipeline cleanup, legacy work-done/reentry,"}
+{"type":"text","text":"allocator/label/trace tests run where selected; unmatched filters never count."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Structural acceptance and accounting"}
+{"type":"break"}
+{"type":"field","key":"B01 Source-built ownership","space":" ","value":"archive nm/object inventory shows instance archive"}
+{"type":"text","text":"contains only instance owner, exact one linked accepted queue and callback object"}
+{"type":"text","text":"set, no Zig C compiler or delegation. Audit sole C atomic count, one untyped"}
+{"type":"text","text":"allocation with disjoint typed control+queue, no instance Zig shell/refcount/queue,"}
+{"type":"text","text":"full-call leases, snapshot-before-free, no callback under queue lock, release"}
+{"type":"text","text":"memory orders and native instance magic from C prefix. Explicit imports acyclic."}
+{"type":"break"}
+{"type":"field","key":"B02 Four-route closure","space":" ","value":"inspect generated options and symbols per DSO: Z has no"}
+{"type":"text","text":"C owner symbols/dependency; F no callback/instance; FC no instance; FCI exact three"}
+{"type":"text","text":"archives and instance flag true. Independently rebuild once incrementally and"}
+{"type":"text","text":"record duration/hash. Inventory main/compute/full and every configured artifact"}
+{"type":"text","text":"root in build.zig, distinguish built from audited-only. Reject instance-only,"}
+{"type":"text","text":"instance+futures/no-callback, relative/missing archives, unsupported target,"}
+{"type":"text","text":"browser-wasm and incompatible generic/old focused tests before execution."}
+{"type":"break"}
+{"type":"field","key":"B03 Bind evidence","space":" ","value":"verify source hashes before/after compilation; original 123"}
+{"type":"text","text":"baseline binding entries plus expanded build closure, exact candidate version,"}
+{"type":"text","text":"header/archive/DSO/consumer hashes, target/compiler versions/argv/dependencies,"}
+{"type":"text","text":"first failure and repaired run. Candidate changes after seal require fresh identity"}
+{"type":"text","text":"and rerun of affected cases. Source tests and author-prebuilt tests never merge."}
+{"type":"text","text":"Record clean/incremental costs, allocation counts, artifact sizes, source deltas,"}
+{"type":"text","text":"discovery/test/build/blocked time; no unmeasured quality/performance improvement."}
+{"type":"text","text":"Run changed-owner source-layout/import/format/charter/index/inventory gates."}
+{"type":"break"}
+{"type":"text","text":"No pass may be inferred for successful adapter/device, real texture, configured"}
+{"type":"text","text":"surface/presentation, GPU completion/timeout/loss, Vulkan/Metal/D3D12 hardware,"}
+{"type":"text","text":"N-API/Bun/Dawn proc-table/package/browser adoption or complete migration."}

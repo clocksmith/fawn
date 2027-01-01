@@ -107,11 +107,11 @@ response alongside the report, rather than treating closure as a fix.
 
 No selected observation establishes a Doe GPU cause. Start at the named control,
 application or launch boundary. Attribute a GPU opportunity only after a trace
-places the failure there. The [workspace status](../../status/fawn-workspace.md)
-and [workspace contract](../../fawn-workspace-contract.md) retain their existing
+places the failure there. The [workspace status](../../status/fawn-workspace.doc.jsonl)
+and [workspace contract](../../fawn-workspace-contract.doc.jsonl) retain their existing
 authority; this catalogue does not promote their acceptance.
 
-The separate [claims and experiment boundary](claims-boundary.md) records GPU
+The separate [claims and experiment boundary](claims-boundary.doc.jsonl) records GPU
 inspection/native-replay prior art, application-ID limits, headless discovery,
 presentation evidence, redaction and local-planner comparison requirements.
 `priorArt` records are not additional browser failure cases or incident counts.

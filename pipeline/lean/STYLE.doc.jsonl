@@ -1,0 +1,184 @@
+{"type":"document","version":1,"sha256":"296bbd6eae361becd0f826b56283639150208a4a27a058ec0aacfa89cbb91264","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Doe Lean style guide"}
+{"type":"break"}
+{"type":"text","text":"This guide is the Lean style contract for `pipeline/lean/`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Core principles"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Theorems exist to eliminate runtime branches; every theorem has a"}
+{"type":"text","text":"  corresponding runtime callsite or obligation gate."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Classify every theorem; the classification decides advisory vs blocking."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Build incrementally: prove base lemmas, compose into stronger theorems."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keep proof artifacts reproducible via provenance metadata."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Module structure"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":""}
+{"type":"code","text":"Doe/"}
+{"type":"code","text":"  Core/         -- foundational types, enums, dispatch, matching"}
+{"type":"code","text":"  Full/         -- comparability, workload geometry"}
+{"type":"code","text":"  Shader/       -- compute bounds, IR safety"}
+{"type":"code","text":"  Generated/    -- auto-generated from config (not hand-edited)"}
+{"type":"code","text":"  Extract.lean  -- artifact extraction program"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The diagram is representative, not exhaustive."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Core/` holds types and theorems about runtime logic;"}
+{"type":"text","text":"  `Full/` higher-level obligation models and fixture tests; `Shader/` bounds"}
+{"type":"text","text":"  proofs for WGSL/IR transforms."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Generated/` holds `pipeline/lean/generate_comparability_contract.py`"}
+{"type":"text","text":"  output; `pipeline/lean/extract.sh` emits the proof artifact. Never hand-edit"}
+{"type":"text","text":"  either."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Backward-compatibility re-export shims live at `Doe/Model.lean`,"}
+{"type":"text","text":"  `Doe/Runtime.lean`, etc. Keep them thin when practical; some legacy shims"}
+{"type":"text","text":"  bridge staged migrations."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"File naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`PascalCase.lean` for all module files: `Model.lean`, `Runtime.lean`,"}
+{"type":"text","text":"  `ComputeBounds.lean`, `IrTypePreserved.lean`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Directories mirror the Lean namespace: `Doe/Core/Model.lean` defines"}
+{"type":"text","text":"  `Doe.Core.Model`."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Naming"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Types and structures**: `PascalCase` (`DeviceProfile`, `Quirk`,"}
+{"type":"text","text":"  `WorkloadGeometry`, `DispatchDecision`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Inductive constructors**: follow the file's existing style; single-word"}
+{"type":"text","text":"  tags are often lowercase (`.vulkan`, `.metal`), multiword ones camelCase"}
+{"type":"text","text":"  (`.copyBufferToTexture`, `.dispatchIndirect`)."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Theorems**: follow the file's naming family; `camelCase` is common in"}
+{"type":"text","text":"  `Core/`, snake_case appears in shader/bounds families"}
+{"type":"text","text":"  (`scopeCommandTableComplete`, `gid_component_lt_total`,"}
+{"type":"text","text":"  `identityActionPreservesCommand`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Definitions and functions**: `camelCase` (`vendorMatch`,"}
+{"type":"text","text":"  `profileMatches`, `scoreQuirk`, `selectForProfile`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Abbreviations**: `camelCase` (`abbrev ExprTypeArray := List Nat`)"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Hypothesis names**: short `h_` prefix describing the condition"}
+{"type":"text","text":"  (`h_wid`, `h_lid`, `h_fit`, `h_fit_comm`)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Theorem classification"}
+{"type":"break"}
+{"type":"text","text":"Theorems feeding runtime gates, extraction artifacts, or review fixtures"}
+{"type":"text","text":"should carry a classification comment in one of five categories:"}
+{"type":"break"}
+{"type":"columns","cells":[" Category "," Meaning "," Requires Lean "]}
+{"type":"alignment","cells":["----------","---------","---------------"]}
+{"type":"row","cells":[" `tautological` "," Follows from construction (rfl, by-definition) "," No "]}
+{"type":"row","cells":[" `comptime_verified` "," Finite enum exhaustion "," No "]}
+{"type":"row","cells":[" `lean_verified` "," Quantified over unbounded domains "," Yes "]}
+{"type":"row","cells":[" `lean_required` "," Theorem that needs a Lean proof; never blocking for the shipped C build "," Yes "]}
+{"type":"row","cells":[" `lean_fixture` "," Concrete test case with `native_decide` "," Yes "]}
+{"type":"break"}
+{"type":"text","text":"Place it as a `-- Classification: <category> (<reason>).` comment above or"}
+{"type":"text","text":"below the theorem, as in the `native_decide` example below."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Proof style"}
+{"type":"break"}
+{"type":"text","text":"**Tactic mode** (`by` blocks) is the default:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"theorem toggleAlwaysSupported (q : Quirk) :"}
+{"type":"code","text":"    q.scope = .driver_toggle → ∀ cmd : CommandKind, supportsQuirk q cmd := by"}
+{"type":"code","text":"  intro h cmd"}
+{"type":"code","text":"  simp [supportsQuirk, supportsScope, h]"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"**`rfl`** for trivial reflexivity:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"theorem critical_is_max_rank :"}
+{"type":"code","text":"    SafetyClass.critical.rank = 3 := by rfl"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"**`native_decide`** for decidable propositions over finite domains:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"-- Classification: lean_fixture."}
+{"type":"code","text":"theorem strictHappyPathComparable :"}
+{"type":"code","text":"    comparableFromFacts strictHappyPathFacts = true := by native_decide"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"**`calc` blocks** for chained inequalities in unbounded proofs:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"calc"}
+{"type":"code","text":"  workgroup_id * workgroup_size + local_id"}
+{"type":"code","text":"      < workgroup_id * workgroup_size + workgroup_size := h_local"}
+{"type":"code","text":"  _ = (workgroup_id + 1) * workgroup_size := h_step"}
+{"type":"code","text":"  _ ≤ num_workgroups * workgroup_size := h_wid_mul"}
+{"type":"code","text":"  _ ≤ array_length := h_fit_comm"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"**Induction** for unbounded list/structure theorems:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"theorem applyPass_is_prefix (arr : ExprTypeArray) (pass : TransformPass) :"}
+{"type":"code","text":"    IsPrefix arr (applyPass arr pass) := by"}
+{"type":"code","text":"  induction pass generalizing arr with"}
+{"type":"code","text":"  | nil => exact IsPrefix_refl arr"}
+{"type":"code","text":"  | cons step rest ih =>"}
+{"type":"code","text":"    exact IsPrefix_trans arr _ _ (step_is_prefix arr step) (ih _)"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Preconditions"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Name preconditions as explicit hypotheses, not embedded in the goal, and"}
+{"type":"text","text":"  document which are GPU hardware guarantees vs host-side checks."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"-- Preconditions:"}
+{"type":"code","text":"-- h_wid: workgroup_id < num_workgroups  (GPU hardware guarantee)"}
+{"type":"code","text":"-- h_lid: local_id < workgroup_size      (GPU hardware guarantee)"}
+{"type":"code","text":"-- h_fit: workgroup_size * num_workgroups ≤ array_length  (host-side)"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Lemma composition"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Reuse existing theorems via `have h := theorem_name ...` instead of"}
+{"type":"text","text":"  duplicating proof logic."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Comments"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"File header: `--` block naming the module, the runtime code it mirrors, and"}
+{"type":"text","text":"  its classification."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`/-- ... --/` doc comments for definitions and public theorems."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`-- ...` inline comments for proof strategy notes."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Section separators: `-- ---` lines for major sections."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Some legacy files omit headers; add one when editing such a file"}
+{"type":"text","text":"  substantively."}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"lean"}
+{"type":"code","text":"-- Doe/Shader/ComputeBounds.lean"}
+{"type":"code","text":"--"}
+{"type":"code","text":"-- Bounds safety for global_invocation_id indexing into runtime-sized arrays."}
+{"type":"code","text":"-- Classification: lean_required."}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Runtime mirror contract"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Every extracted theorem has one generated `theoremMetadata` row."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"When a target names a `runtimePath`, its metadata binds that source path, the"}
+{"type":"text","text":"  symbol, and the source SHA-256; extraction fails when either is absent."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Comments may explain the model but are not the runtime mirror authority."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"When a mirrored source changes, update the Lean model in the same change"}
+{"type":"text","text":"  or name it as stale on its topic's page under"}
+{"type":"text","text":"  [`docs/status/`](../../docs/status/README.md), without a date."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Extraction and artifacts"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"`Doe/Extract.lean` and `pipeline/lean/extract.sh` extract theorems to"}
+{"type":"text","text":"  `pipeline/lean/artifacts/proven-conditions.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Artifact provenance: toolchain ref, source tree hash, generated contract"}
+{"type":"text","text":"  hash, and theorem-metadata generator hash. Schema:"}
+{"type":"text","text":"  `config/proof-artifact.schema.json`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"No build consumes the artifact; the C package records its input hashes."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Toolchain"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"The Lean version is pinned in `config/toolchains.json` and the build/check"}
+{"type":"text","text":"  scripts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Build via `pipeline/lean/check.sh` and `pipeline/lean/extract.sh` with"}
+{"type":"text","text":"  explicit `LEAN_PATH`, only when you edit Lean sources or need a new artifact."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"CI (`lean-check.yml`) runs typecheck and extraction; `docs/process.md`"}
+{"type":"text","text":"  governs blocking policy."}
