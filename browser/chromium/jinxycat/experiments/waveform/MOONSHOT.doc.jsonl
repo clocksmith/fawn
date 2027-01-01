@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"456ef4a5c70425d863845bf9167a8c6832f0f5d815a689ee38d96602e6be06f1","eol":"\n"}
+{"type":"document","version":1,"sha256":"baefc099b386544f898ebe3c0ae4b20a1979caad0811d221440f15091cdde8f0","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -257,6 +257,49 @@
 {"type":"row","cells":[" Unvoiced sounds and pauses "," 6.9% "," 4.51 "]}
 {"type":"break"}
 {"type":"text","text":"Unvoiced sounds and everything above 4 kHz cost 4.71 points together, less than the 10 points that 90% leaves, so they alone do not rule out the target. Voiced sound below 4 kHz costs 27.09 points, and about 80% of that would have to go. Quiet moments are worst: across all 2,780 windows sorted by loudness, the median is 9.7% in the quietest quarter and 80.3% in the loudest. Three separately written programs reached the same scores, and two reached the same split of the error and the same medians by loudness."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Does the speaker's own earlier sound help?"}
+{"type":"break"}
+{"type":"text","text":"**Yes, a little.** A search looks through everything the same speaker has said earlier on the same track, up to the cutoff, and finds the moments that most resemble the recent past. At 5 ms, all four groups chose four moments of 20 ms; at 10 ms, four or sixteen moments of 10 ms. What followed those moments is averaged and mixed into the forecast of the model with four looks back, with a weight that depends on how close the match is. Nothing is trained; the length of the comparison, the number of moments and the mixing weights were chosen on three groups of meetings and scored on the fourth, in turn. This shows a direction and is not a lead result."}
+{"type":"break"}
+{"type":"text","text":"Entries are each speaker's median error reduction in percent, averaged over the 48 speakers, in clean sound with 1 ms blocks. Gains are in points against the model alone, which reaches 63.38% at 5 ms and 44.48% at 10 ms."}
+{"type":"break"}
+{"type":"columns","cells":[" Where the search looks "," 5 ms: with search "," Gain (95% interval) "," 10 ms: with search "," Gain (95% interval) "]}
+{"type":"alignment","cells":["---","---:","---:","---:","---:"]}
+{"type":"row","cells":[" All earlier sound of the speaker "," 64.85 "," 1.47 (0.85 to 2.09) "," 45.85 "," 1.37 (0.73 to 2.01) "]}
+{"type":"row","cells":[" Only sound more than 1.52 s old "," 64.46 "," 1.08 (0.54 to 1.62) "," 45.91 "," 1.44 (0.82 to 2.05) "]}
+{"type":"row","cells":[" Another speaker in the same meeting "," 63.48 "," 0.10 (−0.06 to 0.25) "," 44.58 "," 0.10 (−0.02 to 0.22) "]}
+{"type":"row","cells":[" A speaker from another meeting, equally long "," 63.36 "," −0.02 (−0.13 to 0.10) "," 44.50 "," 0.02 (−0.07 to 0.12) "]}
+{"type":"break"}
+{"type":"text","text":"The rule set in advance asked for a gain of at least 1 point at 5 ms with a lower limit above 0, so the search stays. The model itself hears the last 1.52 s. Older sound alone beats the other speaker by 1.10 points at 5 ms (0.58 to 1.62), so the gain does not come from more sound of any kind. Nor does it come from the room or the recording equipment they shared. Another speaker in the same meeting adds almost nothing, and the speaker's older sound beats that by 1.00 points at 5 ms (0.43 to 1.57) and by 1.35 points at 10 ms (0.74 to 1.96). Moments in which the speaker could be heard on the other headset were left out, and what remained was on average 82% as long as the speaker's own sound. Among the 32 speakers for whom it was at least 90% as long, the lead at 5 ms is 0.87 points (0.19 to 1.55). Everyone wore their own headset, so the voice and its microphone cannot be told apart here."}
+{"type":"break"}
+{"type":"text","text":"These windows had already served several decisions. So the same search, with every setting unchanged, was run on 2,520 other windows of the same recordings that no test had used and that overlap none of the old ones. 44 of the 48 speakers had such windows left. Two conditions were set before the run: over all of them, a gain at 5 ms with a lower limit above 0; and a gain above 0 on those at least half a second from every old window. Both were met."}
+{"type":"break"}
+{"type":"columns","cells":[" Unused windows, all earlier sound of the speaker "," Model alone "," With search "," Gain (95% interval) "]}
+{"type":"alignment","cells":["---","---:","---:","---:"]}
+{"type":"row","cells":[" 5 ms, all windows, 44 speakers "," 63.92 "," 65.10 "," 1.18 (0.63 to 1.72) "]}
+{"type":"row","cells":[" 5 ms, at least half a second from every old window, 18 speakers "," 66.14 "," 66.83 "," 0.69 (−0.48 to 1.86) "]}
+{"type":"row","cells":[" 10 ms, all windows, 44 speakers "," 44.24 "," 45.59 "," 1.34 (0.53 to 2.17) "]}
+{"type":"break"}
+{"type":"text","text":"On the 18 speakers alone the gain would not be certain, since its interval includes 0. A speaker from another meeting again adds nothing (−0.01 points at 5 ms). These are new moments of the same speakers, not new speakers."}
+{"type":"break"}
+{"type":"text","text":"The search is not yet a live method. In this form it takes many times longer than the sound it forecasts. Three separately written scoring programs reached the same figures on the old and on the unused windows, and in each of the two runs 144 blocks of 1 ms, forecast again from sound that ends at the cutoff, matched."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"How much room is left at 5 ms?"}
+{"type":"break"}
+{"type":"text","text":"**Some, but 90% looks out of reach for rules of this kind.** To see how well a forecast could do, a linear rule was allowed to look at the answer. For every 20 ms it chose the best weights for a few recent samples, for samples around one or more earlier pitch periods and for the forecast of the model with four looks back. This is never a forecast. It shows roughly where such rules end."}
+{"type":"break"}
+{"type":"text","text":"A rule with that much freedom also fits by luck. How much was estimated with sound from other moments, and that share was taken out. The estimate was checked on made-up sound with a known limit. The remaining uncertainty is a few points."}
+{"type":"break"}
+{"type":"columns","cells":[" At 5 ms, clean sound, 1 ms blocks "," Median error reduction "]}
+{"type":"alignment","cells":["---","---:"]}
+{"type":"row","cells":[" Model with four looks back, no look at the answer "," 63.4% "]}
+{"type":"row","cells":[" With the speaker's own earlier sound, no look at the answer "," 64.9% "]}
+{"type":"row","cells":[" Weights chosen on the answer, one to three pitch periods "," about 79 to 83% "]}
+{"type":"row","cells":[" The same, with weights that may also drift within the 20 ms "," about 87% "]}
+{"type":"row","cells":[" Target "," 90% "]}
+{"type":"break"}
+{"type":"text","text":"Before luck is taken out, the rules with more than 60 free weights do pass 90%. In the quietest quarter of the windows, even the last rule reaches only about 42%. When a rule without the model's forecast takes its weights from the sound around each 20 ms piece instead of from the piece itself, it falls to 46%, less than the model reaches. This is no proof against other methods."}
 {"type":"break"}
 {"type":"heading","level":2,"space":" ","title":"How well do the words and sounds so far predict the next sound?"}
 {"type":"break"}
