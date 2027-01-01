@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"01d0651d502cd5d7ec0725e9bb13a8ad286caa6a5a9a9bbcca8894999446d83e","eol":"\n"}
+{"type":"document","version":1,"sha256":"3f1d8f44a8a31de5d5349c849826b65592819724832e9663dc2c93210f4c3614","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -182,6 +182,29 @@
 {"type":"text","text":"Two corrections were written down before any score was computed. For two speakers, the outputs from another moment carried a real trace of the scored moment in 64 of the 2,780 windows. A second count without these windows could also have sent the model on; it gave −0.17 (−0.56 to 0.22) and −0.11 (−0.66 to 0.45), the same answer. The program that computes the forecasts also had a mistyped checksum in its check of the input files; a wrapper supplied the verified checksum without changing the frozen file. Two separately written programs reached the same values and decisions."}
 {"type":"break"}
 {"type":"text","text":"Nemotron gives one output per 80 ms, which is coarse for leads this short. It has probably heard these public meetings in its own training, which should have helped it. The result covers this one way of adding it, with this small amount of training speech."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Can the forecast be silenced in time after a sudden stop?"}
+{"type":"break"}
+{"type":"text","text":"**Almost, but it fails the rules set in advance.** A small stop control listens to the live sound, compares each 5 ms block with the noise floor and with the loudness just before, and mutes the forecast after a few quiet blocks. It uses nothing after the cutoff and was not trained. It was tested on the saved forecasts of the first model in \"Does changing the model help?\" (48 speakers, each from a meeting that model had not been trained on). Of 192 settings, one was chosen on three groups of meetings and scored on the fourth, in turn. This shows a direction and is not a lead result."}
+{"type":"break"}
+{"type":"text","text":"Share of sudden stops after which the output is silent within 30 ms:"}
+{"type":"break"}
+{"type":"columns","cells":[" Background "," Lead "," Without the control "," With the control "]}
+{"type":"alignment","cells":["---","---:","---:","---:"]}
+{"type":"row","cells":[" No noise "," 5 ms "," 61.9% "," 100% "]}
+{"type":"row","cells":[" No noise "," 10 ms "," 65.7% "," 100% "]}
+{"type":"row","cells":[" Room noise at −57 dBFS "," 5 ms "," 80.5% "," 100% "]}
+{"type":"row","cells":[" Room noise at −57 dBFS "," 10 ms "," 82.9% "," 99.7% "]}
+{"type":"break"}
+{"type":"text","text":"Three of the seven rules failed:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Slowest stop:** one of the 1,497 stops counted over the four cases took 245 ms. The limit is 50 ms."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Weakest windows:** the 10th percentile at 5 ms without noise fell by 0.64 points. The limit is 0.5."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Quieter voices:** with the live sound 10 dB quieter, 3.3% of the active speech blocks at 10 ms were muted. The limit is 3%."}
+{"type":"break"}
+{"type":"field","key":"The other four held","space":" ","value":"the median fell by less than 0.1 points, and the quiet quarter of the windows, muting at normal loudness, short closures inside words and real pauses stayed within their limits. In three of the four rounds no setting met all rules even on the meetings used for choosing, and none does on all twelve. Across all 192 settings, every one that meets the stop rule mutes too much speech when the live sound is 10 dB quieter, and even the sharpest settings that spare that quieter speech still let single stops through."}
+{"type":"break"}
+{"type":"text","text":"By the plan, the test on twelve speakers the model has never heard therefore did not run. Their recordings stay unopened, and the model trained for that test on all twelve meetings has not been scored. Three separately written scoring programs reached the same verdict, settings and figures."}
 {"type":"break"}
 {"type":"heading","level":2,"space":" ","title":"How well do the words and sounds so far predict the next sound?"}
 {"type":"break"}
