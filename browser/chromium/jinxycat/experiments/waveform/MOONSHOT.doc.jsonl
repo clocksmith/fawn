@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"4b8a49c8ec6928ab101fd11f42c7ef49ace75a745f1087cc53d9d87382e7187f","eol":"\n"}
+{"type":"document","version":1,"sha256":"fc23f747ecd2d34a083a867fc7baa0c13a64c0a6579f4bb29c82c578d13819e5","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -325,6 +325,8 @@
 {"type":"row","cells":[" Not live "," everything "," "," not measured "," 0 ms "," 66.13 "," 2.75 (1.98 to 3.52) "]}
 {"type":"break"}
 {"type":"text","text":"Fresh places matter more than a long search. With unlimited search, places 2, 5 and 10 ms old give 65.98, 65.47 and 64.64%. A slow pass over 20 minutes is worse than no search at all. (The first version was scored with places 1 ms older than in the timed program, so its scores are, if anything, slightly too low; on 40 windows the difference was at most 0.05 points.) Two minutes in the second version lose nothing measurable against the same two minutes searched completely for every block (−0.06 points, −0.18 to 0.06), and one minute does as well as two. The lead of the second version over the first at two minutes is not certain (0.27 points, −0.04 to 0.58), and neither is its gain over the model alone at the tenth percentile (0.41 points, −0.21 to 1.04)."}
+{"type":"break"}
+{"type":"text","text":"**Counted by energy, the gain is half as large.** The median treats every window alike, however quiet. If loud moments count by their energy, the best setting reaches 70.13% per speaker against 68.92% for the model alone, a gain of 1.20 points (0.91 to 1.51; 45 of 48 speakers). In the loudest quarter of the windows, which holds 71% of the energy, the median rises by 0.9 points, in the second quietest quarter by 3.7. In about three of ten windows the search makes the forecast worse."}
 {"type":"break"}
 {"type":"text","text":"**Limits of the speed figures.** The rule counts computing only. Counted from the moment a block was due, 95% were ready within 0.42 and 0.41 ms in the best setting (second version, two minutes), but only within 0.52 to 0.55 ms under the operating system's normal timer or normal priority. With the search, 0.4 to 3.6% of the blocks, depending on the run, were ready more than 1 ms after they were due (1.2 to 2.1% in the best setting), because the system woke the program late, so a real device would need a small buffer. In the row with 20 minutes the slow blocks are rarer than one in twenty, so this measure cannot see them. The computer was a desktop in its default power setting, which let the clock fall from 5.1 to 3.6 GHz in some runs, with almost nothing else running. Each row rests on 20,000 blocks of real speech played at its own pace."}
 {"type":"break"}
