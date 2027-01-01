@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"148969f8b8c051a693a712a3a27bba3d858abb5768ba3338053268b2512c2377","eol":"\n"}
+{"type":"document","version":1,"sha256":"01d0651d502cd5d7ec0725e9bb13a8ad286caa6a5a9a9bbcca8894999446d83e","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -165,6 +165,23 @@
 {"type":"text","text":"The rule set in advance asked for a gain of at least 1.5 points at one of these leads, so none of the three moves on to the test meetings. The first change reached 57.43% at 5 ms and 37.96% at 10 ms, against targets of 90% and 85%. It gained in all four rounds and by about as much in room noise at −57 dBFS. At 5 ms without noise, 4.3 points fewer of its stops came within 30 ms, which is inside the limit of 5 points set in advance. The wider network was also up to 0.3 dB louder in pauses, more than the 0.2 dB allowed."}
 {"type":"break"}
 {"type":"text","text":"None of the three had a false start in the same 356 pauses. A second, separately written program read the same model outputs and reached the same values and decisions. Neither more voices, nor a wider network, nor training on short leads alone brings the targets closer by much, so this kind of model appears to be near its limit on these recordings."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Does a large speech model help?"}
+{"type":"break"}
+{"type":"text","text":"**No, not in the way we added it.** NVIDIA's Nemotron speech recognition model (610 million weights) heard the sound up to the cutoff, and the lag attention model received its two newest outputs as extra input. A second model was trained in exactly the same way, except that these outputs came from another moment of the same speaker. If knowing what is being said helps the forecast, the first model should win. Both were trained in the same four rounds, on nine meetings for 7,500 steps. This shows a direction and is not a lead result."}
+{"type":"break"}
+{"type":"text","text":"Entries are each speaker's median error reduction in percent, averaged over the 48 speakers, in clean sound:"}
+{"type":"break"}
+{"type":"columns","cells":[" Lead "," Outputs from the right moment "," Outputs from another moment "," Difference in points (95% interval) "]}
+{"type":"alignment","cells":["---:","---:","---:","---:"]}
+{"type":"row","cells":[" 5 ms "," 56.17 "," 56.28 "," −0.12 (−0.49 to 0.26) "]}
+{"type":"row","cells":[" 10 ms "," 36.35 "," 36.56 "," −0.21 (−0.78 to 0.36) "]}
+{"type":"break"}
+{"type":"text","text":"The rule set in advance asked for a difference of at least 1 point at one of these leads, with a lower limit above 0. Both upper limits are below 1 point, so the test ended here. The planned comparisons with the unchanged model and on other meetings did not run."}
+{"type":"break"}
+{"type":"text","text":"Two corrections were written down before any score was computed. For two speakers, the outputs from another moment carried a real trace of the scored moment in 64 of the 2,780 windows. A second count without these windows could also have sent the model on; it gave −0.17 (−0.56 to 0.22) and −0.11 (−0.66 to 0.45), the same answer. The program that computes the forecasts also had a mistyped checksum in its check of the input files; a wrapper supplied the verified checksum without changing the frozen file. Two separately written programs reached the same values and decisions."}
+{"type":"break"}
+{"type":"text","text":"Nemotron gives one output per 80 ms, which is coarse for leads this short. It has probably heard these public meetings in its own training, which should have helped it. The result covers this one way of adding it, with this small amount of training speech."}
 {"type":"break"}
 {"type":"heading","level":2,"space":" ","title":"How well do the words and sounds so far predict the next sound?"}
 {"type":"break"}
