@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"baefc099b386544f898ebe3c0ae4b20a1979caad0811d221440f15091cdde8f0","eol":"\n"}
+{"type":"document","version":1,"sha256":"5a4c6d4ec0f1eb3c3f16f7f88e24bb7579b88b74de629778ca94069441b8384c","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -284,6 +284,25 @@
 {"type":"text","text":"On the 18 speakers alone the gain would not be certain, since its interval includes 0. A speaker from another meeting again adds nothing (−0.01 points at 5 ms). These are new moments of the same speakers, not new speakers."}
 {"type":"break"}
 {"type":"text","text":"The search is not yet a live method. In this form it takes many times longer than the sound it forecasts. Three separately written scoring programs reached the same figures on the old and on the unused windows, and in each of the two runs 144 blocks of 1 ms, forecast again from sound that ends at the cutoff, matched."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Does a learned mixer choose better among the forecasts?"}
+{"type":"break"}
+{"type":"text","text":"**Yes, by about one more point.** The search above mixes its result into the forecast with four fixed weights. Here a small network with 46,855 weights decides anew for every 1 ms block how much to trust each of seven forecasts: the model with four looks back, the four best earlier moments of 20 ms one by one, and the best moment of 10 ms and of 40 ms. The weights lie between 0 and 1 and add up to 1, so the network can only choose, not add sound of its own. It sees how well each moment matches, how old it is, what the last 40 ms sound like, and how well each forecast did on the last 20 and 100 ms already heard. It was trained on the old windows of three groups of meetings and scored once on the unused windows of the fourth, in turn. Each network was trained from three random starting points, and the three scores were averaged."}
+{"type":"break"}
+{"type":"columns","cells":[" Unused windows, 44 speakers, 1 ms blocks "," 5 ms "," Gain over the fixed weights (95% interval) "," 10 ms "," Gain over the fixed weights (95% interval) "]}
+{"type":"alignment","cells":["---","---:","---:","---:","---:"]}
+{"type":"row","cells":[" Model alone "," 63.92 "," "," 44.24 "," "]}
+{"type":"row","cells":[" With search, fixed weights "," 65.10 "," "," 45.59 "," "]}
+{"type":"row","cells":[" With search, learned mixer "," 66.14 "," 1.04 (0.60 to 1.47) "," 46.72 "," 1.13 (0.57 to 1.70) "]}
+{"type":"row","cells":[" The same without the record of recent success "," 66.22 "," 1.12 (0.72 to 1.52) "," 46.82 "," 1.23 (0.66 to 1.80) "]}
+{"type":"break"}
+{"type":"text","text":"The rule set beforehand asked for at least 1 point at 5 ms with a lower limit above 0, no drop of more than half a point at the tenth percentile, and a gain on windows at least half a second from every old one. All were met, the first only just. On those distant windows of 18 speakers the gain is 1.33 points (0.66 to 2.01). How well each forecast did a moment ago adds nothing; the smaller network without it does at least as well."}
+{"type":"break"}
+{"type":"text","text":"These unused windows have now served two decisions and are used up for this question. They are new moments of the same speakers, not new speakers, so this remains a direction and not a lead result. One weakness in the setup: the base models that supplied the training forecasts for the mixer had themselves been trained on sound from the meetings it was later scored on. The mixer never saw those meetings or the unused windows in training."}
+{"type":"break"}
+{"type":"text","text":"The search is still too slow for live use. One way out is to search beforehand and only refine at the last moment. With places found 2 ms earlier the fixed-weight version loses 0.13 points (−0.05 to 0.31), with 5 ms 0.41 (0.15 to 0.66) and with 10 ms 1.00 (0.66 to 1.33), nearly all of its gain."}
+{"type":"break"}
+{"type":"text","text":"Three separately written scoring programs reached the same figures. All 48 saved networks were run again independently, and 32 mixed blocks and 48 blocks with places found earlier, forecast again from sound that ends at the cutoff, matched."}
 {"type":"break"}
 {"type":"heading","level":3,"space":" ","title":"How much room is left at 5 ms?"}
 {"type":"break"}
