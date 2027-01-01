@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"dd7f91fcea7f4f153aac0ac764dbda0080188e096f13a8a84a98a9d0dce2cfda","eol":"\n"}
+{"type":"document","version":1,"sha256":"456ef4a5c70425d863845bf9167a8c6832f0f5d815a689ee38d96602e6be06f1","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -228,6 +228,35 @@
 {"type":"text","text":"On the smaller set every rule that counted there held. One reported figure was weaker: the 10th percentile at 5 ms with room noise fell by 0.99 points, where the larger set has a limit of 0.5."}
 {"type":"break"}
 {"type":"text","text":"By the plan, the test on twelve speakers the model has never heard did not run, and no third version is tried on these places. Steady hissing noise at −50 dBFS keeps this control open, so it would do nothing there. Three separately written scoring programs reached the same verdict and figures."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Do shorter output blocks help?"}
+{"type":"break"}
+{"type":"text","text":"**Yes, by about 6 points at 5 and 10 ms, but by making the task easier, not the model better.** The model hands out its forecast in blocks of 5 ms, and each block gets worse towards its end: at a lead of 5 ms, its last sample lies almost 10 ms ahead. Here five copies of the unchanged model with four looks back run side by side, shifted by 1 ms, and each gives only the first millisecond of its block. Two copies shifted by 2.5 ms give blocks of 2.5 ms. Nothing was trained. Every sample still comes at least the full lead ahead and uses no later sound. The test used the same four rounds and 2,780 windows from 48 speakers as before, so it shows a direction and is not a lead result."}
+{"type":"break"}
+{"type":"text","text":"Entries are each speaker's median error reduction in percent, averaged over the speakers, in clean sound:"}
+{"type":"break"}
+{"type":"columns","cells":[" Lead "," 5 ms blocks "," 2.5 ms blocks "," 1 ms blocks "," Target "]}
+{"type":"alignment","cells":["---:","---:","---:","---:","---:"]}
+{"type":"row","cells":[" 5 ms "," 57.43 "," 61.79 "," 63.38 "," 90 "]}
+{"type":"row","cells":[" 10 ms "," 37.96 "," 41.77 "," 44.48 "," 85 "]}
+{"type":"row","cells":[" 20 ms "," 14.13 "," 16.39 "," 17.71 "," 75 "]}
+{"type":"break"}
+{"type":"text","text":"From 5 ms to 1 ms blocks the change is 5.96 points at 5 ms (95% interval 4.74 to 7.18; 45 of 48 speakers) and 6.52 at 10 ms (5.58 to 7.45; all 48). In room noise at −57 dBFS it is about the same. The simple methods gain from shorter blocks too, at 5 ms even more than the model: the refitted current method rises by 7.37 points, Burg of order 128 by 8.45 and pitch repetition by 14.25. Figures for different block lengths therefore must not be compared as if the models differed, and passing a target with 1 ms blocks would not count as passing it with 5 ms blocks."}
+{"type":"break"}
+{"type":"text","text":"Each join between blocks became smaller, though there are five times as many per second. At 5 ms with 1 ms blocks, the step from one block to the next is 1.6 times as large as the steps inside a block, against 3.3 times with 5 ms blocks; in real speech the ratio is 1.0. Energy above 4 kHz changed by −0.3 dB at 5 ms and +1.6 dB at 10 ms against 5 ms blocks, and stayed 11 dB below real speech. Nobody listened to the audio."}
+{"type":"break"}
+{"type":"text","text":"On one processor thread of a desktop computer with pauses between the blocks, 95% of the 1 ms blocks took at most 0.405 ms at the 5 ms lead and 0.414 ms at 10 ms (the limit was 0.50 ms), and 95% of the wake-ups after a pause took at most 0.27 ms more. Rare interruptions by the operating system still pushed up to 0.07% of the blocks past 1 ms; the slowest took 42 ms. It runs, with little room. A web browser hands over sound in packets of about 2.7 ms, so it can use neither 2.5 ms nor 1 ms blocks as it stands. All timing is digital."}
+{"type":"break"}
+{"type":"text","text":"**What is left of the error.** With 1 ms blocks at 5 ms, the forecast misses 31.8% of the energy of all windows together. Limits for reading this were written down before the figures existed."}
+{"type":"break"}
+{"type":"columns","cells":[" Part "," Share of the speech energy "," Error in points "]}
+{"type":"alignment","cells":["---","---:","---:"]}
+{"type":"row","cells":[" Steady voiced sounds "," 48.5% "," 7.89 "]}
+{"type":"row","cells":[" Voiced sounds near a change of sound "," 31.9% "," 9.83 "]}
+{"type":"row","cells":[" Weakly voiced sounds "," 12.8% "," 9.57 "]}
+{"type":"row","cells":[" Unvoiced sounds and pauses "," 6.9% "," 4.51 "]}
+{"type":"break"}
+{"type":"text","text":"Unvoiced sounds and everything above 4 kHz cost 4.71 points together, less than the 10 points that 90% leaves, so they alone do not rule out the target. Voiced sound below 4 kHz costs 27.09 points, and about 80% of that would have to go. Quiet moments are worst: across all 2,780 windows sorted by loudness, the median is 9.7% in the quietest quarter and 80.3% in the loudest. Three separately written programs reached the same scores, and two reached the same split of the error and the same medians by loudness."}
 {"type":"break"}
 {"type":"heading","level":2,"space":" ","title":"How well do the words and sounds so far predict the next sound?"}
 {"type":"break"}
