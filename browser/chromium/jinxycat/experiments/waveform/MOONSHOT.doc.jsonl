@@ -1,4 +1,4 @@
-{"type":"document","version":1,"sha256":"5a4c6d4ec0f1eb3c3f16f7f88e24bb7579b88b74de629778ca94069441b8384c","eol":"\n"}
+{"type":"document","version":1,"sha256":"4b8a49c8ec6928ab101fd11f42c7ef49ace75a745f1087cc53d9d87382e7187f","eol":"\n"}
 {"type":"heading","level":1,"space":" ","title":"Spontaneous waveform prediction"}
 {"type":"break"}
 {"type":"text","text":"The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction."}
@@ -283,7 +283,7 @@
 {"type":"break"}
 {"type":"text","text":"On the 18 speakers alone the gain would not be certain, since its interval includes 0. A speaker from another meeting again adds nothing (−0.01 points at 5 ms). These are new moments of the same speakers, not new speakers."}
 {"type":"break"}
-{"type":"text","text":"The search is not yet a live method. In this form it takes many times longer than the sound it forecasts. Three separately written scoring programs reached the same figures on the old and on the unused windows, and in each of the two runs 144 blocks of 1 ms, forecast again from sound that ends at the cutoff, matched."}
+{"type":"field","key":"In this form the search is not a live method","space":" ","value":"it takes many times longer than the sound it forecasts. A [faster version](#can-this-forecast-run-live) came later. Three separately written scoring programs reached the same figures on the old and on the unused windows, and in each of the two runs 144 blocks of 1 ms, forecast again from sound that ends at the cutoff, matched."}
 {"type":"break"}
 {"type":"heading","level":3,"space":" ","title":"Does a learned mixer choose better among the forecasts?"}
 {"type":"break"}
@@ -300,9 +300,41 @@
 {"type":"break"}
 {"type":"text","text":"These unused windows have now served two decisions and are used up for this question. They are new moments of the same speakers, not new speakers, so this remains a direction and not a lead result. One weakness in the setup: the base models that supplied the training forecasts for the mixer had themselves been trained on sound from the meetings it was later scored on. The mixer never saw those meetings or the unused windows in training."}
 {"type":"break"}
-{"type":"text","text":"The search is still too slow for live use. One way out is to search beforehand and only refine at the last moment. With places found 2 ms earlier the fixed-weight version loses 0.13 points (−0.05 to 0.31), with 5 ms 0.41 (0.15 to 0.66) and with 10 ms 1.00 (0.66 to 1.33), nearly all of its gain."}
+{"type":"text","text":"In this form the search is too slow for live use. One way out is to search beforehand and only refine at the last moment; [that was built next](#can-this-forecast-run-live). With places found 2 ms earlier the fixed-weight version loses 0.13 points (−0.05 to 0.31), with 5 ms 0.41 (0.15 to 0.66) and with 10 ms 1.00 (0.66 to 1.33), nearly all of its gain."}
 {"type":"break"}
 {"type":"text","text":"Three separately written scoring programs reached the same figures. All 48 saved networks were run again independently, and 32 mixed blocks and 48 blocks with places found earlier, forecast again from sound that ends at the cutoff, matched."}
+{"type":"break"}
+{"type":"heading","level":3,"space":" ","title":"Can this forecast run live?"}
+{"type":"break"}
+{"type":"text","text":"**On recorded sound yes: it meets the speed limit on one processor thread and keeps most of the gain.** With a search through the speaker's last two minutes, the error reduction at 5 ms is 65.76%, against 63.38% for the model alone. The target is 90%. These are the old windows, which have served many decisions, so this shows a direction and is not a lead result."}
+{"type":"break"}
+{"type":"text","text":"The model with four looks back, the search and the smaller mixer without the record of recent success (42,503 weights) were written again in C. No weight was changed or trained. The limit had been set earlier: 95% of the 1 ms blocks must be computed within 0.50 ms on one thread."}
+{"type":"break"}
+{"type":"text","text":"One pass over the earlier sound is spread over several blocks, so the places it finds are already a little old when they are used. Just before use, their position is refined. There are two versions. In the first, a whole pass works with the sound as it was when the pass began, and its places are used only once it has ended. In the second, every block searches its part with the newest sound and uses what it finds at once, together with what the blocks just before found in the other parts."}
+{"type":"break"}
+{"type":"columns","cells":[" Version "," Earlier sound searched "," Blocks per pass "," 95% computed within, builder / checker "," Age of the places "," Error reduction at 5 ms "," Gain over the model alone (95% interval) "]}
+{"type":"alignment","cells":["---","---:","---:","---:","---:","---:","---:"]}
+{"type":"row","cells":[" Model alone "," none "," "," 0.091 / 0.091 ms "," "," 63.38 "," "]}
+{"type":"row","cells":[" First "," 2 minutes "," 3 "," 0.417 / 0.413 ms "," 2 to 4 ms "," 65.49 "," 2.11 (1.37 to 2.85) "]}
+{"type":"row","cells":[" First "," 5 minutes "," 6 "," 0.464 / 0.459 ms "," 5 to 10 ms "," 64.93 "," 1.54 (0.83 to 2.26) "]}
+{"type":"row","cells":[" First "," 10 minutes "," 12 "," 0.474 / 0.494 ms "," 11 to 22 ms "," 63.51 "," 0.13 (−0.45 to 0.72) "]}
+{"type":"row","cells":[" First "," 20 minutes "," 24 "," 0.374 / 0.427 ms "," 23 to 46 ms "," 62.73 "," −0.65 (−1.10 to −0.20) "]}
+{"type":"row","cells":[" Second "," 1 minute "," 2 "," 0.378 / 0.381 ms "," 0 to 1 ms "," 65.75 "," 2.36 (1.62 to 3.11) "]}
+{"type":"row","cells":[" Second "," 2 minutes "," 2 "," 0.389 / 0.390 ms "," 0 to 1 ms "," 65.76 "," 2.37 (1.62 to 3.13) "]}
+{"type":"row","cells":[" Second "," 5 minutes "," 10 "," 0.398 / 0.399 ms "," 0 to 9 ms "," 65.32 "," 1.94 (1.17 to 2.72) "]}
+{"type":"row","cells":[" Not live "," everything "," "," not measured "," 0 ms "," 66.13 "," 2.75 (1.98 to 3.52) "]}
+{"type":"break"}
+{"type":"text","text":"Fresh places matter more than a long search. With unlimited search, places 2, 5 and 10 ms old give 65.98, 65.47 and 64.64%. A slow pass over 20 minutes is worse than no search at all. (The first version was scored with places 1 ms older than in the timed program, so its scores are, if anything, slightly too low; on 40 windows the difference was at most 0.05 points.) Two minutes in the second version lose nothing measurable against the same two minutes searched completely for every block (−0.06 points, −0.18 to 0.06), and one minute does as well as two. The lead of the second version over the first at two minutes is not certain (0.27 points, −0.04 to 0.58), and neither is its gain over the model alone at the tenth percentile (0.41 points, −0.21 to 1.04)."}
+{"type":"break"}
+{"type":"text","text":"**Limits of the speed figures.** The rule counts computing only. Counted from the moment a block was due, 95% were ready within 0.42 and 0.41 ms in the best setting (second version, two minutes), but only within 0.52 to 0.55 ms under the operating system's normal timer or normal priority. With the search, 0.4 to 3.6% of the blocks, depending on the run, were ready more than 1 ms after they were due (1.2 to 2.1% in the best setting), because the system woke the program late, so a real device would need a small buffer. In the row with 20 minutes the slow blocks are rarer than one in twenty, so this measure cannot see them. The computer was a desktop in its default power setting, which let the clock fall from 5.1 to 3.6 GHz in some runs, with almost nothing else running. Each row rests on 20,000 blocks of real speech played at its own pace."}
+{"type":"break"}
+{"type":"text","text":"The number of blocks per pass was chosen by timing, never by accuracy. For the first version this took two attempts, and for the second too: in a first run it was too slow with few blocks per pass, two weak spots in the program were corrected, and one more run was declared decisive beforehand. An extra limit counted from the due moment was dropped at that point, before the second version had any accuracy figure. The lengths of 1, 2 and 5 minutes were chosen knowing the first version's scores on these same windows."}
+{"type":"break"}
+{"type":"text","text":"On the unused windows the same mixer with unlimited fresh search had gained 2.29 points over the model alone, against 2.75 here, so the gains in this table are probably somewhat too large. A search on a second thread gave no more (65.76% with 5 minutes) and would not meet the one-thread rule."}
+{"type":"break"}
+{"type":"text","text":"Two separately written test programs agree on speed, and three on the scores. Over all 2,780 windows the first version without a limit on the search gives the same score as the original program to within 0.0001 points. Phrases planted in the earlier sound were found at the exact sample, also at the border between two parts and when they arrived in the middle of a pass. Sound after the cutoff changed nothing, and a deliberate look one sample ahead was caught."}
+{"type":"break"}
+{"type":"text","text":"This is a test program on recorded clean sound at one lead. It needs sound in packets of 1 ms or less; a web browser hands it over in packets of about 2.7 ms. Delays of microphone, speaker and operating system are left out, and nobody has listened to it."}
 {"type":"break"}
 {"type":"heading","level":3,"space":" ","title":"How much room is left at 5 ms?"}
 {"type":"break"}
